@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { WINDOW_CONTROL_CHANNELS, type WindowState } from '../shared/contract';
+import { APP_CLOSE_REQUEST_EVENT, WINDOW_CONTROL_CHANNELS, type WindowState } from '../shared/contract';
 import type { Theme } from '../shared/domain';
 import {
   createIpcSenderGuard,
@@ -9,7 +9,14 @@ import {
   registerBootThemeIpc,
   registerWorkbenchIpc
 } from './backend/ipc';
+import { registerTimerIpc } from './backend/timer-ipc';
+import { openTimerStore, type TimerStore } from './backend/timer-store';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
+import {
+  createCloseHandshake,
+  pauseRunningTimerForClose,
+  type CloseHandshake
+} from './timer-close';
 import {
   bindWindowStateEvents,
   readWindowState,
@@ -20,7 +27,9 @@ import { waitForSmokeStartGate } from './startup-gate';
 
 let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
+let timerStore: TimerStore | null = null;
 let ipcRegistered = false;
+let activeCloseHandshake: CloseHandshake | null = null;
 let currentTheme: Theme = 'dark';
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL;
@@ -41,22 +50,36 @@ function resolveDataRoot(): string {
 }
 
 async function ensureBackend(): Promise<WorkbenchStore> {
-  store ??= await openWorkbenchStore({ dataRoot: resolveDataRoot() });
+  let workbenchStore = store;
+  let activeTimerStore = timerStore;
+  if (!workbenchStore || !activeTimerStore) {
+    const dataRoot = resolveDataRoot();
+    workbenchStore ??= await openWorkbenchStore({ dataRoot });
+    activeTimerStore ??= await openTimerStore({ dataRoot });
+    store = workbenchStore;
+    timerStore = activeTimerStore;
+  }
   if (!ipcRegistered) {
     const isTrustedSender = createIpcSenderGuard(navigationPolicy);
     const syncWindowBackground = createWindowBackgroundSync(() => mainWindow);
-    registerWorkbenchIpc(ipcMain, store, {
+    registerWorkbenchIpc(ipcMain, workbenchStore, {
       isTrustedSender,
       onSnapshot: (snapshot) => {
         currentTheme = snapshot.settings.theme;
         syncWindowBackground(snapshot);
       }
     });
+    registerTimerIpc(ipcMain, activeTimerStore, {
+      isTrustedSender,
+      onAppCloseConfirmed: () => {
+        activeCloseHandshake?.confirm();
+      }
+    });
     registerBootThemeIpc(ipcMain, () => currentTheme, { isTrustedSender });
     registerWindowControlIpc(ipcMain, () => mainWindow, { isTrustedSender });
     ipcRegistered = true;
   }
-  return store;
+  return workbenchStore;
 }
 
 function sendWindowState(window: BrowserWindow, state: WindowState): void {
@@ -75,6 +98,7 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
   currentTheme = snapshot.settings.theme;
   const window = new BrowserWindow(createWindowOptions(preloadPath, isDev, snapshot.settings.theme));
   mainWindow = window;
+  const activeTimerStore = timerStore;
 
   let shown = false;
   let showFallbackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -95,6 +119,32 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
     }
   });
 
+  // 正常关窗/退出握手：先让渲染层在退出时刻暂停并落盘，确认或超时兜底后再销毁窗口。
+  const closeHandshake = createCloseHandshake({
+    sendCloseRequest: () => {
+      if (!window.isDestroyed()) {
+        window.webContents.send(APP_CLOSE_REQUEST_EVENT);
+      }
+    },
+    pauseStore: async () => {
+      if (activeTimerStore) {
+        await pauseRunningTimerForClose(activeTimerStore, Date.now());
+      }
+    },
+    destroyWindow: () => {
+      if (!window.isDestroyed()) {
+        window.destroy();
+      }
+    }
+  });
+  activeCloseHandshake = closeHandshake;
+
+  window.on('close', (event) => {
+    // 始终先阻止默认关闭，由握手在渲染层暂停落盘（或超时兜底）后 destroy。
+    event.preventDefault();
+    closeHandshake.begin();
+  });
+
   window.on('closed', () => {
     if (showFallbackTimer) {
       clearTimeout(showFallbackTimer);
@@ -102,6 +152,9 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
     }
     if (mainWindow === window) {
       mainWindow = null;
+    }
+    if (activeCloseHandshake === closeHandshake) {
+      activeCloseHandshake = null;
     }
   });
 

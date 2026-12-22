@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { BOOT_THEME_CHANNEL } from '../shared/contract';
+import { APP_CLOSE_REQUEST_EVENT, BOOT_THEME_CHANNEL } from '../shared/contract';
 import { isTheme } from '../shared/domain';
 import { applyBootThemeToDocument, parseThemeArgument } from '../shared/theme-bootstrap';
 import { createWindowControlsApi, createWorkbenchApi, type OnFn } from './api';
@@ -23,7 +23,16 @@ if (preloadProcess.isMainFrame === true) {
     applyBootThemeToDocument(bootTheme, document);
   }
 
-  const workbench = createWorkbenchApi((channel, payload) => ipcRenderer.invoke(channel, payload));
+  const workbench = createWorkbenchApi(
+    (channel, payload) => ipcRenderer.invoke(channel, payload),
+    (listener) => {
+      const wrapped = (): void => listener();
+      ipcRenderer.on(APP_CLOSE_REQUEST_EVENT, wrapped);
+      return () => {
+        ipcRenderer.removeListener(APP_CLOSE_REQUEST_EVENT, wrapped);
+      };
+    }
+  );
   contextBridge.exposeInMainWorld('workbench', workbench);
 
   const on: OnFn = (channel, listener) => {

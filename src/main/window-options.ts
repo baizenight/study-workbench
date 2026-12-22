@@ -40,6 +40,7 @@ export interface WindowOptions {
     nodeIntegrationInWorker: boolean;
     nodeIntegrationInSubFrames: boolean;
     devTools: boolean;
+    backgroundThrottling: boolean;
     additionalArguments: string[];
   };
 }
@@ -76,6 +77,8 @@ export function createWindowOptions(preloadPath: string, isDev: boolean, theme: 
       nodeIntegrationInWorker: false,
       nodeIntegrationInSubFrames: false,
       devTools: isDev,
+      // 关闭后台节流：窗口最小化或被遮挡时计时器仍按真实时间推进，恢复后状态一致。
+      backgroundThrottling: false,
       additionalArguments: [formatThemeArgument(theme)]
     }
   };

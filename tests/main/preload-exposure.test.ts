@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  APP_CLOSE_REQUEST_EVENT,
   IPC_CHANNELS,
   WINDOW_CONTROL_CHANNELS,
   type WindowControlsApi,
-  type WindowState
+  type WindowState,
+  type WorkbenchApi
 } from '../../src/shared/contract';
 
 vi.mock('electron', () => ({
@@ -57,23 +59,54 @@ describe('preload 暴露边界', () => {
     const exposed = exposedApis(electron);
     expect(Object.keys(exposed)).toEqual(['workbench', 'windowControls']);
 
-    const workbench = exposed.workbench as Record<string, (...args: unknown[]) => Promise<unknown>>;
-    expect(Object.keys(workbench).sort()).toEqual(Object.keys(IPC_CHANNELS).sort());
+    const workbench = exposed.workbench as unknown as WorkbenchApi;
+    // 工作台 API 与 IPC_CHANNELS 一一对应，额外仅允许固定事件订阅器 onAppCloseRequest。
+    expect(Object.keys(workbench).sort()).toEqual(
+      [...Object.keys(IPC_CHANNELS), 'onAppCloseRequest'].sort()
+    );
+    expect(Object.keys(workbench)).toHaveLength(Object.keys(IPC_CHANNELS).length + 1);
 
     const windowControls = exposed.windowControls as unknown as WindowControlsApi;
     expect(Object.keys(windowControls).sort()).toEqual(
       ['minimize', 'toggleMaximize', 'close', 'getState', 'onStateChanged'].sort()
     );
+    for (const channel of Object.values(WINDOW_CONTROL_CHANNELS)) {
+      expect(Object.values(IPC_CHANNELS)).not.toContain(channel);
+    }
 
     for (const forbidden of ['require', 'process', 'Buffer', 'fs', 'ipcRenderer', 'shell']) {
       expect(workbench).not.toHaveProperty(forbidden);
       expect(windowControls).not.toHaveProperty(forbidden);
     }
 
-    await workbench.getSnapshot?.();
+    await workbench.getSnapshot();
     expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.getSnapshot, undefined);
-    await workbench.createWorkspace?.({ mode: 'exam', name: '测试' });
+    await workbench.createWorkspace({ mode: 'exam', name: '测试' });
     expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.createWorkspace, { mode: 'exam', name: '测试' });
+    await workbench.confirmAppClose();
+    expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.confirmAppClose, undefined);
+  });
+
+  it('关窗请求订阅只监听固定事件通道，并返回取消订阅函数', async () => {
+    const electron = (await import('electron')) as unknown as MockElectron;
+    await import('../../src/preload/preload');
+
+    const workbench = exposedApis(electron).workbench as unknown as WorkbenchApi;
+    expect(electron.ipcRenderer.on).not.toHaveBeenCalled();
+
+    const listener = vi.fn();
+    const unsubscribe = workbench.onAppCloseRequest(listener);
+    expect(electron.ipcRenderer.on).toHaveBeenCalledTimes(1);
+    const [channel, wrapped] = electron.ipcRenderer.on.mock.calls[0] as [string, () => void];
+    expect(channel).toBe(APP_CLOSE_REQUEST_EVENT);
+    expect(typeof wrapped).toBe('function');
+
+    wrapped();
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    expect(typeof unsubscribe).toBe('function');
+    unsubscribe();
+    expect(electron.ipcRenderer.removeListener).toHaveBeenCalledWith(APP_CLOSE_REQUEST_EVENT, wrapped);
   });
 
   it('windowControls 调用映射到固定通道且不带参数，返回的 WindowState 会被规范化', async () => {
@@ -151,6 +184,7 @@ describe('preload 暴露边界', () => {
     await import('../../src/preload/preload');
 
     expect(electron.contextBridge.exposeInMainWorld).not.toHaveBeenCalled();
+    expect(electron.ipcRenderer.sendSync).not.toHaveBeenCalled();
     expect(electron.ipcRenderer.on).not.toHaveBeenCalled();
     expect(electron.ipcRenderer.invoke).not.toHaveBeenCalled();
     expect(electron.ipcRenderer.removeListener).not.toHaveBeenCalled();

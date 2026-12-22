@@ -3,15 +3,9 @@ import type { IconName } from '../components/Icon';
 import { PageShell } from '../components/PageShell';
 
 const PAGES: Record<
-  'timer' | 'stats' | 'inspiration' | 'management' | 'profile',
+  'stats' | 'inspiration' | 'management' | 'profile',
   { title: string; panelTitle: string; description: string; icon: IconName }
 > = {
-  timer: {
-    title: '计时',
-    panelTitle: '计时器',
-    description: '正计时、倒计时、番茄钟、科目选择与白噪音将在后续版本呈现。',
-    icon: 'timer'
-  },
   stats: {
     title: '学习统计',
     panelTitle: '学习统计',
@@ -47,10 +41,6 @@ export function SimplePlaceholderPage({ page }: { page: SimplePageKey }): React.
       <ComingSoonPanel icon={content.icon} title={content.panelTitle} description={content.description} />
     </PageShell>
   );
-}
-
-export function TimerPage(): React.JSX.Element {
-  return <SimplePlaceholderPage page="timer" />;
 }
 
 export function StatsPage(): React.JSX.Element {

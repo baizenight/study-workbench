@@ -1,5 +1,7 @@
-import { openWorkbenchStore } from '../../src/main/backend/workbench-store';
+import { openWorkbenchStore, type WorkbenchStore } from '../../src/main/backend/workbench-store';
 import { registerWorkbenchIpc } from '../../src/main/backend/ipc';
+import { openTimerStore, type TimerStore } from '../../src/main/backend/timer-store';
+import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import type { WorkbenchApi } from '../../src/shared/contract';
 import { createFakeIpcMain } from './fake-ipc';
@@ -18,14 +20,22 @@ export interface WorkbenchHarness {
  */
 export async function createWorkbenchHarness(existingDataRoot?: string): Promise<WorkbenchHarness> {
   const dataRoot = existingDataRoot ?? (await createTempDir());
-  let store = await openWorkbenchStore({ dataRoot });
+  let store: WorkbenchStore;
+  let timerStore: TimerStore;
   const ipc = createFakeIpcMain();
+
+  const openStores = async (): Promise<void> => {
+    store = await openWorkbenchStore({ dataRoot });
+    timerStore = await openTimerStore({ dataRoot });
+  };
 
   const register = (): void => {
     ipc.clear();
     registerWorkbenchIpc(ipc.ipcMain, store, { isTrustedSender: () => true });
+    registerTimerIpc(ipc.ipcMain, timerStore, { isTrustedSender: () => true });
   };
 
+  await openStores();
   register();
   const api = createWorkbenchApi(ipc.invoke);
 
@@ -33,7 +43,7 @@ export async function createWorkbenchHarness(existingDataRoot?: string): Promise
     dataRoot,
     api,
     restart: async () => {
-      store = await openWorkbenchStore({ dataRoot });
+      await openStores();
       register();
     },
     dispose: async () => {
