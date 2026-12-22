@@ -113,7 +113,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ticket-worktree.ps
 
 ## 合并规则
 
-- 只合并验收通过（`ready-to-merge`）且 `Blocked by` 全部为 `done` 的票；按依赖顺序**一次一个**合并。
+- 只合并验收通过（`ready-to-merge`）且 `Blocked by` 全部为 `done` 的票；按依赖顺序**一次一个**合并。每次验收必须按 `review-standards.md` 同时审 Spec 与 Standards 两轴，代码质量不达标（屎山、频繁打补丁、必要重构未做等）应判返工。
 - `master` 上永远保持可运行、`pnpm verify` 为绿。
 - 合并冲突不硬来：脚本中止并保留工作树/分支；由 PM 在工作树内 `git merge master` 解决冲突，跑 `pnpm verify` 后重新 `finish`。
 

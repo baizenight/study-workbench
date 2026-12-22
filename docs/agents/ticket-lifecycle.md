@@ -34,7 +34,7 @@ ready-for-agent → in-progress → in-review → ready-to-merge → done
 | 规格/设计前置 | 验收标准可观察、可复核；跨票接口/数据模型/视觉基线先冻结；架构债转成有编号的 prefactor 票 |
 | 拆票 | 垂直切片、独立可演示、单 fresh context 可完成；声明 `Blocked by`；写清 Testing Decisions 与 Out of Scope；大票先拆 |
 | 实现 | TDD 红→绿→重构；本地 `pnpm verify` 通过；交付前做两轴 self-review（Standards + Spec）；不改票文件；commit 带 `(ticket NN)` |
-| 验收/合并 | PM 两轴审查；仅阻塞项进返工，最多两轮阻塞修复，出现新 P1 范围缺口则停下重写规格/拆票；`ready-to-merge` 后走 `finish` 门禁 |
+| 验收/合并 | PM 按 `review-standards.md` 做两轴审查（Spec + Standards，代码质量优先、拒绝屎山与频繁打补丁、必要时要求全盘重构）；仅阻塞项进返工，最多两轮阻塞修复，出现新 P1 范围缺口则停下重写规格/拆票；`ready-to-merge` 后走 `finish` 门禁 |
 | 收尾 | `finish` 自动关闭票；README / 流程文档不残留时间敏感状态；frontier 用 `ticket-worktree.ps1 status` 查询 |
 
 ## 施工提示词模板
