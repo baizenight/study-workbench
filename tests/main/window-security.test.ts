@@ -6,6 +6,11 @@ import {
   isAllowedNavigation,
   WINDOW_BACKGROUND_BY_THEME
 } from '../../src/main/window-options';
+import {
+  formatThemeArgument,
+  parseThemeArgument,
+  THEME_ARGUMENT_PREFIX
+} from '../../src/shared/theme-bootstrap';
 
 const PRELOAD_PATH = 'C:\\app\\dist-electron\\preload\\preload.js';
 
@@ -36,10 +41,61 @@ describe('Electron 窗口安全配置', () => {
     expect(createWindowOptions(PRELOAD_PATH, false).webPreferences.devTools).toBe(false);
   });
 
-  it('窗口首帧底色跟随持久化主题，默认暗色', () => {
-    expect(createWindowOptions(PRELOAD_PATH, false).backgroundColor).toBe(WINDOW_BACKGROUND_BY_THEME.dark);
-    expect(createWindowOptions(PRELOAD_PATH, false, 'light').backgroundColor).toBe(WINDOW_BACKGROUND_BY_THEME.light);
-    expect(WINDOW_BACKGROUND_BY_THEME.dark).not.toBe(WINDOW_BACKGROUND_BY_THEME.light);
+  it('使用不透明无边框圆角窗口配置，保持缩放/最小化/最大化/全屏/关闭/移动能力', () => {
+    const options = createWindowOptions(PRELOAD_PATH, false);
+
+    expect(options).toMatchObject({
+      width: 1280,
+      height: 820,
+      minWidth: 960,
+      minHeight: 640,
+      frame: false,
+      transparent: false,
+      backgroundColor: WINDOW_BACKGROUND_BY_THEME.dark,
+      roundedCorners: true,
+      hasShadow: false,
+      thickFrame: true,
+      resizable: true,
+      minimizable: true,
+      maximizable: true,
+      fullscreenable: true,
+      closable: true,
+      movable: true,
+      title: APP_TITLE,
+      autoHideMenuBar: true,
+      show: false
+    });
+    expect(options).not.toHaveProperty('titleBarStyle');
+    expect(options).not.toHaveProperty('titleBarOverlay');
+    expect(createWindowOptions(PRELOAD_PATH, false, 'light').backgroundColor).toBe(
+      WINDOW_BACKGROUND_BY_THEME.light
+    );
+    expect(WINDOW_BACKGROUND_BY_THEME.dark).toBeTruthy();
+    expect(WINDOW_BACKGROUND_BY_THEME.light).toBeTruthy();
+  });
+
+  it('通过 additionalArguments 把持久化主题传给 preload，默认暗色', () => {
+    expect(createWindowOptions(PRELOAD_PATH, false).webPreferences.additionalArguments).toEqual([
+      '--workbench-theme=dark'
+    ]);
+    expect(createWindowOptions(PRELOAD_PATH, false, 'light').webPreferences.additionalArguments).toEqual([
+      '--workbench-theme=light'
+    ]);
+    expect(createWindowOptions(PRELOAD_PATH, false, 'dark').webPreferences.additionalArguments).toEqual([
+      '--workbench-theme=dark'
+    ]);
+  });
+
+  it('主题启动参数格式化与解析只认 dark/light', () => {
+    expect(THEME_ARGUMENT_PREFIX).toBe('--workbench-theme=');
+    expect(formatThemeArgument('dark')).toBe('--workbench-theme=dark');
+    expect(formatThemeArgument('light')).toBe('--workbench-theme=light');
+    expect(parseThemeArgument(['electron', '--workbench-theme=light'])).toBe('light');
+    expect(parseThemeArgument(['--workbench-theme=dark'])).toBe('dark');
+    expect(parseThemeArgument(['--workbench-theme=blue'])).toBe('dark');
+    expect(parseThemeArgument(['--workbench-theme='])).toBe('dark');
+    expect(parseThemeArgument(['--other=light'])).toBe('dark');
+    expect(parseThemeArgument([])).toBe('dark');
   });
 
   it('生产环境只允许导航到本地入口 index.html', () => {

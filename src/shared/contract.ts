@@ -52,3 +52,24 @@ export interface WorkbenchApi {
   setActiveMode(input: SetActiveModeRequest): Promise<Snapshot>;
   setTheme(input: SetThemeRequest): Promise<Snapshot>;
 }
+
+export const WINDOW_CONTROL_CHANNELS = {
+  minimize: 'window:minimize',
+  toggleMaximize: 'window:toggle-maximize',
+  close: 'window:close',
+  getState: 'window:get-state',
+  stateChanged: 'window:state-changed'
+} as const;
+
+export interface WindowState {
+  maximized: boolean;
+  fullscreen: boolean;
+}
+
+export interface WindowControlsApi {
+  minimize(): Promise<void>;
+  toggleMaximize(): Promise<WindowState>;
+  close(): Promise<void>;
+  getState(): Promise<WindowState>;
+  onStateChanged(listener: (state: WindowState) => void): () => void;
+}

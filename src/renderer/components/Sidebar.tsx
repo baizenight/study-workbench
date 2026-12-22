@@ -12,6 +12,7 @@ import {
 import type { WorkbenchActions } from '../actions';
 import { getUserFacingErrorMessage } from '../error-message';
 import { ROUTES, isMoreRoute, navigate } from '../router';
+import { BrandMark } from './BrandMark';
 import { DeleteWorkspaceDialog } from './DeleteWorkspaceDialog';
 import { Icon, type IconName } from './Icon';
 import { InlineNameForm } from './InlineNameForm';
@@ -28,11 +29,21 @@ interface NavLinkProps {
   icon: IconName;
   currentRoute: string;
   sub?: boolean;
+  badge?: string;
+  statusDot?: boolean;
 }
 
 type EditingState = { kind: 'create' } | { kind: 'rename'; id: string } | null;
 
-function NavLink({ path, label, icon, currentRoute, sub = false }: NavLinkProps): React.JSX.Element {
+function NavLink({
+  path,
+  label,
+  icon,
+  currentRoute,
+  sub = false,
+  badge,
+  statusDot = false
+}: NavLinkProps): React.JSX.Element {
   const active = currentRoute === path;
   return (
     <a
@@ -46,6 +57,12 @@ function NavLink({ path, label, icon, currentRoute, sub = false }: NavLinkProps)
     >
       <Icon name={icon} size={17} />
       <span>{label}</span>
+      {badge ? (
+        <span className="nav-badge" aria-hidden="true">
+          {badge}
+        </span>
+      ) : null}
+      {statusDot ? <span className="nav-status-dot" aria-hidden="true" /> : null}
     </a>
   );
 }
@@ -171,14 +188,22 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
     <aside className="sidebar" aria-label="侧边栏">
       <nav className="sidebar-nav" aria-label="主导航">
         <div className="sidebar-scroll">
+          <div className="sidebar-brand">
+            <BrandMark size="md" className="sidebar-brand-mark" />
+            <div className="sidebar-brand-text">
+              <span className="sidebar-brand-name">学习工作台</span>
+              <span className="sidebar-brand-version">v1.0 · 本地优先</span>
+            </div>
+          </div>
+
           <div className="nav-section">
             <NavLink path={ROUTES.home} label="主页" icon="home" currentRoute={route} />
           </div>
 
           <div className="nav-section">
             <p className="nav-group-label">快速工具</p>
-            <NavLink path={ROUTES.todo} label="待办" icon="todo" currentRoute={route} />
-            <NavLink path={ROUTES.timer} label="计时" icon="timer" currentRoute={route} />
+            <NavLink path={ROUTES.todo} label="待办" icon="todo" currentRoute={route} badge="6" />
+            <NavLink path={ROUTES.timer} label="计时" icon="timer" currentRoute={route} statusDot />
             <button
               type="button"
               className={`nav-link nav-link-button${moreOpen ? ' nav-link-open' : ''}`}

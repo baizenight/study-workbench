@@ -1,10 +1,25 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { createWorkbenchApi } from './api';
+import { applyBootThemeToDocument, parseThemeArgument } from '../shared/theme-bootstrap';
+import { createWindowControlsApi, createWorkbenchApi, type OnFn } from './api';
 
 const preloadProcess = process as NodeJS.Process & { isMainFrame?: boolean };
 
-// 只有主窗口主帧才暴露工作台 API；后续隔离的 HTML 预览等子帧无法访问写通道。
+// 只有主窗口主帧才暴露工作台 API；后续隔离的 HTML 预览等子帧无法访问写通道，也不注册任何监听。
 if (preloadProcess.isMainFrame === true) {
+  const bootTheme = parseThemeArgument(preloadProcess.argv);
+  if (typeof document !== 'undefined') {
+    applyBootThemeToDocument(bootTheme, document);
+  }
+
   const workbench = createWorkbenchApi((channel, payload) => ipcRenderer.invoke(channel, payload));
   contextBridge.exposeInMainWorld('workbench', workbench);
+
+  const on: OnFn = (channel, listener) => {
+    ipcRenderer.on(channel, listener);
+    return () => {
+      ipcRenderer.removeListener(channel, listener);
+    };
+  };
+  const windowControls = createWindowControlsApi((channel) => ipcRenderer.invoke(channel), on);
+  contextBridge.exposeInMainWorld('windowControls', windowControls);
 }

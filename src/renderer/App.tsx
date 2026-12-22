@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Snapshot } from '../shared/domain';
 import type { WorkbenchActions } from './actions';
 import { Sidebar } from './components/Sidebar';
+import { TitleBar } from './components/TitleBar';
 import { getUserFacingErrorMessage } from './error-message';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
@@ -98,28 +99,45 @@ export function App(): React.JSX.Element {
 
   if (loadError) {
     return (
-      <div className="app-fatal" role="alert">
-        <h1 className="app-fatal-title">无法载入学习工作台</h1>
-        <p className="app-fatal-message">{loadError}</p>
-        <button
-          type="button"
-          className="button button-primary"
-          onClick={() => setLoadAttempt((attempt) => attempt + 1)}
-        >
-          重试
-        </button>
+      <div className="app-backdrop">
+        <div className="window-frame">
+          <TitleBar />
+          <div className="app-fatal" role="alert">
+            <h1 className="app-fatal-title">无法载入学习工作台</h1>
+            <p className="app-fatal-message">{loadError}</p>
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+            >
+              重试
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!snapshot) {
-    return <div className="app-loading">正在载入…</div>;
+    return (
+      <div className="app-backdrop">
+        <div className="window-frame">
+          <TitleBar />
+          <div className="app-loading">正在载入…</div>
+        </div>
+      </div>
+    );
   }
 
   return (
-    <div className="app-shell">
-      <Sidebar snapshot={snapshot} route={route} actions={actions} />
-      <main className="app-main">{renderRoute(route, snapshot)}</main>
+    <div className="app-backdrop">
+      <div className="window-frame">
+        <TitleBar />
+        <div className="app-body">
+          <Sidebar snapshot={snapshot} route={route} actions={actions} />
+          <main className="app-main">{renderRoute(route, snapshot)}</main>
+        </div>
+      </div>
     </div>
   );
 }

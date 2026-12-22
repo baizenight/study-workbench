@@ -1,8 +1,14 @@
 import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { WINDOW_CONTROL_CHANNELS, type WindowState } from '../shared/contract';
 import { createIpcSenderGuard, registerWorkbenchIpc } from './backend/ipc';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
+import {
+  bindWindowStateEvents,
+  readWindowState,
+  registerWindowControlIpc
+} from './window-controls';
 import { createWindowOptions, isAllowedNavigation } from './window-options';
 
 let mainWindow: BrowserWindow | null = null;
@@ -29,18 +35,39 @@ function resolveDataRoot(): string {
 async function ensureBackend(): Promise<WorkbenchStore> {
   store ??= await openWorkbenchStore({ dataRoot: resolveDataRoot() });
   if (!ipcRegistered) {
-    registerWorkbenchIpc(ipcMain, store, {
-      isTrustedSender: createIpcSenderGuard(navigationPolicy)
-    });
+    const isTrustedSender = createIpcSenderGuard(navigationPolicy);
+    registerWorkbenchIpc(ipcMain, store, { isTrustedSender });
+    registerWindowControlIpc(ipcMain, () => mainWindow, { isTrustedSender });
     ipcRegistered = true;
   }
   return store;
+}
+
+function sendWindowState(window: BrowserWindow, state: WindowState): void {
+  if (window.isDestroyed() || window.webContents.isDestroyed()) return;
+  window.webContents.send(WINDOW_CONTROL_CHANNELS.stateChanged, state);
 }
 
 async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
   const snapshot = await workbenchStore.getSnapshot();
   const window = new BrowserWindow(createWindowOptions(preloadPath, isDev, snapshot.settings.theme));
   mainWindow = window;
+
+  let shown = false;
+  let showFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  const showOnce = (): void => {
+    if (shown || window.isDestroyed()) return;
+    shown = true;
+    if (showFallbackTimer) {
+      clearTimeout(showFallbackTimer);
+      showFallbackTimer = null;
+    }
+    window.show();
+  };
+  window.once('ready-to-show', showOnce);
+  window.webContents.once('did-fail-load', showOnce);
+  showFallbackTimer = setTimeout(showOnce, 3000);
+  showFallbackTimer.unref?.();
 
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, url) => {
@@ -50,15 +77,30 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
   });
 
   window.on('closed', () => {
+    if (showFallbackTimer) {
+      clearTimeout(showFallbackTimer);
+      showFallbackTimer = null;
+    }
     if (mainWindow === window) {
       mainWindow = null;
     }
   });
 
-  if (devServerUrl) {
-    await window.loadURL(devServerUrl);
-  } else {
-    await window.loadFile(productionIndexPath);
+  bindWindowStateEvents(window, (state) => {
+    if (mainWindow !== window) return;
+    sendWindowState(window, state);
+  });
+  sendWindowState(window, readWindowState(window));
+
+  try {
+    if (devServerUrl) {
+      await window.loadURL(devServerUrl);
+    } else {
+      await window.loadFile(productionIndexPath);
+    }
+  } catch (error) {
+    showOnce();
+    throw error;
   }
 }
 
