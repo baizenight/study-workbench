@@ -3,15 +3,9 @@ import type { IconName } from '../components/Icon';
 import { PageShell } from '../components/PageShell';
 
 const PAGES: Record<
-  'stats' | 'inspiration' | 'management',
+  'inspiration' | 'management',
   { title: string; panelTitle: string; description: string; icon: IconName }
 > = {
-  stats: {
-    title: '学习统计',
-    panelTitle: '学习统计',
-    description: '基于计时记录的多天趋势折线图与科目占比饼图将在后续版本呈现。',
-    icon: 'sparkle'
-  },
   inspiration: {
     title: '每日灵感',
     panelTitle: '每日灵感',
@@ -35,10 +29,6 @@ export function SimplePlaceholderPage({ page }: { page: SimplePageKey }): React.
       <ComingSoonPanel icon={content.icon} title={content.panelTitle} description={content.description} />
     </PageShell>
   );
-}
-
-export function StatsPage(): React.JSX.Element {
-  return <SimplePlaceholderPage page="stats" />;
 }
 
 export function InspirationPage(): React.JSX.Element {
