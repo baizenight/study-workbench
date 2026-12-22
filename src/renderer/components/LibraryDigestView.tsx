@@ -3,6 +3,7 @@ import type { Mode } from '../../shared/domain';
 import type { LibraryEntry } from '../../shared/library';
 import { copyTextToClipboard } from '../clipboard';
 import { getUserFacingErrorMessage } from '../error-message';
+import { SafeMarkdown } from './SafeMarkdown';
 
 interface LibraryDigestViewProps {
   entry: LibraryEntry;
@@ -113,6 +114,9 @@ export function LibraryDigestView({
             复制失败，请手动选择文本复制
           </span>
         ) : null}
+      </div>
+      <div className="library-digest-rendered" aria-label="消化产物渲染视图">
+        <SafeMarkdown markdown={markdown} />
       </div>
       <pre className="library-digest-content" aria-label="消化产物 Markdown">
         {markdown}

@@ -154,11 +154,19 @@ pnpm install
 - 导入上限（`src/shared/library-limits.ts`，渲染层读前预检 + 主进程权威校验）：单文件 `50 MB`、单批总计 `200 MB`、单批最多 `500` 个文件、单个文件夹最多导入 `500` 个文件、单次拖拽最多遍历 `2000` 个条目且目录深度不超过 `32`；单文件读取失败或超限只跳过该文件并继续导入其余文件，不中断整批。主进程 `importFiles` 复用同一组限额常量：超出单批数量 / 单文件大小 / 单批累计大小的项逐项进入 `skipped`（`LIBRARY_IMPORT_SKIP_REASONS` 给出原因），只写入通过校验的文件并把实际写入字节计入批量上限。批量导入中不支持、超限或读取失败的项会被跳过（同名导入不跳过，而是自动追加「 (2)」等序号），提示中汇总跳过数量与原因（最多展示前 3 条详情）；源文件保持原始字节。
 - 后端读取上限：`readSource` 单份源文件不超过 `50 MB`、`readDigest` 消化产物不超过 `20 MB`、`readIndex` 索引不超过 `5 MB`（超限返回带「读取上限」的明确错误，不再无上限返回完整字节）；预览层另对大于 `10 MB` 的源文件直接提示用系统默认应用打开，不整包载入渲染层。
 - 源文件按原始字节保存在 `library/sources/<资料 id>/<文件名>`，重命名只改 `library/sources/<资料 id>/` 内的文件名并保留扩展名，重名（不区分大小写）与非法文件名会被拒绝。删除需要确认，并同步删除对应源文件、消化产物与索引条目。
-- 详情区可切换「消化产物」与「源文件预览」：文本/Markdown 直接显示 UTF-8 原文，图片/PDF/音频/视频使用本地 Blob 预览（不加载网络资源），PPTX 提示用系统默认应用打开；消化产物可复制 Markdown 原文（`navigator.clipboard.writeText`，失败时回退 `execCommand('copy')` 并在异常时清理临时节点、恢复焦点与选区）。源文件大于 `10 MB` 时不读取进渲染层做内嵌预览，提示改用「用系统默认应用打开」。
+- 详情区可切换「消化产物」与「源文件预览」：文本/Markdown 直接显示 UTF-8 原文，图片/PDF/音频/视频使用本地 Blob 预览（不加载网络资源），PPTX 提示用系统默认应用打开；消化产物同时提供安全渲染视图（标题、表格、公式、列表、引用、代码块与图片位置占位；不执行原始 HTML、不加载网络资源）与复制 Markdown 原文（`navigator.clipboard.writeText`，失败时回退 `execCommand('copy')` 并在异常时清理临时节点、恢复焦点与选区），v1 不提供直接编辑消化产物入口。源文件大于 `10 MB` 时不读取进渲染层做内嵌预览，提示改用「用系统默认应用打开」。
 - 源文件可「用系统默认应用打开」或在资源管理器中定位；这两个操作由主进程解析出位于当前资料库内的绝对路径后调用 Electron `shell`，渲染层拿不到任意路径。
 - 消化管线：`src/main/backend/digest.ts` 定义 `DigestProcessor` / `DigestResult` / `DigestProcessorRegistry`（按资料类型注册），处理器签名为 `digest(input, options?: { signal: AbortSignal; timeoutMs: number })`（第二参数可选，兼容旧处理器）；调度由 `src/main/backend/digest-scheduler.ts` 的 `DigestScheduler` 负责：并发上限默认 `2`（可配置 `1-32`）、单任务超时默认 `120000 ms`（可配置 `1-1800000 ms`）。`FileLibrary` 状态机为 `digesting`（消化中）→ `done`（已完成）或 `failed`（失败，可重新消化）；导入后自动进入消化并持久化状态；若应用在消化中被关闭，重启后该条会恢复为可重试的失败状态并清理残留产物。
-- 取消与重新消化：删除条目、删除工作区或 `dispose()` 会中止在途任务（`AbortController.abort`），并尽量等待任务收尾（忽略取消/超时信号的处理器最多等待 `500 ms` 宽限）后再释放并发槽位与清理源文件/工作区；若失控处理器超过宽限仍不返回，槽位会释放，此时并发上限仅为尽力约束而非绝对保证。资料消化中会拒绝重命名，避免与在途处理器使用的旧路径冲突。开始重新消化前会取消残留任务并先持久化 `digesting`，随后以 best-effort 清理旧消化产物（清理失败可能短暂残留，由启动 GC 兜底）；`digesting`/`failed` 状态不引用任何旧产物，若重新消化失败，条目为 `failed` 且不会展示旧产物，可再次「重新消化」。当前运行时未注册实际解析器，`openWorkbenchStore` 接受 `digestProcessors`（后续 ticket 13、14 在 `main.ts` 注入）；未注册类型会失败并显示「尚未接入 <类型>（<扩展名>）类型的消化器」，点击「重新消化」可重试。界面在存在消化中条目时轮询刷新状态（从 300 ms 逐步退避至 2000 ms；刷新失败显示可重试提示并保留上次快照）。
+- 取消与重新消化：删除条目、删除工作区或 `dispose()` 会中止在途任务（`AbortController.abort`），并尽量等待任务收尾（忽略取消/超时信号的处理器最多等待 `500 ms` 宽限）后再释放并发槽位与清理源文件/工作区；若失控处理器超过宽限仍不返回，槽位会释放，此时并发上限仅为尽力约束而非绝对保证。资料消化中会拒绝重命名，避免与在途处理器使用的旧路径冲突。开始重新消化前会取消残留任务并先持久化 `digesting`，随后以 best-effort 清理旧消化产物（清理失败可能短暂残留，由启动 GC 兜底）；`digesting`/`failed` 状态不引用任何旧产物，若重新消化失败，条目为 `failed` 且不会展示旧产物，可再次「重新消化」。`main.ts` 通过 `openWorkbenchStore` 的 `digestProcessors` 注入本地解析器（ticket 13，见下节）；图片、音频、视频等仍未注册的类型会失败并显示「尚未接入 <类型>（<扩展名>）类型的消化器」，点击「重新消化」可重试。界面在存在消化中条目时轮询刷新状态（从 300 ms 逐步退避至 2000 ms；刷新失败显示可重试提示并保留上次快照）。
 - 退出与崩溃一致性：`src/main/shutdown.ts` 提供可复用的 `ShutdownCoordinator`（单次执行、防重入、每任务独立超时与错误隔离），`src/main/quit-coordinator.ts` 的 `createQuitCoordinator` 负责可单测的接线，主进程 `before-quit` 是唯一退出入口：先阻止默认退出并等待已注册清理任务（当前为资料库 `workbenchStore.dispose()`，独立 5 秒超时）完成后再调用 `app.quit()`；正常关窗时暂停计时走独立的窗口关窗握手（见「计时存储」与「安全边界与架构」），两条路径职责分离、不重复注册退出监听器。后续票可继续注册关闭前任务。消化结果写盘或清单提交失败会以 best-effort 清理已写产物并转为可重试失败状态，遗留文件由启动 GC 清理；警告通过 `onWarning`（默认 `console.warn`）输出，并可由 `FileLibrary.getWarnings()` 读取。
+
+### 本地消化（ticket 13）
+
+- 入口：`src/main/backend/digest/local-processors.ts` 导出 `createLocalDigestProcessors()`，在 `src/main/main.ts` 接入 `openWorkbenchStore` 的 `digestProcessors`；仅注册 TXT/MD、PDF（文字层）、PPTX，不新增依赖、不绕过 `SafeStoreFs` 安全边界；处理器只读取经后端校验的源文件路径，产物写入/清单提交/索引更新仍由 `FileLibrary` 原子完成。
+- TXT/MD：保留/识别标题层级、表格与公式，Markdown 原样保留标题、表格、`$...$`/`$$...$$`、图片引用位置；TXT 支持 UTF-8（回退 GB18030）、制表符表格转 GFM、纯数学行/LaTeX 定界符规范化。
+- PDF 文字层：本地解析对象流/Flate 等压缩与页面资源，保留多页结构与页码定位（`> 第 N 页`）、按字号识别标题、对齐文本识别表格、独立公式行转 `$$` 块，图片 XObject 记录位置（`> 图片位置：第 N 页 · 第 K 张（宽×高）`）；加密或缺少文字层的扫描 PDF 失败并给出可读原因（暂不支持 OCR）。
+- PPTX：本地解析 ZIP/XML，按演示文稿顺序输出幻灯片（`## 第 N 页幻灯片`）、标题层级、多级项目符号、表格、OMML 公式以及图片位置（`> 图片位置：第 N 页幻灯片 · 第 K 张（名称/媒体）`）。
+- 消化成功后由 `buildDigestMetadata` 生成简短说明与关键词并更新 `INDEX.md` 条目；失败/取消/超时遵循既有 `DigestScheduler` 契约，重新消化会重新生成产物。测试夹具位于 `tests/fixtures/digest/`（`scripts/generate-digest-fixtures.mjs` 可确定性重建），真机 Electron 验证脚本为 `scripts/verify-digest-ui.mjs`（说明与结果见 `docs/evidence/ticket-13/fixtures-and-ui-verification.md`）。
 
 ### 资料库已知限制（Electron 44.10.2 实机冒烟记录）
 
@@ -168,7 +176,7 @@ pnpm install
 - AVI / MOV 在 Electron 44 Chromium 中 `video.canPlayType(...)` 返回空字符串，内嵌预览不可用；请用系统默认应用打开。
 - MKV / FLAC / OGG / MP4 等格式的可播放性取决于 Electron 内置 Chromium 的编解码支持（`canPlayType` 探测为 `maybe`/`probably`）；本次冒烟实际播放验证覆盖 WAV 与 WebM(VP8)，其余格式未逐一用实际文件验证，无法解码时界面会给出带「重试」的预览错误提示，可改用系统默认应用打开。
 - 大于 `10 MB` 的源文件不做内嵌预览（避免整份字节回传渲染层与 Blob 占用），提示用系统默认应用打开；PDF 依赖 Electron 内置 PDF 查看器版本行为。
-- 消化产物目前只显示 Markdown 原文与复制，不渲染 Markdown（属于后续 ticket 13 范围）。
+- 消化产物渲染视图以安全文本排版公式（`role="math"`，不加载外部数学渲染资源）；扫描版 PDF 暂不支持 OCR（失败原因可读、可重试），图片/音频/视频消化留待后续票接入模型能力；v1 不支持直接编辑消化产物（可重新消化）。
 
 ### 个人资料与模型配置存储（ticket 02）
 
