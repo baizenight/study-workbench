@@ -4,15 +4,15 @@
 
 **Blocked by:** 12：资料库基础与源文件操控
 
-**Status:** needs-rework
+**Status:** ready-to-merge
 
-- [ ] 导入 TXT/MD/PDF（文字版）/PPTX 后自动进入消化并最终完成
-- [ ] 消化产物为结构化 Markdown，保留标题层级、表格、公式、图片位置与页码/幻灯片定位
-- [ ] 源文件保持不变；重新消化可再次生成产物
-- [ ] 失败状态可见、原因可读、可重试
-- [ ] 详情区可渲染查看与复制 Markdown 原文；不可直接编辑
-- [ ] 消化完成后索引条目更新
-- [ ] 使用测试夹具验收（多页/表格/公式/带图 PDF 与多页 PPTX）
+- [x] 导入 TXT/MD/PDF（文字版）/PPTX 后自动进入消化并最终完成
+- [x] 消化产物为结构化 Markdown，保留标题层级、表格、公式、图片位置与页码/幻灯片定位
+- [x] 源文件保持不变；重新消化可再次生成产物
+- [x] 失败状态可见、原因可读、可重试
+- [x] 详情区可渲染查看与复制 Markdown 原文；不可直接编辑
+- [x] 消化完成后索引条目更新
+- [x] 使用测试夹具验收（多页/表格/公式/带图 PDF 与多页 PPTX）
 
 ## Comments
 
@@ -28,3 +28,4 @@
   - **同批建议修复（P2/P3 格式边界）**：`text-digest.ts:214-230` 丢失 TXT 嵌套列表缩进（夹具含嵌套列表但产物被平铺）；`text-digest.ts:91-96` 去掉行尾空格破坏 Markdown 硬换行；UTF-16 BOM 文本被当二进制拒绝；PDF 缺 `/Encoding /Differences` 与 Type0 无 ToUnicode 时可能乱码；`ObjectStream` 同名对象优先级不一致；`readContentArray` 递归深度限制、模块级 `/g` 正则 `lastIndex` 残留（`pdf-digest.ts:559-560`）、大数组 `String.fromCharCode(...units)` 参数上限风险。
   - **非阻塞建议**：PDF 真实世界语料（中文教材/CID/旋转页/多栏）回归；详情区 20MB 级产物延迟渲染/分页；截图精简；`renderHeading` 动态标签与 aria role；已删除科目/公式渲染与 03b/18 统一。
   - 返工范围以上述阻塞项为准；如 PDF worker/拆分为多张子任务工作量过大，先停下报告 PM 决定拆票。完成后 `pnpm verify` + 真机验证脚本全绿并重生成证据，commit 带 `(ticket 13)`，不改票文件，不合并 master。
+- 2026-12-22 返工复审通过（PM + 两轴并行子审查）：基于 `ticket/13-local-digest` @ `ca2aa28`（含合并 master 的 `2b3579f`）。两轴均判定**通过、无阻塞项**：结构化 OMML 转换（sSup/sSub/sSubSup/f/rad/nary/d/func/limLow 等）经真实夹具与单测验证输出正确公式并收紧验证断言；PDF 改用精确锁定 `pdfjs-dist@6.5.438` legacy 并写 ADR 0002，PPTX 使用 `fflate@0.8.4` + `fast-xml-parser@5.12.1`；`worker_threads` 隔离解析（字节转移、取消/超时/dispose 直接 terminate、资源上限与主线程不阻塞测试）；原超大模块已整体拆分为 ≤500 行单一职责模块且旧实现无残留；源文件读取改走 `SafeStoreFs.readFileBytes`；SafeMarkdown 拆入 `renderer/markdown/*` 并设深度/节点/扫描上限、ErrorBoundary、useMemo 缓存与共享复用说明，极端输入测试齐全；损坏 XML 失败、PPTX 按需解压与 CRC 校验、TXT 嵌套列表/Markdown 硬换行/UTF-16 BOM 等修复；夹具 `--check` 6/6 通过，PDM 实测定向测试 122/122、真机 `verify-digest-ui.mjs` 48/48 通过并更新 10 张截图与证据文档；Standards 轴复跑 `pnpm verify` 61 文件 687 用例全过、build 通过。结论：验收通过，进入 `ready-to-merge`，由 `finish` 门禁合并。非阻塞 backlog：主线程 `buildDigestMetadata` 可移入 worker、`worker/entry.ts` 静态导入 pdfjs 可懒加载、PDF 测试构造器/ZIP writer 去重、额外补齐加密 ZIP/必需部件坏 CRC/XML 深度单测、TXT/PPTX 输出上限与 `readDigest` 20MB 读取上限统一、LibraryDigestView 切换条目瞬间旧产物 key/重置、README 分支时间措辞与“输出规模上限/内置 worker”措辞精确化、worker 耗时阈值在负载下放宽。

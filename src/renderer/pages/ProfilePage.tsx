@@ -5,6 +5,7 @@ import { AboutCard } from '../components/profile/AboutCard';
 import { AppearanceCard } from '../components/profile/AppearanceCard';
 import { IdentityCard } from '../components/profile/IdentityCard';
 import { ModelSettingsSection } from '../components/profile/ModelSettingsSection';
+import { StudyStatsCard } from '../components/profile/StudyStatsCard';
 import '../styles/profile.css';
 
 export function ProfilePage({
@@ -18,6 +19,7 @@ export function ProfilePage({
     <PageShell title="个人">
       <div className="profile-page">
         <IdentityCard snapshot={snapshot} actions={actions} />
+        <StudyStatsCard />
         <AppearanceCard snapshot={snapshot} actions={actions} />
         <ModelSettingsSection snapshot={snapshot} actions={actions} />
         <AboutCard />
