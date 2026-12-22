@@ -84,6 +84,7 @@ export function LibraryPage({ snapshot }: { snapshot: Snapshot }): React.JSX.Ele
     return (
       <PageShell title="资料库">
         <ComingSoonPanel
+          icon="library"
           title="请先选择或创建工作区"
           description="资料库归属于当前工作区。请在左侧选择或新建一个工作区后再打开资料库。"
         />

@@ -47,6 +47,7 @@
 - 复验：`pnpm typecheck` 通过；`pnpm test` 7 个测试文件 42 个测试全部通过；`pnpm build` 通过；真实 Electron 生产模式冒烟通过（preload 主帧 API、工作区创建与持久化、CSP/无 Node 暴露）。
 - 2026-12-22：甲方提出**美术风格返工**，已按 `docs/ui/home.jpg`（暗）与 `docs/ui/home-light.jpg`（亮）更新本票需求与验收标准（见上），Status 重置为 `ready-for-agent`，请原负责人按新基线返工并保持原功能回归通过。
 - 2026-12-22 PM 复审（工作树提交 `e1c7c8f`）：**需返工**。实测 `pnpm typecheck`、`pnpm test`（13 文件 87 用例）、`pnpm build` 通过，真机冒烟 29/29 通过且截图可复现；但存在下述阻塞项，详见「返工要求（2026-12-22 复审）」。
+- 2026-12-22 复审通过并合并（PM）：基于二次返工提交 `3d7dc1d` 复审通过。`pnpm typecheck` 通过；`pnpm test` 27 文件 223 用例全过；`pnpm build` 通过；真实 Electron 冒烟 1512×982 与 1280×820 均为 39 checks 全过、无 warning，亮色冷启动首帧 `method='page-cdp-before-navigation'`、`firstFrameInjected=true`、timeline `['light']`，1280×820 无裁切；未越权改票文件。外层圆角壳/外部光晕去除为甲方授权调整。验证通过后由 `scripts/ticket-worktree.ps1 finish 01` 合并入 master。
 
 ## 返工要求（2026-12-22 复审）
 

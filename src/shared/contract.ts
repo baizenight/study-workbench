@@ -34,6 +34,9 @@ export const IPC_CHANNELS = {
   revealLibrarySource: 'workbench:reveal-library-source'
 } as const;
 
+/** 主进程同步读取当前持久化主题的专用通道（不放入 IPC_CHANNELS，避免改变工作台 API 集合）。 */
+export const BOOT_THEME_CHANNEL = 'workbench:get-boot-theme';
+
 export interface CreateWorkspaceRequest {
   mode: Mode;
   name: string;
@@ -130,4 +133,25 @@ export interface WorkbenchApi {
   readLibraryIndex(input: LibraryScopeRequest): Promise<LibraryIndexContent>;
   openLibrarySource(input: LibraryEntryRequest): Promise<void>;
   revealLibrarySource(input: LibraryEntryRequest): Promise<void>;
+}
+
+export const WINDOW_CONTROL_CHANNELS = {
+  minimize: 'window:minimize',
+  toggleMaximize: 'window:toggle-maximize',
+  close: 'window:close',
+  getState: 'window:get-state',
+  stateChanged: 'window:state-changed'
+} as const;
+
+export interface WindowState {
+  maximized: boolean;
+  fullscreen: boolean;
+}
+
+export interface WindowControlsApi {
+  minimize(): Promise<void>;
+  toggleMaximize(): Promise<WindowState>;
+  close(): Promise<void>;
+  getState(): Promise<WindowState>;
+  onStateChanged(listener: (state: WindowState) => void): () => void;
 }

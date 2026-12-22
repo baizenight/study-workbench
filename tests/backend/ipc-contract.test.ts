@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openWorkbenchStore } from '../../src/main/backend/workbench-store';
 import { createIpcSenderGuard, registerWorkbenchIpc } from '../../src/main/backend/ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import { IPC_CHANNELS } from '../../src/shared/contract';
+import type { Snapshot } from '../../src/shared/domain';
 import { createFakeIpcMain } from '../helpers/fake-ipc';
 import { createTempDir, removeTempDir } from '../helpers/temp-dir';
 
@@ -155,5 +156,61 @@ describe('typed IPC 约定与 preload API', () => {
     await expect(api.createTodo({ title: '越权' })).rejects.toThrow('拒绝来自不受信任来源的请求');
     await expect(api.setTodoCompleted({ id: 'x', completed: true })).rejects.toThrow('拒绝来自不受信任来源的请求');
     await expect(api.deleteTodo({ id: 'x' })).rejects.toThrow('拒绝来自不受信任来源的请求');
+  });
+
+  it('每个成功返回快照的通道都会调用 onSnapshot，失败的调用与待办通道不调用', async () => {
+    const store = await openWorkbenchStore({ dataRoot });
+    const { ipcMain, invoke } = createFakeIpcMain();
+    const received: Snapshot[] = [];
+    registerWorkbenchIpc(ipcMain, store, {
+      isTrustedSender: () => true,
+      onSnapshot: (snapshot) => received.push(snapshot)
+    });
+    const api = createWorkbenchApi(invoke);
+
+    const initial = await api.getSnapshot();
+    expect(received).toEqual([initial]);
+
+    const created = await api.createWorkspace({ mode: 'exploration', name: '论文阅读' });
+    expect(received.at(-1)).toEqual(created);
+    const workspace = created.workspaces.find((item) => item.mode === 'exploration')!;
+
+    const renamed = await api.renameWorkspace({ mode: 'exploration', id: workspace.id, name: '文献综述' });
+    expect(received.at(-1)).toEqual(renamed);
+
+    const selected = await api.selectWorkspace({ mode: 'exploration', id: workspace.id });
+    expect(received.at(-1)).toEqual(selected);
+
+    const modeChanged = await api.setActiveMode({ mode: 'exploration' });
+    expect(received.at(-1)).toEqual(modeChanged);
+
+    const themeChanged = await api.setTheme({ theme: 'light' });
+    expect(received.at(-1)).toEqual(themeChanged);
+
+    const deleted = await api.deleteWorkspace({ mode: 'exploration', id: workspace.id });
+    expect(received.at(-1)).toEqual(deleted);
+    expect(received).toHaveLength(7);
+
+    await expect(api.createWorkspace({ mode: 'exam', name: '   ' })).rejects.toThrow('工作区名称不能为空');
+    expect(received).toHaveLength(7);
+
+    const withTodo = await api.createTodo({ title: '复习线代' });
+    await api.getTodos();
+    await api.updateTodo({ id: withTodo.items[0]!.id, title: '复习线性代数' });
+    await api.setTodoCompleted({ id: withTodo.items[0]!.id, completed: true });
+    await api.deleteTodo({ id: withTodo.items[0]!.id });
+    expect(received).toHaveLength(7);
+  });
+
+  it('不受信任来源即使配置了 onSnapshot 也不会触发回调', async () => {
+    const store = await openWorkbenchStore({ dataRoot });
+    const { ipcMain, invoke } = createFakeIpcMain();
+    const onSnapshot = vi.fn();
+    registerWorkbenchIpc(ipcMain, store, { isTrustedSender: () => false, onSnapshot });
+    const api = createWorkbenchApi(invoke);
+
+    await expect(api.setTheme({ theme: 'light' })).rejects.toThrow('拒绝来自不受信任来源的请求');
+    expect(onSnapshot).not.toHaveBeenCalled();
+    expect((await store.getSnapshot()).settings.theme).toBe('dark');
   });
 });
