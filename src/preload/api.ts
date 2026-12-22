@@ -2,6 +2,7 @@ import type { Snapshot } from '../shared/domain';
 import type { TodoSnapshot } from '../shared/todo';
 import {
   IPC_CHANNELS,
+  WINDOW_CONTROL_CHANNELS,
   type CreateTodoRequest,
   type CreateWorkspaceRequest,
   type DeleteTodoRequest,
@@ -12,10 +13,46 @@ import {
   type SetThemeRequest,
   type SetTodoCompletedRequest,
   type UpdateTodoRequest,
+  type WindowControlsApi,
+  type WindowState,
   type WorkbenchApi
 } from '../shared/contract';
 
 export type InvokeFn = (channel: string, payload?: unknown) => Promise<unknown>;
+
+export type OnFn = (
+  channel: string,
+  listener: (event: unknown, ...args: unknown[]) => void
+) => () => void;
+
+export function toWindowState(value: unknown): WindowState {
+  const source =
+    typeof value === 'object' && value !== null
+      ? (value as { maximized?: unknown; fullscreen?: unknown })
+      : {};
+  return {
+    maximized: source.maximized === true,
+    fullscreen: source.fullscreen === true
+  };
+}
+
+export function createWindowControlsApi(invoke: InvokeFn, on: OnFn): WindowControlsApi {
+  return {
+    minimize: async () => {
+      await invoke(WINDOW_CONTROL_CHANNELS.minimize);
+    },
+    toggleMaximize: async () =>
+      toWindowState(await invoke(WINDOW_CONTROL_CHANNELS.toggleMaximize)),
+    close: async () => {
+      await invoke(WINDOW_CONTROL_CHANNELS.close);
+    },
+    getState: async () => toWindowState(await invoke(WINDOW_CONTROL_CHANNELS.getState)),
+    onStateChanged: (listener) =>
+      on(WINDOW_CONTROL_CHANNELS.stateChanged, (_event, state) => {
+        listener(toWindowState(state));
+      })
+  };
+}
 
 /**
  * 构造 preload 暴露的 typed API。测试中注入假的 invoke，即可在不启动 Electron 的情况下
