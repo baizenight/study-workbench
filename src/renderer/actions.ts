@@ -1,11 +1,19 @@
 import type {
+  CreateModelConfigRequest,
   CreateWorkspaceRequest,
+  DeleteModelConfigRequest,
   DeleteWorkspaceRequest,
   RenameWorkspaceRequest,
   SelectWorkspaceRequest,
   SetActiveModeRequest,
-  SetThemeRequest
+  SetDefaultModelRequest,
+  SetProfileAvatarRequest,
+  SetThemeRequest,
+  TestModelConnectionRequest,
+  UpdateModelConfigRequest,
+  UpdateProfileRequest
 } from '../shared/contract';
+import type { ConnectionTestResult } from '../shared/domain';
 
 export interface WorkbenchActions {
   createWorkspace(input: CreateWorkspaceRequest): Promise<void>;
@@ -14,4 +22,12 @@ export interface WorkbenchActions {
   selectWorkspace(input: SelectWorkspaceRequest): Promise<void>;
   setActiveMode(input: SetActiveModeRequest): Promise<void>;
   setTheme(input: SetThemeRequest): Promise<void>;
+  updateProfile(input: UpdateProfileRequest): Promise<void>;
+  setProfileAvatar(input: SetProfileAvatarRequest): Promise<void>;
+  createModelConfig(input: CreateModelConfigRequest): Promise<void>;
+  updateModelConfig(input: UpdateModelConfigRequest): Promise<void>;
+  deleteModelConfig(input: DeleteModelConfigRequest): Promise<void>;
+  setDefaultModel(input: SetDefaultModelRequest): Promise<void>;
+  getProfileAvatar(): Promise<string | null>;
+  testModelConnection(input: TestModelConnectionRequest): Promise<ConnectionTestResult>;
 }

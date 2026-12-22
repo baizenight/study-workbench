@@ -48,4 +48,12 @@ export function registerWorkbenchIpc(
   handle(IPC_CHANNELS.selectWorkspace, (_event, input) => store.selectWorkspace(input));
   handle(IPC_CHANNELS.setActiveMode, (_event, input) => store.setActiveMode(input));
   handle(IPC_CHANNELS.setTheme, (_event, input) => store.setTheme(input));
+  handle(IPC_CHANNELS.getProfileAvatar, () => store.getProfileAvatar());
+  handle(IPC_CHANNELS.updateProfile, (_event, input) => store.updateProfile(input));
+  handle(IPC_CHANNELS.setProfileAvatar, (_event, input) => store.setProfileAvatar(input));
+  handle(IPC_CHANNELS.createModelConfig, (_event, input) => store.createModelConfig(input));
+  handle(IPC_CHANNELS.updateModelConfig, (_event, input) => store.updateModelConfig(input));
+  handle(IPC_CHANNELS.deleteModelConfig, (_event, input) => store.deleteModelConfig(input));
+  handle(IPC_CHANNELS.setDefaultModel, (_event, input) => store.setDefaultModel(input));
+  handle(IPC_CHANNELS.testModelConnection, (_event, input) => store.testModelConnection(input));
 }

@@ -1,12 +1,19 @@
-import type { Snapshot } from '../shared/domain';
+import type { ConnectionTestResult, Snapshot } from '../shared/domain';
 import {
   IPC_CHANNELS,
+  type CreateModelConfigRequest,
   type CreateWorkspaceRequest,
+  type DeleteModelConfigRequest,
   type DeleteWorkspaceRequest,
   type RenameWorkspaceRequest,
   type SelectWorkspaceRequest,
   type SetActiveModeRequest,
+  type SetDefaultModelRequest,
+  type SetProfileAvatarRequest,
   type SetThemeRequest,
+  type TestModelConnectionRequest,
+  type UpdateModelConfigRequest,
+  type UpdateProfileRequest,
   type WorkbenchApi
 } from '../shared/contract';
 
@@ -29,6 +36,21 @@ export function createWorkbenchApi(invoke: InvokeFn): WorkbenchApi {
       invoke(IPC_CHANNELS.selectWorkspace, input) as Promise<Snapshot>,
     setActiveMode: (input: SetActiveModeRequest) =>
       invoke(IPC_CHANNELS.setActiveMode, input) as Promise<Snapshot>,
-    setTheme: (input: SetThemeRequest) => invoke(IPC_CHANNELS.setTheme, input) as Promise<Snapshot>
+    setTheme: (input: SetThemeRequest) => invoke(IPC_CHANNELS.setTheme, input) as Promise<Snapshot>,
+    getProfileAvatar: () => invoke(IPC_CHANNELS.getProfileAvatar) as Promise<string | null>,
+    updateProfile: (input: UpdateProfileRequest) =>
+      invoke(IPC_CHANNELS.updateProfile, input) as Promise<Snapshot>,
+    setProfileAvatar: (input: SetProfileAvatarRequest) =>
+      invoke(IPC_CHANNELS.setProfileAvatar, input) as Promise<Snapshot>,
+    createModelConfig: (input: CreateModelConfigRequest) =>
+      invoke(IPC_CHANNELS.createModelConfig, input) as Promise<Snapshot>,
+    updateModelConfig: (input: UpdateModelConfigRequest) =>
+      invoke(IPC_CHANNELS.updateModelConfig, input) as Promise<Snapshot>,
+    deleteModelConfig: (input: DeleteModelConfigRequest) =>
+      invoke(IPC_CHANNELS.deleteModelConfig, input) as Promise<Snapshot>,
+    setDefaultModel: (input: SetDefaultModelRequest) =>
+      invoke(IPC_CHANNELS.setDefaultModel, input) as Promise<Snapshot>,
+    testModelConnection: (input: TestModelConnectionRequest) =>
+      invoke(IPC_CHANNELS.testModelConnection, input) as Promise<ConnectionTestResult>
   };
 }

@@ -6,10 +6,10 @@ import { getUserFacingErrorMessage } from './error-message';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { ProfilePage } from './pages/ProfilePage';
 import {
   InspirationPage,
   ManagementPage,
-  ProfilePage,
   StatsPage,
   TimerPage,
   TodoPage
@@ -18,7 +18,7 @@ import { WorkspacePage } from './pages/WorkspacePage';
 import { ROUTES, isKnownRoute } from './router';
 import { useHashRoute } from './useHashRoute';
 
-function renderRoute(route: string, snapshot: Snapshot): React.JSX.Element {
+function renderRoute(route: string, snapshot: Snapshot, actions: WorkbenchActions): React.JSX.Element {
   if (!isKnownRoute(route)) {
     return <NotFoundPage />;
   }
@@ -39,7 +39,7 @@ function renderRoute(route: string, snapshot: Snapshot): React.JSX.Element {
     case ROUTES.library:
       return <LibraryPage snapshot={snapshot} />;
     case ROUTES.profile:
-      return <ProfilePage />;
+      return <ProfilePage snapshot={snapshot} actions={actions} />;
     case ROUTES.workspace:
       return <WorkspacePage snapshot={snapshot} />;
     default:
@@ -91,7 +91,15 @@ export function App(): React.JSX.Element {
       deleteWorkspace: (input) => applySnapshot(() => window.workbench.deleteWorkspace(input)),
       selectWorkspace: (input) => applySnapshot(() => window.workbench.selectWorkspace(input)),
       setActiveMode: (input) => applySnapshot(() => window.workbench.setActiveMode(input)),
-      setTheme: (input) => applySnapshot(() => window.workbench.setTheme(input))
+      setTheme: (input) => applySnapshot(() => window.workbench.setTheme(input)),
+      updateProfile: (input) => applySnapshot(() => window.workbench.updateProfile(input)),
+      setProfileAvatar: (input) => applySnapshot(() => window.workbench.setProfileAvatar(input)),
+      createModelConfig: (input) => applySnapshot(() => window.workbench.createModelConfig(input)),
+      updateModelConfig: (input) => applySnapshot(() => window.workbench.updateModelConfig(input)),
+      deleteModelConfig: (input) => applySnapshot(() => window.workbench.deleteModelConfig(input)),
+      setDefaultModel: (input) => applySnapshot(() => window.workbench.setDefaultModel(input)),
+      getProfileAvatar: () => window.workbench.getProfileAvatar(),
+      testModelConnection: (input) => window.workbench.testModelConnection(input)
     }),
     [applySnapshot]
   );
@@ -119,7 +127,7 @@ export function App(): React.JSX.Element {
   return (
     <div className="app-shell">
       <Sidebar snapshot={snapshot} route={route} actions={actions} />
-      <main className="app-main">{renderRoute(route, snapshot)}</main>
+      <main className="app-main">{renderRoute(route, snapshot, actions)}</main>
     </div>
   );
 }

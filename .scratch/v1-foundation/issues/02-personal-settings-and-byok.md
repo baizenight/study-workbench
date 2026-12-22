@@ -14,3 +14,11 @@
 - [ ] 外观切换亮/暗即时生效并重启保持；走设计令牌，无硬编码颜色
 - [ ] 关于区显示产品名、版本、许可信息
 - [ ] 单测覆盖配置 CRUD、凭据不落明文（使用 mock 凭据存储）
+
+## Comments
+
+- 已完成个人页：本地昵称/头像（`profile.json` + `profile/avatar.*`，≤1 MiB，PNG/JPEG/WebP/GIF 魔数校验）、亮/暗外观（即时生效并持久化）、模型设置（11 个服务商模板 + 自定义 OpenAI 兼容端点、多配置 CRUD、密码框不回显、默认模型、连接测试、删除确认）、关于区（产品名/版本/许可清单）。
+- BYOK：API Key 经 `@napi-rs/keyring` 惰性加载写入 Windows 凭据管理器（service `study-workbench`，account `model-api-key:<id>`），`models.json`/数据目录/日志无明文 Key；新增 `src/main/backend/credentials.ts`、`provider-adapter.ts`（OpenAI 兼容 / Anthropic Messages，含超时、状态码映射、不跟随重定向防跨域泄漏 Key）与测试用 `mock-provider.ts`。
+- 契约扩展：新增 8 个 IPC 通道（共 15 个，全部走主帧 + 导航白名单发送方校验），`Snapshot` 顶层新增 `profile`/`modelConfigs`/`defaultModelConfigId`，未改动既有 `settings` 结构；`@napi-rs/keyring@2.1.3` 为唯一新增依赖并保持 esbuild external。
+- 验证：`pnpm typecheck`、`pnpm test`（10 个测试文件 / 128 个用例，全部通过）、`pnpm build` 通过；真实 Electron 44 主进程 + Windows 凭据管理器实测 set/get/delete 与生产构建界面配置全流程通过（隔离数据目录，探针凭据/临时文件已清理）。独立评审提出的重定向 Key 泄漏、测试连接阻塞队列、头像读取前置校验、持久化失败回滚与过期异步结果等问题均已修复并补回归测试。
+- 范围说明：个人页学习统计入口留待 ticket 09、数据管理留待 ticket 21；现有 `provider-adapter.ts` 目前仅实现连接测试，后续对话调用可在同层扩展。
