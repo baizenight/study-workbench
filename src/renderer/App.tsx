@@ -1,0 +1,125 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { Snapshot } from '../shared/domain';
+import type { WorkbenchActions } from './actions';
+import { Sidebar } from './components/Sidebar';
+import { getUserFacingErrorMessage } from './error-message';
+import { HomePage } from './pages/HomePage';
+import { LibraryPage } from './pages/LibraryPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import {
+  InspirationPage,
+  ManagementPage,
+  ProfilePage,
+  StatsPage,
+  TimerPage,
+  TodoPage
+} from './pages/SimplePlaceholderPage';
+import { WorkspacePage } from './pages/WorkspacePage';
+import { ROUTES, isKnownRoute } from './router';
+import { useHashRoute } from './useHashRoute';
+
+function renderRoute(route: string, snapshot: Snapshot): React.JSX.Element {
+  if (!isKnownRoute(route)) {
+    return <NotFoundPage />;
+  }
+
+  switch (route) {
+    case ROUTES.home:
+      return <HomePage />;
+    case ROUTES.todo:
+      return <TodoPage />;
+    case ROUTES.timer:
+      return <TimerPage />;
+    case ROUTES.stats:
+      return <StatsPage />;
+    case ROUTES.inspiration:
+      return <InspirationPage />;
+    case ROUTES.management:
+      return <ManagementPage />;
+    case ROUTES.library:
+      return <LibraryPage snapshot={snapshot} />;
+    case ROUTES.profile:
+      return <ProfilePage />;
+    case ROUTES.workspace:
+      return <WorkspacePage snapshot={snapshot} />;
+    default:
+      return <NotFoundPage />;
+  }
+}
+
+export function App(): React.JSX.Element {
+  const route = useHashRoute();
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadError(null);
+
+    const load = async (): Promise<void> => {
+      try {
+        const next = await window.workbench.getSnapshot();
+        if (!cancelled) {
+          setSnapshot(next);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setLoadError(getUserFacingErrorMessage(error, '无法载入工作台数据'));
+        }
+      }
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadAttempt]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = snapshot?.settings.theme ?? 'dark';
+  }, [snapshot?.settings.theme]);
+
+  const applySnapshot = useCallback(async (operation: () => Promise<Snapshot>): Promise<void> => {
+    setSnapshot(await operation());
+  }, []);
+
+  const actions = useMemo<WorkbenchActions>(
+    () => ({
+      createWorkspace: (input) => applySnapshot(() => window.workbench.createWorkspace(input)),
+      renameWorkspace: (input) => applySnapshot(() => window.workbench.renameWorkspace(input)),
+      deleteWorkspace: (input) => applySnapshot(() => window.workbench.deleteWorkspace(input)),
+      selectWorkspace: (input) => applySnapshot(() => window.workbench.selectWorkspace(input)),
+      setActiveMode: (input) => applySnapshot(() => window.workbench.setActiveMode(input)),
+      setTheme: (input) => applySnapshot(() => window.workbench.setTheme(input))
+    }),
+    [applySnapshot]
+  );
+
+  if (loadError) {
+    return (
+      <div className="app-fatal" role="alert">
+        <h1 className="app-fatal-title">无法载入学习工作台</h1>
+        <p className="app-fatal-message">{loadError}</p>
+        <button
+          type="button"
+          className="button button-primary"
+          onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+        >
+          重试
+        </button>
+      </div>
+    );
+  }
+
+  if (!snapshot) {
+    return <div className="app-loading">正在载入…</div>;
+  }
+
+  return (
+    <div className="app-shell">
+      <Sidebar snapshot={snapshot} route={route} actions={actions} />
+      <main className="app-main">{renderRoute(route, snapshot)}</main>
+    </div>
+  );
+}
