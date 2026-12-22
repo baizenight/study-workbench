@@ -1,4 +1,4 @@
-import type { Snapshot } from '../shared/domain';
+import type { ConnectionTestResult, Snapshot } from '../shared/domain';
 import type { TimerSnapshot } from '../shared/timer';
 import type { TodoSnapshot } from '../shared/todo';
 import {
@@ -6,8 +6,10 @@ import {
   WINDOW_CONTROL_CHANNELS,
   type AddSubjectRequest,
   type CommitTimerRecordsRequest,
+  type CreateModelConfigRequest,
   type CreateTodoRequest,
   type CreateWorkspaceRequest,
+  type DeleteModelConfigRequest,
   type DeleteSubjectRequest,
   type DeleteTodoRequest,
   type DeleteWorkspaceRequest,
@@ -16,8 +18,13 @@ import {
   type SaveTimerSessionRequest,
   type SelectWorkspaceRequest,
   type SetActiveModeRequest,
+  type SetDefaultModelRequest,
+  type SetProfileAvatarRequest,
   type SetThemeRequest,
   type SetTodoCompletedRequest,
+  type TestModelConnectionRequest,
+  type UpdateModelConfigRequest,
+  type UpdateProfileRequest,
   type UpdateTimerSettingsRequest,
   type UpdateTodoRequest,
   type WindowControlsApi,
@@ -86,12 +93,30 @@ export function createWorkbenchApi(
     setActiveMode: (input: SetActiveModeRequest) =>
       invoke(IPC_CHANNELS.setActiveMode, input) as Promise<Snapshot>,
     setTheme: (input: SetThemeRequest) => invoke(IPC_CHANNELS.setTheme, input) as Promise<Snapshot>,
+    getProfileAvatar: () => invoke(IPC_CHANNELS.getProfileAvatar) as Promise<string | null>,
+    updateProfile: (input: UpdateProfileRequest) =>
+      invoke(IPC_CHANNELS.updateProfile, input) as Promise<Snapshot>,
+    setProfileAvatar: (input: SetProfileAvatarRequest) =>
+      invoke(IPC_CHANNELS.setProfileAvatar, input) as Promise<Snapshot>,
+    createModelConfig: (input: CreateModelConfigRequest) =>
+      invoke(IPC_CHANNELS.createModelConfig, input) as Promise<Snapshot>,
+    updateModelConfig: (input: UpdateModelConfigRequest) =>
+      invoke(IPC_CHANNELS.updateModelConfig, input) as Promise<Snapshot>,
+    deleteModelConfig: (input: DeleteModelConfigRequest) =>
+      invoke(IPC_CHANNELS.deleteModelConfig, input) as Promise<Snapshot>,
+    setDefaultModel: (input: SetDefaultModelRequest) =>
+      invoke(IPC_CHANNELS.setDefaultModel, input) as Promise<Snapshot>,
+    testModelConnection: (input: TestModelConnectionRequest) =>
+      invoke(IPC_CHANNELS.testModelConnection, input) as Promise<ConnectionTestResult>,
     getTodos: () => invoke(IPC_CHANNELS.getTodos) as Promise<TodoSnapshot>,
-    createTodo: (input: CreateTodoRequest) => invoke(IPC_CHANNELS.createTodo, input) as Promise<TodoSnapshot>,
-    updateTodo: (input: UpdateTodoRequest) => invoke(IPC_CHANNELS.updateTodo, input) as Promise<TodoSnapshot>,
+    createTodo: (input: CreateTodoRequest) =>
+      invoke(IPC_CHANNELS.createTodo, input) as Promise<TodoSnapshot>,
+    updateTodo: (input: UpdateTodoRequest) =>
+      invoke(IPC_CHANNELS.updateTodo, input) as Promise<TodoSnapshot>,
     setTodoCompleted: (input: SetTodoCompletedRequest) =>
       invoke(IPC_CHANNELS.setTodoCompleted, input) as Promise<TodoSnapshot>,
-    deleteTodo: (input: DeleteTodoRequest) => invoke(IPC_CHANNELS.deleteTodo, input) as Promise<TodoSnapshot>,
+    deleteTodo: (input: DeleteTodoRequest) =>
+      invoke(IPC_CHANNELS.deleteTodo, input) as Promise<TodoSnapshot>,
     getTimerSnapshot: () => invoke(IPC_CHANNELS.getTimerSnapshot) as Promise<TimerSnapshot>,
     addSubject: (input: AddSubjectRequest) =>
       invoke(IPC_CHANNELS.addSubject, input) as Promise<TimerSnapshot>,

@@ -3,7 +3,7 @@ import type { IconName } from '../components/Icon';
 import { PageShell } from '../components/PageShell';
 
 const PAGES: Record<
-  'stats' | 'inspiration' | 'management' | 'profile',
+  'stats' | 'inspiration' | 'management',
   { title: string; panelTitle: string; description: string; icon: IconName }
 > = {
   stats: {
@@ -23,12 +23,6 @@ const PAGES: Record<
     panelTitle: '预设与技巧',
     description: '预设与技巧的查看、新建、编辑与导入导出将在后续版本呈现。',
     icon: 'library'
-  },
-  profile: {
-    title: '个人',
-    panelTitle: '个人设置',
-    description: '昵称与头像、模型设置、外观与数据管理将在后续版本呈现。',
-    icon: 'user'
   }
 };
 
@@ -53,8 +47,4 @@ export function InspirationPage(): React.JSX.Element {
 
 export function ManagementPage(): React.JSX.Element {
   return <SimplePlaceholderPage page="management" />;
-}
-
-export function ProfilePage(): React.JSX.Element {
-  return <SimplePlaceholderPage page="profile" />;
 }

@@ -109,6 +109,14 @@ export function registerWorkbenchIpc(
   handleSnapshot(IPC_CHANNELS.selectWorkspace, (_event, input) => store.selectWorkspace(input));
   handleSnapshot(IPC_CHANNELS.setActiveMode, (_event, input) => store.setActiveMode(input));
   handleSnapshot(IPC_CHANNELS.setTheme, (_event, input) => store.setTheme(input));
+  handle(IPC_CHANNELS.getProfileAvatar, () => store.getProfileAvatar());
+  handleSnapshot(IPC_CHANNELS.updateProfile, (_event, input) => store.updateProfile(input));
+  handleSnapshot(IPC_CHANNELS.setProfileAvatar, (_event, input) => store.setProfileAvatar(input));
+  handleSnapshot(IPC_CHANNELS.createModelConfig, (_event, input) => store.createModelConfig(input));
+  handleSnapshot(IPC_CHANNELS.updateModelConfig, (_event, input) => store.updateModelConfig(input));
+  handleSnapshot(IPC_CHANNELS.deleteModelConfig, (_event, input) => store.deleteModelConfig(input));
+  handleSnapshot(IPC_CHANNELS.setDefaultModel, (_event, input) => store.setDefaultModel(input));
+  handle(IPC_CHANNELS.testModelConnection, (_event, input) => store.testModelConnection(input));
   handle(IPC_CHANNELS.getTodos, () => store.getTodos());
   handle(IPC_CHANNELS.createTodo, (_event, input) => store.createTodo(input));
   handle(IPC_CHANNELS.updateTodo, (_event, input) => store.updateTodo(input));
