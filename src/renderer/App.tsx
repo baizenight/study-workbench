@@ -11,11 +11,12 @@ import {
   ManagementPage,
   ProfilePage,
   StatsPage,
-  TimerPage,
-  TodoPage
+  TimerPage
 } from './pages/SimplePlaceholderPage';
+import { TodoPage } from './pages/TodoPage';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { ROUTES, isKnownRoute } from './router';
+import { TodoProvider } from './todo/TodoProvider';
 import { useHashRoute } from './useHashRoute';
 
 function renderRoute(route: string, snapshot: Snapshot): React.JSX.Element {
@@ -117,9 +118,11 @@ export function App(): React.JSX.Element {
   }
 
   return (
-    <div className="app-shell">
-      <Sidebar snapshot={snapshot} route={route} actions={actions} />
-      <main className="app-main">{renderRoute(route, snapshot)}</main>
-    </div>
+    <TodoProvider>
+      <div className="app-shell">
+        <Sidebar snapshot={snapshot} route={route} actions={actions} />
+        <main className="app-main">{renderRoute(route, snapshot)}</main>
+      </div>
+    </TodoProvider>
   );
 }
