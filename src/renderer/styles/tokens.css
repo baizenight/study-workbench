@@ -55,6 +55,8 @@
   --color-text-faint: #6e778a;
   --color-accent: #b09bff;
   --color-accent-hover: #c1b0ff;
+  --color-accent-warm: #ffb8c8;
+  --color-accent-gradient: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-warm) 100%);
   --color-accent-contrast: #17112b;
   --color-accent-soft: rgba(176, 155, 255, 0.14);
   --color-danger: #ff7d88;
@@ -83,6 +85,8 @@
   --color-text-faint: #92929c;
   --color-accent: #674fc4;
   --color-accent-hover: #5a43b3;
+  --color-accent-warm: #bd4468;
+  --color-accent-gradient: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-warm) 100%);
   --color-accent-contrast: #ffffff;
   --color-accent-soft: rgba(103, 79, 196, 0.1);
   --color-danger: #c23d4c;

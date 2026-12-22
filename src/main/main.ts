@@ -2,11 +2,14 @@ import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createIpcSenderGuard, registerWorkbenchIpc } from './backend/ipc';
+import { registerTimerIpc } from './backend/timer-ipc';
+import { openTimerStore, type TimerStore } from './backend/timer-store';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
 import { createWindowOptions, isAllowedNavigation } from './window-options';
 
 let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
+let timerStore: TimerStore | null = null;
 let ipcRegistered = false;
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL;
@@ -27,14 +30,22 @@ function resolveDataRoot(): string {
 }
 
 async function ensureBackend(): Promise<WorkbenchStore> {
-  store ??= await openWorkbenchStore({ dataRoot: resolveDataRoot() });
+  let workbenchStore = store;
+  let activeTimerStore = timerStore;
+  if (!workbenchStore || !activeTimerStore) {
+    const dataRoot = resolveDataRoot();
+    workbenchStore ??= await openWorkbenchStore({ dataRoot });
+    activeTimerStore ??= await openTimerStore({ dataRoot });
+    store = workbenchStore;
+    timerStore = activeTimerStore;
+  }
   if (!ipcRegistered) {
-    registerWorkbenchIpc(ipcMain, store, {
-      isTrustedSender: createIpcSenderGuard(navigationPolicy)
-    });
+    const isTrustedSender = createIpcSenderGuard(navigationPolicy);
+    registerWorkbenchIpc(ipcMain, workbenchStore, { isTrustedSender });
+    registerTimerIpc(ipcMain, activeTimerStore, { isTrustedSender });
     ipcRegistered = true;
   }
-  return store;
+  return workbenchStore;
 }
 
 async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {

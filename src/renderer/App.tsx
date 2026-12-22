@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Snapshot } from '../shared/domain';
 import type { WorkbenchActions } from './actions';
 import { Sidebar } from './components/Sidebar';
+import { TimerNoticeBanner } from './components/timer/TimerNoticeBanner';
 import { getUserFacingErrorMessage } from './error-message';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
@@ -11,11 +12,12 @@ import {
   ManagementPage,
   ProfilePage,
   StatsPage,
-  TimerPage,
   TodoPage
 } from './pages/SimplePlaceholderPage';
+import { TimerPage } from './pages/TimerPage';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { ROUTES, isKnownRoute } from './router';
+import { TimerProvider } from './timer/TimerContext';
 import { useHashRoute } from './useHashRoute';
 
 function renderRoute(route: string, snapshot: Snapshot): React.JSX.Element {
@@ -47,7 +49,7 @@ function renderRoute(route: string, snapshot: Snapshot): React.JSX.Element {
   }
 }
 
-export function App(): React.JSX.Element {
+function WorkbenchShell(): React.JSX.Element {
   const route = useHashRoute();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -120,6 +122,15 @@ export function App(): React.JSX.Element {
     <div className="app-shell">
       <Sidebar snapshot={snapshot} route={route} actions={actions} />
       <main className="app-main">{renderRoute(route, snapshot)}</main>
+      <TimerNoticeBanner />
     </div>
+  );
+}
+
+export function App(): React.JSX.Element {
+  return (
+    <TimerProvider api={window.workbench}>
+      <WorkbenchShell />
+    </TimerProvider>
   );
 }

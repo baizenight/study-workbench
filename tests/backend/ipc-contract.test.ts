@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openWorkbenchStore } from '../../src/main/backend/workbench-store';
 import { createIpcSenderGuard, registerWorkbenchIpc } from '../../src/main/backend/ipc';
+import { openTimerStore } from '../../src/main/backend/timer-store';
+import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import { IPC_CHANNELS } from '../../src/shared/contract';
 import { createFakeIpcMain } from '../helpers/fake-ipc';
@@ -19,26 +21,19 @@ describe('typed IPC 约定与 preload API', () => {
     await removeTempDir(dataRoot);
   });
 
-  it('主进程注册全部工作台通道，preload API 通过通道驱动真实存储', async () => {
+  it('主进程注册全部工作台与计时通道，preload API 通过通道驱动真实存储', async () => {
     const store = await openWorkbenchStore({ dataRoot });
+    const timerStore = await openTimerStore({ dataRoot });
     const { ipcMain, invoke, channels } = createFakeIpcMain();
     registerWorkbenchIpc(ipcMain, store, TRUST_ALL);
+    registerTimerIpc(ipcMain, timerStore, TRUST_ALL);
 
     expect(channels).toEqual(Object.values(IPC_CHANNELS));
+    expect(channels).toHaveLength(14);
     expect(new Set(channels).size).toBe(channels.length);
 
     const api = createWorkbenchApi(invoke);
-    expect(Object.keys(api).sort()).toEqual(
-      [
-        'getSnapshot',
-        'createWorkspace',
-        'renameWorkspace',
-        'deleteWorkspace',
-        'selectWorkspace',
-        'setActiveMode',
-        'setTheme'
-      ].sort()
-    );
+    expect(Object.keys(api).sort()).toEqual(Object.keys(IPC_CHANNELS).sort());
 
     const initial = await api.getSnapshot();
     expect(initial.workspaces.filter((workspace) => workspace.mode === 'exam')).toHaveLength(1);
@@ -64,6 +59,35 @@ describe('typed IPC 约定与 preload API', () => {
     const deleted = await api.deleteWorkspace({ mode: 'exploration', id: exploration.id });
     expect(deleted.workspaces.some((workspace) => workspace.id === exploration.id)).toBe(false);
     expect(deleted.settings.selectedWorkspaceByMode.exploration).toBeUndefined();
+
+    const emptyTimer = await api.getTimerSnapshot();
+    expect(emptyTimer.subjects).toEqual([]);
+    expect(emptyTimer.records).toEqual([]);
+    expect(emptyTimer.activeSession).toBeNull();
+    expect(emptyTimer.settings.mode).toBe('stopwatch');
+
+    const withSubject = await api.addSubject({ name: '  高等数学  ' });
+    const subject = withSubject.subjects[0]!;
+    expect(subject.name).toBe('高等数学');
+    expect(withSubject.settings.selectedSubjectId).toBeNull();
+
+    const timerSettings = await api.updateTimerSettings({
+      mode: 'pomodoro',
+      pomodoroFocusMinutes: 30,
+      selectedSubjectId: subject.id
+    });
+    expect(timerSettings.settings).toMatchObject({
+      mode: 'pomodoro',
+      pomodoroFocusMinutes: 30,
+      selectedSubjectId: subject.id
+    });
+
+    const renamedSubject = await api.renameSubject({ id: subject.id, name: '高数' });
+    expect(renamedSubject.subjects[0]?.name).toBe('高数');
+
+    const deletedSubject = await api.deleteSubject({ id: subject.id });
+    expect(deletedSubject.subjects).toEqual([]);
+    expect(deletedSubject.settings.selectedSubjectId).toBeNull();
   });
 
   it('通道拒绝非法输入时，渲染进程收到带领域错误信息的拒绝', async () => {

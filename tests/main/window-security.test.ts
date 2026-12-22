@@ -27,8 +27,14 @@ describe('Electron 窗口安全配置', () => {
       webviewTag: false,
       nodeIntegrationInWorker: false,
       nodeIntegrationInSubFrames: false,
-      devTools: false
+      devTools: false,
+      backgroundThrottling: false
     });
+  });
+
+  it('关闭后台节流，最小化或后台时计时器继续运行', () => {
+    expect(createWindowOptions(PRELOAD_PATH, false).webPreferences.backgroundThrottling).toBe(false);
+    expect(createWindowOptions(PRELOAD_PATH, true).webPreferences.backgroundThrottling).toBe(false);
   });
 
   it('仅在开发模式开启 DevTools', () => {

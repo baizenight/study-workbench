@@ -1,4 +1,5 @@
 import type { Mode, Snapshot, Theme } from './domain';
+import type { ActiveTimerSession, TimerMode, TimerRecord, TimerSnapshot } from './timer';
 
 export const IPC_CHANNELS = {
   getSnapshot: 'workbench:get-snapshot',
@@ -7,7 +8,14 @@ export const IPC_CHANNELS = {
   deleteWorkspace: 'workbench:delete-workspace',
   selectWorkspace: 'workbench:select-workspace',
   setActiveMode: 'workbench:set-active-mode',
-  setTheme: 'workbench:set-theme'
+  setTheme: 'workbench:set-theme',
+  getTimerSnapshot: 'timer:get-snapshot',
+  addSubject: 'timer:add-subject',
+  renameSubject: 'timer:rename-subject',
+  deleteSubject: 'timer:delete-subject',
+  updateTimerSettings: 'timer:update-settings',
+  saveTimerSession: 'timer:save-session',
+  commitTimerRecords: 'timer:commit-records'
 } as const;
 
 export interface CreateWorkspaceRequest {
@@ -39,6 +47,36 @@ export interface SetThemeRequest {
   theme: Theme;
 }
 
+export interface AddSubjectRequest {
+  name: string;
+}
+
+export interface RenameSubjectRequest {
+  id: string;
+  name: string;
+}
+
+export interface DeleteSubjectRequest {
+  id: string;
+}
+
+export interface UpdateTimerSettingsRequest {
+  mode?: TimerMode;
+  countdownMinutes?: number;
+  pomodoroFocusMinutes?: number;
+  pomodoroRestMinutes?: number;
+  selectedSubjectId?: string | null;
+}
+
+export interface SaveTimerSessionRequest {
+  session: ActiveTimerSession | null;
+}
+
+export interface CommitTimerRecordsRequest {
+  records: TimerRecord[];
+  session: ActiveTimerSession | null;
+}
+
 /**
  * 渲染进程可见的全部后端口径。与 preload 暴露的 `window.workbench` 一一对应，
  * 不包含任何任意文件系统路径或 Node 能力。
@@ -51,4 +89,11 @@ export interface WorkbenchApi {
   selectWorkspace(input: SelectWorkspaceRequest): Promise<Snapshot>;
   setActiveMode(input: SetActiveModeRequest): Promise<Snapshot>;
   setTheme(input: SetThemeRequest): Promise<Snapshot>;
+  getTimerSnapshot(): Promise<TimerSnapshot>;
+  addSubject(input: AddSubjectRequest): Promise<TimerSnapshot>;
+  renameSubject(input: RenameSubjectRequest): Promise<TimerSnapshot>;
+  deleteSubject(input: DeleteSubjectRequest): Promise<TimerSnapshot>;
+  updateTimerSettings(input: UpdateTimerSettingsRequest): Promise<TimerSnapshot>;
+  saveTimerSession(input: SaveTimerSessionRequest): Promise<TimerSnapshot>;
+  commitTimerRecords(input: CommitTimerRecordsRequest): Promise<TimerSnapshot>;
 }

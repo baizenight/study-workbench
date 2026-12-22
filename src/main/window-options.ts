@@ -28,6 +28,7 @@ export interface WindowOptions {
     nodeIntegrationInWorker: boolean;
     nodeIntegrationInSubFrames: boolean;
     devTools: boolean;
+    backgroundThrottling: boolean;
   };
 }
 
@@ -51,7 +52,9 @@ export function createWindowOptions(preloadPath: string, isDev: boolean, theme: 
       webviewTag: false,
       nodeIntegrationInWorker: false,
       nodeIntegrationInSubFrames: false,
-      devTools: isDev
+      devTools: isDev,
+      // 关闭后台节流：窗口最小化或被遮挡时计时器仍按真实时间推进，恢复后状态一致。
+      backgroundThrottling: false
     }
   };
 }

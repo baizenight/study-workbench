@@ -1,12 +1,19 @@
 import type { Snapshot } from '../shared/domain';
+import type { TimerSnapshot } from '../shared/timer';
 import {
   IPC_CHANNELS,
+  type AddSubjectRequest,
+  type CommitTimerRecordsRequest,
   type CreateWorkspaceRequest,
+  type DeleteSubjectRequest,
   type DeleteWorkspaceRequest,
+  type RenameSubjectRequest,
   type RenameWorkspaceRequest,
+  type SaveTimerSessionRequest,
   type SelectWorkspaceRequest,
   type SetActiveModeRequest,
   type SetThemeRequest,
+  type UpdateTimerSettingsRequest,
   type WorkbenchApi
 } from '../shared/contract';
 
@@ -29,6 +36,19 @@ export function createWorkbenchApi(invoke: InvokeFn): WorkbenchApi {
       invoke(IPC_CHANNELS.selectWorkspace, input) as Promise<Snapshot>,
     setActiveMode: (input: SetActiveModeRequest) =>
       invoke(IPC_CHANNELS.setActiveMode, input) as Promise<Snapshot>,
-    setTheme: (input: SetThemeRequest) => invoke(IPC_CHANNELS.setTheme, input) as Promise<Snapshot>
+    setTheme: (input: SetThemeRequest) => invoke(IPC_CHANNELS.setTheme, input) as Promise<Snapshot>,
+    getTimerSnapshot: () => invoke(IPC_CHANNELS.getTimerSnapshot) as Promise<TimerSnapshot>,
+    addSubject: (input: AddSubjectRequest) =>
+      invoke(IPC_CHANNELS.addSubject, input) as Promise<TimerSnapshot>,
+    renameSubject: (input: RenameSubjectRequest) =>
+      invoke(IPC_CHANNELS.renameSubject, input) as Promise<TimerSnapshot>,
+    deleteSubject: (input: DeleteSubjectRequest) =>
+      invoke(IPC_CHANNELS.deleteSubject, input) as Promise<TimerSnapshot>,
+    updateTimerSettings: (input: UpdateTimerSettingsRequest) =>
+      invoke(IPC_CHANNELS.updateTimerSettings, input) as Promise<TimerSnapshot>,
+    saveTimerSession: (input: SaveTimerSessionRequest) =>
+      invoke(IPC_CHANNELS.saveTimerSession, input) as Promise<TimerSnapshot>,
+    commitTimerRecords: (input: CommitTimerRecordsRequest) =>
+      invoke(IPC_CHANNELS.commitTimerRecords, input) as Promise<TimerSnapshot>
   };
 }

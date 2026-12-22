@@ -7,11 +7,6 @@ const PAGES = {
     panelTitle: '今日待办',
     description: '待办清单、跨日顺延与主页待办卡片将在后续版本呈现。'
   },
-  timer: {
-    title: '计时',
-    panelTitle: '计时器',
-    description: '正计时、倒计时、番茄钟、科目选择与白噪音将在后续版本呈现。'
-  },
   stats: {
     title: '学习统计',
     panelTitle: '学习统计',
@@ -47,10 +42,6 @@ export function SimplePlaceholderPage({ page }: { page: SimplePageKey }): React.
 
 export function TodoPage(): React.JSX.Element {
   return <SimplePlaceholderPage page="todo" />;
-}
-
-export function TimerPage(): React.JSX.Element {
-  return <SimplePlaceholderPage page="timer" />;
 }
 
 export function StatsPage(): React.JSX.Element {
