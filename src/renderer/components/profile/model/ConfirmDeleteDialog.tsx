@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ModelConfig } from '../../../../shared/domain';
 import { getUserFacingErrorMessage } from '../../../error-message';
 import { useIsMounted } from './useIsMounted';
@@ -18,13 +18,13 @@ export function ConfirmDeleteDialog({
   const [error, setError] = useState<string | null>(null);
   const mounted = useIsMounted();
   const dialogRef = useRef<HTMLDivElement | null>(null);
-  const previousFocusRef = useRef<HTMLElement | null | undefined>(undefined);
-  if (previousFocusRef.current === undefined) {
+  const cancelButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  }
-
-  useEffect(() => {
+    cancelButtonRef.current?.focus();
     return () => {
       const previousFocus = previousFocusRef.current;
       if (previousFocus && previousFocus.isConnected) {
@@ -113,7 +113,13 @@ export function ConfirmDeleteDialog({
           </p>
         ) : null}
         <div className="model-dialog-actions">
-          <button type="button" className="button button-ghost" onClick={close} disabled={deleting} autoFocus>
+          <button
+            ref={cancelButtonRef}
+            type="button"
+            className="button button-ghost"
+            onClick={close}
+            disabled={deleting}
+          >
             取消
           </button>
           <button

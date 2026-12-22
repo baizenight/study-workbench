@@ -76,9 +76,37 @@ async function startServer(handler: TestRequestHandler): Promise<TestServer> {
   return testServer;
 }
 
-function sendJson(res: ServerResponse, status: number, payload: unknown = {}): void {
+function openAiSuccessPayload(): Record<string, unknown> {
+  return {
+    id: 'chatcmpl-test',
+    object: 'chat.completion',
+    choices: [
+      {
+        index: 0,
+        message: { role: 'assistant', content: 'pong' },
+        finish_reason: 'stop'
+      }
+    ]
+  };
+}
+
+function anthropicSuccessPayload(): Record<string, unknown> {
+  return {
+    id: 'msg_test',
+    type: 'message',
+    role: 'assistant',
+    content: [{ type: 'text', text: 'pong' }]
+  };
+}
+
+function sendJson(res: ServerResponse, status: number, payload: unknown = openAiSuccessPayload()): void {
   res.writeHead(status, { 'content-type': 'application/json' });
   res.end(JSON.stringify(payload));
+}
+
+function sendRaw(res: ServerResponse, status: number, contentType: string, body: string): void {
+  res.writeHead(status, { 'content-type': contentType });
+  res.end(body);
 }
 
 function requestAt(server: TestServer, index = 0): CapturedRequest {
@@ -106,14 +134,17 @@ function openAiConfig(baseUrl: string, overrides: Partial<ProviderCallConfig> = 
 function neverCalledFetch(onCall: () => void): typeof fetch {
   return async () => {
     onCall();
-    return new Response('{}', { status: 200 });
+    return new Response(JSON.stringify(openAiSuccessPayload()), {
+      status: 200,
+      headers: { 'content-type': 'application/json' }
+    });
   };
 }
 
 describe('createProviderAdapter', () => {
   describe('请求构造与成功响应', () => {
     it('OpenAI 兼容端点：POST /chat/completions，带 Bearer 与完整请求体', async () => {
-      const server = await startServer((_req, res) => sendJson(res, 200, { id: 'ok' }));
+      const server = await startServer((_req, res) => sendJson(res, 200, openAiSuccessPayload()));
       const adapter = createProviderAdapter();
 
       const result = await adapter.testConnection(
@@ -153,7 +184,7 @@ describe('createProviderAdapter', () => {
     });
 
     it('Anthropic Messages：无 /v1 的 Base URL 补全 /v1/messages 并携带专用请求头', async () => {
-      const server = await startServer((_req, res) => sendJson(res, 200));
+      const server = await startServer((_req, res) => sendJson(res, 200, anthropicSuccessPayload()));
       const result = await createProviderAdapter().testConnection({
         providerTemplateId: 'anthropic',
         baseUrl: server.baseUrl,
@@ -178,7 +209,7 @@ describe('createProviderAdapter', () => {
     });
 
     it('Anthropic Messages：Base URL 已以 /v1 结尾时不重复拼接 /v1/v1/messages', async () => {
-      const server = await startServer((_req, res) => sendJson(res, 200));
+      const server = await startServer((_req, res) => sendJson(res, 200, anthropicSuccessPayload()));
       const adapter = createProviderAdapter();
 
       for (const suffix of ['/v1', '/v1/']) {
@@ -226,7 +257,7 @@ describe('createProviderAdapter', () => {
       const secretKey = 'sk-success-secret-123';
       const server = await startServer((_req, res) => {
         res.writeHead(200, { 'content-type': 'application/json' });
-        res.end(JSON.stringify({ echo: secretKey }));
+        res.end(JSON.stringify({ ...openAiSuccessPayload(), echo: secretKey }));
       });
 
       const result = await createProviderAdapter().testConnection(
@@ -302,17 +333,17 @@ describe('createProviderAdapter', () => {
       const adapter = createProviderAdapter({ fetchImpl: neverCalledFetch(() => { fetchCalls += 1; }) });
       const base = openAiConfig('https://example.com/v1');
       const cases: ReadonlyArray<{ model: unknown; message: string }> = [
-        { model: '', message: '请填写模型名' },
-        { model: '   ', message: '请填写模型名' },
-        { model: 123, message: '请填写模型名' },
-        { model: null, message: '请填写模型名' },
-        { model: undefined, message: '请填写模型名' },
+        { model: '', message: '模型名称不能为空' },
+        { model: '   ', message: '模型名称不能为空' },
+        { model: 123, message: '模型名称必须是文本' },
+        { model: null, message: '模型名称必须是文本' },
+        { model: undefined, message: '模型名称必须是文本' },
         {
           model: 'a'.repeat(MAX_MODEL_NAME_LENGTH + 1),
-          message: `模型名不能超过 ${MAX_MODEL_NAME_LENGTH} 个字符`
+          message: `模型名称不能超过 ${MAX_MODEL_NAME_LENGTH} 个字符`
         },
-        { model: 'gpt\n4o', message: '模型名不能包含控制字符' },
-        { model: 'gpt\u00004o', message: '模型名不能包含控制字符' }
+        { model: 'gpt\n4o', message: '模型名称不能包含控制字符' },
+        { model: 'gpt\u00004o', message: '模型名称不能包含控制字符' }
       ];
 
       for (const item of cases) {
@@ -582,6 +613,244 @@ describe('createProviderAdapter', () => {
         expect(result).toEqual({ ok: false, code: 'timeout', message: '连接超时，请检查网络或 Base URL' });
         expect(JSON.stringify(result)).not.toContain('sk-secret-abort');
       }
+    });
+  });
+
+  describe('2xx 响应体校验与防泄漏', () => {
+    it('2xx 返回 HTML、纯文本、损坏 JSON、数组或缺少有效结构时按 invalid-config 拒绝且不回显响应体', async () => {
+      const secretKey = 'sk-unexpected-secret-321';
+      const bodyMarker = 'unexpected-body-marker';
+      const cases: ReadonlyArray<{ contentType: string; body: string }> = [
+        {
+          contentType: 'text/html; charset=utf-8',
+          body: `<!doctype html><html><body>${bodyMarker} ${secretKey}</body></html>`
+        },
+        {
+          contentType: 'text/plain; charset=utf-8',
+          body: `plain text ${bodyMarker} ${secretKey}`
+        },
+        {
+          contentType: 'application/json',
+          body: `{"id":"${bodyMarker}","choices":[`
+        },
+        { contentType: 'application/json', body: JSON.stringify([bodyMarker]) },
+        { contentType: 'application/json', body: '{}' },
+        { contentType: 'application/json', body: JSON.stringify({ message: bodyMarker }) },
+        { contentType: 'application/json', body: JSON.stringify({ choices: [] }) },
+        { contentType: 'application/json', body: JSON.stringify({ choices: [{}] }) },
+        {
+          contentType: 'application/json',
+          body: JSON.stringify({ choices: [null, { message: null }, { message: 'not-object' }] })
+        },
+        { contentType: 'application/json', body: '' }
+      ];
+      let callIndex = 0;
+      const server = await startServer((_req, res) => {
+        const item = cases[callIndex] ?? cases[cases.length - 1]!;
+        callIndex += 1;
+        sendRaw(res, 200, item.contentType, item.body);
+      });
+
+      for (let index = 0; index < cases.length; index += 1) {
+        const result = await createProviderAdapter().testConnection(
+          openAiConfig(`${server.baseUrl}/v1`, { apiKey: secretKey })
+        );
+        expect(result).toEqual({
+          ok: false,
+          code: 'invalid-config',
+          message: '端点返回了非预期响应，可能不是模型 API'
+        });
+        const serialized = JSON.stringify(result);
+        expect(serialized).not.toContain(secretKey);
+        expect(serialized).not.toContain(bodyMarker);
+      }
+    });
+
+    it('2xx 响应体超过 64 KiB 时拒绝并确保请求及时结束', async () => {
+      const bodyMarker = 'oversized-body-marker-9911';
+      const payload = JSON.stringify({
+        ...openAiSuccessPayload(),
+        marker: bodyMarker,
+        padding: 'x'.repeat(70 * 1024)
+      });
+      expect(Buffer.byteLength(payload, 'utf8')).toBeGreaterThan(64 * 1024);
+      const server = await startServer((_req, res) => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        const chunkSize = 8 * 1024;
+        for (let offset = 0; offset < payload.length; offset += chunkSize) {
+          res.write(payload.slice(offset, offset + chunkSize));
+        }
+        res.end();
+      });
+
+      const startedAt = Date.now();
+      const result = await createProviderAdapter({ timeoutMs: 2000 }).testConnection(
+        openAiConfig(`${server.baseUrl}/v1`)
+      );
+      const elapsed = Date.now() - startedAt;
+
+      expect(result).toEqual({
+        ok: false,
+        code: 'invalid-config',
+        message: '端点返回了非预期响应，可能不是模型 API'
+      });
+      expect(JSON.stringify(result)).not.toContain(bodyMarker);
+      expect(elapsed).toBeLessThan(1000);
+    });
+
+    it('最小成功结构按协议校验：Anthropic 与 OpenAI 形状不互通', async () => {
+      let payload: Record<string, unknown> = openAiSuccessPayload();
+      const server = await startServer((_req, res) => sendJson(res, 200, payload));
+      const adapter = createProviderAdapter();
+      const anthropicConfig: ProviderCallConfig = {
+        providerTemplateId: 'anthropic',
+        baseUrl: server.baseUrl,
+        model: 'claude-sonnet-4-5',
+        apiKey: 'sk-ant-test'
+      };
+      const openAiCallConfig = openAiConfig(`${server.baseUrl}/v1`);
+
+      const openAiAccepted = await adapter.testConnection(openAiCallConfig);
+      expect(openAiAccepted.ok).toBe(true);
+
+      payload = anthropicSuccessPayload();
+      const anthropicAccepted = await adapter.testConnection(anthropicConfig);
+      expect(anthropicAccepted.ok).toBe(true);
+
+      const anthropicShapeRejectedByOpenAi = await adapter.testConnection(openAiCallConfig);
+      expect(anthropicShapeRejectedByOpenAi).toEqual({
+        ok: false,
+        code: 'invalid-config',
+        message: '端点返回了非预期响应，可能不是模型 API'
+      });
+
+      payload = openAiSuccessPayload();
+      const openAiShapeRejectedByAnthropic = await adapter.testConnection(anthropicConfig);
+      expect(openAiShapeRejectedByAnthropic).toEqual({
+        ok: false,
+        code: 'invalid-config',
+        message: '端点返回了非预期响应，可能不是模型 API'
+      });
+    });
+
+    it('最小成功结构接受 OpenAI delta/text 与 Anthropic 空 content 数组', async () => {
+      let payload: Record<string, unknown> = { choices: [{ delta: {} }] };
+      const server = await startServer((_req, res) => sendJson(res, 200, payload));
+      const adapter = createProviderAdapter();
+
+      const deltaResult = await adapter.testConnection(openAiConfig(`${server.baseUrl}/v1`));
+      expect(deltaResult.ok).toBe(true);
+
+      payload = { choices: [{ text: '' }] };
+      const textResult = await adapter.testConnection(openAiConfig(`${server.baseUrl}/v1`));
+      expect(textResult.ok).toBe(true);
+
+      payload = { type: 'message', content: [] };
+      const anthropicResult = await adapter.testConnection({
+        providerTemplateId: 'anthropic',
+        baseUrl: server.baseUrl,
+        model: 'claude-sonnet-4-5',
+        apiKey: 'sk-ant-test'
+      });
+      expect(anthropicResult.ok).toBe(true);
+    });
+  });
+
+  describe('Base URL 协议与主机限制', () => {
+    it('远程 http Base URL 被拒绝，本机回环与局域网私有地址允许通过校验', async () => {
+      const requestedUrls: string[] = [];
+      const fetchImpl: typeof fetch = async (input) => {
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        requestedUrls.push(url);
+        return new Response(JSON.stringify(openAiSuccessPayload()), {
+          status: 200,
+          headers: { 'content-type': 'application/json' }
+        });
+      };
+      const adapter = createProviderAdapter({ fetchImpl });
+
+      const remoteHttp = await adapter.testConnection(openAiConfig('http://api.example.com/v1'));
+      expect(remoteHttp.ok).toBe(false);
+      expect(remoteHttp.code).toBe('invalid-config');
+      expect(remoteHttp.message).toContain('远程 Base URL 必须使用 https 协议');
+      expect(requestedUrls).toHaveLength(0);
+
+      const allowed = [
+        {
+          baseUrl: 'http://localhost:11434/v1',
+          expectedUrl: 'http://localhost:11434/v1/chat/completions'
+        },
+        {
+          baseUrl: 'http://127.0.0.1:1/v1',
+          expectedUrl: 'http://127.0.0.1:1/v1/chat/completions'
+        },
+        {
+          baseUrl: 'http://192.168.1.20:11434/v1',
+          expectedUrl: 'http://192.168.1.20:11434/v1/chat/completions'
+        }
+      ];
+      for (const item of allowed) {
+        const result = await adapter.testConnection(openAiConfig(item.baseUrl));
+        expect(result.ok).toBe(true);
+      }
+      expect(requestedUrls).toEqual(allowed.map((item) => item.expectedUrl));
+    });
+
+    it('链路本地与云元数据地址被拒绝且不发起请求', async () => {
+      let fetchCalls = 0;
+      const adapter = createProviderAdapter({
+        fetchImpl: neverCalledFetch(() => {
+          fetchCalls += 1;
+        })
+      });
+      const blocked = [
+        'http://169.254.169.254/latest',
+        'https://169.254.169.254/latest',
+        'http://metadata.google.internal/computeMetadata/v1'
+      ];
+      for (const baseUrl of blocked) {
+        const result = await adapter.testConnection(openAiConfig(baseUrl));
+        expect(result).toEqual({
+          ok: false,
+          code: 'invalid-config',
+          message: 'Base URL 不允许访问链路本地或云元数据地址'
+        });
+      }
+      expect(fetchCalls).toBe(0);
+    });
+  });
+
+  describe('模型名 Unicode 码点长度', () => {
+    it('61 个与 120 个 emoji 码点通过校验，121 个码点被拒绝', async () => {
+      const server = await startServer((_req, res) => sendJson(res, 200));
+      const adapter = createProviderAdapter();
+
+      const emoji61 = '😀'.repeat(61);
+      const first = await adapter.testConnection(openAiConfig(server.baseUrl, { model: emoji61 }));
+      expect(first.ok).toBe(true);
+      expect(jsonBody(requestAt(server, 0)).model).toBe(emoji61);
+
+      const emoji120 = '😀'.repeat(120);
+      const second = await adapter.testConnection(openAiConfig(server.baseUrl, { model: emoji120 }));
+      expect(second.ok).toBe(true);
+      expect(jsonBody(requestAt(server, 1)).model).toBe(emoji120);
+
+      let fetchCalls = 0;
+      const rejectingAdapter = createProviderAdapter({
+        fetchImpl: neverCalledFetch(() => {
+          fetchCalls += 1;
+        })
+      });
+      const rejected = await rejectingAdapter.testConnection(
+        openAiConfig(server.baseUrl, { model: '😀'.repeat(121) })
+      );
+      expect(rejected).toEqual({
+        ok: false,
+        code: 'invalid-config',
+        message: `模型名称不能超过 ${MAX_MODEL_NAME_LENGTH} 个字符`
+      });
+      expect(fetchCalls).toBe(0);
     });
   });
 });

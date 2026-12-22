@@ -1,11 +1,11 @@
 import type { ConnectionTestResult } from '../../shared/domain';
 import {
   findProviderTemplate,
-  MAX_MODEL_NAME_LENGTH,
   normalizeBaseUrl,
   type ProviderTemplate,
   type ProviderTemplateId
 } from '../../shared/providers';
+import { normalizeModelName } from '../../shared/validation';
 
 export interface ProviderCallConfig {
   providerTemplateId: ProviderTemplateId;
@@ -25,6 +25,7 @@ export interface CreateProviderAdapterOptions {
 }
 
 const DEFAULT_TIMEOUT_MS = 8000;
+const MAX_RESPONSE_BYTES = 64 * 1024;
 const ANTHROPIC_VERSION = '2023-06-01';
 const PING_PROMPT = 'ping';
 
@@ -32,8 +33,7 @@ const INVALID_KEY_MESSAGE = 'API Key 无效或无权限，请检查后重试';
 const TIMEOUT_MESSAGE = '连接超时，请检查网络或 Base URL';
 const NETWORK_MESSAGE = '无法连接到服务端点，请检查 Base URL 与网络';
 const UNKNOWN_MESSAGE = '连接测试失败，请稍后重试';
-
-const CONTROL_CHARACTER_PATTERN = /[\u0000-\u001f\u007f]/;
+const UNEXPECTED_RESPONSE_MESSAGE = '端点返回了非预期响应，可能不是模型 API';
 const TIMEOUT_ERROR_NAMES: ReadonlySet<string> = new Set(['AbortError', 'TimeoutError']);
 const NETWORK_CAUSE_NAMES: ReadonlySet<string> = new Set(['networkerror', 'fetcherror']);
 
@@ -82,17 +82,19 @@ function resolveTimeoutMs(value: number | undefined): number {
 }
 
 function validateModel(raw: unknown): ModelValidation {
-  if (typeof raw !== 'string' || raw.trim().length === 0) {
-    return { ok: false, message: '请填写模型名' };
+  try {
+    // 与工作台存储/表单共用同一套码点（code point）校验口径，避免 emoji 等字符保存成功却无法测试。
+    return { ok: true, model: normalizeModelName(raw) };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : '模型名称不能为空'
+    };
   }
-  const model = raw.trim();
-  if (CONTROL_CHARACTER_PATTERN.test(model)) {
-    return { ok: false, message: '模型名不能包含控制字符' };
-  }
-  if (model.length > MAX_MODEL_NAME_LENGTH) {
-    return { ok: false, message: `模型名不能超过 ${MAX_MODEL_NAME_LENGTH} 个字符` };
-  }
-  return { ok: true, model };
+}
+
+function unexpectedResponseFailure(): ConnectionTestResult {
+  return { ok: false, code: 'invalid-config', message: UNEXPECTED_RESPONSE_MESSAGE };
 }
 
 function validateBaseUrl(raw: unknown): BaseUrlValidation {
@@ -278,6 +280,88 @@ function discardResponseBody(response: Response): void {
   }
 }
 
+type LimitedBodyResult = { ok: true; text: string } | { ok: false; reason: 'too-large' | 'empty' };
+
+async function readLimitedResponseBody(
+  response: Response,
+  maxBytes: number
+): Promise<LimitedBodyResult> {
+  const body = response.body;
+  if (!body) {
+    return { ok: false, reason: 'empty' };
+  }
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        try {
+          await reader.cancel();
+        } catch {
+          // 取消失败不影响结果映射
+        }
+        return { ok: false, reason: 'too-large' };
+      }
+      chunks.push(value);
+    }
+  } catch (error) {
+    try {
+      await reader.cancel();
+    } catch {
+      // 忽略取消失败
+    }
+    throw error;
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // 已释放时忽略
+    }
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, text: new TextDecoder().decode(merged) };
+}
+
+function isJsonRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * 校验最小成功响应结构：OpenAI 兼容需要非空 choices（且包含 message/delta/text 之一），
+ * Anthropic Messages 需要 type === 'message' 且包含 content 数组。
+ * 只返回布尔值，绝不把响应体内容拼进错误信息。
+ */
+function isValidProviderResponse(template: ProviderTemplate, text: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text) as unknown;
+  } catch {
+    return false;
+  }
+  if (!isJsonRecord(parsed)) return false;
+  if (template.protocol === 'anthropic-messages') {
+    return parsed.type === 'message' && Array.isArray(parsed.content);
+  }
+  if (!Array.isArray(parsed.choices) || parsed.choices.length === 0) return false;
+  return parsed.choices.some(
+    (choice) =>
+      isJsonRecord(choice) &&
+      (isJsonRecord(choice.message) ||
+        isJsonRecord(choice.delta) ||
+        typeof choice.text === 'string')
+  );
+}
+
 export function createProviderAdapter(options: CreateProviderAdapterOptions = {}): ProviderAdapter {
   const opts = options ?? {};
   const timeoutMs = resolveTimeoutMs(opts.timeoutMs);
@@ -313,11 +397,26 @@ export function createProviderAdapter(options: CreateProviderAdapterOptions = {}
             redirect: 'manual',
             signal: controller.signal
           });
-          const latencyMs = Math.max(0, Math.round(now() - startedAt));
-          discardResponseBody(response);
           if (response.status >= 200 && response.status < 300) {
+            let body: LimitedBodyResult;
+            try {
+              body = await readLimitedResponseBody(response, MAX_RESPONSE_BYTES);
+            } catch (error) {
+              if (isTimeoutError(error, timedOut, controller.signal.aborted)) {
+                return timeoutFailure();
+              }
+              if (isNetworkError(error)) {
+                return networkFailure();
+              }
+              return unexpectedResponseFailure();
+            }
+            if (!body.ok || !isValidProviderResponse(validation.config.template, body.text)) {
+              return unexpectedResponseFailure();
+            }
+            const latencyMs = Math.max(0, Math.round(now() - startedAt));
             return { ok: true, message: '连接成功', latencyMs };
           }
+          discardResponseBody(response);
           return mapFailureStatus(response.status);
         } catch (error) {
           if (isTimeoutError(error, timedOut, controller.signal.aborted)) {

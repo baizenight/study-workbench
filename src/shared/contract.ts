@@ -77,8 +77,10 @@ export interface UpdateModelConfigRequest {
   providerTemplateId: ProviderTemplateId;
   baseUrl: string;
   model: string;
-  /** 省略或留空表示保留已有 Key；填写则替换。 */
+  /** 省略或留空表示保留已有 Key（修改服务商/Base URL 时由后端拒绝或清理旧 Key）；填写则替换。 */
   apiKey?: string;
+  /** 显式清除已保存的 API Key；不能与 apiKey 同时提供。 */
+  clearApiKey?: boolean;
 }
 
 export interface DeleteModelConfigRequest {

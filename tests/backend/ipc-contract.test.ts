@@ -219,4 +219,36 @@ describe('typed IPC 约定与 preload API', () => {
     await expect(api.setTodoCompleted({ id: 'x', completed: true })).rejects.toThrow('拒绝来自不受信任来源的请求');
     await expect(api.deleteTodo({ id: 'x' })).rejects.toThrow('拒绝来自不受信任来源的请求');
   });
+
+  it('全部已注册通道在进入存储层前都会拒绝不受信任来源（逐通道覆盖，不依赖抽样）', async () => {
+    const store = await openTestStore(dataRoot);
+    const { ipcMain, invoke, channels } = createFakeIpcMain();
+    registerWorkbenchIpc(ipcMain, store, { isTrustedSender: () => false });
+
+    expect(channels).toEqual(Object.values(IPC_CHANNELS));
+    expect(Object.keys(IPC_CHANNELS)).toHaveLength(20);
+    for (const channel of Object.values(IPC_CHANNELS)) {
+      await expect(invoke(channel, {}), channel).rejects.toThrow('拒绝来自不受信任来源的请求');
+    }
+
+    const guardedStoreCalls: string[] = [];
+    const spyStore = new Proxy(store, {
+      get(target, property, receiver) {
+        const value = Reflect.get(target, property, receiver);
+        if (typeof value === 'function') {
+          return (...args: unknown[]) => {
+            guardedStoreCalls.push(String(property));
+            return value.apply(target, args);
+          };
+        }
+        return value;
+      }
+    });
+    const { ipcMain: blockedIpc, invoke: blockedInvoke } = createFakeIpcMain();
+    registerWorkbenchIpc(blockedIpc, spyStore, { isTrustedSender: () => false });
+    for (const channel of Object.values(IPC_CHANNELS)) {
+      await expect(blockedInvoke(channel, {})).rejects.toThrow('拒绝来自不受信任来源的请求');
+    }
+    expect(guardedStoreCalls).toEqual([]);
+  });
 });

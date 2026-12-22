@@ -11,11 +11,13 @@ interface IdentityCardProps {
 
 type Feedback = { kind: 'status' | 'alert'; message: string };
 
-function readFileAsDataUrl(file: File): Promise<string> {
+type AvatarMimeType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+
+function readFileAsArrayBuffer(file: File): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
-      if (typeof reader.result === 'string') {
+      if (reader.result instanceof ArrayBuffer) {
         resolve(reader.result);
       } else {
         reject(new Error('无法读取所选图片'));
@@ -27,8 +29,55 @@ function readFileAsDataUrl(file: File): Promise<string> {
     reader.onabort = () => {
       reject(new Error('无法读取所选图片'));
     };
-    reader.readAsDataURL(file);
+    reader.readAsArrayBuffer(file);
   });
+}
+
+/**
+ * 某些系统下 File.type 为空或为 application/octet-stream，readAsDataURL 会生成后端不接受的
+ * MIME。这里直接读取字节并按文件魔数嗅探真实图片类型，再构造标准 data URL。
+ */
+function detectAvatarMimeType(bytes: Uint8Array): AvatarMimeType | null {
+  const startsWith = (signature: readonly number[], offset = 0): boolean => {
+    if (bytes.length < offset + signature.length) return false;
+    for (let index = 0; index < signature.length; index += 1) {
+      if (bytes[offset + index] !== signature[index]) return false;
+    }
+    return true;
+  };
+  if (startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return 'image/png';
+  if (startsWith([0xff, 0xd8, 0xff])) return 'image/jpeg';
+  const header = (length: number, offset = 0): string => {
+    if (bytes.length < offset + length) return '';
+    let value = '';
+    for (let index = 0; index < length; index += 1) {
+      value += String.fromCharCode(bytes[offset + index]!);
+    }
+    return value;
+  };
+  if (header(6) === 'GIF87a' || header(6) === 'GIF89a') return 'image/gif';
+  if (header(4) === 'RIFF' && header(4, 8) === 'WEBP') return 'image/webp';
+  return null;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) {
+    const chunk = bytes.subarray(offset, offset + chunkSize);
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary);
+}
+
+async function readFileAsAvatarDataUrl(file: File): Promise<string> {
+  const buffer = await readFileAsArrayBuffer(file);
+  const bytes = new Uint8Array(buffer);
+  const mimeType = detectAvatarMimeType(bytes);
+  if (!mimeType) {
+    throw new Error('头像仅支持 PNG、JPEG、WebP 或 GIF 格式的图片');
+  }
+  return `data:${mimeType};base64,${bytesToBase64(bytes)}`;
 }
 
 const ALLOWED_AVATAR_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
@@ -36,8 +85,12 @@ const ALLOWED_AVATAR_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/web
 function validateAvatarFile(file: File): string | null {
   if (file.size === 0) return '头像图片不能为空';
   if (file.size > MAX_AVATAR_BYTES) return '头像图片不能超过 1 MB';
-  // 某些系统下 File.type 可能为空，此时交给后端按文件魔数校验。
-  if (file.type.length > 0 && !ALLOWED_AVATAR_MIME_TYPES.has(file.type)) {
+  // 空 MIME 或 application/octet-stream 交给下方魔数嗅探；其余明确不允许的类型提前拒绝。
+  if (
+    file.type.length > 0 &&
+    file.type !== 'application/octet-stream' &&
+    !ALLOWED_AVATAR_MIME_TYPES.has(file.type)
+  ) {
     return '头像仅支持 PNG、JPEG、WebP 或 GIF 格式的图片';
   }
   return null;
@@ -128,7 +181,7 @@ export function IdentityCard({ snapshot, actions }: IdentityCardProps): React.JS
     }
     setAvatarBusy(true);
     try {
-      const dataUrl = await readFileAsDataUrl(file);
+      const dataUrl = await readFileAsAvatarDataUrl(file);
       await actions.setProfileAvatar({ dataUrl });
       if (mountedRef.current) {
         avatarRequestRef.current += 1;
@@ -228,7 +281,17 @@ export function IdentityCard({ snapshot, actions }: IdentityCardProps): React.JS
           </div>
           <div className="profile-avatar-actions">
             <div className="profile-avatar-buttons">
-              <label className="profile-avatar-label" htmlFor="profile-avatar-input">
+              <label
+                className="profile-avatar-label"
+                htmlFor="profile-avatar-input"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    document.getElementById('profile-avatar-input')?.click();
+                  }
+                }}
+              >
                 选择头像
               </label>
               <input

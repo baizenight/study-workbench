@@ -10,7 +10,11 @@ import {
   type KeyringEntryLike
 } from '../../src/main/backend/credentials';
 import { createMockProviderAdapter } from '../../src/main/backend/mock-provider';
-import type { ProviderAdapter, ProviderCallConfig } from '../../src/main/backend/provider-adapter';
+import {
+  createProviderAdapter,
+  type ProviderAdapter,
+  type ProviderCallConfig
+} from '../../src/main/backend/provider-adapter';
 import { openWorkbenchStore } from '../../src/main/backend/workbench-store';
 import { MAX_AVATAR_BYTES } from '../../src/shared/domain';
 import { createWorkbenchHarness } from '../helpers/workbench-harness';
@@ -721,8 +725,9 @@ describe('模型配置 CRUD、默认模型与凭据', () => {
       model: 'qwen2.5:7b',
       apiKey: ''
     });
-    expect(switchedBack.modelConfigs[0]!.hasApiKey).toBe(true);
-    expect(await credentialStore.getSecret(modelApiKeyAccount(local.id))).toBe('sk-migrated');
+    // A1：端点/模板变化后旧 Key 绝不静默迁移；免 Key 模板自动移除旧凭据。
+    expect(switchedBack.modelConfigs[0]!.hasApiKey).toBe(false);
+    expect(await credentialStore.getSecret(modelApiKeyAccount(local.id))).toBeNull();
 
     await expect(
       store.updateModelConfig({
@@ -1119,14 +1124,17 @@ describe('模型配置 CRUD、默认模型与凭据', () => {
     expect(seen.at(-1)?.apiKey).toBeNull();
 
     await credentialStore.deleteSecret(modelApiKeyAccount(config.id));
-    await expect(
-      store.testModelConnection({
-        configId: config.id,
-        providerTemplateId: 'openai',
-        baseUrl: 'https://api.openai.com/v1',
-        model: 'gpt-4o-mini'
-      })
-    ).rejects.toThrow('请填写 API Key');
+    const missingSavedKey = await store.testModelConnection({
+      configId: config.id,
+      providerTemplateId: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini'
+    });
+    expect(missingSavedKey).toMatchObject({
+      ok: false,
+      code: 'invalid-config',
+      message: '已保存的 API Key 不存在，请重新填写或清除后重试'
+    });
   });
 
   it('适配器或凭据存储抛错时返回可读失败结果/错误且不泄漏 Key', async () => {
@@ -1715,6 +1723,316 @@ describe('回归：测试连接不阻塞队列、已保存 Key 防转发与持�
     expect(await pathExists(path.join(dataRoot, 'profile', 'avatar.png'))).toBe(false);
     expect(await pathExists(backupPath)).toBe(true);
     expect((await readProfileJson(dataRoot)).avatar).toMatchObject({ fileName: 'avatar.jpg' });
+  });
+});
+
+describe('返工回归：A1/A3/A5/A6/A7', () => {
+  let dataRoot: string;
+
+  beforeEach(async () => {
+    dataRoot = await createTempDir();
+  });
+
+  afterEach(async () => {
+    await removeTempDir(dataRoot);
+  });
+
+  it('A1：修改模板/Base URL 且留空 Key 时拒绝并保留旧凭据；明确不迁移旧 Key，新 Key 才可保存', async () => {
+    const seen: ProviderCallConfig[] = [];
+    const recordingAdapter: ProviderAdapter = {
+      async testConnection(config) {
+        seen.push(config);
+        return { ok: true, message: '连接成功', latencyMs: 2 };
+      }
+    };
+    const { store, credentialStore } = await openStore(dataRoot, {
+      providerAdapter: recordingAdapter
+    });
+    const created = await store.createModelConfig({
+      name: 'OpenAI',
+      providerTemplateId: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      apiKey: 'sk-old-endpoint-key'
+    });
+    const config = created.modelConfigs[0]!;
+    const account = modelApiKeyAccount(config.id);
+
+    for (const change of [
+      { providerTemplateId: 'deepseek' as const, baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+      { providerTemplateId: 'openai' as const, baseUrl: 'https://proxy.example/v1', model: 'gpt-4o-mini' }
+    ]) {
+      await expect(
+        store.updateModelConfig({
+          id: config.id,
+          name: config.name,
+          ...change,
+          apiKey: ''
+        })
+      ).rejects.toThrow('修改服务商或 Base URL 后，请重新填写 API Key');
+      const unchanged = (await store.getSnapshot()).modelConfigs[0]!;
+      expect(unchanged).toMatchObject({
+        providerTemplateId: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        hasApiKey: true
+      });
+      expect(await credentialStore.getSecret(account)).toBe('sk-old-endpoint-key');
+    }
+
+    // 切到不需要 Key 的 custom（不同端点）且留空：旧 Key 自动清理，不保留也不发送。
+    const switchedCustom = await store.updateModelConfig({
+      id: config.id,
+      name: '自定义端点',
+      providerTemplateId: 'custom',
+      baseUrl: 'https://new-endpoint.example/v1',
+      model: 'custom-model',
+      apiKey: ''
+    });
+    expect(switchedCustom.modelConfigs[0]).toMatchObject({
+      providerTemplateId: 'custom',
+      baseUrl: 'https://new-endpoint.example/v1',
+      model: 'custom-model',
+      hasApiKey: false
+    });
+    expect(await credentialStore.getSecret(account)).toBeNull();
+
+    const result = await store.testModelConnection({
+      configId: config.id,
+      providerTemplateId: 'custom',
+      baseUrl: 'https://new-endpoint.example/v1',
+      model: 'custom-model'
+    });
+    expect(result.ok).toBe(true);
+    expect(seen.at(-1)).toMatchObject({
+      providerTemplateId: 'custom',
+      baseUrl: 'https://new-endpoint.example/v1',
+      apiKey: null
+    });
+
+    // 提供新 Key 迁移回需要 Key 的服务商即可成功。
+    const migrated = await store.updateModelConfig({
+      id: config.id,
+      name: 'DeepSeek',
+      providerTemplateId: 'deepseek',
+      baseUrl: 'https://api.deepseek.com/v1',
+      model: 'deepseek-chat',
+      apiKey: 'sk-new-endpoint-key'
+    });
+    expect(migrated.modelConfigs[0]).toMatchObject({ hasApiKey: true });
+    expect(await credentialStore.getSecret(account)).toBe('sk-new-endpoint-key');
+  });
+
+  it('A7：显式清除已保存 Key（clearApiKey）删除凭据并更新状态；冲突参数与无 Key 场景处理正确', async () => {
+    const { store, credentialStore } = await openStore(dataRoot, {
+      makeId: sequentialIds('cfg')
+    });
+    const created = await store.createModelConfig({
+      name: '可清除',
+      providerTemplateId: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      apiKey: 'sk-clear-me'
+    });
+    const config = created.modelConfigs[0]!;
+    const account = modelApiKeyAccount(config.id);
+    expect(await credentialStore.getSecret(account)).toBe('sk-clear-me');
+
+    await expect(
+      store.updateModelConfig({
+        id: config.id,
+        name: config.name,
+        providerTemplateId: config.providerTemplateId,
+        baseUrl: config.baseUrl,
+        model: config.model,
+        apiKey: 'sk-both',
+        clearApiKey: true
+      })
+    ).rejects.toThrow('不能同时填写并清除 API Key');
+    expect(await credentialStore.getSecret(account)).toBe('sk-clear-me');
+
+    const cleared = await store.updateModelConfig({
+      id: config.id,
+      name: config.name,
+      providerTemplateId: config.providerTemplateId,
+      baseUrl: config.baseUrl,
+      model: config.model,
+      clearApiKey: true
+    });
+    expect(cleared.modelConfigs[0]!.hasApiKey).toBe(false);
+    expect(await credentialStore.getSecret(account)).toBeNull();
+    expect((await readModelsJson(dataRoot)).text).not.toContain('sk-clear-me');
+    await expect(
+      store.testModelConnection({
+        configId: config.id,
+        providerTemplateId: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini'
+      })
+    ).rejects.toThrow('请填写 API Key');
+
+    // 已无 Key 时再次清除保持幂等。
+    const clearedAgain = await store.updateModelConfig({
+      id: config.id,
+      name: config.name,
+      providerTemplateId: config.providerTemplateId,
+      baseUrl: config.baseUrl,
+      model: config.model,
+      clearApiKey: true
+    });
+    expect(clearedAgain.modelConfigs[0]!.hasApiKey).toBe(false);
+  });
+
+  it('A7：加载时清理被丢弃合法配置的孤儿凭据，并校正 hasApiKey 与真实凭据状态不一致', async () => {
+    const credentialStore = new InMemoryCredentialStore([
+      [modelApiKeyAccount('cfg-orphan'), 'sk-orphan-secret'],
+      [modelApiKeyAccount('cfg-missing-secret'), 'sk-ignored']
+    ]);
+    const base = {
+      name: '配置',
+      providerTemplateId: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      hasApiKey: true,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z'
+    };
+    await fs.writeFile(
+      path.join(dataRoot, 'models.json'),
+      JSON.stringify({
+        defaultModelConfigId: 'cfg-valid',
+        configs: [
+          { ...base, id: 'cfg-orphan', baseUrl: 'ftp://bad.example/v1' },
+          { ...base, id: '../escape' },
+          { ...base, id: 'cfg-valid', name: '有效但缺 Key' }
+        ]
+      }),
+      'utf8'
+    );
+    const { store } = await openStore(dataRoot, { credentialStore });
+    const snapshot = await store.getSnapshot();
+    expect(snapshot.modelConfigs).toHaveLength(1);
+    expect(snapshot.modelConfigs[0]).toMatchObject({ id: 'cfg-valid', hasApiKey: false });
+    expect(credentialStore.has(modelApiKeyAccount('cfg-orphan'))).toBe(false);
+    expect(credentialStore.has(modelApiKeyAccount('../escape'))).toBe(false);
+
+    // 凭据真实存在时保持 hasApiKey: true
+    const realStore = new InMemoryCredentialStore([
+      [modelApiKeyAccount('cfg-valid'), 'sk-real']
+    ]);
+    const { store: reopened } = await openStore(dataRoot, { credentialStore: realStore });
+    expect((await reopened.getSnapshot()).modelConfigs[0]).toMatchObject({
+      id: 'cfg-valid',
+      hasApiKey: true
+    });
+  });
+
+  it('A3：61 个 emoji 的模型名可按码点保存并通过真实适配器测试连接', async () => {
+    const seenModels: string[] = [];
+    const adapter = createProviderAdapter({
+      fetchImpl: async (_input, init) => {
+        const body = JSON.parse(String(init?.body)) as { model: string };
+        seenModels.push(body.model);
+        return new Response(
+          JSON.stringify({
+            id: 'chatcmpl-emoji',
+            object: 'chat.completion',
+            choices: [{ index: 0, message: { role: 'assistant', content: 'pong' } }]
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } }
+        );
+      }
+    });
+    const { store } = await openStore(dataRoot, { providerAdapter: adapter });
+    const emojiModel = '😀'.repeat(61);
+    expect([...emojiModel].length).toBe(61);
+    expect(emojiModel.length).toBe(122);
+    const created = await store.createModelConfig({
+      name: 'Emoji 模型',
+      providerTemplateId: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: emojiModel,
+      apiKey: 'sk-emoji'
+    });
+    const config = created.modelConfigs[0]!;
+    expect(config.model).toBe(emojiModel);
+    const result = await store.testModelConnection({
+      configId: config.id,
+      providerTemplateId: config.providerTemplateId,
+      baseUrl: config.baseUrl,
+      model: emojiModel
+    });
+    expect(result.ok).toBe(true);
+    expect(seenModels).toEqual([emojiModel]);
+  });
+
+  it('A5：profile.json / models.json 读取遇到非 ENOENT/SyntaxError 的 I/O 错误时初始化失败，不静默回退覆盖', async () => {
+    const profilePath = path.join(dataRoot, 'profile.json');
+    await fs.mkdir(profilePath);
+    await expect(openStore(dataRoot)).rejects.toThrow();
+    expect((await fs.stat(profilePath)).isDirectory()).toBe(true);
+    await fs.rm(profilePath, { recursive: true, force: true });
+
+    const modelsPath = path.join(dataRoot, 'models.json');
+    await fs.mkdir(modelsPath);
+    await expect(openStore(dataRoot)).rejects.toThrow();
+    expect((await fs.stat(modelsPath)).isDirectory()).toBe(true);
+    await fs.rm(modelsPath, { recursive: true, force: true });
+
+    // 确认非法 JSON（SyntaxError）仍按既有策略安全回退。
+    await fs.writeFile(profilePath, '{ broken', 'utf8');
+    await fs.writeFile(modelsPath, '{ broken', 'utf8');
+    const { store } = await openStore(dataRoot);
+    const snapshot = await store.getSnapshot();
+    expect(snapshot.profile).toEqual({ nickname: '', hasAvatar: false });
+    expect(snapshot.modelConfigs).toEqual([]);
+  });
+
+  it('A6：远程 http 被拒绝，回环/局域网 http 允许；链路本地与云元数据地址一律阻断', async () => {
+    const { store } = await openStore(dataRoot);
+    await expect(
+      store.createModelConfig({
+        name: '公网明文',
+        providerTemplateId: 'custom',
+        baseUrl: 'http://api.example.com/v1',
+        model: 'gpt-4o-mini',
+        apiKey: 'sk-must-not-leak'
+      })
+    ).rejects.toThrow('远程 Base URL 必须使用 https 协议');
+
+    for (const baseUrl of [
+      'http://localhost:11434/v1',
+      'http://127.0.0.1:11434/v1',
+      'http://[::1]:11434/v1',
+      'http://192.168.1.20:11434/v1',
+      'http://10.0.0.8:11434/v1',
+      'http://172.20.1.2:11434/v1'
+    ]) {
+      const created = await store.createModelConfig({
+        name: `允许 ${baseUrl}`,
+        providerTemplateId: 'ollama',
+        baseUrl,
+        model: 'qwen2.5:7b'
+      });
+      expect(created.modelConfigs.at(-1)!.baseUrl).toContain('http://');
+    }
+
+    for (const baseUrl of [
+      'http://169.254.169.254/latest',
+      'https://169.254.169.254/latest',
+      'http://metadata.google.internal/computeMetadata/v1',
+      'https://metadata.google.internal/computeMetadata/v1',
+      'http://[fe80::1]:11434/v1',
+      'https://[fd00:ec2::254]/latest'
+    ]) {
+      await expect(
+        store.createModelConfig({
+          name: '禁止地址',
+          providerTemplateId: 'custom',
+          baseUrl,
+          model: 'm'
+        })
+      ).rejects.toThrow('Base URL 不允许访问链路本地或云元数据地址');
+    }
   });
 });
 

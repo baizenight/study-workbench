@@ -685,7 +685,7 @@ describe('个人设置与模型配置（BYOK）界面集成', () => {
     await seedModelConfig({
       name: '不可达端点',
       providerTemplateId: 'openai',
-      baseUrl: 'http://unreachable.invalid/v1',
+      baseUrl: 'https://unreachable.invalid/v1',
       model: 'gpt-4o-mini',
       apiKey: unreachableSecret
     });
@@ -715,7 +715,7 @@ describe('个人设置与模型配置（BYOK）界面集成', () => {
     expect(within(form).getByLabelText('Base URL')).toHaveValue('');
     await user.type(within(form).getByLabelText('配置名称'), '草稿测试');
     const baseUrlInput = within(form).getByLabelText('Base URL');
-    await user.type(baseUrlInput, 'http://unreachable.invalid/v1');
+    await user.type(baseUrlInput, 'https://unreachable.invalid/v1');
     await user.type(within(form).getByLabelText('模型名'), 'draft-model');
     const draftSecret = 'sk-draft-connection-secret';
     await user.type(within(form).getByLabelText('API Key'), draftSecret);
@@ -871,5 +871,165 @@ describe('个人设置与模型配置（BYOK）界面集成', () => {
     expect(harness.credentialStore.entries()).toEqual([]);
     expectNoSecretInDom(secretA, secretB);
     await expectSecretsAbsentFromDataFiles([secretA, secretB]);
+  });
+
+  it('A4：File.type 为空时按魔数嗅探 1×1 PNG，生成正确 data URL 并跨重启保留', async () => {
+    const user = userEvent.setup();
+    let view = await openProfile(user);
+    let identity = screen.getByRole('region', { name: '个人资料' });
+    const binary = atob(PIXEL_PNG_BASE64);
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+    const emptyMimeFile = new File([bytes], 'avatar.bin', { type: '' });
+    expect(emptyMimeFile.type).toBe('');
+
+    const fileInput = within(identity).getByLabelText('选择头像') as HTMLInputElement;
+    selectFile(fileInput, emptyMimeFile);
+    const image = await within(identity).findByRole('img', { name: '头像' });
+    expect(image).toHaveAttribute('src', PIXEL_PNG_DATA_URL);
+    expect(await within(identity).findByRole('status')).toHaveTextContent('头像已更新');
+    expect(await harness.api.getProfileAvatar()).toBe(PIXEL_PNG_DATA_URL);
+
+    view.unmount();
+    await harness.restart();
+    view = render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: '个人' })).toBeInTheDocument();
+    identity = await screen.findByRole('region', { name: '个人资料' });
+    expect(await within(identity).findByRole('img', { name: '头像' })).toHaveAttribute(
+      'src',
+      PIXEL_PNG_DATA_URL
+    );
+  });
+
+  it('A1：编辑时修改模板/端点且留空 Key 会提示并要求重填；切到免 Key 模板保存时自动移除旧 Key', async () => {
+    const user = userEvent.setup();
+    const oldSecret = 'sk-old-endpoint-secret';
+    const seeded = await seedModelConfig({
+      name: 'OpenAI',
+      providerTemplateId: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      apiKey: oldSecret
+    });
+    const account = modelApiKeyAccount(seeded.id);
+    await openProfile(user);
+    const modelSection = getModelSettings();
+    await user.click(within(getModelItem(modelSection, 'OpenAI')).getByRole('button', { name: '编辑' }));
+    let form = await within(modelSection).findByRole('form', { name: '编辑模型配置' });
+
+    await user.selectOptions(within(form).getByLabelText('服务商模板'), 'deepseek');
+    expect(within(form).getByText(/需重新填写 API Key/)).toBeInTheDocument();
+    expect(within(form).getByLabelText('API Key')).toHaveValue('');
+    await user.click(within(form).getByRole('button', { name: '保存配置' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent(
+      '修改服务商或 Base URL 后，请重新填写 API Key'
+    );
+    expect(within(modelSection).getByRole('form', { name: '编辑模型配置' })).toBeInTheDocument();
+    expect((await harness.api.getSnapshot()).modelConfigs[0]).toMatchObject({
+      providerTemplateId: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      hasApiKey: true
+    });
+    expect(await harness.credentialStore.getSecret(account)).toBe(oldSecret);
+
+    await user.click(within(form).getByRole('button', { name: '测试连接' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent(
+      '修改服务商或 Base URL 后，请重新填写 API Key 再测试连接'
+    );
+
+    await user.selectOptions(within(form).getByLabelText('服务商模板'), 'ollama');
+    expect(within(form).getByText(/保存将移除已保存的 API Key/)).toBeInTheDocument();
+    await user.click(within(form).getByRole('button', { name: '保存配置' }));
+    await waitFor(() =>
+      expect(within(modelSection).queryByRole('form', { name: '编辑模型配置' })).not.toBeInTheDocument()
+    );
+    expect(await within(modelSection).findByRole('status')).toHaveTextContent('模型配置已更新');
+    const updatedItem = getModelItem(modelSection, 'OpenAI');
+    expect(within(updatedItem).getByText('未设置 API Key')).toBeInTheDocument();
+    expect(within(updatedItem).queryByText('API Key 已保存（不回显）')).not.toBeInTheDocument();
+    expect((await harness.api.getSnapshot()).modelConfigs[0]).toMatchObject({
+      providerTemplateId: 'ollama',
+      baseUrl: 'http://localhost:11434/v1',
+      hasApiKey: false
+    });
+    expect(await harness.credentialStore.getSecret(account)).toBeNull();
+    expectNoSecretInDom(oldSecret);
+    await expectSecretsAbsentFromDataFiles([oldSecret]);
+  });
+
+  it('A7：编辑表单可显式勾选清除已保存的 API Key，保存后清理凭据且不回显', async () => {
+    const user = userEvent.setup();
+    const secret = 'sk-clear-key-ui-secret';
+    const seeded = await seedModelConfig({
+      name: '待清除',
+      providerTemplateId: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      apiKey: secret
+    });
+    const account = modelApiKeyAccount(seeded.id);
+    await openProfile(user);
+    const modelSection = getModelSettings();
+    await user.click(within(getModelItem(modelSection, '待清除')).getByRole('button', { name: '编辑' }));
+    const form = await within(modelSection).findByRole('form', { name: '编辑模型配置' });
+    const apiKeyInput = within(form).getByLabelText('API Key');
+    expect(apiKeyInput).toHaveValue('');
+    const clearCheckbox = within(form).getByLabelText('清除已保存的 API Key');
+    expect(clearCheckbox).not.toBeChecked();
+    await user.click(clearCheckbox);
+    expect(clearCheckbox).toBeChecked();
+    expect(apiKeyInput).toBeDisabled();
+    expect(within(form).getByText('保存后将清除已保存的 API Key（不会回显）。')).toBeInTheDocument();
+    expectNoSecretInDom(secret);
+
+    await user.click(within(form).getByRole('button', { name: '保存配置' }));
+    await waitFor(() =>
+      expect(within(modelSection).queryByRole('form', { name: '编辑模型配置' })).not.toBeInTheDocument()
+    );
+    expect(await within(modelSection).findByRole('status')).toHaveTextContent('模型配置已更新');
+    const item = getModelItem(modelSection, '待清除');
+    expect(within(item).getByText('未设置 API Key')).toBeInTheDocument();
+    expect((await harness.api.getSnapshot()).modelConfigs[0]!.hasApiKey).toBe(false);
+    expect(await harness.credentialStore.getSecret(account)).toBeNull();
+    expectNoSecretInDom(secret);
+    await expectSecretsAbsentFromDataFiles([secret]);
+
+    await harness.restart();
+    expect((await harness.api.getSnapshot()).modelConfigs[0]).toMatchObject({
+      id: seeded.id,
+      hasApiKey: false
+    });
+  });
+
+  it('A6：表单说明 https 约束，保存远程 http Base URL 被拒绝且不保存配置/凭据', async () => {
+    const user = userEvent.setup();
+    const secret = 'sk-remote-http-secret';
+    await openProfile(user);
+    const modelSection = getModelSettings();
+    await user.click(within(modelSection).getByRole('button', { name: '添加模型配置' }));
+    const form = await within(modelSection).findByRole('form', { name: '添加模型配置' });
+    await user.selectOptions(within(form).getByLabelText('服务商模板'), 'custom');
+    await user.type(within(form).getByLabelText('配置名称'), '远程明文');
+    const baseUrlInput = within(form).getByLabelText('Base URL');
+    await user.type(baseUrlInput, 'http://api.example.com/v1');
+    const hint = within(form).getByText(/远程服务必须使用 https/);
+    expect(hint).toBeInTheDocument();
+    expect(hint).toHaveClass('model-field-hint-warning');
+    await user.type(within(form).getByLabelText('模型名'), 'gpt-4o-mini');
+    await user.type(within(form).getByLabelText('API Key'), secret);
+    await user.click(within(form).getByRole('button', { name: '保存配置' }));
+    expect(await within(form).findByRole('alert')).toHaveTextContent(
+      '远程 Base URL 必须使用 https 协议'
+    );
+    expect(within(modelSection).getByRole('form', { name: '添加模型配置' })).toBeInTheDocument();
+    expect((await harness.api.getSnapshot()).modelConfigs).toEqual([]);
+    expect(harness.credentialStore.entries()).toEqual([]);
+    expectNoSecretInVisibleText(secret);
+    await user.click(within(form).getByRole('button', { name: '取消' }));
+    expect(within(modelSection).queryByRole('form', { name: '添加模型配置' })).not.toBeInTheDocument();
+    expectNoSecretInDom(secret);
+    await expectSecretsAbsentFromDataFiles([secret]);
   });
 });

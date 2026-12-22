@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type {
   CreateModelConfigRequest,
   TestModelConnectionRequest,
@@ -45,12 +45,25 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
   const [baseUrl, setBaseUrl] = useState(editingConfig?.baseUrl ?? initialTemplate?.defaultBaseUrl ?? '');
   const [model, setModel] = useState(editingConfig?.model ?? initialTemplate?.suggestedModels[0] ?? '');
   const [apiKey, setApiKey] = useState('');
+  const [clearSavedKey, setClearSavedKey] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [testPending, setTestPending] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [testFeedback, setTestFeedback] = useState<TestFeedback | null>(null);
   const mounted = useIsMounted();
   const testRunRef = useRef(0);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return () => {
+      const previousFocus = previousFocusRef.current;
+      if (previousFocus && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+    };
+  }, []);
 
   const invalidateTest = (): void => {
     testRunRef.current += 1;
@@ -62,17 +75,39 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
   const suggestedModels = template?.suggestedModels ?? [];
   const hasSavedKey = editingConfig?.hasApiKey === true;
   const requiresApiKey = template?.requiresApiKey ?? false;
+  const trimmedKey = apiKey.trim();
+  const comparableBaseUrl = baseUrl.trim().replace(/\/+$/, '');
+  const endpointChanged =
+    editingConfig !== null &&
+    (providerTemplateId !== editingConfig.providerTemplateId ||
+      comparableBaseUrl !== editingConfig.baseUrl);
+  const savedKeyInvalidatedByEndpoint = hasSavedKey && endpointChanged && !clearSavedKey;
+  const requiresKeyReentry = savedKeyInvalidatedByEndpoint && requiresApiKey && trimmedKey.length === 0;
 
   const apiKeyPlaceholder = hasSavedKey
-    ? '已保存，留空保持不变'
+    ? requiresKeyReentry
+      ? '请重新填写 API Key'
+      : '已保存，留空保持不变'
     : requiresApiKey
       ? '请输入 API Key'
       : '可选（本地服务可留空）';
-  const apiKeyHint = hasSavedKey
-    ? '已保存 API Key（不回显）。留空将保留原 Key，填写则替换。'
-    : requiresApiKey
-      ? '该服务商需要 API Key，保存后由系统凭据管理器保管，不会回显。'
-      : '可不填 API Key；如填写，同样由系统凭据管理器保管，不会回显。';
+  let apiKeyHint: string;
+  if (clearSavedKey) {
+    apiKeyHint = '保存后将清除已保存的 API Key（不会回显）。';
+  } else if (requiresKeyReentry) {
+    apiKeyHint = '修改服务商或 Base URL 后需重新填写 API Key；旧 Key 不会发送到新端点。';
+  } else if (savedKeyInvalidatedByEndpoint) {
+    apiKeyHint = '修改服务商或 Base URL 后，保存将移除已保存的 API Key；如需继续使用请重新填写。';
+  } else if (hasSavedKey) {
+    apiKeyHint = '已保存 API Key（不回显）。留空将保留原 Key，填写则替换。';
+  } else if (requiresApiKey) {
+    apiKeyHint = '该服务商需要 API Key，保存后由系统凭据管理器保管，不会回显。';
+  } else {
+    apiKeyHint = '可不填 API Key；如填写，同样由系统凭据管理器保管，不会回显。';
+  }
+  const baseUrlHint =
+    '远程服务必须使用 https；http 仅支持 localhost、127.0.0.1、::1 或局域网私有地址（如本机/局域网 Ollama），请勿在公网 http 端点填写 API Key。';
+  const baseUrlIsHttp = baseUrl.trim().toLowerCase().startsWith('http://');
   const modelPlaceholder = suggestedModels[0] ?? '例如：gpt-4o-mini';
 
   const handleTemplateChange = (value: string): void => {
@@ -98,14 +133,13 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
     setTestFeedback(null);
     setSubmitError(null);
     setTestPending(true);
-    const trimmedKey = apiKey.trim();
     try {
       const request: TestModelConnectionRequest = {
         providerTemplateId,
         baseUrl,
         model,
         ...(trimmedKey.length > 0 ? { apiKey: trimmedKey } : {}),
-        ...(editingConfig ? { configId: editingConfig.id } : {})
+        ...(editingConfig && !clearSavedKey ? { configId: editingConfig.id } : {})
       };
       const result: ConnectionTestResult = await actions.testModelConnection(request);
       if (mounted.current && runId === testRunRef.current) {
@@ -129,12 +163,16 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
     if (submitting || testPending) return;
+    if (requiresKeyReentry) {
+      setTestFeedback(null);
+      setSubmitError('修改服务商或 Base URL 后，请重新填写 API Key');
+      return;
+    }
     testRunRef.current += 1;
     setTestPending(false);
     setSubmitError(null);
     setTestFeedback(null);
     setSubmitting(true);
-    const trimmedKey = apiKey.trim();
     try {
       if (editingConfig) {
         const input: UpdateModelConfigRequest = {
@@ -143,7 +181,8 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
           providerTemplateId,
           baseUrl,
           model,
-          ...(trimmedKey.length > 0 ? { apiKey: trimmedKey } : {})
+          ...(trimmedKey.length > 0 ? { apiKey: trimmedKey } : {}),
+          ...(clearSavedKey ? { clearApiKey: true } : {})
         };
         await actions.updateModelConfig(input);
       } else {
@@ -171,6 +210,12 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
     <form
       className="model-config-form"
       onSubmit={(event) => void handleSubmit(event)}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !submitting) {
+          event.stopPropagation();
+          onCancel();
+        }
+      }}
       noValidate
       aria-labelledby="model-config-form-title"
     >
@@ -232,12 +277,23 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
             maxLength={MAX_BASE_URL_LENGTH}
             placeholder="https://api.example.com/v1"
             spellCheck={false}
+            aria-describedby="model-config-base-url-hint"
             onChange={(event) => {
               setBaseUrl(event.target.value);
               invalidateTest();
               setSubmitError(null);
             }}
           />
+          <p
+            id="model-config-base-url-hint"
+            className={
+              baseUrlIsHttp
+                ? 'model-field-hint model-field-hint-warning'
+                : 'model-field-hint'
+            }
+          >
+            {baseUrlHint}
+          </p>
         </div>
 
         <div className="model-field">
@@ -281,13 +337,34 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
             value={apiKey}
             maxLength={MAX_API_KEY_LENGTH}
             placeholder={apiKeyPlaceholder}
+            disabled={clearSavedKey}
+            aria-describedby="model-config-api-key-hint"
             onChange={(event) => {
               setApiKey(event.target.value);
               invalidateTest();
               setSubmitError(null);
             }}
           />
-          <p className="model-field-hint">{apiKeyHint}</p>
+          <p id="model-config-api-key-hint" className="model-field-hint">
+            {apiKeyHint}
+          </p>
+          {isEdit && hasSavedKey ? (
+            <label className="model-clear-key-toggle">
+              <input
+                type="checkbox"
+                checked={clearSavedKey}
+                disabled={submitting}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setClearSavedKey(checked);
+                  if (checked) setApiKey('');
+                  invalidateTest();
+                  setSubmitError(null);
+                }}
+              />
+              清除已保存的 API Key
+            </label>
+          ) : null}
         </div>
       </div>
 

@@ -153,8 +153,70 @@ export function requireProviderTemplate(value: unknown): ProviderTemplate {
   return template;
 }
 
+const METADATA_HOSTNAMES: ReadonlySet<string> = new Set([
+  'metadata',
+  'metadata.google.internal',
+  'metadata.goog'
+]);
+
+function stripIpv6Brackets(hostname: string): string {
+  return hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
+}
+
+function parseIpv4(hostname: string): [number, number, number, number] | null {
+  const parts = hostname.split('.');
+  if (parts.length !== 4) return null;
+  const numbers: number[] = [];
+  for (const part of parts) {
+    if (!/^(0|[1-9][0-9]{0,2})$/.test(part)) return null;
+    const value = Number(part);
+    if (value > 255) return null;
+    numbers.push(value);
+  }
+  return [numbers[0]!, numbers[1]!, numbers[2]!, numbers[3]!];
+}
+
+function isLoopbackHost(hostname: string): boolean {
+  const host = stripIpv6Brackets(hostname.toLowerCase());
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  if (host === '::1') return true;
+  const ipv4 = parseIpv4(host);
+  return ipv4 !== null && ipv4[0] === 127;
+}
+
+function isPrivateLanIpv4(ipv4: readonly [number, number, number, number]): boolean {
+  if (ipv4[0] === 10) return true;
+  if (ipv4[0] === 172 && ipv4[1] >= 16 && ipv4[1] <= 31) return true;
+  if (ipv4[0] === 192 && ipv4[1] === 168) return true;
+  return false;
+}
+
+function isLinkLocalOrMetadataHost(hostname: string): boolean {
+  const host = stripIpv6Brackets(hostname.toLowerCase());
+  if (METADATA_HOSTNAMES.has(host)) return true;
+  if (host === '169.254.169.254' || host === 'fd00:ec2::254') return true;
+  const ipv4 = parseIpv4(host);
+  if (ipv4 !== null) {
+    return ipv4[0] === 169 && ipv4[1] === 254;
+  }
+  if (host.includes(':')) {
+    // IPv6 link-local fe80::/10
+    const firstGroup = host.split(':')[0] ?? '';
+    if (/^fe[89ab][0-9a-f]?$/i.test(firstGroup)) return true;
+    // IPv4-mapped IPv6（例如 ::ffff:169.254.169.254）按内嵌 IPv4 判断
+    const mappedIndex = host.lastIndexOf(':');
+    if (host.startsWith('::ffff:') && mappedIndex >= 0) {
+      const mapped = parseIpv4(host.slice(mappedIndex + 1));
+      if (mapped !== null && mapped[0] === 169 && mapped[1] === 254) return true;
+    }
+  }
+  return false;
+}
+
 /**
  * 校验并规范化 Base URL：要求 http/https、不带用户名密码和查询参数、去掉末尾斜杠。
+ * 安全约束：禁止链路本地/云元数据地址；远程主机必须使用 https，http 仅允许本机回环
+ * 或局域网私有 IPv4（例如本机/局域网 Ollama），避免 API Key 明文发往公网或借此探测内网。
  * 失败时抛出中文可读错误。
  */
 export function normalizeBaseUrl(value: unknown): string {
@@ -191,6 +253,19 @@ export function normalizeBaseUrl(value: unknown): string {
   }
   if (url.hash.length > 0) {
     throw new Error('Base URL 不能包含片段标识');
+  }
+  if (isLinkLocalOrMetadataHost(url.hostname)) {
+    throw new Error('Base URL 不允许访问链路本地或云元数据地址');
+  }
+  if (url.protocol === 'http:') {
+    const host = url.hostname.toLowerCase();
+    const ipv4 = parseIpv4(stripIpv6Brackets(host));
+    const allowedHttp = isLoopbackHost(host) || (ipv4 !== null && isPrivateLanIpv4(ipv4));
+    if (!allowedHttp) {
+      throw new Error(
+        '远程 Base URL 必须使用 https 协议（http 仅支持本机或局域网私有地址，避免 API Key 明文传输）'
+      );
+    }
   }
   const pathname = url.pathname.replace(/\/+$/, '');
   return `${url.origin}${pathname}`;

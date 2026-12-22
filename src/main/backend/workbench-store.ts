@@ -8,7 +8,6 @@ import {
   isMode,
   isTheme,
   MAX_AVATAR_BYTES,
-  MAX_NICKNAME_LENGTH,
   MAX_WORKSPACE_NAME_LENGTH,
   MODES,
   type ConnectionTestResult,
@@ -21,12 +20,16 @@ import {
 } from '../../shared/domain';
 import {
   MAX_API_KEY_LENGTH,
-  MAX_MODEL_CONFIG_NAME_LENGTH,
-  MAX_MODEL_NAME_LENGTH,
   normalizeBaseUrl,
   requireProviderTemplate,
   type ProviderTemplateId
 } from '../../shared/providers';
+import {
+  CONTROL_CHARS_PATTERN,
+  normalizeModelConfigName,
+  normalizeModelName,
+  normalizeNickname
+} from '../../shared/validation';
 import {
   KeyringCredentialStore,
   modelApiKeyAccount,
@@ -149,54 +152,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function normalizeNickname(value: unknown): string {
-  if (typeof value !== 'string') {
-    throw new Error('昵称必须是文本');
-  }
-  const nickname = value.trim();
-  if ([...nickname].length > MAX_NICKNAME_LENGTH) {
-    throw new Error(`昵称不能超过 ${MAX_NICKNAME_LENGTH} 个字符`);
-  }
-  if (CONTROL_CHARS.test(nickname)) {
-    throw new Error('昵称不能包含控制字符');
-  }
-  return nickname;
-}
-
-function normalizeModelConfigName(value: unknown): string {
-  if (typeof value !== 'string') {
-    throw new Error('模型配置名称必须是文本');
-  }
-  const name = value.trim();
-  if (name.length === 0) {
-    throw new Error('模型配置名称不能为空');
-  }
-  if ([...name].length > MAX_MODEL_CONFIG_NAME_LENGTH) {
-    throw new Error(`模型配置名称不能超过 ${MAX_MODEL_CONFIG_NAME_LENGTH} 个字符`);
-  }
-  if (CONTROL_CHARS.test(name)) {
-    throw new Error('模型配置名称不能包含控制字符');
-  }
-  return name;
-}
-
-function normalizeModelName(value: unknown): string {
-  if (typeof value !== 'string') {
-    throw new Error('模型名称必须是文本');
-  }
-  const model = value.trim();
-  if (model.length === 0) {
-    throw new Error('模型名称不能为空');
-  }
-  if ([...model].length > MAX_MODEL_NAME_LENGTH) {
-    throw new Error(`模型名称不能超过 ${MAX_MODEL_NAME_LENGTH} 个字符`);
-  }
-  if (CONTROL_CHARS.test(model)) {
-    throw new Error('模型名称不能包含控制字符');
-  }
-  return model;
-}
-
 /** 返回 null 表示未提供（undefined/null/空白）。 */
 function normalizeApiKey(value: unknown): string | null {
   if (value === undefined || value === null) {
@@ -209,7 +164,7 @@ function normalizeApiKey(value: unknown): string | null {
   if (key.length === 0) {
     return null;
   }
-  if (CONTROL_CHARS.test(key)) {
+  if (CONTROL_CHARS_PATTERN.test(key)) {
     throw new Error('API Key 不能包含控制字符');
   }
   if (key.length > MAX_API_KEY_LENGTH) {
@@ -834,9 +789,41 @@ class FileWorkbenchStore implements WorkbenchStore {
       const baseUrl = normalizeBaseUrl(input.baseUrl);
       const model = normalizeModelName(input.model);
       const apiKey = normalizeApiKey(input.apiKey);
+      if (input.clearApiKey !== undefined && typeof input.clearApiKey !== 'boolean') {
+        throw new Error('参数无效');
+      }
+      const clearApiKey = input.clearApiKey === true;
+      if (clearApiKey && apiKey !== null) {
+        throw new Error('不能同时填写并清除 API Key');
+      }
 
-      const hasApiKey = apiKey !== null ? true : config.hasApiKey;
-      if (template.requiresApiKey && !hasApiKey) {
+      const endpointChanged = config.providerTemplateId !== template.id || config.baseUrl !== baseUrl;
+      let hasApiKey: boolean;
+      let credentialAction: 'none' | 'set' | 'delete' = 'none';
+
+      if (apiKey !== null) {
+        hasApiKey = true;
+        credentialAction = 'set';
+      } else if (clearApiKey) {
+        hasApiKey = false;
+        credentialAction = 'delete';
+      } else if (endpointChanged) {
+        if (config.hasApiKey) {
+          if (template.requiresApiKey) {
+            // 旧 Key 只属于旧服务商/旧端点；端点变更后必须显式重新填写，绝不静默迁移。
+            throw new Error('修改服务商或 Base URL 后，请重新填写 API Key');
+          }
+          // 新模板不需要 Key（如 Ollama/custom）：自动移除旧凭据，避免遗留或误用旧 Key。
+          hasApiKey = false;
+          credentialAction = 'delete';
+        } else {
+          hasApiKey = false;
+        }
+      } else {
+        hasApiKey = config.hasApiKey;
+      }
+
+      if (!clearApiKey && template.requiresApiKey && !hasApiKey) {
         throw new Error('请填写 API Key');
       }
 
@@ -856,7 +843,7 @@ class FileWorkbenchStore implements WorkbenchStore {
       const account = modelApiKeyAccount(updated.id);
 
       let previousSecret: string | null = null;
-      if (apiKey !== null) {
+      if (credentialAction === 'set' && apiKey !== null) {
         if (config.hasApiKey) {
           try {
             previousSecret = await this.credentialStore.getSecret(account);
@@ -870,12 +857,29 @@ class FileWorkbenchStore implements WorkbenchStore {
           }
         }
         await this.setCredential(account, apiKey);
+      } else if (credentialAction === 'delete') {
+        if (config.hasApiKey) {
+          try {
+            previousSecret = await this.credentialStore.getSecret(account);
+          } catch (error) {
+            throw toReadableCredentialError(
+              error,
+              null,
+              '无法读取已保存的 API Key，请检查 Windows 凭据管理器是否可用'
+            );
+          }
+        }
+        try {
+          await this.credentialStore.deleteSecret(account);
+        } catch {
+          throw new Error('无法删除已保存的 API Key，请检查 Windows 凭据管理器是否可用');
+        }
       }
 
       try {
         await this.persistModelConfigs(nextConfigs, this.defaultModelConfigId);
       } catch (error) {
-        if (apiKey !== null) {
+        if (credentialAction === 'set') {
           try {
             if (previousSecret !== null && previousSecret.length > 0) {
               await this.credentialStore.setSecret(account, previousSecret);
@@ -884,6 +888,12 @@ class FileWorkbenchStore implements WorkbenchStore {
             }
           } catch {
             // Best-effort rollback of the newly written secret.
+          }
+        } else if (credentialAction === 'delete' && previousSecret !== null && previousSecret.length > 0) {
+          try {
+            await this.credentialStore.setSecret(account, previousSecret);
+          } catch {
+            // Best-effort rollback of the removed secret.
           }
         }
         throw error;
@@ -915,6 +925,13 @@ class FileWorkbenchStore implements WorkbenchStore {
           await this.credentialStore.deleteSecret(account);
         } catch {
           throw new Error('无法删除已保存的 API Key，请检查 Windows 凭据管理器是否可用');
+        }
+      } else {
+        // 配置标记无 Key 时也尽力清理可能遗留的孤儿凭据，但不因凭据管理器不可用阻塞删除配置。
+        try {
+          await this.credentialStore.deleteSecret(account);
+        } catch {
+          // Best-effort orphan cleanup.
         }
       }
 
@@ -1010,7 +1027,17 @@ class FileWorkbenchStore implements WorkbenchStore {
           }
           try {
             const saved = await this.credentialStore.getSecret(modelApiKeyAccount(existing.id));
-            apiKey = typeof saved === 'string' && saved.length > 0 ? saved : null;
+            if (typeof saved !== 'string' || saved.length === 0) {
+              return {
+                kind: 'result',
+                result: {
+                  ok: false,
+                  code: 'invalid-config',
+                  message: '已保存的 API Key 不存在，请重新填写或清除后重试'
+                }
+              };
+            }
+            apiKey = saved;
           } catch {
             return {
               kind: 'result',
@@ -1258,12 +1285,9 @@ class FileWorkbenchStore implements WorkbenchStore {
   }
 
   private async loadProfile(): Promise<void> {
-    let raw: unknown;
-    try {
-      raw = await readJsonIfPossible(this.profilePath());
-    } catch {
-      raw = undefined;
-    }
+    // 仅 ENOENT/SyntaxError 由 readJsonIfPossible 转为 undefined；其它 I/O 错误向上传播，
+    // 让初始化失败而不是静默回退后覆盖真实的 profile.json。
+    const raw = await readJsonIfPossible(this.profilePath());
 
     let nickname = '';
     let avatar: AvatarMeta | null = null;
@@ -1288,23 +1312,49 @@ class FileWorkbenchStore implements WorkbenchStore {
   }
 
   private async loadModelConfigs(): Promise<void> {
-    let raw: unknown;
-    try {
-      raw = await readJsonIfPossible(this.modelsPath());
-    } catch {
-      raw = undefined;
-    }
+    // 仅 ENOENT/SyntaxError 回退为空；其它 I/O 错误向上传播，避免后续写操作覆盖原文件。
+    const raw = await readJsonIfPossible(this.modelsPath());
 
     const fallbackTimestamp = this.now();
     const configs: ModelConfig[] = [];
     const seen = new Set<string>();
+    const discardedIds = new Set<string>();
 
     if (isRecord(raw) && Array.isArray(raw.configs)) {
       for (const entry of raw.configs) {
         const config = parseStoredModelConfig(entry, fallbackTimestamp);
-        if (!config || seen.has(config.id)) continue;
+        if (!config) {
+          if (isRecord(entry) && typeof entry.id === 'string' && SAFE_ID.test(entry.id)) {
+            discardedIds.add(entry.id);
+          }
+          continue;
+        }
+        if (seen.has(config.id)) continue;
         seen.add(config.id);
         configs.push(config);
+      }
+    }
+
+    // 对确定被丢弃的合法配置 id 尽力清理孤儿凭据（保留的配置不清理）。
+    for (const id of discardedIds) {
+      if (seen.has(id)) continue;
+      try {
+        await this.credentialStore.deleteSecret(modelApiKeyAccount(id));
+      } catch {
+        // Best-effort cleanup; don't block app initialization on credential manager issues.
+      }
+    }
+
+    // 与凭据存储实际状态对齐：磁盘标记有 Key 但凭据已丢失时显示为未设置，避免误导。
+    for (const config of configs) {
+      if (!config.hasApiKey) continue;
+      try {
+        const secret = await this.credentialStore.getSecret(modelApiKeyAccount(config.id));
+        if (typeof secret !== 'string' || secret.length === 0) {
+          config.hasApiKey = false;
+        }
+      } catch {
+        // 凭据管理器暂不可用时保留磁盘标记；后续操作会给出可读的凭据错误。
       }
     }
 
