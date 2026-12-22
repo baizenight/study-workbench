@@ -20,6 +20,7 @@
 | WF-09 | P1-3 | 架构债编号化与排期 | 用户确认在 03a 后插入 1 张 prefactor 票；已创建 `23-prefactor-fs-store-and-shutdown.md`（共享 fs-store + 统一退出协调 + ADR，Blocked by 03a），并调整 03b 依赖为 03a + 23；其余拆分方向留待后续独立票 | 已建票，待 03a 完成后开工 |
 | WF-10 | P1-4 | 本地 pre-push hook 启用 | 用户确认启用；已在主仓库执行 `git config core.hooksPath .githooks`（`.githooks/pre-push` 跑 `pnpm verify`） | 已完成 |
 | WF-11 | P1-2 | 交付口径确认 | 用户确认：时间灵活（不要求两天硬截止）+ 最终以开发模式运行验收（`pnpm dev` / `pnpm start`，不要求安装包）；已更新工作流记录供 22 号验收使用 | 已完成 |
+| WF-12 | P1-5 / 施工效率 | 施工会话多用子代理加速 | 用户要求写入施工标准：施工会话并行委派独立调研、互不重叠模块/测试/文档与两轴 self-review；禁止并发修改同一共享文件；主会话整合与验证；已写入 `parallel-workflow.md`、`ticket-lifecycle.md`、`AGENTS.md` 及施工提示模板 | 已完成 |
 
 ## B. 需要用户参与的工作流改善实现表
 
