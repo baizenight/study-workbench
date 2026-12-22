@@ -21,6 +21,7 @@
 - 2026-12-22 PM 复审：**需返工**。实测 `pnpm typecheck`、`pnpm test`（10 文件 128 用例）、`pnpm build` 通过；功能与测试覆盖度整体较高，但存在下述阻塞缺陷，详见「返工要求（2026-12-22 复审）」。
 - 2026-12-22 复审通过（复审报告 + PM 确认）：基于 `a2f2217`，A1–A9 全部落实；`pnpm typecheck`、`pnpm test`（17 文件 235 用例）、`pnpm build` 通过；`scripts/smoke-keyring.mjs` 真机冒烟 `ok: true`（Electron 44.10.2、20 个方法、keyring set/read/delete、连接测试、数据目录与临时树无明文、正常退出 code 0）。PM 决定**不要求架构返工**，功能与安全验收通过；仅保留 A8 第二段：等 01 视觉返工合并后同步 master，复验新壳层个人页样式并补暗/亮截图，之后合入。非阻塞建议（清除 Key 口径、SSRF DNS/尾点、幂等 deleteSecret、临时文件命名冲突、README 旧壳层描述）记录在案。
 - 架构债（PM 记录，不阻塞本次验收，留待整合阶段统一处理，届时不得再新增重复补丁）：`workbench-store.ts` 已 1571 行混合多个领域与 IO；创建/更新/删除配置三处重复 keyring+JSON 补偿策略；URL/IP 校验为手写字符串规则且未做 DNS 解析；与 07/12 各自重复实现原子写/备份工具且临时文件名策略不一致；契约扁平且测试写死通道数导致合并冲突；`personal-settings.test.ts` 2063 行。整合阶段方向：拆 facade + 领域服务与凭据绑定事务、统一 URL 策略与 DNS 校验、迁移到 12 的共享 fs-store 内核、统一退出协调器、契约按领域拆分并动态派生计数。
+- 2026-12-22 第二轮收尾复审通过并合并：基于 `4641ad6`（已同步 master `eec7297`，含 01 新壳与 07 计时器），A8 第二段完成——`ProfilePage` 进入 01 新壳与设计令牌并重拍 `docs/ui/profile-dark-1512x982.png` / `profile-light-1512x982.png`，960×640 实测无横向溢出；契约并集为 28 个 `IPC_CHANNELS` invoke + `onAppCloseRequest`（`WorkbenchApi` 29 方法）且测试/smoke 动态校验；Node 22 下 `pnpm typecheck` 通过、`pnpm test` 39 文件 474 用例全过、`pnpm build` 通过；真机 `smoke-keyring.mjs` `ok:true`（29 方法、keyring 保存/读取/清除/删除、数据目录与临时树无明文、正常退出 code 0），`smoke.mjs` 39 checks 全绿（冷启动首帧注入通过）；未越权修改票文件；PM 复审通过并合并入 master。
 
 ## 返工要求（2026-12-22 复审）
 

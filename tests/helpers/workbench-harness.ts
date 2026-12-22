@@ -8,6 +8,9 @@ import {
   registerWorkbenchIpc,
   type WorkbenchShellLike
 } from '../../src/main/backend/ipc';
+import { InMemoryCredentialStore, type CredentialStore } from '../../src/main/backend/credentials';
+import { createMockProviderAdapter } from '../../src/main/backend/mock-provider';
+import type { ProviderAdapter } from '../../src/main/backend/provider-adapter';
 import { openTimerStore, type TimerStore } from '../../src/main/backend/timer-store';
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
@@ -20,7 +23,11 @@ export interface WorkbenchShellCall {
   path: string;
 }
 
-export interface WorkbenchHarnessOptions {
+export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
+  credentialStore?: TCredentialStore;
+  providerAdapter?: ProviderAdapter;
+  makeId?: () => string;
+  now?: () => string;
   digestProcessors?: DigestProcessorRegistry;
   shell?: WorkbenchShellLike;
   libraryHooks?: LibraryFileHooks;
@@ -28,9 +35,11 @@ export interface WorkbenchHarnessOptions {
   onWarning?: (warning: string) => void;
 }
 
-export interface WorkbenchHarness {
+export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
   dataRoot: string;
   api: WorkbenchApi;
+  credentialStore: TCredentialStore;
+  providerAdapter: ProviderAdapter;
   shellCalls: WorkbenchShellCall[];
   restart(): Promise<void>;
   dispose(): Promise<void>;
@@ -39,12 +48,17 @@ export interface WorkbenchHarness {
 /**
  * 把真实文件存储（工作台/资料库 + 计时）+ IPC 注册 + preload API 串起来，作为渲染层测试的后端替身。
  * 不 mock 领域逻辑，只绕开 Electron 进程本身。
+ *
+ * 默认注入内存凭据存储与 mock 提供者，且跨 restart() 复用，测试不会触碰真实
+ * Windows 凭据管理器或网络。
  */
-export async function createWorkbenchHarness(
+export async function createWorkbenchHarness<TCredentialStore extends CredentialStore = InMemoryCredentialStore>(
   existingDataRoot?: string,
-  options: WorkbenchHarnessOptions = {}
-): Promise<WorkbenchHarness> {
+  options: WorkbenchHarnessOptions<TCredentialStore> = {}
+): Promise<WorkbenchHarness<TCredentialStore>> {
   const dataRoot = existingDataRoot ?? (await createTempDir());
+  const credentialStore = (options.credentialStore ?? new InMemoryCredentialStore()) as TCredentialStore;
+  const providerAdapter = options.providerAdapter ?? createMockProviderAdapter();
   const shellCalls: WorkbenchShellCall[] = [];
   const shell: WorkbenchShellLike = options.shell ?? {
     openPath: async () => '',
@@ -61,18 +75,24 @@ export async function createWorkbenchHarness(
     }
   };
 
+  const openOptions = {
+    dataRoot,
+    credentialStore,
+    providerAdapter,
+    digestProcessors: options.digestProcessors,
+    libraryHooks: options.libraryHooks,
+    digestOptions: options.digestOptions,
+    onWarning: options.onWarning,
+    ...(options.makeId ? { makeId: options.makeId } : {}),
+    ...(options.now ? { now: options.now } : {})
+  };
+
   let store: WorkbenchStore;
   let timerStore: TimerStore;
   const ipc = createFakeIpcMain();
 
   const openStores = async (): Promise<void> => {
-    store = await openWorkbenchStore({
-      dataRoot,
-      digestProcessors: options.digestProcessors,
-      libraryHooks: options.libraryHooks,
-      digestOptions: options.digestOptions,
-      onWarning: options.onWarning
-    });
+    store = await openWorkbenchStore(openOptions);
     timerStore = await openTimerStore({ dataRoot });
   };
 
@@ -92,6 +112,8 @@ export async function createWorkbenchHarness(
   return {
     dataRoot,
     api,
+    credentialStore,
+    providerAdapter,
     shellCalls,
     restart: async () => {
       await store.dispose();

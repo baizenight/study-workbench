@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openWorkbenchStore } from '../../src/main/backend/workbench-store';
+import { InMemoryCredentialStore } from '../../src/main/backend/credentials';
+import { createMockProviderAdapter } from '../../src/main/backend/mock-provider';
 import { createIpcSenderGuard, registerWorkbenchIpc } from '../../src/main/backend/ipc';
 import { openTimerStore } from '../../src/main/backend/timer-store';
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
@@ -20,6 +22,17 @@ import { createFakeIpcMain } from '../helpers/fake-ipc';
 import { createTempDir, removeTempDir } from '../helpers/temp-dir';
 
 const TRUST_ALL = { isTrustedSender: () => true };
+
+const PIXEL_PNG_DATA_URL =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=';
+
+async function openTestStore(dataRoot: string) {
+  return openWorkbenchStore({
+    dataRoot,
+    credentialStore: new InMemoryCredentialStore(),
+    providerAdapter: createMockProviderAdapter()
+  });
+}
 
 function makePausedPomodoroSession(subjectId: string, subjectName: string): ActiveTimerSession {
   const startedAt = '2020-01-01T01:00:00.000Z';
@@ -67,7 +80,7 @@ describe('typed IPC 约定与 preload API', () => {
   });
 
   it('主进程注册全部工作台与计时通道，preload API 通过通道驱动真实存储', async () => {
-    const store = await openWorkbenchStore({ dataRoot });
+    const store = await openTestStore(dataRoot);
     const timerStore = await openTimerStore({ dataRoot });
     const { ipcMain, invoke, channels } = createFakeIpcMain();
     const onAppCloseConfirmed = vi.fn();
@@ -79,6 +92,7 @@ describe('typed IPC 约定与 preload API', () => {
     expect(channels).toHaveLength(expectedChannelCount);
     expect(new Set(channels).size).toBe(expectedChannelCount);
     expect([...channels].sort()).toEqual([...expectedChannels].sort());
+    expect(channels).toEqual(Object.values(IPC_CHANNELS));
     expect(new Set(channels)).toEqual(new Set(expectedChannels));
     for (const channel of expectedChannels) {
       expect(channels).toContain(channel);
@@ -193,14 +207,64 @@ describe('typed IPC 约定与 preload API', () => {
     expect(onAppCloseConfirmed).toHaveBeenCalledTimes(1);
   });
 
+  it('个人资料与模型配置通道可通过 IPC 往返并返回快照', async () => {
+    const store = await openTestStore(dataRoot);
+    const { ipcMain, invoke } = createFakeIpcMain();
+    registerWorkbenchIpc(ipcMain, store, TRUST_ALL);
+    const api = createWorkbenchApi(invoke);
+
+    expect(await api.getProfileAvatar()).toBeNull();
+
+    const withNickname = await api.updateProfile({ nickname: '  小南梁  ' });
+    expect(withNickname.profile).toEqual({ nickname: '小南梁', hasAvatar: false });
+
+    const withAvatar = await api.setProfileAvatar({ dataUrl: PIXEL_PNG_DATA_URL });
+    expect(withAvatar.profile.hasAvatar).toBe(true);
+    expect(await api.getProfileAvatar()).toBe(PIXEL_PNG_DATA_URL);
+
+    const created = await api.createModelConfig({
+      name: 'DeepSeek 日常',
+      providerTemplateId: 'deepseek',
+      baseUrl: 'https://api.deepseek.com/v1/',
+      model: 'deepseek-chat',
+      apiKey: 'sk-ipc-secret'
+    });
+    const config = created.modelConfigs[0]!;
+    expect(config.baseUrl).toBe('https://api.deepseek.com/v1');
+    expect(config.hasApiKey).toBe(true);
+    expect(created.defaultModelConfigId).toBe(config.id);
+
+    const connection = await api.testModelConnection({
+      configId: config.id,
+      providerTemplateId: 'deepseek',
+      baseUrl: config.baseUrl,
+      model: config.model
+    });
+    expect(connection).toEqual({ ok: true, message: '连接成功', latencyMs: 8 });
+
+    const cleared = await api.setProfileAvatar({ dataUrl: null });
+    expect(cleared.profile.hasAvatar).toBe(false);
+    expect(await api.getProfileAvatar()).toBeNull();
+  });
+
   it('通道拒绝非法输入时，渲染进程收到带领域错误信息的拒绝', async () => {
-    const store = await openWorkbenchStore({ dataRoot });
+    const store = await openTestStore(dataRoot);
     const { ipcMain, invoke } = createFakeIpcMain();
     registerWorkbenchIpc(ipcMain, store, TRUST_ALL);
     const api = createWorkbenchApi(invoke);
 
     await expect(api.createWorkspace({ mode: 'exam', name: '   ' })).rejects.toThrow('工作区名称不能为空');
     await expect(api.deleteWorkspace({ mode: 'exam', id: 'does-not-exist' })).rejects.toThrow('工作区不存在');
+    await expect(api.updateProfile({ nickname: 'a'.repeat(25) })).rejects.toThrow('昵称不能超过 24 个字符');
+    await expect(
+      api.createModelConfig({
+        name: '缺 Key',
+        providerTemplateId: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini'
+      })
+    ).rejects.toThrow('请填写 API Key');
+    await expect(api.deleteModelConfig({ id: 'missing' })).rejects.toThrow('模型配置不存在');
     await expect(api.createTodo({ title: '   ' })).rejects.toThrow('待办内容不能为空');
     await expect(api.deleteTodo({ id: 'does-not-exist' })).rejects.toThrow('待办不存在');
   });
@@ -255,7 +319,7 @@ describe('typed IPC 约定与 preload API', () => {
   });
 
   it('不受信任来源的调用在进入存储层前被全部通道与 API 方法拒绝', async () => {
-    const store = await openWorkbenchStore({ dataRoot });
+    const store = await openTestStore(dataRoot);
     const timerStore = await openTimerStore({ dataRoot });
     const { ipcMain, invoke } = createFakeIpcMain();
     const onAppCloseConfirmed = vi.fn();
@@ -285,8 +349,8 @@ describe('typed IPC 约定与 preload API', () => {
     expect(await timerStore.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
   });
 
-  it('每个成功返回快照的通道都会调用 onSnapshot，失败的调用与待办通道不调用', async () => {
-    const store = await openWorkbenchStore({ dataRoot });
+  it('每个成功返回快照的通道都会调用 onSnapshot，失败的调用、待办与非快照通道不调用', async () => {
+    const store = await openTestStore(dataRoot);
     const { ipcMain, invoke } = createFakeIpcMain();
     const received: Snapshot[] = [];
     registerWorkbenchIpc(ipcMain, store, {
@@ -327,6 +391,64 @@ describe('typed IPC 约定与 preload API', () => {
     await api.setTodoCompleted({ id: withTodo.items[0]!.id, completed: true });
     await api.deleteTodo({ id: withTodo.items[0]!.id });
     expect(received).toHaveLength(7);
+
+    const profileUpdated = await api.updateProfile({ nickname: '小南梁' });
+    expect(received.at(-1)).toEqual(profileUpdated);
+    expect(received).toHaveLength(8);
+
+    const avatarUpdated = await api.setProfileAvatar({ dataUrl: PIXEL_PNG_DATA_URL });
+    expect(received.at(-1)).toEqual(avatarUpdated);
+    expect(received).toHaveLength(9);
+
+    const firstConfigSnapshot = await api.createModelConfig({
+      name: '测试配置 A',
+      providerTemplateId: 'ollama',
+      baseUrl: 'http://localhost:11434/v1',
+      model: 'qwen2.5:7b'
+    });
+    expect(received.at(-1)).toEqual(firstConfigSnapshot);
+    expect(received).toHaveLength(10);
+    const firstId = firstConfigSnapshot.modelConfigs[0]!.id;
+
+    const secondConfigSnapshot = await api.createModelConfig({
+      name: '测试配置 B',
+      providerTemplateId: 'ollama',
+      baseUrl: 'http://localhost:11434/v1',
+      model: 'qwen2.5:7b'
+    });
+    expect(received.at(-1)).toEqual(secondConfigSnapshot);
+    expect(received).toHaveLength(11);
+    const secondId = secondConfigSnapshot.modelConfigs[1]!.id;
+
+    const updatedConfig = await api.updateModelConfig({
+      id: firstId,
+      name: '测试配置 A2',
+      providerTemplateId: 'ollama',
+      baseUrl: 'http://localhost:11434/v1',
+      model: 'qwen2.5:7b'
+    });
+    expect(received.at(-1)).toEqual(updatedConfig);
+    expect(received).toHaveLength(12);
+
+    const defaultChanged = await api.setDefaultModel({ id: secondId });
+    expect(received.at(-1)).toEqual(defaultChanged);
+    expect(received).toHaveLength(13);
+
+    const configDeleted = await api.deleteModelConfig({ id: secondId });
+    expect(received.at(-1)).toEqual(configDeleted);
+    expect(received).toHaveLength(14);
+
+    const beforeNonSnapshot = received.length;
+    expect(await api.getProfileAvatar()).toBe(PIXEL_PNG_DATA_URL);
+    expect(
+      await api.testModelConnection({
+        providerTemplateId: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini',
+        apiKey: 'sk-test'
+      })
+    ).toMatchObject({ ok: true });
+    expect(received).toHaveLength(beforeNonSnapshot);
   });
 
   it('不受信任来源即使配置了 onSnapshot 也不会触发回调', async () => {

@@ -1,3 +1,5 @@
+import type { ProviderTemplateId } from './providers';
+
 export type Mode = 'exam' | 'exploration';
 export type Theme = 'dark' | 'light';
 
@@ -32,9 +34,49 @@ export interface Settings {
   selectedWorkspaceByMode: Partial<Record<Mode, string>>;
 }
 
+export const MAX_NICKNAME_LENGTH = 24;
+export const MAX_AVATAR_BYTES = 1024 * 1024;
+
+export interface LocalProfile {
+  nickname: string;
+  hasAvatar: boolean;
+}
+
+export interface ModelConfig {
+  id: string;
+  name: string;
+  providerTemplateId: ProviderTemplateId;
+  baseUrl: string;
+  model: string;
+  hasApiKey: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ConnectionTestFailureCode =
+  | 'invalid-api-key'
+  | 'forbidden'
+  | 'not-found'
+  | 'rate-limited'
+  | 'server-error'
+  | 'timeout'
+  | 'network'
+  | 'invalid-config'
+  | 'unknown';
+
+export interface ConnectionTestResult {
+  ok: boolean;
+  message: string;
+  latencyMs?: number;
+  code?: ConnectionTestFailureCode;
+}
+
 export interface Snapshot {
   settings: Settings;
   workspaces: Workspace[];
+  profile: LocalProfile;
+  modelConfigs: ModelConfig[];
+  defaultModelConfigId: string | null;
 }
 
 export function createDefaultSettings(): Settings {
@@ -42,6 +84,13 @@ export function createDefaultSettings(): Settings {
     theme: 'dark',
     activeMode: 'exam',
     selectedWorkspaceByMode: {}
+  };
+}
+
+export function createDefaultProfile(): LocalProfile {
+  return {
+    nickname: '',
+    hasAvatar: false
   };
 }
 

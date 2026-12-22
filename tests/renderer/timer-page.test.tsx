@@ -117,6 +117,10 @@ describe('计时页、科目管理与全局提示', () => {
       () => screen.queryByRole('option', { name }) !== null,
       `科目「${name}」未出现在下拉选项中`
     );
+    await waitUntil(() => {
+      const current = screen.getByRole('textbox', { name: '新科目名称' }) as HTMLInputElement;
+      return !current.disabled && current.value === '';
+    }, '新增科目后输入框未恢复可编辑');
   }
 
   function isStartEnabled(): boolean {
@@ -275,6 +279,7 @@ describe('计时页、科目管理与全局提示', () => {
     await user.click(screen.getByRole('button', { name: '新增科目' }));
     await waitUntil(() => within(panel).queryByRole('alert') !== null, '空白科目名未显示错误');
     expect(within(panel).getByRole('alert')).toHaveTextContent('科目名称不能为空');
+    await waitUntil(() => !(input as HTMLInputElement).disabled, '空白科目错误后输入框未恢复可编辑');
     expect(input).toHaveValue('   ');
 
     await user.clear(input);
@@ -285,6 +290,7 @@ describe('计时页、科目管理与全局提示', () => {
       '重名科目未显示错误'
     );
     expect(within(panel).getByRole('alert')).toHaveTextContent('已存在同名科目');
+    await waitUntil(() => !(input as HTMLInputElement).disabled, '重名科目错误后输入框未恢复可编辑');
     expect(within(panel).getAllByRole('listitem')).toHaveLength(1);
 
     const snapshot = await harness.api.getTimerSnapshot();

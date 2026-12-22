@@ -13,7 +13,7 @@ const sharedOptions = {
   platform: 'node',
   format: 'cjs',
   target: 'node22',
-  external: ['electron'],
+  external: ['electron', '@napi-rs/keyring'],
   sourcemap: true,
   logLevel: 'info'
 };
