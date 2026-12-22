@@ -13,3 +13,7 @@
 - [ ] 搜索与按名称/类型筛选可用
 - [ ] `INDEX.md` 自动创建与更新，界面可查看，条目字段齐全、链接有效
 - [ ] 所有文件操作限制在当前工作区资料库目录内，拒绝越界路径
+
+## Comments
+
+- 2026-12-22 复审通过（PM）：基于 `ticket/12-library-foundation-and-file-ops` @ `13e5e35`（架构收口审核通过）及同步 master 后的合并提交 `78bbee7`。解决 5 个语义冲突（README、workbench-store、preload/api、contract、workbench-harness），保留 01 新壳/主题/窗口控制、06 待办、07 计时与关窗握手、02 个人设置与 BYOK、12 资料库与退出协调；`IPC_CHANNELS` 38 个 invoke + `onAppCloseRequest` = `WorkbenchApi` 39 个方法。Node 22：`pnpm typecheck` 通过；`pnpm test` 47 文件 565 用例全过；`pnpm build` 通过；真机 `smoke.mjs` ok=true、39 checks、无 warning/error；`smoke-keyring.mjs` ok=true、ipcMethodCount=39、keyring 写入/读取/清除与删除校验通过、数据目录与临时树无明文、退出 code 0。未越权修改票文件。合并验收通过。
