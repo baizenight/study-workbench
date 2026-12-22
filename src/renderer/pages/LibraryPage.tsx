@@ -54,6 +54,12 @@ const SCREENSHOT_EXT_BY_MIME: Record<string, string> = {
   'image/svg+xml': '.svg'
 };
 
+const IMPORT_BUSY_NOTICE = '正在导入资料，请稍候再拖入或粘贴';
+const DIGEST_POLL_WARNING = '刷新消化状态失败，将自动重试…';
+const DIGEST_POLL_INITIAL_DELAY_MS = 300;
+const DIGEST_POLL_MAX_DELAY_MS = 2000;
+const DIGEST_POLL_BACKOFF_FACTOR = 2;
+
 function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }
@@ -118,11 +124,28 @@ function LibraryWorkspace({
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [digestPollWarning, setDigestPollWarning] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LibraryEntry | null>(null);
   const [indexMarkdown, setIndexMarkdown] = useState<string | null>(null);
+  const importingRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
+
+  const clearBanners = useCallback((): void => {
+    setNotice(null);
+    setActionError(null);
+  }, []);
+
+  const showNotice = useCallback((message: string): void => {
+    setNotice(message);
+    setActionError(null);
+  }, []);
+
+  const showActionError = useCallback((message: string): void => {
+    setActionError(message);
+    setNotice(null);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -164,21 +187,29 @@ function LibraryWorkspace({
   const hasDigesting = library?.entries.some((entry) => entry.digest.status === 'digesting') ?? false;
 
   useEffect(() => {
-    if (!hasDigesting) return;
+    if (!hasDigesting) {
+      setDigestPollWarning(null);
+      return;
+    }
     let cancelled = false;
     let timer: number | undefined;
+    let delay = DIGEST_POLL_INITIAL_DELAY_MS;
     const tick = async (): Promise<void> => {
       try {
         const next = await window.workbench.getLibrary({ mode, workspaceId: workspace.id });
-        if (!cancelled) setLibrary(next);
+        if (cancelled) return;
+        setLibrary(next);
+        setDigestPollWarning(null);
+        if (!next.entries.some((entry) => entry.digest.status === 'digesting')) return;
       } catch {
-        // 保留上一次快照，下一个轮询周期重试。
+        // 保留上一次快照，提示用户并继续自动重试。
+        if (cancelled) return;
+        setDigestPollWarning(DIGEST_POLL_WARNING);
       }
-      if (!cancelled) {
-        timer = window.setTimeout(() => void tick(), 300);
-      }
+      delay = Math.min(delay * DIGEST_POLL_BACKOFF_FACTOR, DIGEST_POLL_MAX_DELAY_MS);
+      timer = window.setTimeout(() => void tick(), delay);
     };
-    timer = window.setTimeout(() => void tick(), 300);
+    timer = window.setTimeout(() => void tick(), delay);
     return () => {
       cancelled = true;
       if (timer !== undefined) window.clearTimeout(timer);
@@ -190,10 +221,14 @@ function LibraryWorkspace({
       files: File[],
       droppedSkipped: LibrarySkippedFile[] = []
     ): Promise<void> => {
-      if (files.length === 0 || importing) return;
+      if (importingRef.current) {
+        showNotice(IMPORT_BUSY_NOTICE);
+        return;
+      }
+      if (files.length === 0) return;
+      importingRef.current = true;
       setImporting(true);
-      setActionError(null);
-      setNotice(null);
+      clearBanners();
       try {
         // 先按数量、单文件大小与整批总大小做预检，超限文件不读取字节。
         const precheck = precheckLibraryImportFiles(files);
@@ -227,18 +262,19 @@ function LibraryWorkspace({
         if (skipped.length > 0) {
           parts.push(formatLibrarySkippedSummary(skipped));
         }
-        if (parts.length > 0) setNotice(parts.join('；'));
+        if (parts.length > 0) showNotice(parts.join('；'));
         if (importedIds.length > 0) {
           setSelectedId(importedIds[0]!);
           setDetailTab('digest');
         }
       } catch (error) {
-        setActionError(getUserFacingErrorMessage(error, '导入资料失败'));
+        showActionError(getUserFacingErrorMessage(error, '导入资料失败'));
       } finally {
+        importingRef.current = false;
         setImporting(false);
       }
     },
-    [importing, mode, workspace.id]
+    [clearBanners, mode, showActionError, showNotice, workspace.id]
   );
 
   useEffect(() => {
@@ -304,10 +340,18 @@ function LibraryWorkspace({
     setDragging(false);
     const transfer = event.dataTransfer;
     if (!transfer) return;
+    if (importingRef.current) {
+      showNotice(IMPORT_BUSY_NOTICE);
+      return;
+    }
     void (async () => {
       const { files, skipped } = await collectDroppedFiles(transfer);
+      if (importingRef.current) {
+        showNotice(IMPORT_BUSY_NOTICE);
+        return;
+      }
       if (files.length === 0) {
-        setNotice(skipped.length > 0 ? formatLibrarySkippedSummary(skipped) : '没有可导入的文件');
+        showNotice(skipped.length > 0 ? formatLibrarySkippedSummary(skipped) : '没有可导入的文件');
         return;
       }
       await importFiles(files, skipped);
@@ -315,47 +359,49 @@ function LibraryWorkspace({
   };
 
   const handleOpenIndex = async (): Promise<void> => {
-    setActionError(null);
+    clearBanners();
     try {
       const content = await window.workbench.readLibraryIndex({
         mode,
         workspaceId: workspace.id
       });
+      setActionError(null);
       setIndexMarkdown(content.markdown);
     } catch (error) {
-      setActionError(getUserFacingErrorMessage(error, '无法读取索引文件'));
+      showActionError(getUserFacingErrorMessage(error, '无法读取索引文件'));
     }
   };
 
   const handleOpenSource = async (entry: LibraryEntry): Promise<void> => {
-    setActionError(null);
+    clearBanners();
     try {
       await window.workbench.openLibrarySource({
         mode,
         workspaceId: workspace.id,
         entryId: entry.id
       });
+      setActionError(null);
     } catch (error) {
-      setActionError(getUserFacingErrorMessage(error, '无法用系统默认应用打开该文件'));
+      showActionError(getUserFacingErrorMessage(error, '无法用系统默认应用打开该文件'));
     }
   };
 
   const handleRevealSource = async (entry: LibraryEntry): Promise<void> => {
-    setActionError(null);
+    clearBanners();
     try {
       await window.workbench.revealLibrarySource({
         mode,
         workspaceId: workspace.id,
         entryId: entry.id
       });
+      setActionError(null);
     } catch (error) {
-      setActionError(getUserFacingErrorMessage(error, '无法在资源管理器中定位源文件'));
+      showActionError(getUserFacingErrorMessage(error, '无法在资源管理器中定位源文件'));
     }
   };
 
   const handleRetry = async (entry: LibraryEntry): Promise<void> => {
-    setActionError(null);
-    setNotice(null);
+    clearBanners();
     try {
       const next = await window.workbench.retryLibraryDigest({
         mode,
@@ -363,34 +409,48 @@ function LibraryWorkspace({
         entryId: entry.id
       });
       setLibrary(next);
-      setNotice(`已重新开始消化「${entry.title}」`);
+      showNotice(`已重新开始消化「${entry.title}」`);
     } catch (error) {
-      setActionError(getUserFacingErrorMessage(error, '重新消化失败'));
+      showActionError(getUserFacingErrorMessage(error, '重新消化失败'));
     }
   };
 
   const handleRename = async (entry: LibraryEntry, title: string): Promise<void> => {
-    const next = await window.workbench.renameLibraryEntry({
-      mode,
-      workspaceId: workspace.id,
-      entryId: entry.id,
-      title
-    });
-    setLibrary(next);
-    setActionError(null);
-    setRenamingId(null);
+    clearBanners();
+    try {
+      const next = await window.workbench.renameLibraryEntry({
+        mode,
+        workspaceId: workspace.id,
+        entryId: entry.id,
+        title
+      });
+      setLibrary(next);
+      setActionError(null);
+      setRenamingId(null);
+    } catch (error) {
+      // 重命名错误由内联表单就地展示，同时清除页面级提示避免过期横幅残留。
+      setNotice(null);
+      throw error;
+    }
   };
 
   const handleDelete = async (entry: LibraryEntry): Promise<void> => {
-    const next = await window.workbench.deleteLibraryEntry({
-      mode,
-      workspaceId: workspace.id,
-      entryId: entry.id
-    });
-    setLibrary(next);
-    setRenamingId(null);
-    setDeleteTarget(null);
-    setNotice(`已删除「${entry.title}」，对应消化产物与索引条目已清理`);
+    clearBanners();
+    try {
+      const next = await window.workbench.deleteLibraryEntry({
+        mode,
+        workspaceId: workspace.id,
+        entryId: entry.id
+      });
+      setLibrary(next);
+      setRenamingId(null);
+      setDeleteTarget(null);
+      showNotice(`已删除「${entry.title}」，对应消化产物与索引条目已清理`);
+    } catch (error) {
+      // 删除错误由确认对话框就地展示，同时清除页面级提示避免过期横幅残留。
+      setNotice(null);
+      throw error;
+    }
   };
 
   const visibleEntries = useMemo(
@@ -487,6 +547,11 @@ function LibraryWorkspace({
         {actionError ? (
           <p className="form-error library-action-error" role="alert">
             {actionError}
+          </p>
+        ) : null}
+        {digestPollWarning ? (
+          <p className="form-error library-action-error" role="status">
+            {digestPollWarning}
           </p>
         ) : null}
 

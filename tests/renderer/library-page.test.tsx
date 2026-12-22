@@ -811,6 +811,176 @@ describe('资料库页面与源文件操控', () => {
     ]);
   });
 
+  it('导入进行中拖入、粘贴或再次选择文件时提示稍候且不重复导入', async () => {
+    const { harness, user } = await openLibrary({ digestProcessors: completeProcessors() });
+    expect(await screen.findByText('资料库还是空的')).toBeInTheDocument();
+    const importSpy = vi.spyOn(harness.api, 'importLibraryFiles');
+
+    let releaseRead!: () => void;
+    const readGate = new Promise<void>((resolve) => {
+      releaseRead = resolve;
+    });
+    const slowFile = makeFile('首次导入.txt', 'text/plain', '第一份内容');
+    Object.defineProperty(slowFile, 'arrayBuffer', {
+      configurable: true,
+      value: async () => {
+        await readGate;
+        return new TextEncoder().encode('第一份内容').buffer;
+      }
+    });
+
+    await user.upload(screen.getByLabelText('选择文件导入'), [slowFile]);
+    expect(await screen.findByRole('button', { name: '正在导入…' })).toBeDisabled();
+
+    const dropZone = document.querySelector('.library-workbench');
+    expect(dropZone).not.toBeNull();
+    const droppedFile = makeFile('稍后拖入.txt', 'text/plain', '不应导入');
+    fireEvent.drop(dropZone!, {
+      dataTransfer: droppedTransfer([droppedFileEntry(droppedFile)])
+    });
+    expect(await screen.findByText('正在导入资料，请稍候再拖入或粘贴')).toBeInTheDocument();
+
+    const pasteEvent = new Event('paste', { bubbles: true, cancelable: true }) as Event & {
+      clipboardData: unknown;
+    };
+    pasteEvent.clipboardData = {
+      files: [makeFile('截图.png', 'image/png', new Uint8Array([137, 80, 78, 71]))],
+      types: ['Files'],
+      items: []
+    };
+    await act(async () => {
+      window.dispatchEvent(pasteEvent);
+      await Promise.resolve();
+    });
+    expect(screen.getByText('正在导入资料，请稍候再拖入或粘贴')).toBeInTheDocument();
+
+    const laterFile = makeFile('再次选择.txt', 'text/plain', '不应导入');
+    fireEvent.change(screen.getByLabelText('选择文件导入'), { target: { files: [laterFile] } });
+    expect(screen.getByText('正在导入资料，请稍候再拖入或粘贴')).toBeInTheDocument();
+    expect(importSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      releaseRead();
+      await readGate;
+    });
+
+    expect(await screen.findByText('已导入 1 份资料')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: '首次导入（TXT，已完成）' })
+    ).toBeInTheDocument();
+    await waitFor(() => expect(importSpy).toHaveBeenCalledTimes(1));
+    expect(importSpy.mock.calls[0]![0].files.map((file) => file.name)).toEqual([
+      '首次导入.txt'
+    ]);
+    expect(
+      screen.queryByRole('button', { name: /稍后拖入|再次选择|截图/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it('拖入的文件全部无法读取时显示跳过原因而不是通用无文件提示', async () => {
+    await openLibrary({ digestProcessors: completeProcessors() });
+    expect(await screen.findByText('资料库还是空的')).toBeInTheDocument();
+    const dropZone = document.querySelector('.library-workbench');
+    expect(dropZone).not.toBeNull();
+    const unreadable = {
+      isFile: true,
+      isDirectory: false,
+      name: '坏文件.txt',
+      file: (_success: (file: File) => void, failure: (error: unknown) => void) =>
+        failure(new Error('file 读取失败'))
+    };
+
+    fireEvent.drop(dropZone!, {
+      dataTransfer: droppedTransfer([droppedDirectoryEntry('资料包', [unreadable])])
+    });
+
+    expect(
+      await screen.findByText('跳过 1 份：坏文件.txt（无法读取文件或文件夹）')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('没有可导入的文件')).not.toBeInTheDocument();
+  });
+
+  it('消化状态轮询失败时提示并自动重试，恢复后清除提示', async () => {
+    let releaseDigest!: () => void;
+    const digestGate = new Promise<void>((resolve) => {
+      releaseDigest = resolve;
+    });
+    const processors: DigestProcessorRegistry = {
+      txt: {
+        digest: async (input) => {
+          await digestGate;
+          return {
+            markdown: `# ${input.title}\n\n恢复后的消化产物\n`,
+            summary: '恢复说明',
+            keywords: ['恢复']
+          };
+        }
+      }
+    };
+    const { harness, user } = await openLibrary({ digestProcessors: processors });
+    expect(await screen.findByText('资料库还是空的')).toBeInTheDocument();
+
+    const actualGetLibrary = harness.api.getLibrary.bind(harness.api);
+    let pollAttempt = 0;
+    const getLibrarySpy = vi.spyOn(harness.api, 'getLibrary').mockImplementation(async (input) => {
+      pollAttempt += 1;
+      if (pollAttempt === 1) throw new Error('读取快照失败');
+      return actualGetLibrary(input);
+    });
+
+    await user.upload(screen.getByLabelText('选择文件导入'), [
+      makeFile('慢消化.txt', 'text/plain', '内容')
+    ]);
+    expect(
+      await screen.findByRole('button', { name: '慢消化（TXT，消化中）' })
+    ).toBeInTheDocument();
+
+    expect(
+      await screen.findByText('刷新消化状态失败，将自动重试…', {}, { timeout: 2000 })
+    ).toBeInTheDocument();
+    expect(getLibrarySpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: '慢消化（TXT，消化中）' })).toBeInTheDocument();
+
+    await act(async () => {
+      releaseDigest();
+    });
+
+    expect(
+      await screen.findByRole('button', { name: '慢消化（TXT，已完成）' }, { timeout: 4000 })
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByText('刷新消化状态失败，将自动重试…')).not.toBeInTheDocument()
+    );
+    expect(getLibrarySpy.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('成功提示与操作错误互斥清理，新操作清除过期错误', async () => {
+    const { harness, user } = await openLibrary({ digestProcessors: completeProcessors() });
+    expect(await screen.findByText('资料库还是空的')).toBeInTheDocument();
+
+    vi.spyOn(harness.api, 'readLibraryIndex').mockRejectedValueOnce(new Error('索引读取失败'));
+    await user.click(screen.getByRole('button', { name: '索引文件' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('索引读取失败');
+
+    await user.upload(screen.getByLabelText('选择文件导入'), [
+      makeFile('恢复.txt', 'text/plain', '恢复内容')
+    ]);
+    expect(await screen.findByText('已导入 1 份资料')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('索引读取失败')).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '恢复（TXT，已完成）' })).toBeInTheDocument();
+
+    vi.spyOn(harness.api, 'openLibrarySource').mockRejectedValueOnce(new Error('打开源文件失败'));
+    await user.click(screen.getByRole('button', { name: '用系统默认应用打开' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('打开源文件失败');
+    expect(screen.queryByText('已导入 1 份资料')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '重新消化' }));
+    expect(await screen.findByText('已重新开始消化「恢复」')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('打开源文件失败')).not.toBeInTheDocument();
+  });
+
   it('源文件超过预览上限时不调用读取接口并提示用系统默认应用打开', async () => {
     const readLibrarySource = vi.fn();
     window.workbench = { readLibrarySource } as unknown as typeof window.workbench;

@@ -19,6 +19,9 @@ export const LIBRARY_MAX_DROPPED_ENTRIES = 2000;
 export const LIBRARY_MAX_DROPPED_DEPTH = 32;
 /** 源文件预览最多加载 10 MB，超过后不再读取完整内容。 */
 export const LIBRARY_MAX_PREVIEW_BYTES = 10 * 1024 * 1024;
+/** 后端读取上限：源文件与导入上限一致；消化产物与索引文件单独设上限，避免无界返回整份内容。 */
+export const LIBRARY_MAX_DIGEST_READ_BYTES = 20 * 1024 * 1024;
+export const LIBRARY_MAX_INDEX_READ_BYTES = 5 * 1024 * 1024;
 
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -36,6 +39,12 @@ export const LIBRARY_IMPORT_SKIP_REASONS = {
   fileTooLarge: `文件超过 ${formatLimitLabel(LIBRARY_MAX_FILE_BYTES)} 上限`,
   batchTooLarge: `本批导入总大小超过 ${formatLimitLabel(LIBRARY_MAX_BATCH_BYTES)} 上限`,
   unreadableFile: '无法读取文件内容'
+} as const;
+
+export const LIBRARY_READ_LIMIT_ERRORS = {
+  source: `源文件超过 ${formatLimitLabel(LIBRARY_MAX_FILE_BYTES)} 的读取上限`,
+  digest: `消化产物超过 ${formatLimitLabel(LIBRARY_MAX_DIGEST_READ_BYTES)} 的读取上限`,
+  index: `索引文件超过 ${formatLimitLabel(LIBRARY_MAX_INDEX_READ_BYTES)} 的读取上限`
 } as const;
 
 export const LIBRARY_DROP_SKIP_REASONS = {

@@ -222,124 +222,116 @@ describe('ticket 12 返工：写盘失败与一致性（P0-1）', () => {
     expect(await fs.readFile(indexPath, 'utf8')).toContain('预算');
   });
 
-  it('重命名部分持久化（manifest 成功、INDEX 失败）后回滚，重试成功且同名重试可修复 INDEX', async () => {
+  it('重命名提交 manifest 后 INDEX 写失败不回滚，同名重命名与读取索引可修复', async () => {
     const injector = createInjector();
     const harness = await openHarness({ libraryHooks: injector.hooks });
     const { workspace, scope } = await workspaceScope(harness);
-    const libraryDir = await libraryDirFor(harness.dataRoot, workspace.id);
-    const imported = await harness.api.importLibraryFiles({
+    await harness.api.importLibraryFiles({
       ...scope,
-      files: [{ name: '旧名.txt', bytes: utf8('旧原文') }]
+      files: [{ name: '旧名.txt', bytes: utf8('旧名原文') }]
     });
-    const entryId = imported.importedIds[0]!;
-    await waitForNoDigesting(harness, scope);
-    const sourceRoot = path.join(libraryDir, LIBRARY_SOURCES_DIR, entryId);
-    const manifestPath = path.join(libraryDir, LIBRARY_MANIFEST_FILE);
+    const entry = (await waitForNoDigesting(harness, scope)).entries[0]!;
+    const libraryDir = await libraryDirFor(harness.dataRoot, workspace.id);
+    const sourceDir = path.join(libraryDir, LIBRARY_SOURCES_DIR, entry.id);
     const indexPath = path.join(libraryDir, LIBRARY_INDEX_FILE);
 
     injector.fail('write-index');
-    await expect(
-      harness.api.renameLibraryEntry({ ...scope, entryId, title: '新名' })
-    ).rejects.toThrow(/注入写失败：write-index/);
-
-    const afterFailure = await harness.api.getLibrary(scope);
-    expect(afterFailure.entries[0]?.title).toBe('旧名');
-    expect(afterFailure.entries[0]?.fileName).toBe('旧名.txt');
-    expect(await pathExists(path.join(sourceRoot, '旧名.txt'))).toBe(true);
-    expect(await pathExists(path.join(sourceRoot, '新名.txt'))).toBe(false);
-    expect(await fs.readFile(manifestPath, 'utf8')).toContain('旧名');
+    const renamed = await harness.api.renameLibraryEntry({
+      ...scope,
+      entryId: entry.id,
+      title: '新名'
+    });
+    expect(renamed.entries[0]?.title).toBe('新名');
+    await expect(fs.access(path.join(sourceDir, '新名.txt'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(sourceDir, '旧名.txt'))).rejects.toThrow();
+    expect(await fs.readFile(path.join(libraryDir, LIBRARY_MANIFEST_FILE), 'utf8')).toContain('新名');
     expect(await fs.readFile(indexPath, 'utf8')).not.toContain('新名');
 
-    const renamed = await harness.api.renameLibraryEntry({ ...scope, entryId, title: '新名' });
-    expect(renamed.entries[0]?.title).toBe('新名');
-    expect(await pathExists(path.join(sourceRoot, '新名.txt'))).toBe(true);
-    expect(await pathExists(path.join(sourceRoot, '旧名.txt'))).toBe(false);
-    expect(await harness.api.readLibraryIndex(scope)).toMatchObject({
-      markdown: expect.stringContaining('新名')
+    const repaired = await harness.api.renameLibraryEntry({
+      ...scope,
+      entryId: entry.id,
+      title: '新名'
     });
-
-    // 模拟此前只写成功 manifest、INDEX 仍是旧内容：同名重命名必须重写 INDEX 修复。
+    expect(repaired.entries[0]?.title).toBe('新名');
+    expect((await harness.api.readLibraryIndex(scope)).markdown).toContain('新名');
     await fs.writeFile(indexPath, '# 过期索引\n', 'utf8');
-    await harness.api.renameLibraryEntry({ ...scope, entryId, title: '新名' });
-    const repaired = await harness.api.readLibraryIndex(scope);
-    expect(repaired.markdown).toContain('# 索引文件');
-    expect(repaired.markdown).toContain('新名');
-    expect(repaired.markdown).not.toBe('# 过期索引\n');
-    expect(await fs.readFile(manifestPath, 'utf8')).toContain('新名');
+    const indexed = await harness.api.readLibraryIndex(scope);
+    expect(indexed.markdown).toContain('# 索引文件');
+    expect(indexed.markdown).toContain('新名');
+    expect(indexed.markdown).not.toContain('# 过期索引');
   });
 
-  it('重命名回滚写也失败时保留可重试收敛：错误合并且再次重试成功', async () => {
-    const injector = createInjector();
-    const harness = await openHarness({ libraryHooks: injector.hooks });
-    const { scope } = await workspaceScope(harness);
-    const imported = await harness.api.importLibraryFiles({
-      ...scope,
-      files: [{ name: '原名.txt', bytes: utf8('内容') }]
-    });
-    const entryId = imported.importedIds[0]!;
-    await waitForNoDigesting(harness, scope);
-
-    injector.fail('write-index');
-    injector.fail('restore-manifest');
-    await expect(
-      harness.api.renameLibraryEntry({ ...scope, entryId, title: '改名' })
-    ).rejects.toThrow(/回滚资料库清单失败/);
-    // 回滚 manifest 失败后磁盘可能残留新清单；重试同名或改名都应收敛回一致。
-    expect((await harness.api.getLibrary(scope)).entries[0]?.title).toBe('原名');
-    const next = await harness.api.renameLibraryEntry({ ...scope, entryId, title: '改名' });
-    expect(next.entries[0]?.title).toBe('改名');
-    expect((await harness.api.getLibrary(scope)).entries[0]?.title).toBe('改名');
-  });
-
-  it('删除在移动/持久化失败时恢复文件与条目，清理失败不阻断且重启后清空回收目录', async () => {
-    const injector = createInjector();
-    const harness = await openHarness({ libraryHooks: injector.hooks });
+  it('索引缺失或过期时同名重命名与读取索引均会重建', async () => {
+    const harness = await openHarness();
     const { workspace, scope } = await workspaceScope(harness);
-    const libraryDir = await libraryDirFor(harness.dataRoot, workspace.id);
-    const imported = await harness.api.importLibraryFiles({
+    await harness.api.importLibraryFiles({
       ...scope,
-      files: [{ name: '待删除.txt', bytes: utf8('删除原文') }]
+      files: [{ name: '原名.txt', bytes: utf8('原名原文') }]
     });
-    const entryId = imported.importedIds[0]!;
-    const done = await waitForNoDigesting(harness, scope);
-    expect(done.entries[0]?.digest.status).toBe('done');
-    const sourceDir = path.join(libraryDir, LIBRARY_SOURCES_DIR, entryId);
-    const digestPath = path.join(libraryDir, LIBRARY_DIGESTED_DIR, `${entryId}.md`);
+    const entry = (await waitForNoDigesting(harness, scope)).entries[0]!;
+    const libraryDir = await libraryDirFor(harness.dataRoot, workspace.id);
+    const indexPath = path.join(libraryDir, LIBRARY_INDEX_FILE);
+    const sourceFilePath = path.join(libraryDir, LIBRARY_SOURCES_DIR, entry.id, '原名.txt');
 
-    // 移动消化产物到回收目录失败 → 已移动的源目录必须恢复。
-    injector.fail('move-digest-to-trash');
+    await fs.writeFile(indexPath, '# 过期索引\n', 'utf8');
+    await harness.api.renameLibraryEntry({ ...scope, entryId: entry.id, title: '原名' });
+    const repaired = await fs.readFile(indexPath, 'utf8');
+    expect(repaired).toContain('# 索引文件');
+    expect(repaired).toContain('原名');
+    expect(repaired).not.toContain('# 过期索引');
+
+    await fs.rm(indexPath, { force: true });
+    const rebuilt = await harness.api.readLibraryIndex(scope);
+    expect(rebuilt.markdown).toContain('# 索引文件');
+    expect(rebuilt.markdown).toContain('原名');
+    await expect(fs.access(sourceFilePath)).resolves.toBeUndefined();
+  });
+
+  it('删除以 manifest 提交为准：清理失败不阻断，重启 GC 清理孤儿', async () => {
+    const warnings: string[] = [];
+    const injector = createInjector();
+    const harness = await openHarness({
+      libraryHooks: injector.hooks,
+      onWarning: (message) => warnings.push(message)
+    });
+    const { workspace, scope } = await workspaceScope(harness);
+    await harness.api.importLibraryFiles({
+      ...scope,
+      files: [{ name: '待删除.txt', bytes: utf8('待删除原文') }]
+    });
+    const entry = (await waitForNoDigesting(harness, scope)).entries[0]!;
+    const libraryDir = await libraryDirFor(harness.dataRoot, workspace.id);
+    const sourceDir = path.join(libraryDir, LIBRARY_SOURCES_DIR, entry.id);
+    const sourceFile = path.join(sourceDir, '待删除.txt');
+    const digestPath = path.join(libraryDir, LIBRARY_DIGESTED_DIR, `${entry.id}.md`);
+    const trashDir = path.join(libraryDir, LIBRARY_TRASH_DIR);
+
+    injector.fail('write-manifest');
     await expect(
-      harness.api.deleteLibraryEntry({ ...scope, entryId })
-    ).rejects.toThrow(/注入写失败：move-digest-to-trash/);
+      harness.api.deleteLibraryEntry({ ...scope, entryId: entry.id })
+    ).rejects.toThrow(/注入写失败：write-manifest/);
     expect((await harness.api.getLibrary(scope)).entries).toHaveLength(1);
-    expect(await pathExists(path.join(sourceDir, '待删除.txt'))).toBe(true);
-    expect(await pathExists(digestPath)).toBe(true);
+    await expect(fs.access(sourceFile)).resolves.toBeUndefined();
+    await expect(fs.access(digestPath)).resolves.toBeUndefined();
 
-    // 持久化 INDEX 失败 → 已移入回收目录的文件必须恢复，条目仍在。
-    injector.fail('write-index');
-    await expect(
-      harness.api.deleteLibraryEntry({ ...scope, entryId })
-    ).rejects.toThrow(/注入写失败：write-index/);
-    expect((await harness.api.getLibrary(scope)).entries[0]?.title).toBe('待删除');
-    expect(await pathExists(path.join(sourceDir, '待删除.txt'))).toBe(true);
+    injector.fail('remove-source');
+    injector.fail('remove-digest');
+    const afterDelete = await harness.api.deleteLibraryEntry({ ...scope, entryId: entry.id });
+    expect(afterDelete.entries).toEqual([]);
+    expect((await harness.api.getLibrary(scope)).entries).toEqual([]);
+    expect((await harness.api.readLibraryIndex(scope)).markdown).not.toContain('待删除');
+    expect(warnings.length).toBeGreaterThan(0);
+    expect(await pathExists(sourceDir)).toBe(true);
     expect(await pathExists(digestPath)).toBe(true);
-    const source = await harness.api.readLibrarySource({ ...scope, entryId });
-    expect(new TextDecoder().decode(source.bytes)).toBe('删除原文');
+    expect(await pathExists(trashDir)).toBe(false);
 
-    // 提交成功但回收目录清理（fs.rm）失败：删除仍应成功返回，重启时清理残留。
-    injector.fail('purge-trash');
-    const afterDelete = await harness.api.deleteLibraryEntry({ ...scope, entryId });
-    expect(afterDelete.entries).toHaveLength(0);
+    await harness.restart();
+    expect((await harness.api.getLibrary(scope)).entries).toEqual([]);
     expect(await pathExists(sourceDir)).toBe(false);
     expect(await pathExists(digestPath)).toBe(false);
-    expect(await harness.api.getLibrary(scope)).toMatchObject({ entries: [] });
-    expect(await harness.api.readLibraryIndex(scope)).toMatchObject({
-      markdown: expect.not.stringContaining('待删除')
-    });
-    const trashRoot = path.join(libraryDir, LIBRARY_TRASH_DIR);
-    await harness.restart();
-    expect(await fs.readdir(trashRoot)).toEqual([]);
+    expect(await pathExists(trashDir)).toBe(false);
   });
+
 
   it('重新消化持久化失败回滚旧状态与旧产物，之后可再次重试', async () => {
     let version = 1;
