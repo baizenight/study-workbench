@@ -4,10 +4,19 @@
 
 **Blocked by:** 07：计时器与科目
 
-**Status:** in-progress
+**Status:** needs-rework
 
 - [ ] 至少 4 种白噪音可选，离线可播放
 - [ ] 播放/暂停、音量调节可用，音量为 0 静音
 - [ ] 白噪音可与计时器同时运行；切换页面与最小化窗口时播放不中断
 - [ ] 计时页（及主页计时卡如提供入口）可操作白噪音
 - [ ] 不依赖网络资源；素材许可清晰或为程序化生成
+
+## Comments
+
+- 2026-12-22 PM 审核（基于 `ticket/08-white-noise` @ `fa2ccb7`，按 `docs/agents/review-standards.md` 的 Spec + Standards 两轴）：**需返工（结构性返工，不是推倒重来）**。Spec 轴：票面 5 条验收项在代码层均已实现（6 种本地程序化白噪音、播放/暂停与音量 0 严格静音、Provider 跨路由存活 + `backgroundThrottling:false`、离线无网络、许可/程序化生成说明齐全），无范围蔓延；`pnpm verify` 复跑 49 文件 591 用例全过、build 通过。Standards 轴阻塞项：
+  1. **模块职责拆分**：`src/renderer/white-noise/engine.ts` 556 行，同时承担噪声样本合成算法（PRNG/粉棕噪声/6 种音色 `fillNoiseChannel`）与 Web Audio 图/生命周期/缓存；按新审核标准“不新建 >500 行混合职责模块”，应重构为职责单一的模块（如 `synthesis.ts` 放纯合成算法与配置，`engine.ts` 保留音频图与生命周期），保持公共接口不变；顺手消除 forest/cafe 脉冲生成的重复形状（不要过度抽象）。
+  2. **失败状态假播放**：`WhiteNoiseContext.tsx:90-101` 在调用引擎前就置 `isPlaying=true`，而 `engine.ts:420-501` 对 AudioContext 构造失败、节点创建失败、`source.start` 失败全部静默吞错并返回 void，导致无音频设备/启动失败时界面显示“暂停中/正在播放”却无声且无反馈。要求引擎 `play` 返回可判定的成功/失败（或等价契约），Context 仅在真正开始播放后进入 playing，失败保持非播放态并可重试；补失败路径测试。
+  3. **运行中挂起恢复与空转资源**：`resumeIfSuspended` 只在 `play()` 调用；若运行中 AudioContext 因系统睡眠/设备切换进入 suspended，UI 仍显示 playing，且用户再点播放会被 `isPlayingRef` 早退，需先暂停再播放才能恢复。要求监听 `statechange` 或提供等价恢复机制；同时暂停/停止后避免空 AudioContext 长期运行（suspend/等效），注意切场景不要引入 suspend/resume 竞态。
+  4. **测试重构**：`tests/renderer/white-noise.test.tsx` 1199 行 + `white-noise-engine.test.ts` 653 行，存在未使用 Fake 节点、过度绑定节点数量/checksum/源码正则的断言、以及名为“真实 Web Audio 引擎”实为 FakeAudioContext 的误导性命名；要求按行为拆分为聚焦的测试文件/套件，删除未用 fake，保留并强化验收级行为断言（播放/暂停、音量 0/中间值/100、切场景、切页与隐藏保持、计时并发、离线无网络、失败态与清理/恢复），不要仅以源码正则自证。
+  5. **真机证据缺口**：现有验收全部基于手写 FakeAudioContext，缺少真实 Electron 出声与最小化持续播放证据。返工后需跑 `pnpm verify`（全绿）并补充真实 Electron 冒烟/人工听测证据：6 种场景可辨、音量 0 静音、切页/最小化不中断、与计时器同时运行、循环接缝无明显爆音；结果写入交付报告。非阻塞建议：若真机听测发现海浪/篝火循环接缝有跳变，可做首尾交叉淡化；`timer-noise-volume` id 若未来主页复用需避免重复；外部注入的测试 engine 所有权可在文档/接口明确。
