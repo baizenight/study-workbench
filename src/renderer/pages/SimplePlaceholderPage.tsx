@@ -30,7 +30,7 @@ const PAGES = {
   profile: {
     title: '个人',
     panelTitle: '个人设置',
-    description: '个人资料、模型设置、外观与数据管理将在后续版本呈现。'
+    description: '昵称与头像、模型设置、外观与数据管理将在后续版本呈现。'
   }
 } as const;
 

@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   APP_TITLE,
   createWindowOptions,
-  isAllowedNavigation
+  isAllowedNavigation,
+  WINDOW_BACKGROUND_BY_THEME
 } from '../../src/main/window-options';
 
 const PRELOAD_PATH = 'C:\\app\\dist-electron\\preload\\preload.js';
@@ -33,6 +34,12 @@ describe('Electron 窗口安全配置', () => {
   it('仅在开发模式开启 DevTools', () => {
     expect(createWindowOptions(PRELOAD_PATH, true).webPreferences.devTools).toBe(true);
     expect(createWindowOptions(PRELOAD_PATH, false).webPreferences.devTools).toBe(false);
+  });
+
+  it('窗口首帧底色跟随持久化主题，默认暗色', () => {
+    expect(createWindowOptions(PRELOAD_PATH, false).backgroundColor).toBe(WINDOW_BACKGROUND_BY_THEME.dark);
+    expect(createWindowOptions(PRELOAD_PATH, false, 'light').backgroundColor).toBe(WINDOW_BACKGROUND_BY_THEME.light);
+    expect(WINDOW_BACKGROUND_BY_THEME.dark).not.toBe(WINDOW_BACKGROUND_BY_THEME.light);
   });
 
   it('生产环境只允许导航到本地入口 index.html', () => {

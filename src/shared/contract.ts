@@ -10,19 +10,19 @@ export const IPC_CHANNELS = {
   setTheme: 'workbench:set-theme'
 } as const;
 
-export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];
-
 export interface CreateWorkspaceRequest {
   mode: Mode;
   name: string;
 }
 
 export interface RenameWorkspaceRequest {
+  mode: Mode;
   id: string;
   name: string;
 }
 
 export interface DeleteWorkspaceRequest {
+  mode: Mode;
   id: string;
 }
 
@@ -52,5 +52,3 @@ export interface WorkbenchApi {
   setActiveMode(input: SetActiveModeRequest): Promise<Snapshot>;
   setTheme(input: SetThemeRequest): Promise<Snapshot>;
 }
-
-export type WorkbenchMethodName = keyof WorkbenchApi;

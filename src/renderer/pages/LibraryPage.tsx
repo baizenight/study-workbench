@@ -21,7 +21,7 @@ export function LibraryPage({ snapshot }: { snapshot: Snapshot }): React.JSX.Ele
     <PageShell title="资料库" meta={<span className="context-line">当前工作区：{workspace.name}（{MODE_LABELS[mode]}）</span>}>
       <ComingSoonPanel
         title="工作区资料库"
-        description="源文件导入、消化产物、资料索引与产物文件将在后续版本呈现在这里。"
+        description="源文件导入、消化产物、索引文件与产物文件将在后续版本呈现在这里。"
       />
     </PageShell>
   );

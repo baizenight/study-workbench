@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { registerWorkbenchIpc } from './backend/ipc';
+import { createIpcSenderGuard, registerWorkbenchIpc } from './backend/ipc';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
 import { createWindowOptions, isAllowedNavigation } from './window-options';
 
@@ -13,6 +13,10 @@ const devServerUrl = process.env.ELECTRON_RENDERER_URL;
 const isDev = Boolean(devServerUrl);
 const preloadPath = path.join(__dirname, '../preload/preload.js');
 const productionIndexPath = path.join(__dirname, '../../dist/renderer/index.html');
+const navigationPolicy = {
+  devServerUrl,
+  productionIndexUrl: pathToFileURL(productionIndexPath).toString()
+};
 
 function resolveDataRoot(): string {
   const override = process.env.STUDY_WORKBENCH_DATA_DIR?.trim();
@@ -22,28 +26,25 @@ function resolveDataRoot(): string {
   return path.join(app.getPath('userData'), 'workbench-data');
 }
 
-async function ensureBackend(): Promise<void> {
-  if (!store) {
-    store = await openWorkbenchStore({ dataRoot: resolveDataRoot() });
-  }
+async function ensureBackend(): Promise<WorkbenchStore> {
+  store ??= await openWorkbenchStore({ dataRoot: resolveDataRoot() });
   if (!ipcRegistered) {
-    registerWorkbenchIpc(ipcMain, store);
+    registerWorkbenchIpc(ipcMain, store, {
+      isTrustedSender: createIpcSenderGuard(navigationPolicy)
+    });
     ipcRegistered = true;
   }
+  return store;
 }
 
-function createMainWindow(): void {
-  const window = new BrowserWindow(createWindowOptions(preloadPath, isDev));
+async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
+  const snapshot = await workbenchStore.getSnapshot();
+  const window = new BrowserWindow(createWindowOptions(preloadPath, isDev, snapshot.settings.theme));
   mainWindow = window;
-
-  const policy = {
-    devServerUrl,
-    productionIndexUrl: pathToFileURL(productionIndexPath).toString()
-  };
 
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, url) => {
-    if (!isAllowedNavigation(url, policy)) {
+    if (!isAllowedNavigation(url, navigationPolicy)) {
       event.preventDefault();
     }
   });
@@ -55,32 +56,49 @@ function createMainWindow(): void {
   });
 
   if (devServerUrl) {
-    void window.loadURL(devServerUrl);
+    await window.loadURL(devServerUrl);
   } else {
-    void window.loadFile(productionIndexPath);
+    await window.loadFile(productionIndexPath);
   }
 }
 
-app
-  .whenReady()
-  .then(async () => {
-    Menu.setApplicationMenu(null);
-    await ensureBackend();
-    createMainWindow();
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) {
-        createMainWindow();
-      }
-    });
-  })
-  .catch((error: unknown) => {
-    console.error('启动学习工作台失败：', error);
-    app.quit();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) {
+      mainWindow.restore();
+    }
+    mainWindow.show();
+    mainWindow.focus();
   });
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
-});
+  app
+    .whenReady()
+    .then(async () => {
+      Menu.setApplicationMenu(null);
+      const workbenchStore = await ensureBackend();
+      await createMainWindow(workbenchStore);
+
+      app.on('activate', () => {
+        if (BrowserWindow.getAllWindows().length === 0 && store) {
+          void createMainWindow(store).catch((error: unknown) => {
+            console.error('重建学习工作台窗口失败：', error);
+          });
+        }
+      });
+    })
+    .catch((error: unknown) => {
+      console.error('启动学习工作台失败：', error);
+      app.quit();
+    });
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit();
+    }
+  });
+}

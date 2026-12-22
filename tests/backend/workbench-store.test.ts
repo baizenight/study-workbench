@@ -84,7 +84,7 @@ describe('工作台数据存储', () => {
       now: () => `2026-12-22T00:00:0${tick++}.000Z`
     });
 
-    const renamed = await store.renameWorkspace({ id: 'ws-1', name: '  高数冲刺  ' });
+    const renamed = await store.renameWorkspace({ mode: 'exam', id: 'ws-1', name: '  高数冲刺  ' });
     const workspace = renamed.workspaces.find((candidate) => candidate.id === 'ws-1');
     expect(workspace?.name).toBe('高数冲刺');
     expect(renamed.workspaces).toHaveLength(1);
@@ -107,12 +107,12 @@ describe('工作台数据存储', () => {
     const secondId = withSecondExam.workspaces.find((workspace) => workspace.name === '线性代数')!.id;
     expect(secondId).toBe('ws-2');
 
-    const afterDeleteSecond = await store.deleteWorkspace({ id: secondId });
+    const afterDeleteSecond = await store.deleteWorkspace({ mode: 'exam', id: secondId });
     expect(afterDeleteSecond.workspaces.map((workspace) => workspace.id)).toEqual(['ws-1']);
     expect(afterDeleteSecond.settings.selectedWorkspaceByMode.exam).toBe('ws-1');
     expect(await pathExists(path.join(dataRoot, 'workspaces', 'exam', secondId))).toBe(false);
 
-    const afterDeleteLast = await store.deleteWorkspace({ id: 'ws-1' });
+    const afterDeleteLast = await store.deleteWorkspace({ mode: 'exam', id: 'ws-1' });
     const examWorkspaces = afterDeleteLast.workspaces.filter((workspace) => workspace.mode === 'exam');
     expect(examWorkspaces).toHaveLength(1);
     expect(examWorkspaces[0]?.name).toBe('默认工作区');
@@ -126,7 +126,7 @@ describe('工作台数据存储', () => {
     const created = await store.createWorkspace({ mode: 'exploration', name: '读书笔记' });
     const explorationId = created.workspaces.find((workspace) => workspace.mode === 'exploration')!.id;
 
-    const afterDelete = await store.deleteWorkspace({ id: explorationId });
+    const afterDelete = await store.deleteWorkspace({ mode: 'exploration', id: explorationId });
     expect(afterDelete.workspaces.filter((workspace) => workspace.mode === 'exploration')).toHaveLength(0);
     expect(afterDelete.settings.selectedWorkspaceByMode.exploration).toBeUndefined();
   });
@@ -134,7 +134,7 @@ describe('工作台数据存储', () => {
   it('重启后设置、选中项与工作区数据仍然存在', async () => {
     const first = await openWorkbenchStore({ dataRoot, makeId: sequentialIds() });
     await first.createWorkspace({ mode: 'exploration', name: '论文阅读' });
-    await first.renameWorkspace({ id: 'ws-1', name: '高数冲刺' });
+    await first.renameWorkspace({ mode: 'exam', id: 'ws-1', name: '高数冲刺' });
     await first.setTheme({ theme: 'light' });
     await first.setActiveMode({ mode: 'exploration' });
     await first.selectWorkspace({ mode: 'exam', id: 'ws-1' });
@@ -158,6 +158,10 @@ describe('工作台数据存储', () => {
 
     await expect(store.selectWorkspace({ mode: 'exam', id: 'ws-2' })).rejects.toThrow('工作区不存在');
     await expect(store.selectWorkspace({ mode: 'exploration', id: 'missing' })).rejects.toThrow('工作区不存在');
+    await expect(store.renameWorkspace({ mode: 'exam', id: 'ws-2', name: '越权重命名' })).rejects.toThrow('工作区不存在');
+    await expect(store.deleteWorkspace({ mode: 'exam', id: 'ws-2' })).rejects.toThrow('工作区不存在');
+    const untouched = await store.getSnapshot();
+    expect(untouched.workspaces.find((workspace) => workspace.id === 'ws-2')?.name).toBe('论文阅读');
 
     const afterSelect = await store.selectWorkspace({ mode: 'exploration', id: 'ws-2' });
     expect(afterSelect.settings.selectedWorkspaceByMode.exploration).toBe('ws-2');
@@ -191,9 +195,13 @@ describe('工作台数据存储', () => {
     await expect(store.createWorkspace({ mode: 'other' as never, name: 'x' })).rejects.toThrow('工作区模式无效');
     await expect(store.setActiveMode({ mode: 'other' as never })).rejects.toThrow('工作区模式无效');
     await expect(store.setTheme({ theme: 'blue' as never })).rejects.toThrow('主题无效');
-    await expect(store.renameWorkspace({ id: 'missing', name: 'x' })).rejects.toThrow('工作区不存在');
-    await expect(store.renameWorkspace({ id: 'ws-1', name: '' })).rejects.toThrow('工作区名称不能为空');
-    await expect(store.deleteWorkspace({ id: '../exam' })).rejects.toThrow('工作区不存在');
+    await expect(store.renameWorkspace({ mode: 'other' as never, id: 'ws-1', name: 'x' })).rejects.toThrow(
+      '工作区模式无效'
+    );
+    await expect(store.deleteWorkspace({ mode: 'other' as never, id: 'ws-1' })).rejects.toThrow('工作区模式无效');
+    await expect(store.renameWorkspace({ mode: 'exam', id: 'missing', name: 'x' })).rejects.toThrow('工作区不存在');
+    await expect(store.renameWorkspace({ mode: 'exam', id: 'ws-1', name: '' })).rejects.toThrow('工作区名称不能为空');
+    await expect(store.deleteWorkspace({ mode: 'exam', id: '../exam' })).rejects.toThrow('工作区不存在');
     await expect(store.selectWorkspace({ mode: 'exam', id: '..' })).rejects.toThrow('工作区不存在');
 
     const snapshot = await store.getSnapshot();
@@ -214,7 +222,7 @@ describe('工作台数据存储', () => {
     expect(await pathExists(path.join(path.dirname(dataRoot), 'evil'))).toBe(false);
     expect(await pathExists(path.join(dataRoot, 'workspaces', 'evil'))).toBe(false);
 
-    const renamed = await store.renameWorkspace({ id: 'ws-2', name: '../..' });
+    const renamed = await store.renameWorkspace({ mode: 'exploration', id: 'ws-2', name: '../..' });
     expect(renamed.workspaces.find((candidate) => candidate.id === 'ws-2')?.name).toBe('../..');
     await expect(fs.stat(path.join(workspaceDir, 'workspace.json'))).resolves.toBeTruthy();
   });

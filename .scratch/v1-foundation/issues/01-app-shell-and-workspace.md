@@ -21,3 +21,5 @@
 - 2026-12-22：ticket 01 实现完成。Electron 主进程 + preload typed API + React 渲染层 + JSON 文件持久化后端（工作区目录布局按 spec §5）；并补充 README、安全选项与集成测试。
 - 验证：`pnpm typecheck` 通过；`pnpm test` 6 个测试文件 34 个测试全部通过；`pnpm build` 通过；真实 Electron 生产与开发模式冒烟通过（主页直达、preload 暴露面、IPC 新建工作区、数据目录写入）。
 - 后续 ticket 的功能仍为占位页面，本票未越权实现。
+- 2026-12-22 代码审查修复：重命名/删除工作区请求增加模式作用域并在后端校验；`workspace.json` 元数据先于布局写入并复用名称校验；补齐单实例锁、IPC 发送方主帧/白名单 URL 校验、preload 仅主帧暴露；主窗口底色跟随持久化主题；渲染层拆出 `InlineNameForm` 与 `DeleteWorkspaceDialog`，统一术语（索引文件）与间距设计令牌，生产 CSP 收紧为 `connect-src 'self'`（开发阶段才放行 Vite 地址）；新增错误消息、IPC 来源校验、主题底色、preload 子帧与跨模式拒绝测试。侧边栏底部保留主题快捷切换按钮以满足本票「可切亮色」，个人页外观设置入口归 ticket 02。
+- 复验：`pnpm typecheck` 通过；`pnpm test` 7 个测试文件 42 个测试全部通过；`pnpm build` 通过；真实 Electron 生产模式冒烟通过（preload 主帧 API、工作区创建与持久化、CSP/无 Node 暴露）。

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import {
-  DEFAULT_SETTINGS,
+  createDefaultSettings,
   DEFAULT_WORKSPACE_NAME,
   isMode,
   isTheme,
@@ -11,11 +11,8 @@ import {
   type Mode,
   type Settings,
   type Snapshot,
-  type Theme,
   type Workspace
 } from '../../shared/domain';
-
-const DEFAULT_EXAM_WORKSPACE_NAME = DEFAULT_WORKSPACE_NAME;
 
 const SETTINGS_FILE = 'settings.json';
 const WORKSPACES_DIR = 'workspaces';
@@ -28,47 +25,20 @@ const THREADS_DIR = 'threads';
 const THREADS_FILE = 'threads.json';
 
 const INITIAL_DOSSIER = '# 学习档案\n\n在这里记录你「学到哪了」。\n';
-const INITIAL_LIBRARY_INDEX = '# 资料索引\n\n暂无资料。\n';
+const INITIAL_LIBRARY_INDEX = '# 索引文件\n\n暂无资料。\n';
 const INITIAL_THREADS = `${JSON.stringify({ threads: [] }, null, 2)}\n`;
 
 const SAFE_WORKSPACE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
-export interface CreateWorkspaceInput {
-  mode: Mode;
-  name: string;
-}
-
-export interface RenameWorkspaceInput {
-  id: string;
-  name: string;
-}
-
-export interface DeleteWorkspaceInput {
-  id: string;
-}
-
-export interface SelectWorkspaceInput {
-  mode: Mode;
-  id: string;
-}
-
-export interface SetActiveModeInput {
-  mode: Mode;
-}
-
-export interface SetThemeInput {
-  theme: Theme;
-}
-
 export interface WorkbenchStore {
   getSnapshot(): Promise<Snapshot>;
-  createWorkspace(input: CreateWorkspaceInput): Promise<Snapshot>;
-  renameWorkspace(input: RenameWorkspaceInput): Promise<Snapshot>;
-  deleteWorkspace(input: DeleteWorkspaceInput): Promise<Snapshot>;
-  selectWorkspace(input: SelectWorkspaceInput): Promise<Snapshot>;
-  setActiveMode(input: SetActiveModeInput): Promise<Snapshot>;
-  setTheme(input: SetThemeInput): Promise<Snapshot>;
+  createWorkspace(input: unknown): Promise<Snapshot>;
+  renameWorkspace(input: unknown): Promise<Snapshot>;
+  deleteWorkspace(input: unknown): Promise<Snapshot>;
+  selectWorkspace(input: unknown): Promise<Snapshot>;
+  setActiveMode(input: unknown): Promise<Snapshot>;
+  setTheme(input: unknown): Promise<Snapshot>;
 }
 
 export interface OpenWorkbenchStoreOptions {
@@ -99,11 +69,7 @@ function normalizeWorkspaceName(value: unknown): string {
 }
 
 function normalizeSettings(raw: unknown): { settings: Settings; needsWrite: boolean } {
-  const fallback: Settings = {
-    theme: DEFAULT_SETTINGS.theme,
-    activeMode: DEFAULT_SETTINGS.activeMode,
-    selectedWorkspaceByMode: {}
-  };
+  const fallback = createDefaultSettings();
 
   if (!isRecord(raw)) {
     return { settings: fallback, needsWrite: true };
@@ -139,9 +105,13 @@ function parseWorkspaceMeta(
   if (!isRecord(raw)) return undefined;
   if (raw.id !== folderName) return undefined;
   if (raw.mode !== mode) return undefined;
-  if (typeof raw.name !== 'string') return undefined;
-  const name = raw.name.trim();
-  if (name.length === 0 || [...name].length > MAX_WORKSPACE_NAME_LENGTH) return undefined;
+
+  let name: string;
+  try {
+    name = normalizeWorkspaceName(raw.name);
+  } catch {
+    return undefined;
+  }
 
   const createdAt = typeof raw.createdAt === 'string' && raw.createdAt.length > 0 ? raw.createdAt : fallbackTimestamp;
   const updatedAt = typeof raw.updatedAt === 'string' && raw.updatedAt.length > 0 ? raw.updatedAt : createdAt;
@@ -201,11 +171,7 @@ async function ensureWorkspaceLayout(workspaceDir: string): Promise<void> {
 }
 
 class FileWorkbenchStore implements WorkbenchStore {
-  private settings: Settings = {
-    theme: DEFAULT_SETTINGS.theme,
-    activeMode: DEFAULT_SETTINGS.activeMode,
-    selectedWorkspaceByMode: {}
-  };
+  private settings: Settings = createDefaultSettings();
 
   private workspaces: Workspace[] = [];
   private queue: Promise<unknown> = Promise.resolve();
@@ -224,21 +190,12 @@ class FileWorkbenchStore implements WorkbenchStore {
     let settingsChanged = false;
 
     if (!this.workspaces.some((workspace) => workspace.mode === 'exam')) {
-      await this.createWorkspaceRecord('exam', DEFAULT_EXAM_WORKSPACE_NAME, true);
+      await this.createWorkspaceRecord('exam', DEFAULT_WORKSPACE_NAME, true);
       settingsChanged = true;
     }
 
     for (const mode of MODES) {
-      const selected = this.settings.selectedWorkspaceByMode[mode];
-      const candidates = this.workspaces.filter((workspace) => workspace.mode === mode);
-
-      if (selected !== undefined && !candidates.some((workspace) => workspace.id === selected)) {
-        delete this.settings.selectedWorkspaceByMode[mode];
-        settingsChanged = true;
-      }
-
-      if (this.settings.selectedWorkspaceByMode[mode] === undefined && candidates.length > 0) {
-        this.settings.selectedWorkspaceByMode[mode] = candidates[0]!.id;
+      if (this.reconcileSelection(mode)) {
         settingsChanged = true;
       }
     }
@@ -252,7 +209,7 @@ class FileWorkbenchStore implements WorkbenchStore {
     return this.enqueue(async () => this.snapshot());
   }
 
-  createWorkspace(input: CreateWorkspaceInput): Promise<Snapshot> {
+  createWorkspace(input: unknown): Promise<Snapshot> {
     return this.enqueue(async () => {
       if (!isRecord(input)) throw new Error('参数无效');
       if (!isMode(input.mode)) throw new Error('工作区模式无效');
@@ -263,10 +220,11 @@ class FileWorkbenchStore implements WorkbenchStore {
     });
   }
 
-  renameWorkspace(input: RenameWorkspaceInput): Promise<Snapshot> {
+  renameWorkspace(input: unknown): Promise<Snapshot> {
     return this.enqueue(async () => {
       if (!isRecord(input)) throw new Error('参数无效');
-      const workspace = this.findWorkspace(input.id);
+      if (!isMode(input.mode)) throw new Error('工作区模式无效');
+      const workspace = this.findWorkspace(input.id, input.mode);
       const name = normalizeWorkspaceName(input.name);
       workspace.name = name;
       workspace.updatedAt = this.now();
@@ -275,28 +233,20 @@ class FileWorkbenchStore implements WorkbenchStore {
     });
   }
 
-  deleteWorkspace(input: DeleteWorkspaceInput): Promise<Snapshot> {
+  deleteWorkspace(input: unknown): Promise<Snapshot> {
     return this.enqueue(async () => {
       if (!isRecord(input)) throw new Error('参数无效');
-      const workspace = this.findWorkspace(input.id);
+      if (!isMode(input.mode)) throw new Error('工作区模式无效');
+      const workspace = this.findWorkspace(input.id, input.mode);
       const workspaceDir = this.workspaceDir(workspace.mode, workspace.id);
       await fs.rm(workspaceDir, { recursive: true, force: true });
-      this.workspaces = this.workspaces.filter((candidate) => candidate.id !== workspace.id);
-
-      const selected = this.settings.selectedWorkspaceByMode[workspace.mode];
-      if (selected === workspace.id) {
-        delete this.settings.selectedWorkspaceByMode[workspace.mode];
-      }
-
-      if (this.settings.selectedWorkspaceByMode[workspace.mode] === undefined) {
-        const replacement = this.workspaces.find((candidate) => candidate.mode === workspace.mode);
-        if (replacement) {
-          this.settings.selectedWorkspaceByMode[workspace.mode] = replacement.id;
-        }
-      }
+      this.workspaces = this.workspaces.filter(
+        (candidate) => candidate.mode !== workspace.mode || candidate.id !== workspace.id
+      );
+      this.reconcileSelection(workspace.mode);
 
       if (workspace.mode === 'exam' && !this.workspaces.some((candidate) => candidate.mode === 'exam')) {
-        await this.createWorkspaceRecord('exam', DEFAULT_EXAM_WORKSPACE_NAME, true);
+        await this.createWorkspaceRecord('exam', DEFAULT_WORKSPACE_NAME, true);
       }
 
       await this.persistSettings();
@@ -304,19 +254,18 @@ class FileWorkbenchStore implements WorkbenchStore {
     });
   }
 
-  selectWorkspace(input: SelectWorkspaceInput): Promise<Snapshot> {
+  selectWorkspace(input: unknown): Promise<Snapshot> {
     return this.enqueue(async () => {
       if (!isRecord(input)) throw new Error('参数无效');
       if (!isMode(input.mode)) throw new Error('工作区模式无效');
-      const workspace = this.findWorkspace(input.id);
-      if (workspace.mode !== input.mode) throw new Error('工作区不存在');
+      const workspace = this.findWorkspace(input.id, input.mode);
       this.settings.selectedWorkspaceByMode[input.mode] = workspace.id;
       await this.persistSettings();
       return this.snapshot();
     });
   }
 
-  setActiveMode(input: SetActiveModeInput): Promise<Snapshot> {
+  setActiveMode(input: unknown): Promise<Snapshot> {
     return this.enqueue(async () => {
       if (!isRecord(input)) throw new Error('参数无效');
       if (!isMode(input.mode)) throw new Error('工作区模式无效');
@@ -326,7 +275,7 @@ class FileWorkbenchStore implements WorkbenchStore {
     });
   }
 
-  setTheme(input: SetThemeInput): Promise<Snapshot> {
+  setTheme(input: unknown): Promise<Snapshot> {
     return this.enqueue(async () => {
       if (!isRecord(input)) throw new Error('参数无效');
       if (!isTheme(input.theme)) throw new Error('主题无效');
@@ -389,20 +338,43 @@ class FileWorkbenchStore implements WorkbenchStore {
     this.workspaces = loaded;
   }
 
+  private reconcileSelection(mode: Mode): boolean {
+    const selected = this.settings.selectedWorkspaceByMode[mode];
+    const candidates = this.workspaces.filter((workspace) => workspace.mode === mode);
+    let changed = false;
+
+    if (selected !== undefined && !candidates.some((workspace) => workspace.id === selected)) {
+      delete this.settings.selectedWorkspaceByMode[mode];
+      changed = true;
+    }
+
+    if (this.settings.selectedWorkspaceByMode[mode] === undefined && candidates.length > 0) {
+      this.settings.selectedWorkspaceByMode[mode] = candidates[0]!.id;
+      changed = true;
+    }
+
+    return changed;
+  }
+
   private async createWorkspaceRecord(mode: Mode, name: string, select: boolean): Promise<Workspace> {
+    const workspace = await this.writeWorkspaceDirectory(mode, name);
+    if (select) {
+      this.settings.selectedWorkspaceByMode[mode] = workspace.id;
+    }
+    return workspace;
+  }
+
+  private async writeWorkspaceDirectory(mode: Mode, name: string): Promise<Workspace> {
     const id = await this.allocateWorkspaceId();
     const timestamp = this.now();
     const workspace: Workspace = { id, name, mode, createdAt: timestamp, updatedAt: timestamp };
     const workspaceDir = this.workspaceDir(mode, id);
     await fs.mkdir(workspaceDir, { recursive: true });
-    await ensureWorkspaceLayout(workspaceDir);
     await writeJsonAtomic(path.join(workspaceDir, WORKSPACE_META_FILE), workspace);
+    await ensureWorkspaceLayout(workspaceDir);
 
     this.workspaces.push(workspace);
     this.workspaces.sort(compareWorkspaces);
-    if (select) {
-      this.settings.selectedWorkspaceByMode[mode] = id;
-    }
     return workspace;
   }
 
@@ -429,11 +401,11 @@ class FileWorkbenchStore implements WorkbenchStore {
     throw new Error('无法生成唯一的工作区标识');
   }
 
-  private findWorkspace(id: unknown): Workspace {
+  private findWorkspace(id: unknown, mode: Mode): Workspace {
     if (typeof id !== 'string' || id.length === 0) {
       throw new Error('工作区不存在');
     }
-    const workspace = this.workspaces.find((candidate) => candidate.id === id);
+    const workspace = this.workspaces.find((candidate) => candidate.id === id && candidate.mode === mode);
     if (!workspace) {
       throw new Error('工作区不存在');
     }

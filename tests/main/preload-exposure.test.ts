@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IPC_CHANNELS } from '../../src/shared/contract';
 
 vi.mock('electron', () => ({
@@ -11,10 +11,19 @@ interface MockElectron {
   ipcRenderer: { invoke: ReturnType<typeof vi.fn> };
 }
 
+function setPreloadMainFrame(value: boolean): void {
+  (process as NodeJS.Process & { isMainFrame?: boolean }).isMainFrame = value;
+}
+
 describe('preload 暴露边界', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.resetModules();
+    setPreloadMainFrame(true);
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(process, 'isMainFrame');
   });
 
   it('只暴露 workbench typed API，不向渲染进程暴露 Node 能力', async () => {
@@ -40,5 +49,14 @@ describe('preload 暴露边界', () => {
     expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.getSnapshot, undefined);
     await exposedApi.createWorkspace?.({ mode: 'exam', name: '测试' });
     expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.createWorkspace, { mode: 'exam', name: '测试' });
+  });
+
+  it('子帧不会获得 workbench API', async () => {
+    setPreloadMainFrame(false);
+    const electron = (await import('electron')) as unknown as MockElectron;
+
+    await import('../../src/preload/preload');
+
+    expect(electron.contextBridge.exposeInMainWorld).not.toHaveBeenCalled();
   });
 });

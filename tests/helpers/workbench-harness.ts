@@ -1,16 +1,14 @@
-import { openWorkbenchStore, type WorkbenchStore } from '../../src/main/backend/workbench-store';
-import { registerWorkbenchIpc, type IpcMainLike } from '../../src/main/backend/ipc';
+import { openWorkbenchStore } from '../../src/main/backend/workbench-store';
+import { registerWorkbenchIpc } from '../../src/main/backend/ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import type { WorkbenchApi } from '../../src/shared/contract';
+import { createFakeIpcMain } from './fake-ipc';
 import { createTempDir, removeTempDir } from './temp-dir';
-
-type Handler = (event: unknown, ...args: unknown[]) => unknown;
 
 export interface WorkbenchHarness {
   dataRoot: string;
   api: WorkbenchApi;
-  getStore(): WorkbenchStore;
-  restart(): Promise<WorkbenchApi>;
+  restart(): Promise<void>;
   dispose(): Promise<void>;
 }
 
@@ -21,36 +19,22 @@ export interface WorkbenchHarness {
 export async function createWorkbenchHarness(existingDataRoot?: string): Promise<WorkbenchHarness> {
   const dataRoot = existingDataRoot ?? (await createTempDir());
   let store = await openWorkbenchStore({ dataRoot });
-  const handlers = new Map<string, Handler>();
-
-  const ipcMain: IpcMainLike = {
-    handle(channel, listener) {
-      handlers.set(channel, listener);
-    }
-  };
+  const ipc = createFakeIpcMain();
 
   const register = (): void => {
-    handlers.clear();
-    registerWorkbenchIpc(ipcMain, store);
-  };
-
-  const invoke = async (channel: string, payload?: unknown): Promise<unknown> => {
-    const handler = handlers.get(channel);
-    if (!handler) throw new Error(`未注册的通道：${channel}`);
-    return handler({}, payload);
+    ipc.clear();
+    registerWorkbenchIpc(ipc.ipcMain, store, { isTrustedSender: () => true });
   };
 
   register();
-  const api = createWorkbenchApi(invoke);
+  const api = createWorkbenchApi(ipc.invoke);
 
   return {
     dataRoot,
     api,
-    getStore: () => store,
     restart: async () => {
       store = await openWorkbenchStore({ dataRoot });
       register();
-      return api;
     },
     dispose: async () => {
       await removeTempDir(dataRoot);

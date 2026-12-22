@@ -1,6 +1,12 @@
+import type { Theme } from '../shared/domain';
+
 export const APP_TITLE = '香香软软小南梁专属可爱学习大集吧';
 
-export const DARK_WINDOW_BACKGROUND = '#111318';
+/** 与 src/renderer/styles/tokens.css 中暗色/亮色主题的 --color-bg 保持一致。 */
+export const WINDOW_BACKGROUND_BY_THEME: Record<Theme, string> = {
+  dark: '#111318',
+  light: '#f6f5f2'
+};
 
 export interface WindowOptions {
   width: number;
@@ -25,13 +31,13 @@ export interface WindowOptions {
   };
 }
 
-export function createWindowOptions(preloadPath: string, isDev: boolean): WindowOptions {
+export function createWindowOptions(preloadPath: string, isDev: boolean, theme: Theme = 'dark'): WindowOptions {
   return {
     width: 1280,
     height: 820,
     minWidth: 960,
     minHeight: 640,
-    backgroundColor: DARK_WINDOW_BACKGROUND,
+    backgroundColor: WINDOW_BACKGROUND_BY_THEME[theme],
     title: APP_TITLE,
     autoHideMenuBar: true,
     show: true,

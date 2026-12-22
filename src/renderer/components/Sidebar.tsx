@@ -1,7 +1,8 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import {
   MODE_LABELS,
   MODES,
+  THEME_LABELS,
   isMode,
   selectedWorkspaceForMode,
   workspacesInMode,
@@ -11,7 +12,9 @@ import {
 import type { WorkbenchActions } from '../actions';
 import { getUserFacingErrorMessage } from '../error-message';
 import { ROUTES, isMoreRoute, navigate } from '../router';
+import { DeleteWorkspaceDialog } from './DeleteWorkspaceDialog';
 import { Icon, type IconName } from './Icon';
+import { InlineNameForm } from './InlineNameForm';
 
 interface SidebarProps {
   snapshot: Snapshot;
@@ -26,6 +29,8 @@ interface NavLinkProps {
   currentRoute: string;
   sub?: boolean;
 }
+
+type EditingState = { kind: 'create' } | { kind: 'rename'; id: string } | null;
 
 function NavLink({ path, label, icon, currentRoute, sub = false }: NavLinkProps): React.JSX.Element {
   const active = currentRoute === path;
@@ -54,18 +59,8 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   const [moreOpen, setMoreOpen] = useState<boolean>(() => isMoreRoute(route));
   const [expandedId, setExpandedId] = useState<string | null>(selectedId ?? null);
   const [sidebarError, setSidebarError] = useState<string | null>(null);
-
-  const [creating, setCreating] = useState(false);
-  const [createDraft, setCreateDraft] = useState('');
-  const [createError, setCreateError] = useState<string | null>(null);
-
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameDraft, setRenameDraft] = useState('');
-  const [renameError, setRenameError] = useState<string | null>(null);
-
+  const [editing, setEditing] = useState<EditingState>(null);
   const [deleteTarget, setDeleteTarget] = useState<Workspace | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (isMoreRoute(route)) {
@@ -77,81 +72,41 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
     setExpandedId(selectedId ?? null);
   }, [selectedId]);
 
-  useEffect(() => {
-    if (!deleteTarget) return;
-    const handleKeyDown = (event: globalThis.KeyboardEvent): void => {
-      if (event.key === 'Escape' && !deleting) {
-        setDeleteTarget(null);
-        setDeleteError(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [deleteTarget, deleting]);
+  const closeEditing = useCallback((): void => {
+    setEditing(null);
+  }, []);
 
-  const closeForms = (): void => {
-    setCreating(false);
-    setCreateDraft('');
-    setCreateError(null);
-    setRenamingId(null);
-    setRenameDraft('');
-    setRenameError(null);
-  };
+  const closeDelete = useCallback((): void => {
+    setDeleteTarget(null);
+  }, []);
 
   const beginCreate = (): void => {
-    closeForms();
+    setEditing(null);
     setSidebarError(null);
-    setCreating(true);
-  };
-
-  const cancelCreate = (): void => {
-    setCreating(false);
-    setCreateDraft('');
-    setCreateError(null);
-  };
-
-  const handleCreateSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
-    event.preventDefault();
-    setCreateError(null);
-    try {
-      await actions.createWorkspace({ mode: activeMode, name: createDraft });
-      setCreating(false);
-      setCreateDraft('');
-      navigate(ROUTES.workspace);
-    } catch (error) {
-      setCreateError(getUserFacingErrorMessage(error));
-    }
+    setEditing({ kind: 'create' });
   };
 
   const beginRename = (workspace: Workspace): void => {
-    closeForms();
+    setEditing(null);
     setSidebarError(null);
-    setRenamingId(workspace.id);
-    setRenameDraft(workspace.name);
+    setEditing({ kind: 'rename', id: workspace.id });
   };
 
-  const cancelRename = (): void => {
-    setRenamingId(null);
-    setRenameDraft('');
-    setRenameError(null);
+  const handleCreate = async (name: string): Promise<void> => {
+    await actions.createWorkspace({ mode: activeMode, name });
+    setEditing(null);
+    navigate(ROUTES.workspace);
   };
 
-  const handleRenameSubmit = async (event: FormEvent<HTMLFormElement>, workspace: Workspace): Promise<void> => {
-    event.preventDefault();
-    setRenameError(null);
-    try {
-      await actions.renameWorkspace({ id: workspace.id, name: renameDraft });
-      setRenamingId(null);
-      setRenameDraft('');
-    } catch (error) {
-      setRenameError(getUserFacingErrorMessage(error));
-    }
+  const handleRename = async (workspace: Workspace, name: string): Promise<void> => {
+    await actions.renameWorkspace({ mode: workspace.mode, id: workspace.id, name });
+    setEditing(null);
   };
 
   const handleModeChange = async (event: ChangeEvent<HTMLSelectElement>): Promise<void> => {
     const nextMode = event.target.value;
     if (!isMode(nextMode) || nextMode === activeMode) return;
-    closeForms();
+    closeEditing();
     setSidebarError(null);
     try {
       await actions.setActiveMode({ mode: nextMode });
@@ -188,30 +143,14 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   };
 
   const openDelete = (workspace: Workspace): void => {
-    closeForms();
+    setEditing(null);
     setSidebarError(null);
-    setDeleteError(null);
     setDeleteTarget(workspace);
   };
 
-  const closeDelete = (): void => {
-    if (deleting) return;
+  const handleDelete = async (workspace: Workspace): Promise<void> => {
+    await actions.deleteWorkspace({ mode: workspace.mode, id: workspace.id });
     setDeleteTarget(null);
-    setDeleteError(null);
-  };
-
-  const handleConfirmDelete = async (): Promise<void> => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    setDeleteError(null);
-    try {
-      await actions.deleteWorkspace({ id: deleteTarget.id });
-      setDeleteTarget(null);
-    } catch (error) {
-      setDeleteError(getUserFacingErrorMessage(error));
-    } finally {
-      setDeleting(false);
-    }
   };
 
   const handleToggleTheme = async (): Promise<void> => {
@@ -225,7 +164,8 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   };
 
   const theme = snapshot.settings.theme;
-  const themeToggleLabel = theme === 'dark' ? '切换到浅色主题' : '切换到深色主题';
+  const targetTheme = theme === 'dark' ? 'light' : 'dark';
+  const themeToggleLabel = `切换到${THEME_LABELS[targetTheme]}主题`;
 
   return (
     <aside className="sidebar" aria-label="侧边栏">
@@ -297,33 +237,14 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
               </div>
             </div>
 
-            {creating ? (
-              <form className="inline-form" onSubmit={(event) => void handleCreateSubmit(event)}>
-                <input
-                  className="text-input"
-                  aria-label="新建工作区名称"
-                  placeholder="工作区名称"
-                  value={createDraft}
-                  autoFocus
-                  onChange={(event) => setCreateDraft(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') cancelCreate();
-                  }}
-                />
-                <div className="inline-form-actions">
-                  <button type="submit" className="button button-primary button-small">
-                    创建
-                  </button>
-                  <button type="button" className="button button-ghost button-small" onClick={cancelCreate}>
-                    取消
-                  </button>
-                </div>
-                {createError ? (
-                  <p className="form-error" role="alert">
-                    {createError}
-                  </p>
-                ) : null}
-              </form>
+            {editing?.kind === 'create' ? (
+              <InlineNameForm
+                inputLabel="新建工作区名称"
+                placeholder="工作区名称"
+                submitLabel="创建"
+                onSubmit={handleCreate}
+                onCancel={closeEditing}
+              />
             ) : null}
 
             {modeWorkspaces.length === 0 ? (
@@ -331,38 +252,18 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
             ) : (
               <ul className="workspace-list">
                 {modeWorkspaces.map((workspace) => {
-                  if (renamingId === workspace.id) {
+                  if (editing?.kind === 'rename' && editing.id === workspace.id) {
                     return (
                       <li key={workspace.id} className="workspace-item">
-                        <form
-                          className="inline-form inline-form-row"
-                          onSubmit={(event) => void handleRenameSubmit(event, workspace)}
-                        >
-                          <input
-                            className="text-input"
-                            aria-label="重命名工作区"
-                            value={renameDraft}
-                            autoFocus
-                            onFocus={(event) => event.target.select()}
-                            onChange={(event) => setRenameDraft(event.target.value)}
-                            onKeyDown={(event) => {
-                              if (event.key === 'Escape') cancelRename();
-                            }}
-                          />
-                          <div className="inline-form-actions">
-                            <button type="submit" className="button button-primary button-small">
-                              保存
-                            </button>
-                            <button type="button" className="button button-ghost button-small" onClick={cancelRename}>
-                              取消
-                            </button>
-                          </div>
-                          {renameError ? (
-                            <p className="form-error" role="alert">
-                              {renameError}
-                            </p>
-                          ) : null}
-                        </form>
+                        <InlineNameForm
+                          row
+                          inputLabel="重命名工作区"
+                          initialValue={workspace.name}
+                          submitLabel="保存"
+                          selectOnFocus
+                          onSubmit={(name) => handleRename(workspace, name)}
+                          onCancel={closeEditing}
+                        />
                       </li>
                     );
                   }
@@ -459,51 +360,7 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
       </nav>
 
       {deleteTarget ? (
-        <div
-          className="modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) closeDelete();
-          }}
-        >
-          <div
-            className="modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="delete-dialog-title"
-            aria-describedby="delete-dialog-description"
-          >
-            <h2 id="delete-dialog-title" className="modal-title">
-              删除工作区
-            </h2>
-            <p id="delete-dialog-description" className="modal-description">
-              确定删除「{deleteTarget.name}」吗？工作区内的对话线程、资料库与产物文件将一并删除，且无法恢复。
-            </p>
-            {deleteError ? (
-              <p className="form-error" role="alert">
-                {deleteError}
-              </p>
-            ) : null}
-            <div className="modal-actions">
-              <button
-                type="button"
-                className="button button-ghost"
-                onClick={closeDelete}
-                disabled={deleting}
-                autoFocus
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                className="button button-danger"
-                onClick={() => void handleConfirmDelete()}
-                disabled={deleting}
-              >
-                删除
-              </button>
-            </div>
-          </div>
-        </div>
+        <DeleteWorkspaceDialog workspace={deleteTarget} onCancel={closeDelete} onDelete={handleDelete} />
       ) : null}
     </aside>
   );

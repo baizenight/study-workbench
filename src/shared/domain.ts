@@ -37,18 +37,20 @@ export interface Snapshot {
   workspaces: Workspace[];
 }
 
-export const DEFAULT_SETTINGS: Settings = {
-  theme: 'dark',
-  activeMode: 'exam',
-  selectedWorkspaceByMode: {}
-};
+export function createDefaultSettings(): Settings {
+  return {
+    theme: 'dark',
+    activeMode: 'exam',
+    selectedWorkspaceByMode: {}
+  };
+}
 
 export function isMode(value: unknown): value is Mode {
-  return value === 'exam' || value === 'exploration';
+  return (MODES as readonly unknown[]).includes(value);
 }
 
 export function isTheme(value: unknown): value is Theme {
-  return value === 'dark' || value === 'light';
+  return (THEMES as readonly unknown[]).includes(value);
 }
 
 export function workspacesInMode(workspaces: readonly Workspace[], mode: Mode): Workspace[] {
