@@ -210,6 +210,24 @@ describe('abnormal-exit recovery of running sessions', () => {
     });
   });
 
+  it('ignores out-of-range lastActiveAtMs and clamps countdown accumulation to phase duration', () => {
+    const future = recoverInterruptedSession(
+      { ...baseSession, lastActiveAtMs: 1e15 },
+      Date.parse('2026-12-22T01:06:00.000Z')
+    );
+    expect(future).toMatchObject({ status: 'paused', accumulatedMs: 5_000 });
+    expect(future.lastActiveAtMs).toBe(Date.parse('2026-12-22T01:05:00.000Z'));
+
+    const countdown: ActiveTimerSession = {
+      ...baseSession,
+      mode: 'countdown',
+      countdownMs: 60_000,
+      lastActiveAtMs: Date.parse('2026-12-22T01:10:00.000Z')
+    };
+    const clamped = recoverInterruptedSession(countdown);
+    expect(clamped).toMatchObject({ status: 'paused', runAnchorMs: null, accumulatedMs: 60_000 });
+  });
+
   it('leaves paused sessions paused without changing accumulated time', () => {
     const paused = recoverInterruptedSession({
       ...baseSession,

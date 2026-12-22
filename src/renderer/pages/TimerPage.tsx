@@ -50,17 +50,25 @@ export function TimerPage(): React.JSX.Element {
       )
     : (findSubject(controller.subjects, controller.selectedSubjectId)?.name ?? null);
 
-  const metaText = controller.activeSession
-    ? `${TIMER_MODE_LABELS[controller.mode]}进行中 · 切换页面不会中断计时`
-    : `${TIMER_MODE_LABELS[controller.mode]} · 选择科目后开始学习`;
+  const modeLabel = TIMER_MODE_LABELS[controller.mode];
+  const isRunning = controller.status === 'running';
+  const isPaused = controller.status === 'paused';
+  const metaText = isRunning
+    ? `${modeLabel}进行中 · 切换页面不会中断计时`
+    : isPaused
+      ? `${modeLabel}已暂停 · 切换页面不会丢失进度`
+      : `${modeLabel} · 选择科目后开始学习`;
+  const metaModifier = isRunning
+    ? ' timer-page-meta-active'
+    : isPaused
+      ? ' timer-page-meta-active timer-page-meta-paused'
+      : '';
 
   return (
     <PageShell
       title="计时"
       meta={
-        <span
-          className={`context-line timer-page-meta${controller.activeSession ? ' timer-page-meta-active' : ''}`}
-        >
+        <span className={`context-line timer-page-meta${metaModifier}`}>
           <span className="timer-page-meta-dot" aria-hidden="true" />
           {metaText}
         </span>

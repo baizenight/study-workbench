@@ -107,29 +107,51 @@ export function isPomodoroPhase(value: unknown): value is PomodoroPhase {
  * - 没有时退回到 `runAnchorMs`（最后一次落盘时刻）；
  * - 暂停时只累加锚点到恢复点之间的部分，不产生任何记录或阶段推进。
  */
-export function recoverInterruptedSession(session: ActiveTimerSession): ActiveTimerSession {
+const RECOVERY_CLOCK_TOLERANCE_MS = 5_000;
+
+export function recoverInterruptedSession(
+  session: ActiveTimerSession,
+  nowMs?: number
+): ActiveTimerSession {
   if (session.status !== 'running') {
     return { ...session };
   }
   const anchor = session.runAnchorMs;
-  const persistedLastActive =
-    typeof session.lastActiveAtMs === 'number' && Number.isFinite(session.lastActiveAtMs)
-      ? session.lastActiveAtMs
-      : null;
+  const startedMs = Date.parse(session.startedAt);
+  const candidateLastActive = session.lastActiveAtMs;
+  const hasValidLastActive =
+    typeof candidateLastActive === 'number' &&
+    Number.isFinite(candidateLastActive) &&
+    (!Number.isFinite(startedMs) || candidateLastActive >= startedMs) &&
+    (nowMs === undefined || candidateLastActive <= nowMs + RECOVERY_CLOCK_TOLERANCE_MS);
+  const persistedLastActive = hasValidLastActive ? candidateLastActive : null;
   if (anchor === null) {
     return {
       ...session,
       status: 'paused',
       runAnchorMs: null,
-      lastActiveAtMs: persistedLastActive !== null ? persistedLastActive : session.lastActiveAtMs
+      lastActiveAtMs: persistedLastActive !== null ? persistedLastActive : undefined
     };
   }
   const recoverAtMs =
     persistedLastActive !== null && persistedLastActive >= anchor ? persistedLastActive : anchor;
+
+  // 对倒计时/番茄钟，暂停时的阶段累积不得超过阶段时长（防御损坏会话造成天文数字并卡死结束）。
+  let phaseCapMs: number | null = null;
+  if (session.mode === 'countdown') {
+    phaseCapMs = session.countdownMs;
+  } else if (session.mode === 'pomodoro') {
+    phaseCapMs = session.phase === 'focus' ? session.pomodoroFocusMs : session.pomodoroRestMs;
+  }
+  let accumulatedMs = session.accumulatedMs + Math.max(0, recoverAtMs - anchor);
+  if (phaseCapMs !== null && Number.isFinite(phaseCapMs) && phaseCapMs >= 0) {
+    accumulatedMs = Math.min(accumulatedMs, phaseCapMs);
+  }
+
   return {
     ...session,
     status: 'paused',
-    accumulatedMs: session.accumulatedMs + Math.max(0, recoverAtMs - anchor),
+    accumulatedMs,
     runAnchorMs: null,
     lastActiveAtMs: recoverAtMs
   };

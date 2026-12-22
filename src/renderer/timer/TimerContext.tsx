@@ -170,17 +170,16 @@ export function TimerProvider({
   }, []);
 
   const emitAlerts = useCallback((alerts: readonly TimerAlert[]): void => {
-    if (!mountedRef.current) {
+    if (!mountedRef.current || alerts.length === 0) {
       return;
     }
-    for (const alert of alerts) {
-      const nextNotice = mapAlertToNotice(alert, createNoticeIdRef.current());
-      setNotice(nextNotice);
-      try {
-        chimeRef.current();
-      } catch {
-        // 提示音失败不应影响计时与提示
-      }
+    // 大跳跃一次推进多个阶段时合并为一次应用内提示 + 一次响铃（记录仍由引擎按上限保留）。
+    const latestAlert = alerts[alerts.length - 1]!;
+    setNotice(mapAlertToNotice(latestAlert, createNoticeIdRef.current()));
+    try {
+      chimeRef.current();
+    } catch {
+      // 提示音失败不应影响计时与提示
     }
   }, []);
 
@@ -213,7 +212,7 @@ export function TimerProvider({
 
       // 异常退出后残留的 running 会话：只按已持久化进度（lastActiveAtMs 兜底 runAnchorMs）
       // 折算为 paused，绝不按当前时间补齐关闭期间，也不补写记录/推进阶段/发出提示。
-      const recoveredPaused = recoverInterruptedSession(session);
+      const recoveredPaused = recoverInterruptedSession(session, nowRef.current());
       try {
         const saved = await api.saveTimerSession({ session: recoveredPaused });
         if (!isCurrent()) {
@@ -419,7 +418,8 @@ export function TimerProvider({
 
   /**
    * 主进程关窗握手：收到请求后停止周期 tick，在串行队列中把运行中会话按此刻暂停落盘
-   * （倒计时/番茄钟先 advance，按完成或阶段边界处理），最后无论成败都确认关闭。
+   * （倒计时/番茄钟先 advance，按完成或阶段边界处理）。只有落盘成功才确认关闭；
+   * 落盘失败不确认，让主进程超时兜底 `pauseRunningTimerForClose` 后销毁窗口。
    */
   const handleAppCloseRequest = useCallback((): void => {
     closingRef.current = true;
@@ -434,12 +434,12 @@ export function TimerProvider({
         if (mountedRef.current) {
           setActionError(getUserFacingErrorMessage(error, '保存计时状态失败'));
         }
-      } finally {
-        try {
-          await api.confirmAppClose();
-        } catch {
-          // 确认关闭失败不应阻塞渲染层；主进程有兜底处理。
-        }
+        return;
+      }
+      try {
+        await api.confirmAppClose();
+      } catch {
+        // 确认关闭失败不应阻塞渲染层；主进程有超时兜底。
       }
     }).catch(() => undefined);
   }, [api, enqueue, persistPausedSession]);

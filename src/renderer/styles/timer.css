@@ -53,6 +53,17 @@
   color: var(--timer-pill-accent-text);
 }
 
+.context-line.timer-page-meta-paused {
+  border-color: var(--timer-pill-border);
+  background: var(--timer-pill-bg);
+  color: var(--timer-pill-text);
+}
+
+.context-line.timer-page-meta-paused .timer-page-meta-dot {
+  background: var(--color-accent-warm);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-accent-warm) 20%, transparent);
+}
+
 /* ---------- 通用卡片 ---------- */
 
 .timer-card {
@@ -157,6 +168,14 @@
 }
 
 /* 模式切换：分段药丸控件 */
+
+.timer-mode-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+}
 
 .timer-mode-tabs {
   display: grid;

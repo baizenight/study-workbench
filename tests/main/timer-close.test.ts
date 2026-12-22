@@ -69,6 +69,7 @@ describe('关窗暂停落盘与主进程关窗握手', () => {
     });
 
     await store.addSubject({ name: '数学' });
+    await store.updateTimerSettings({ countdownMinutes: 1 });
     const startedMs = Date.parse('2026-12-22T01:00:00.000Z');
     const session = createTimerSession({
       mode: 'countdown',

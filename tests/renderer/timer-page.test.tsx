@@ -128,6 +128,12 @@ describe('计时页、科目管理与全局提示', () => {
     return screen.getByRole('region', { name: '计时器' });
   }
 
+  function getPageMeta(): HTMLElement {
+    const meta = document.querySelector<HTMLElement>('.timer-page-meta');
+    if (!meta) throw new Error('未找到页面眉题');
+    return meta;
+  }
+
   function getSubjectPanel(): HTMLElement {
     return screen.getByRole('region', { name: '科目' });
   }
@@ -323,6 +329,63 @@ describe('计时页、科目管理与全局提示', () => {
     expect(within(panel).getByRole('button', { name: '重命名科目 高等数学' })).toBeInTheDocument();
   });
 
+  it('运行与暂停中仅禁用当前计时科目的重命名，其他科目仍可重命名，结束后恢复', async () => {
+    renderTimer();
+    await waitForReady();
+    const user = setupUser();
+    await addSubjectAndWait(user, '数学');
+    await addSubjectAndWait(user, '英语');
+    await waitUntil(isStartEnabled, '新增科目后开始按钮未启用');
+
+    const panel = getSubjectPanel();
+    expect(within(panel).getByRole('button', { name: '重命名科目 数学' })).toBeEnabled();
+    expect(within(panel).getByRole('button', { name: '重命名科目 英语' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: '开始' }));
+    await waitUntil(() => screen.queryByRole('button', { name: '暂停' }) !== null, '正计时未开始');
+    await waitUntil(
+      () => within(panel).queryByText('计时进行中或暂停中不可更换科目') !== null,
+      '运行中未显示锁定提示'
+    );
+    expect(within(panel).queryByText('计时进行中不可更换科目')).not.toBeInTheDocument();
+
+    const activeRename = within(panel).getByRole('button', { name: '重命名科目 数学' });
+    expect(activeRename).toBeDisabled();
+    expect(activeRename).toHaveAttribute('title', '计时进行中或暂停中不可重命名当前科目');
+    expect(within(panel).getByRole('button', { name: '重命名科目 英语' })).toBeEnabled();
+    expect(within(panel).getByRole('button', { name: '删除科目 数学' })).toBeEnabled();
+
+    fireEvent.click(activeRename);
+    expect(within(panel).queryByRole('textbox', { name: '重命名科目' })).not.toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: '重命名科目 英语' }));
+    expect(within(panel).getByRole('textbox', { name: '重命名科目' })).toHaveValue('英语');
+    await user.click(within(panel).getByRole('button', { name: '取消' }));
+    expect(within(panel).queryByRole('textbox', { name: '重命名科目' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '暂停' }));
+    await waitUntil(() => screen.queryByRole('button', { name: '继续' }) !== null, '暂停后未显示继续');
+    expect(within(panel).getByText('计时进行中或暂停中不可更换科目')).toBeInTheDocument();
+    const pausedActiveRename = within(panel).getByRole('button', { name: '重命名科目 数学' });
+    expect(pausedActiveRename).toBeDisabled();
+    expect(pausedActiveRename).toHaveAttribute('title', '计时进行中或暂停中不可重命名当前科目');
+    expect(within(panel).getByRole('button', { name: '重命名科目 英语' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: '继续' }));
+    await waitUntil(() => screen.queryByRole('button', { name: '暂停' }) !== null, '继续失败');
+    await user.click(screen.getByRole('button', { name: '结束' }));
+    await waitUntil(() => screen.queryByRole('button', { name: '开始' }) !== null, '结束计时失败');
+    await waitUntil(
+      () => within(panel).queryByText('计时进行中或暂停中不可更换科目') === null,
+      '结束后锁定提示未消失'
+    );
+    const endedRename = within(panel).getByRole('button', { name: '重命名科目 数学' });
+    expect(endedRename).toBeEnabled();
+    expect(endedRename).not.toHaveAttribute('title');
+    await user.click(endedRename);
+    expect(within(panel).getByRole('textbox', { name: '重命名科目' })).toHaveValue('数学');
+  });
+
   it('删除科目需要确认并说明历史记录口径，取消与 Esc 不删除，确认后从列表与下拉移除', async () => {
     renderTimer();
     await waitForReady();
@@ -464,6 +527,179 @@ describe('计时页、科目管理与全局提示', () => {
     expect(screen.getByLabelText('倒计时时长（分钟）')).toHaveValue(1);
   });
 
+  it('模式标签具备 tab/tabpanel 关联与 roving tabIndex，方向键循环切换并聚焦目标标签', async () => {
+    renderTimer();
+    await waitForReady();
+    const user = setupUser();
+
+    const tablist = screen.getByRole('tablist', { name: '计时模式' });
+    const stopwatchTab = within(tablist).getByRole('tab', { name: '正计时' });
+    const countdownTab = within(tablist).getByRole('tab', { name: '倒计时' });
+    const pomodoroTab = within(tablist).getByRole('tab', { name: '番茄钟' });
+
+    expect(stopwatchTab).toHaveAttribute('id', 'timer-mode-tab-stopwatch');
+    expect(countdownTab).toHaveAttribute('id', 'timer-mode-tab-countdown');
+    expect(pomodoroTab).toHaveAttribute('id', 'timer-mode-tab-pomodoro');
+    for (const tab of [stopwatchTab, countdownTab, pomodoroTab]) {
+      expect(tab).toHaveAttribute('aria-controls', 'timer-mode-panel');
+    }
+    expect(stopwatchTab).toHaveAttribute('tabindex', '0');
+    expect(countdownTab).toHaveAttribute('tabindex', '-1');
+    expect(pomodoroTab).toHaveAttribute('tabindex', '-1');
+
+    let panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveAttribute('id', 'timer-mode-panel');
+    expect(panel).toHaveAttribute('aria-labelledby', 'timer-mode-tab-stopwatch');
+    expect(document.getElementById('timer-mode-panel')).toBe(panel);
+
+    stopwatchTab.focus();
+    expect(stopwatchTab).toHaveFocus();
+    fireEvent.keyDown(stopwatchTab, { key: 'ArrowRight' });
+    await waitUntil(
+      () => screen.getByRole('tab', { name: '倒计时' }).getAttribute('aria-selected') === 'true',
+      'ArrowRight 未切换到倒计时'
+    );
+    await waitUntil(
+      () => screen.queryByLabelText('倒计时时长（分钟）') !== null,
+      'ArrowRight 后未显示倒计时设置'
+    );
+    expect(screen.getByRole('tab', { name: '倒计时' })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: '倒计时' })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('tab', { name: '正计时' })).toHaveAttribute('tabindex', '-1');
+    panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveAttribute('aria-labelledby', 'timer-mode-tab-countdown');
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: '倒计时' }), { key: 'ArrowRight' });
+    await waitUntil(
+      () => screen.getByRole('tab', { name: '番茄钟' }).getAttribute('aria-selected') === 'true',
+      '第二次 ArrowRight 未切换到番茄钟'
+    );
+    await waitUntil(
+      () => screen.queryByLabelText('专注时长（分钟）') !== null,
+      '切换到番茄钟后未显示专注设置'
+    );
+    expect(screen.getByRole('tab', { name: '番茄钟' })).toHaveFocus();
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'timer-mode-tab-pomodoro');
+
+    fireEvent.keyDown(screen.getByRole('tab', { name: '番茄钟' }), { key: 'ArrowLeft' });
+    await waitUntil(
+      () => screen.getByRole('tab', { name: '倒计时' }).getAttribute('aria-selected') === 'true',
+      'ArrowLeft 未切回倒计时'
+    );
+    await waitUntil(
+      () => screen.queryByLabelText('倒计时时长（分钟）') !== null,
+      'ArrowLeft 后未显示倒计时设置'
+    );
+    expect(screen.getByRole('tab', { name: '倒计时' })).toHaveFocus();
+
+    await user.click(screen.getByRole('tab', { name: '正计时' }));
+    await waitUntil(
+      () => screen.getByRole('tab', { name: '正计时' }).getAttribute('aria-selected') === 'true',
+      '点击正计时未切回正计时'
+    );
+    const stopwatchAgain = screen.getByRole('tab', { name: '正计时' });
+    stopwatchAgain.focus();
+    fireEvent.keyDown(stopwatchAgain, { key: 'ArrowLeft' });
+    await waitUntil(
+      () => screen.getByRole('tab', { name: '番茄钟' }).getAttribute('aria-selected') === 'true',
+      'ArrowLeft 未从正计时循环到番茄钟'
+    );
+    await waitUntil(
+      () => screen.queryByLabelText('专注时长（分钟）') !== null,
+      '循环到番茄钟后未显示专注设置'
+    );
+    expect(screen.getByRole('tab', { name: '番茄钟' })).toHaveFocus();
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'timer-mode-tab-pomodoro');
+  });
+
+  it('运行中模式标签禁用且方向键不会切换模式', async () => {
+    renderTimer();
+    await waitForReady();
+    const user = setupUser();
+    await addSubjectAndWait(user, '数学');
+    await waitUntil(isStartEnabled, '新增科目后开始按钮未启用');
+
+    await user.click(screen.getByRole('button', { name: '开始' }));
+    await waitUntil(() => screen.queryByRole('button', { name: '暂停' }) !== null, '正计时未开始');
+
+    const stopwatchTab = screen.getByRole('tab', { name: '正计时' });
+    const countdownTab = screen.getByRole('tab', { name: '倒计时' });
+    const pomodoroTab = screen.getByRole('tab', { name: '番茄钟' });
+    for (const tab of [stopwatchTab, countdownTab, pomodoroTab]) {
+      expect(tab).toBeDisabled();
+    }
+
+    fireEvent.keyDown(stopwatchTab, { key: 'ArrowRight' });
+    fireEvent.keyDown(stopwatchTab, { key: 'ArrowLeft' });
+    fireEvent.keyDown(countdownTab, { key: 'ArrowRight' });
+    await flushReal(30);
+
+    expect(screen.getByRole('tab', { name: '正计时' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: '倒计时' })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tab', { name: '番茄钟' })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.queryByLabelText('倒计时时长（分钟）')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('正计时从 0 开始累计有效学习时长，可随时暂停、继续或结束。')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'timer-mode-tab-stopwatch');
+
+    await user.click(screen.getByRole('button', { name: '结束' }));
+    await waitUntil(() => screen.queryByRole('button', { name: '开始' }) !== null, '结束计时失败');
+  });
+
+  it('页面眉题文案随计时状态变化：运行中显示进行中，暂停显示已暂停且不显示进行中，继续后恢复', async () => {
+    renderTimer();
+    await waitForReady();
+    const user = setupUser();
+    await addSubjectAndWait(user, '数学');
+    await waitUntil(isStartEnabled, '新增科目后开始按钮未启用');
+
+    let meta = getPageMeta();
+    expect(meta).toHaveTextContent('正计时 · 选择科目后开始学习');
+    expect(meta).not.toHaveClass('timer-page-meta-paused');
+
+    await user.click(screen.getByRole('button', { name: '开始' }));
+    await waitUntil(() => screen.queryByRole('button', { name: '暂停' }) !== null, '正计时未开始');
+    await waitUntil(
+      () => getPageMeta().textContent?.includes('正计时进行中') ?? false,
+      '运行中页面眉题未显示进行中'
+    );
+    meta = getPageMeta();
+    expect(meta).toHaveTextContent('正计时进行中 · 切换页面不会中断计时');
+    expect(meta).toHaveClass('timer-page-meta-active');
+    expect(meta).not.toHaveClass('timer-page-meta-paused');
+
+    await user.click(screen.getByRole('button', { name: '暂停' }));
+    await waitUntil(() => screen.queryByRole('button', { name: '继续' }) !== null, '暂停后未显示继续');
+    await waitUntil(
+      () => getPageMeta().textContent?.includes('已暂停') ?? false,
+      '暂停后页面眉题未显示已暂停'
+    );
+    meta = getPageMeta();
+    expect(meta).toHaveTextContent('正计时已暂停 · 切换页面不会丢失进度');
+    expect(meta).not.toHaveTextContent('进行中');
+    expect(meta).toHaveClass('timer-page-meta-paused');
+
+    await user.click(screen.getByRole('button', { name: '继续' }));
+    await waitUntil(() => screen.queryByRole('button', { name: '暂停' }) !== null, '继续后未恢复暂停按钮');
+    await waitUntil(
+      () => getPageMeta().textContent?.includes('正计时进行中') ?? false,
+      '继续后页面眉题未恢复进行中'
+    );
+    meta = getPageMeta();
+    expect(meta).toHaveTextContent('正计时进行中 · 切换页面不会中断计时');
+    expect(meta).not.toHaveTextContent('已暂停');
+    expect(meta).not.toHaveClass('timer-page-meta-paused');
+
+    await user.click(screen.getByRole('button', { name: '结束' }));
+    await waitUntil(() => screen.queryByRole('button', { name: '开始' }) !== null, '结束计时失败');
+    await waitUntil(
+      () => getPageMeta().textContent?.includes('选择科目后开始学习') ?? false,
+      '结束后页面眉题未回到空闲文案'
+    );
+    expect(getPageMeta()).toHaveTextContent('正计时 · 选择科目后开始学习');
+  });
+
   it('正计时：开始、暂停/继续、结束并写入最近记录；运行中禁用模式与科目切换', async () => {
     renderTimer();
     await waitForReady();
@@ -490,7 +726,7 @@ describe('计时页、科目管理与全局提示', () => {
     expect(screen.getByRole('tab', { name: '倒计时' })).toBeDisabled();
     expect(screen.getByRole('tab', { name: '番茄钟' })).toBeDisabled();
     expect(screen.getByRole('combobox', { name: '学习科目' })).toBeDisabled();
-    expect(screen.getByText('计时进行中不可更换科目')).toBeInTheDocument();
+    expect(screen.getByText('计时进行中或暂停中不可更换科目')).toBeInTheDocument();
 
     await advanceFake(2000);
     await waitUntil(
@@ -525,7 +761,7 @@ describe('计时页、科目管理与全局提示', () => {
     expect(within(dial).getByLabelText('计时表盘 00:00')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '倒计时' })).toBeEnabled();
     expect(screen.getByRole('combobox', { name: '学习科目' })).toBeEnabled();
-    expect(screen.queryByText('计时进行中不可更换科目')).not.toBeInTheDocument();
+    expect(screen.queryByText('计时进行中或暂停中不可更换科目')).not.toBeInTheDocument();
 
     const recordsPanel = getRecordsPanel();
     expect(within(recordsPanel).queryByText('暂无计时记录')).not.toBeInTheDocument();

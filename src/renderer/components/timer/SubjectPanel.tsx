@@ -12,6 +12,7 @@ interface SubjectPanelProps {
 export function SubjectPanel({ controller }: SubjectPanelProps): React.JSX.Element {
   const { subjects, selectedSubjectId } = controller;
   const locked = controller.status !== 'idle';
+  const activeSubjectId = controller.activeSession?.subjectId ?? null;
 
   const [newName, setNewName] = useState('');
   const [addError, setAddError] = useState<string | null>(null);
@@ -84,7 +85,7 @@ export function SubjectPanel({ controller }: SubjectPanelProps): React.JSX.Eleme
             </option>
           ))}
         </select>
-        {locked ? <p className="timer-subject-locked">计时进行中不可更换科目</p> : null}
+        {locked ? <p className="timer-subject-locked">计时进行中或暂停中不可更换科目</p> : null}
       </div>
 
       {subjects.length === 0 ? (
@@ -92,7 +93,8 @@ export function SubjectPanel({ controller }: SubjectPanelProps): React.JSX.Eleme
       ) : (
         <ul className="timer-subject-list" aria-label="科目列表">
           {subjects.map((subject) => {
-            const isEditing = editingId === subject.id;
+            const renameLocked = activeSubjectId === subject.id;
+            const isEditing = editingId === subject.id && !renameLocked;
             const isSelected = selectedSubjectId === subject.id;
             if (isEditing) {
               return (
@@ -121,7 +123,10 @@ export function SubjectPanel({ controller }: SubjectPanelProps): React.JSX.Eleme
                     type="button"
                     className="button button-ghost button-small timer-subject-action"
                     aria-label={`重命名科目 ${subject.name}`}
+                    disabled={renameLocked}
+                    title={renameLocked ? '计时进行中或暂停中不可重命名当前科目' : undefined}
                     onClick={() => {
+                      if (renameLocked) return;
                       setAddError(null);
                       setEditingId(subject.id);
                     }}

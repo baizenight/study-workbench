@@ -1,4 +1,11 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent as ReactKeyboardEvent
+} from 'react';
 import {
   MAX_TIMER_MINUTES,
   MIN_TIMER_MINUTES,
@@ -329,6 +336,11 @@ interface TimerDialProps {
 
 export function TimerDial({ controller, subjectLabel }: TimerDialProps): React.JSX.Element {
   const gradientId = useId();
+  const tabRefs = useRef<Record<TimerMode, HTMLButtonElement | null>>({
+    stopwatch: null,
+    countdown: null,
+    pomodoro: null
+  });
   const { mode, status, phase, round, displayClock } = controller;
   const progress = computeRingProgress(controller);
 
@@ -360,6 +372,45 @@ export function TimerDial({ controller, subjectLabel }: TimerDialProps): React.J
   const selectMode = (nextMode: TimerMode): void => {
     if (!controller.canChangeMode || nextMode === mode) return;
     void controller.setMode(nextMode).catch(() => undefined);
+  };
+
+  const handleTabKeyDown = (
+    event: ReactKeyboardEvent<HTMLButtonElement>,
+    currentMode: TimerMode
+  ): void => {
+    if (!controller.canChangeMode) return;
+    const tabCount = TIMER_MODES.length;
+    if (tabCount === 0) return;
+    const currentIndex = Math.max(0, TIMER_MODES.indexOf(currentMode));
+    const pickMode = (index: number): TimerMode | null => {
+      const normalized = ((index % tabCount) + tabCount) % tabCount;
+      return TIMER_MODES[normalized] ?? null;
+    };
+    let nextMode: TimerMode | null;
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        nextMode = pickMode(currentIndex + 1);
+        break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        nextMode = pickMode(currentIndex - 1);
+        break;
+      case 'Home':
+        nextMode = pickMode(0);
+        break;
+      case 'End':
+        nextMode = pickMode(tabCount - 1);
+        break;
+      default:
+        return;
+    }
+    if (!nextMode) return;
+    event.preventDefault();
+    tabRefs.current[nextMode]?.focus();
+    if (nextMode !== mode) {
+      selectMode(nextMode);
+    }
   };
 
   const handlePrimary = (): void => {
@@ -397,12 +448,19 @@ export function TimerDial({ controller, subjectLabel }: TimerDialProps): React.J
           return (
             <button
               key={tabMode}
+              ref={(node) => {
+                tabRefs.current[tabMode] = node;
+              }}
+              id={`timer-mode-tab-${tabMode}`}
               type="button"
               role="tab"
               aria-selected={selected}
+              aria-controls="timer-mode-panel"
+              tabIndex={selected ? 0 : -1}
               className={`timer-mode-tab${selected ? ' timer-mode-tab-active' : ''}`}
               disabled={!controller.canChangeMode}
               onClick={() => selectMode(tabMode)}
+              onKeyDown={(event) => handleTabKeyDown(event, tabMode)}
             >
               {TIMER_MODE_LABELS[tabMode]}
             </button>
@@ -410,96 +468,103 @@ export function TimerDial({ controller, subjectLabel }: TimerDialProps): React.J
         })}
       </div>
 
-      <div className="timer-dial">
-        <svg className="timer-dial-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
-          <defs>
-            <linearGradient id={gradientId} x1="10%" y1="90%" x2="90%" y2="10%">
-              <stop offset="0%" stopColor="var(--color-accent)" />
-              <stop offset="55%" stopColor="var(--timer-ring-mid)" />
-              <stop offset="100%" stopColor="var(--color-accent-warm)" />
-            </linearGradient>
-          </defs>
-          <circle className="timer-ring-halo" cx="120" cy="120" r="114" />
-          <circle className="timer-ring-track" cx="120" cy="120" r={RING_RADIUS} />
-          <circle
-            className="timer-ring-progress"
-            cx="120"
-            cy="120"
-            r={RING_RADIUS}
-            stroke={`url(#${gradientId})`}
-            strokeLinecap="round"
-            strokeDasharray={RING_CIRCUMFERENCE}
-            strokeDashoffset={RING_CIRCUMFERENCE * (1 - progress)}
-            opacity={progress > 0.001 ? 1 : 0}
-            transform="rotate(-90 120 120)"
-          />
-        </svg>
-        <div className="timer-dial-content">
-          <span className={`timer-status-chip${statusModifier}`}>
-            <span className="timer-status-dot" aria-hidden="true" />
-            <span>{statusText}</span>
-          </span>
-          <div className="timer-clock" role="timer" aria-label={`计时表盘 ${displayClock}`}>
-            {displayClock}
+      <div
+        id="timer-mode-panel"
+        className="timer-mode-panel"
+        role="tabpanel"
+        aria-labelledby={`timer-mode-tab-${mode}`}
+      >
+        <div className="timer-dial">
+          <svg className="timer-dial-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id={gradientId} x1="10%" y1="90%" x2="90%" y2="10%">
+                <stop offset="0%" stopColor="var(--color-accent)" />
+                <stop offset="55%" stopColor="var(--timer-ring-mid)" />
+                <stop offset="100%" stopColor="var(--color-accent-warm)" />
+              </linearGradient>
+            </defs>
+            <circle className="timer-ring-halo" cx="120" cy="120" r="114" />
+            <circle className="timer-ring-track" cx="120" cy="120" r={RING_RADIUS} />
+            <circle
+              className="timer-ring-progress"
+              cx="120"
+              cy="120"
+              r={RING_RADIUS}
+              stroke={`url(#${gradientId})`}
+              strokeLinecap="round"
+              strokeDasharray={RING_CIRCUMFERENCE}
+              strokeDashoffset={RING_CIRCUMFERENCE * (1 - progress)}
+              opacity={progress > 0.001 ? 1 : 0}
+              transform="rotate(-90 120 120)"
+            />
+          </svg>
+          <div className="timer-dial-content">
+            <span className={`timer-status-chip${statusModifier}`}>
+              <span className="timer-status-dot" aria-hidden="true" />
+              <span>{statusText}</span>
+            </span>
+            <div className="timer-clock" role="timer" aria-label={`计时表盘 ${displayClock}`}>
+              {displayClock}
+            </div>
+            {phaseCaption ? <p className="timer-dial-phase">{phaseCaption}</p> : null}
           </div>
-          {phaseCaption ? <p className="timer-dial-phase">{phaseCaption}</p> : null}
         </div>
-      </div>
 
-      <p className={`timer-subject-pill${subjectLabel ? '' : ' timer-subject-pill-empty'}`}>
-        <span className="timer-subject-pill-dot" aria-hidden="true" />
-        {subjectLabel ? (
-          <>
-            <span className="timer-subject-pill-label">本次科目</span>
-            <strong className="timer-subject-pill-name">{subjectLabel}</strong>
-          </>
-        ) : (
-          <span className="timer-subject-pill-label">尚未选择学习科目</span>
-        )}
-      </p>
-
-      <div className="timer-controls">
-        <button
-          type="button"
-          className="button timer-control-primary"
-          disabled={status === 'idle' && !controller.canStart}
-          onClick={handlePrimary}
-        >
-          {status === 'running' ? <PauseIcon /> : <PlayIcon />}
-          <span>{primaryLabel}</span>
-        </button>
-        {status !== 'idle' ? (
-          <button type="button" className="button timer-control-end" onClick={handleEnd}>
-            <StopIcon />
-            <span>结束</span>
-          </button>
-        ) : null}
-      </div>
-
-      {controller.actionError ? (
-        <div className="timer-action-error" role="alert">
-          <span className="timer-action-error-text">{controller.actionError}</span>
-          <button type="button" className="timer-error-dismiss" onClick={controller.clearActionError}>
-            关闭
-          </button>
-        </div>
-      ) : null}
-
-      {showSelectGuidance ? (
-        <p className="timer-guidance" role="status">
-          请先选择学习科目后再开始计时
+        <p className={`timer-subject-pill${subjectLabel ? '' : ' timer-subject-pill-empty'}`}>
+          <span className="timer-subject-pill-dot" aria-hidden="true" />
+          {subjectLabel ? (
+            <>
+              <span className="timer-subject-pill-label">本次科目</span>
+              <strong className="timer-subject-pill-name">{subjectLabel}</strong>
+            </>
+          ) : (
+            <span className="timer-subject-pill-label">尚未选择学习科目</span>
+          )}
         </p>
-      ) : null}
 
-      <div className="timer-settings">
-        <h3 className="timer-settings-title">时长设置</h3>
-        {mode === 'stopwatch' ? (
-          <p className="timer-settings-hint">
-            正计时从 0 开始累计有效学习时长，可随时暂停、继续或结束。
+        <div className="timer-controls">
+          <button
+            type="button"
+            className="button timer-control-primary"
+            disabled={status === 'idle' && !controller.canStart}
+            onClick={handlePrimary}
+          >
+            {status === 'running' ? <PauseIcon /> : <PlayIcon />}
+            <span>{primaryLabel}</span>
+          </button>
+          {status !== 'idle' ? (
+            <button type="button" className="button timer-control-end" onClick={handleEnd}>
+              <StopIcon />
+              <span>结束</span>
+            </button>
+          ) : null}
+        </div>
+
+        {controller.actionError ? (
+          <div className="timer-action-error" role="alert">
+            <span className="timer-action-error-text">{controller.actionError}</span>
+            <button type="button" className="timer-error-dismiss" onClick={controller.clearActionError}>
+              关闭
+            </button>
+          </div>
+        ) : null}
+
+        {showSelectGuidance ? (
+          <p className="timer-guidance" role="status">
+            请先选择学习科目后再开始计时
           </p>
         ) : null}
-        {mode === 'countdown' ? <CountdownSettings controller={controller} /> : null}
-        {mode === 'pomodoro' ? <PomodoroSettings controller={controller} /> : null}
+
+        <div className="timer-settings">
+          <h3 className="timer-settings-title">时长设置</h3>
+          {mode === 'stopwatch' ? (
+            <p className="timer-settings-hint">
+              正计时从 0 开始累计有效学习时长，可随时暂停、继续或结束。
+            </p>
+          ) : null}
+          {mode === 'countdown' ? <CountdownSettings controller={controller} /> : null}
+          {mode === 'pomodoro' ? <PomodoroSettings controller={controller} /> : null}
+        </div>
       </div>
     </section>
   );

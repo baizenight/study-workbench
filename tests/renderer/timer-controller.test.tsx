@@ -1453,6 +1453,35 @@ describe('计时控制器：暂停与到点边界竞态', () => {
     });
     expect(persisted.records).toHaveLength(1);
   });
+  it('番茄钟跨越多阶段大跳跃：一次 tick 合并为一条提示与一次响铃，记录按阶段保留', async () => {
+    const { result } = await mountReady();
+    await runAction(() => result.current.setPomodoroConfig(1, 1));
+    await runAction(() => result.current.setMode('pomodoro'));
+    await runAction(() => result.current.addSubject('数学'));
+    const t0 = BASE;
+    nowMs = t0;
+    await runAction(() => result.current.start());
+    noticeSequence = 0;
+    chimeCalls = 0;
+
+    // 5 个阶段连续到期（专注/休息/专注/休息/专注），未分段 tick：只合并提示一次、响铃一次。
+    nowMs = t0 + 310 * SECOND;
+    await advanceTick();
+
+    expect(result.current.activeSession).toMatchObject({ status: 'running', phase: 'rest', round: 3 });
+    expect(result.current.records).toHaveLength(3);
+    expect(noticeSequence).toBe(1);
+    expect(chimeCalls).toBe(1);
+    expect(result.current.notice).toEqual({
+      id: 'notice_1',
+      kind: 'pomodoro-focus-finished',
+      title: '专注结束',
+      message: '专注完成，休息 1 分钟。'
+    });
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.records).toHaveLength(3);
+    expect(persisted.records.every((record) => record.effectiveSeconds === 60)).toBe(true);
+  });
 });
 
 describe('计时控制器：关闭握手', () => {
@@ -1681,7 +1710,7 @@ describe('计时控制器：关闭握手', () => {
     expect(persisted.records).toHaveLength(1);
   });
 
-  it('关窗暂停落盘失败：仍确认关闭并设置 actionError，后续 tick 不再写盘', async () => {
+  it('关窗暂停落盘失败：不得确认关闭并设置 actionError，交由主进程超时兜底；后续 tick 不再写盘', async () => {
     let shouldFail = false;
     const saveTimerSession = vi.fn(async (input: Parameters<WorkbenchApi['saveTimerSession']>[0]) => {
       if (shouldFail) {
@@ -1703,12 +1732,14 @@ describe('计时控制器：关闭握手', () => {
       close.requestClose();
       await flushRounds();
     });
-    await waitForState(() => close.confirmAppClose.mock.calls.length === 1, '落盘失败后仍未确认关闭');
+    await waitForState(
+      () => view.result.current.actionError === '磁盘写入失败',
+      '落盘失败后未设置 actionError'
+    );
     await settle(2);
-    expect(close.confirmAppClose).toHaveBeenCalledTimes(1);
-    expect(view.result.current.actionError).toBe('磁盘写入失败');
+    expect(close.confirmAppClose).not.toHaveBeenCalled();
     expect(saveTimerSession).toHaveBeenCalledTimes(1);
-    // 关窗流程已置 closing：后续 tick 不再推进/写盘
+    // 关窗流程已置 closing：后续 tick 不再推进/写盘；存储仍残留 running，等主进程 1.5s 超时兜底暂停。
     await advanceTick(2);
     expect(saveTimerSession).toHaveBeenCalledTimes(1);
     const persisted = await harness.api.getTimerSnapshot();

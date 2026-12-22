@@ -416,7 +416,7 @@ describe('计时器与科目数据存储', () => {
       mode: 'countdown',
       subjectId: 'sub_1',
       subjectName: '数学',
-      lastActiveAtMs: 0
+      lastActiveAtMs: Date.parse('2026-12-22T01:00:00.000Z')
     });
     expect((await store.saveTimerSession({ session: countdownSession })).activeSession).toEqual(countdownSession);
 
@@ -437,8 +437,7 @@ describe('计时器与科目数据存储', () => {
       subjectName: '数学',
       status: 'running',
       phase: 'rest',
-      round: 2,
-      phaseStartedAt: '2026-12-22T01:05:00.000Z'
+      round: 2
     });
     const savedPomoRest = await store.saveTimerSession({ session: pomoRest });
     expect(savedPomoRest.activeSession).toEqual(pomoRest);
@@ -497,7 +496,22 @@ describe('计时器与科目数据存储', () => {
       { session: { ...pomoBase, pomodoroFocusMs: 0 }, message: '计时会话无效' },
       { session: { ...pomoBase, pomodoroRestMs: 0 }, message: '计时会话无效' },
       { session: { ...pomoBase, round: 0 }, message: '计时会话无效' },
-      { session: { ...pomoBase, countdownMs: 1000 }, message: '计时会话无效' }
+      { session: { ...pomoBase, countdownMs: 1000 }, message: '计时会话无效' },
+      // 模式时长必须与当前设置一致且处于 1–600 分钟合法区间
+      { session: { ...countdownBase, countdownMs: 24 * 60 * 1000 }, message: '计时会话无效' },
+      { session: { ...countdownBase, countdownMs: 999 * 60 * 1000 }, message: '计时会话无效' },
+      { session: { ...pomoBase, pomodoroFocusMs: 24 * 60 * 1000 }, message: '计时会话无效' },
+      { session: { ...pomoBase, pomodoroRestMs: 4 * 60 * 1000 }, message: '计时会话无效' },
+      { session: { ...pomoBase, pomodoroFocusMs: 999 * 60 * 1000 }, message: '计时会话无效' },
+      // 时间戳边界：runAnchor 早于阶段开始/超前当前时间；lastActive 越界；阶段累积超上限
+      { session: { ...running, runAnchorMs: Date.parse('2026-12-21T23:00:00.000Z') }, message: '计时会话无效' },
+      { session: { ...running, runAnchorMs: Date.parse('2026-12-22T02:00:00.000Z') }, message: '计时会话无效' },
+      { session: { ...running, lastActiveAtMs: Date.parse('2026-12-21T23:00:00.000Z') }, message: '计时会话无效' },
+      { session: { ...running, lastActiveAtMs: 1e15 }, message: '计时会话无效' },
+      {
+        session: { ...countdownBase, accumulatedMs: 25 * 60 * 1000 + 1001 },
+        message: '计时会话无效'
+      }
     ];
 
     for (const { session, message } of invalidSessions) {
@@ -735,7 +749,7 @@ describe('计时器与科目数据存储', () => {
     expect(after.activeSession).toBeNull();
   });
 
-  it('提交计时记录按模式校验配置时长上限，载荷会话匹配模式时使用会话时长', async () => {
+  it('提交计时记录按当前设置校验配置时长上限，载荷会话必须与设置一致', async () => {
     const store = await openTimerStore({ dataRoot, makeId: sequentialIds('sub'), now: tickingNow() });
     await store.addSubject({ name: '数学' });
     await store.updateTimerSettings({ countdownMinutes: 10, pomodoroFocusMinutes: 15 });
@@ -796,7 +810,7 @@ describe('计时器与科目数据存储', () => {
       mode: 'countdown',
       subjectId: 'sub_1',
       subjectName: '数学',
-      countdownMs: 5 * 60 * 1000
+      countdownMs: 10 * 60 * 1000
     });
     await expect(
       store.commitTimerRecords({
@@ -808,7 +822,7 @@ describe('计时器与科目数据存储', () => {
             mode: 'countdown',
             startedAt: '2026-12-22T04:00:00.000Z',
             endedAt: '2026-12-22T05:00:00.000Z',
-            effectiveSeconds: 301
+            effectiveSeconds: 601
           })
         ],
         session: countdownSession
@@ -824,7 +838,7 @@ describe('计时器与科目数据存储', () => {
           mode: 'countdown',
           startedAt: '2026-12-22T04:00:00.000Z',
           endedAt: '2026-12-22T05:00:00.000Z',
-          effectiveSeconds: 300
+          effectiveSeconds: 600
         })
       ],
       session: countdownSession
@@ -866,7 +880,7 @@ describe('计时器与科目数据存储', () => {
       mode: 'pomodoro',
       subjectId: 'sub_1',
       subjectName: '数学',
-      pomodoroFocusMs: 10 * 60 * 1000,
+      pomodoroFocusMs: 15 * 60 * 1000,
       round: 1
     });
     await expect(
@@ -879,7 +893,7 @@ describe('计时器与科目数据存储', () => {
             mode: 'pomodoro',
             startedAt: '2026-12-22T06:00:00.000Z',
             endedAt: '2026-12-22T07:00:00.000Z',
-            effectiveSeconds: 601
+            effectiveSeconds: 901
           })
         ],
         session: pomodoroSession
@@ -895,7 +909,7 @@ describe('计时器与科目数据存储', () => {
           mode: 'pomodoro',
           startedAt: '2026-12-22T06:00:00.000Z',
           endedAt: '2026-12-22T07:00:00.000Z',
-          effectiveSeconds: 600
+          effectiveSeconds: 900
         })
       ],
       session: pomodoroSession
@@ -941,7 +955,7 @@ describe('计时器与科目数据存储', () => {
       status: 'paused',
       runAnchorMs: null,
       accumulatedMs: 5000,
-      lastActiveAtMs: 1000
+      lastActiveAtMs: Date.parse('2026-12-22T01:00:00.000Z')
     });
     await store.saveTimerSession({ session: paused });
 
@@ -981,6 +995,189 @@ describe('计时器与科目数据存储', () => {
     const after = await store.commitTimerRecords({ records: [validNew], session: newSession });
     expect(after.records.map((record) => record.id)).toEqual(['new-1', 'r-existing']);
     expect(after.activeSession).toEqual(newSession);
+  });
+
+  it('拒绝超大模式时长会话提交长记录，无法绕过当前设置上限', async () => {
+    const store = await openTimerStore({
+      dataRoot,
+      makeId: sequentialIds('sub'),
+      now: fixedNow('2026-12-22T01:00:00.000Z')
+    });
+    await store.addSubject({ name: '数学' });
+    const before = await store.getTimerSnapshot();
+    const fileBefore = await fs.readFile(timerFilePath(dataRoot), 'utf8');
+
+    const hugeSession = makeSession({
+      mode: 'countdown',
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      startedAt: '2026-12-22T00:00:00.000Z',
+      phaseStartedAt: '2026-12-22T00:00:00.000Z',
+      runAnchorMs: Date.parse('2026-12-22T00:00:00.000Z'),
+      lastActiveAtMs: Date.parse('2026-12-22T00:00:00.000Z'),
+      countdownMs: 24 * 60 * 60 * 1000
+    });
+    const longRecord = makeRecord({
+      id: 'cd-huge',
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      mode: 'countdown',
+      startedAt: '2026-12-22T00:00:00.000Z',
+      endedAt: '2026-12-22T02:00:00.000Z',
+      effectiveSeconds: 7200
+    });
+
+    await expect(store.saveTimerSession({ session: hugeSession })).rejects.toThrow('计时会话无效');
+    await expect(
+      store.commitTimerRecords({ records: [longRecord], session: hugeSession })
+    ).rejects.toThrow('计时会话无效');
+    await expect(
+      store.commitTimerRecords({ records: [longRecord], session: null })
+    ).rejects.toThrow('计时记录有效时长超过配置时长');
+
+    expect(await store.getTimerSnapshot()).toEqual(before);
+    expect(await fs.readFile(timerFilePath(dataRoot), 'utf8')).toBe(fileBefore);
+  });
+
+  it('活动会话时间戳边界：锚点/最后活跃在当前时间容差内、lastActive>=startedAt、阶段累积不超时长', async () => {
+    const nowIso = '2026-12-22T01:00:00.000Z';
+    const nowMs = Date.parse(nowIso);
+    const store = await openTimerStore({
+      dataRoot,
+      makeId: sequentialIds('sub'),
+      now: fixedNow(nowIso)
+    });
+    await store.addSubject({ name: '数学' });
+    const startedAt = '2026-12-22T00:50:00.000Z';
+    const phaseStartedAt = '2026-12-22T00:55:00.000Z';
+    const phaseStartedMs = Date.parse(phaseStartedAt);
+
+    const running = makeSession({
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      startedAt,
+      phaseStartedAt,
+      runAnchorMs: phaseStartedMs
+    });
+    const paused = { ...running, status: 'paused' as const, runAnchorMs: null };
+
+    // runAnchor 恰好等于当前时间+5s 容差可接受，超过 1ms 拒绝；早于 phaseStartedAt 拒绝。
+    await expect(
+      store.saveTimerSession({ session: { ...running, runAnchorMs: nowMs + 5_000 } })
+    ).resolves.toBeDefined();
+    await expect(
+      store.saveTimerSession({ session: { ...running, runAnchorMs: nowMs + 5_001 } })
+    ).rejects.toThrow('计时会话无效');
+    await expect(
+      store.saveTimerSession({ session: { ...running, runAnchorMs: phaseStartedMs - 1 } })
+    ).rejects.toThrow('计时会话无效');
+
+    // lastActiveAtMs 必须 >= startedAt 且 <= 当前时间+容差；1e15 这类损坏值拒绝。
+    await expect(
+      store.saveTimerSession({ session: { ...paused, lastActiveAtMs: nowMs + 5_000 } })
+    ).resolves.toBeDefined();
+    await expect(
+      store.saveTimerSession({ session: { ...paused, lastActiveAtMs: nowMs + 5_006 } })
+    ).rejects.toThrow('计时会话无效');
+    await expect(
+      store.saveTimerSession({ session: { ...paused, lastActiveAtMs: 1e15 } })
+    ).rejects.toThrow('计时会话无效');
+    await expect(
+      store.saveTimerSession({
+        session: { ...paused, lastActiveAtMs: Date.parse(startedAt) - 1 }
+      })
+    ).rejects.toThrow('计时会话无效');
+
+    // 倒计时阶段累积不超过 countdownMs + 1s 容差。
+    const countdownPaused = makeSession({
+      mode: 'countdown',
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      status: 'paused',
+      runAnchorMs: null,
+      startedAt,
+      phaseStartedAt: startedAt,
+      accumulatedMs: 25 * 60 * 1000
+    });
+    await expect(
+      store.saveTimerSession({
+        session: { ...countdownPaused, accumulatedMs: 25 * 60 * 1000 + 1_000 }
+      })
+    ).resolves.toBeDefined();
+    await expect(
+      store.saveTimerSession({
+        session: { ...countdownPaused, accumulatedMs: 25 * 60 * 1000 + 1_001 }
+      })
+    ).rejects.toThrow('计时会话无效');
+
+    // 番茄钟按当前阶段时长（专注/休息）限制 accumulatedMs。
+    const pomoFocusPaused = makeSession({
+      mode: 'pomodoro',
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      status: 'paused',
+      runAnchorMs: null,
+      startedAt,
+      phaseStartedAt: startedAt,
+      phase: 'focus',
+      round: 1,
+      accumulatedMs: 25 * 60 * 1000 + 1_000
+    });
+    await expect(store.saveTimerSession({ session: pomoFocusPaused })).resolves.toBeDefined();
+    await expect(
+      store.saveTimerSession({
+        session: { ...pomoFocusPaused, accumulatedMs: 25 * 60 * 1000 + 1_001 }
+      })
+    ).rejects.toThrow('计时会话无效');
+
+    const pomoRestPaused = {
+      ...pomoFocusPaused,
+      phase: 'rest' as const,
+      accumulatedMs: 5 * 60 * 1000 + 1_000
+    };
+    await expect(store.saveTimerSession({ session: pomoRestPaused })).resolves.toBeDefined();
+    await expect(
+      store.saveTimerSession({
+        session: { ...pomoRestPaused, accumulatedMs: 5 * 60 * 1000 + 1_001 }
+      })
+    ).rejects.toThrow('计时会话无效');
+  });
+
+  it('载入 running 会话 lastActiveAtMs=1e15 时视为非法：备份并丢弃会话，不产生天文累计', async () => {
+    const subject = {
+      id: 's1',
+      name: '数学',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z'
+    };
+    const startedAt = '2026-12-22T00:50:00.000Z';
+    const badSession = makeSession({
+      subjectId: 's1',
+      subjectName: '数学',
+      startedAt,
+      phaseStartedAt: startedAt,
+      runAnchorMs: Date.parse(startedAt),
+      lastActiveAtMs: 1e15
+    });
+    const raw = await writeTimerData(dataRoot, {
+      version: 1,
+      subjects: [subject],
+      records: [],
+      settings: fullSettings(),
+      activeSession: badSession
+    });
+
+    const store = await openTimerStore({ dataRoot, now: fixedNow('2026-12-22T01:00:00.000Z') });
+    const loaded = await store.getTimerSnapshot();
+    expect(loaded.activeSession).toBeNull();
+    expect(loaded.records).toEqual([]);
+    expect(await listBackupNames(dataRoot)).toHaveLength(1);
+    const normalized = JSON.parse(await fs.readFile(timerFilePath(dataRoot), 'utf8')) as {
+      activeSession: unknown;
+    };
+    expect(normalized.activeSession).toBeNull();
+    const firstBackup = (await listBackupNames(dataRoot))[0]!;
+    expect(await fs.readFile(path.join(dataRoot, firstBackup), 'utf8')).toBe(raw);
   });
 
   it('提交计时记录拒绝已删除科目的新记录，同时保留其历史记录与统计口径', async () => {

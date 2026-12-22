@@ -14,6 +14,8 @@ import {
   createEmptyTimerSnapshot,
   isPomodoroPhase,
   isTimerMode,
+  MAX_TIMER_MINUTES,
+  MIN_TIMER_MINUTES,
   normalizeSubjectName,
   recoverInterruptedSession,
   toLocalDateKey,
@@ -29,6 +31,9 @@ const TIMER_FILE = 'timer.json';
 const TIMER_FILE_VERSION = 1;
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const EFFECTIVE_SECONDS_TOLERANCE_MS = 1000;
+const CLOCK_FUTURE_TOLERANCE_MS = 5000;
+const DURATION_TOLERANCE_MS = 1000;
+const MS_PER_MINUTE = 60_000;
 const MAX_BACKUP_NAME_ATTEMPTS = 100;
 
 export interface TimerStoreHooks {
@@ -141,11 +146,13 @@ function validateLoadedRecord(raw: unknown): TimerRecord {
   return record;
 }
 
-/** 新提交记录的领域校验：科目存在、日期为开始时间本地日、时长不超范围与配置上限。 */
+/**
+ * 新提交记录的领域校验：科目存在、日期为开始时间本地日、时长不超范围；
+ * 倒计时/番茄钟记录上限一律取当前设置（载荷会话已在 validateActiveSession 中与设置交叉校验）。
+ */
 function validateCommittedRecord(
   record: TimerRecord,
   subjects: readonly Subject[],
-  payloadSession: ActiveTimerSession | null,
   settings: TimerSettings
 ): void {
   if (!subjects.some((subject) => subject.id === record.subjectId)) {
@@ -159,25 +166,22 @@ function validateCommittedRecord(
   }
 
   if (record.mode === 'countdown') {
-    const maxMs =
-      payloadSession && payloadSession.mode === 'countdown'
-        ? payloadSession.countdownMs
-        : settings.countdownMinutes * 60_000;
-    if (record.effectiveSeconds * 1000 > maxMs) {
+    if (record.effectiveSeconds * 1000 > settings.countdownMinutes * MS_PER_MINUTE) {
       throw new Error('计时记录有效时长超过配置时长');
     }
   } else if (record.mode === 'pomodoro') {
-    const maxMs =
-      payloadSession && payloadSession.mode === 'pomodoro'
-        ? payloadSession.pomodoroFocusMs
-        : settings.pomodoroFocusMinutes * 60_000;
-    if (record.effectiveSeconds * 1000 > maxMs) {
+    if (record.effectiveSeconds * 1000 > settings.pomodoroFocusMinutes * MS_PER_MINUTE) {
       throw new Error('计时记录有效时长超过配置时长');
     }
   }
 }
 
-function validateActiveSession(raw: unknown, subjects: readonly Subject[]): ActiveTimerSession {
+function validateActiveSession(
+  raw: unknown,
+  subjects: readonly Subject[],
+  settings: TimerSettings,
+  nowMs: number
+): ActiveTimerSession {
   if (!isRecord(raw)) throw new Error('计时会话无效');
   const {
     mode,
@@ -205,7 +209,9 @@ function validateActiveSession(raw: unknown, subjects: readonly Subject[]): Acti
   if (!isValidDateString(startedAt) || !isValidDateString(phaseStartedAt)) {
     throw new Error('计时会话无效');
   }
-  if (Date.parse(phaseStartedAt) < Date.parse(startedAt)) {
+  const startedAtMs = Date.parse(startedAt);
+  const phaseStartedAtMs = Date.parse(phaseStartedAt);
+  if (phaseStartedAtMs < startedAtMs) {
     throw new Error('计时会话无效');
   }
   if (!isNonNegativeFiniteNumber(accumulatedMs)) throw new Error('计时会话无效');
@@ -213,6 +219,9 @@ function validateActiveSession(raw: unknown, subjects: readonly Subject[]): Acti
   let normalizedAnchor: number | null;
   if (status === 'running') {
     if (typeof runAnchorMs !== 'number' || !Number.isFinite(runAnchorMs)) {
+      throw new Error('计时会话无效');
+    }
+    if (runAnchorMs < phaseStartedAtMs || runAnchorMs > nowMs + CLOCK_FUTURE_TOLERANCE_MS) {
       throw new Error('计时会话无效');
     }
     normalizedAnchor = runAnchorMs;
@@ -229,6 +238,14 @@ function validateActiveSession(raw: unknown, subjects: readonly Subject[]): Acti
     throw new Error('计时会话无效');
   }
 
+  // 模式时长必须落在合法区间（1–600 分钟）且与当前设置一致，杜绝超大时长绕过记录上限。
+  const legalMinMs = MIN_TIMER_MINUTES * MS_PER_MINUTE;
+  const legalMaxMs = MAX_TIMER_MINUTES * MS_PER_MINUTE;
+  const expectedCountdownMs = settings.countdownMinutes * MS_PER_MINUTE;
+  const expectedFocusMs = settings.pomodoroFocusMinutes * MS_PER_MINUTE;
+  const expectedRestMs = settings.pomodoroRestMinutes * MS_PER_MINUTE;
+  let phaseLimitMs: number | null = null;
+
   if (mode === 'stopwatch') {
     if (
       countdownMs !== 0 ||
@@ -241,7 +258,9 @@ function validateActiveSession(raw: unknown, subjects: readonly Subject[]): Acti
     }
   } else if (mode === 'countdown') {
     if (
-      countdownMs <= 0 ||
+      countdownMs < legalMinMs ||
+      countdownMs > legalMaxMs ||
+      countdownMs !== expectedCountdownMs ||
       round !== 0 ||
       phase !== 'focus' ||
       pomodoroFocusMs !== 0 ||
@@ -249,17 +268,34 @@ function validateActiveSession(raw: unknown, subjects: readonly Subject[]): Acti
     ) {
       throw new Error('计时会话无效');
     }
+    phaseLimitMs = countdownMs;
   } else if (mode === 'pomodoro') {
-    if (pomodoroFocusMs <= 0 || pomodoroRestMs <= 0 || round < 1 || countdownMs !== 0) {
+    if (
+      pomodoroFocusMs < legalMinMs ||
+      pomodoroFocusMs > legalMaxMs ||
+      pomodoroFocusMs !== expectedFocusMs ||
+      pomodoroRestMs < legalMinMs ||
+      pomodoroRestMs > legalMaxMs ||
+      pomodoroRestMs !== expectedRestMs ||
+      round < 1 ||
+      countdownMs !== 0
+    ) {
       throw new Error('计时会话无效');
     }
+    phaseLimitMs = phase === 'focus' ? pomodoroFocusMs : pomodoroRestMs;
+  }
+
+  // 倒计时/番茄钟当前阶段已累积时长不得超过阶段时长（留少量容差）。
+  if (phaseLimitMs !== null && accumulatedMs > phaseLimitMs + DURATION_TOLERANCE_MS) {
+    throw new Error('计时会话无效');
   }
 
   if (lastActiveAtMs !== undefined) {
     if (
       typeof lastActiveAtMs !== 'number' ||
       !Number.isFinite(lastActiveAtMs) ||
-      lastActiveAtMs < 0
+      lastActiveAtMs < startedAtMs ||
+      lastActiveAtMs > nowMs + CLOCK_FUTURE_TOLERANCE_MS
     ) {
       throw new Error('计时会话无效');
     }
@@ -401,7 +437,7 @@ function sanitizeSettings(
   return { settings, dirty };
 }
 
-function parseTimerFile(rawText: string): LoadedTimerFile {
+function parseTimerFile(rawText: string, now: () => number): LoadedTimerFile {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawText) as unknown;
@@ -440,9 +476,10 @@ function parseTimerFile(rawText: string): LoadedTimerFile {
     invalidFound = true;
   } else if (rawActive !== null) {
     try {
-      const validated = validateActiveSession(rawActive, subjects);
+      const validationNowMs = now();
+      const validated = validateActiveSession(rawActive, subjects, settings, validationNowMs);
       if (validated.status === 'running') {
-        activeSession = recoverInterruptedSession(validated);
+        activeSession = recoverInterruptedSession(validated, validationNowMs);
         normalizedOnly = true;
       } else {
         activeSession = validated;
@@ -517,7 +554,7 @@ class FileTimerStore implements TimerStore {
       throw error;
     }
 
-    const loaded = parseTimerFile(rawText);
+    const loaded = parseTimerFile(rawText, () => this.now().getTime());
     if (loaded.backupNeeded) {
       await this.backupOriginal(file);
     }
@@ -657,7 +694,14 @@ class FileTimerStore implements TimerStore {
     return this.enqueue(async () => {
       const raw: unknown = isRecord(input) ? input.session : undefined;
       const activeSession =
-        raw === null ? null : validateActiveSession(raw, this.state.subjects);
+        raw === null
+          ? null
+          : validateActiveSession(
+              raw,
+              this.state.subjects,
+              this.state.settings,
+              this.now().getTime()
+            );
       const next: TimerSnapshot = { ...cloneSnapshot(this.state), activeSession };
       await this.persist(next);
       this.state = next;
@@ -673,7 +717,14 @@ class FileTimerStore implements TimerStore {
 
       const rawSession: unknown = input.session;
       const activeSession =
-        rawSession === null ? null : validateActiveSession(rawSession, this.state.subjects);
+        rawSession === null
+          ? null
+          : validateActiveSession(
+              rawSession,
+              this.state.subjects,
+              this.state.settings,
+              this.now().getTime()
+            );
 
       const existingIds = new Set(this.state.records.map((record) => record.id));
       const payloadIds = new Set<string>();
@@ -684,7 +735,7 @@ class FileTimerStore implements TimerStore {
         if (existingIds.has(record.id) || payloadIds.has(record.id)) {
           throw new Error('计时记录已存在');
         }
-        validateCommittedRecord(record, this.state.subjects, activeSession, this.state.settings);
+        validateCommittedRecord(record, this.state.subjects, this.state.settings);
         payloadIds.add(record.id);
         addedRecords.push(record);
       }
