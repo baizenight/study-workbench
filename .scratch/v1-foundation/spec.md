@@ -231,6 +231,14 @@ Codex 式布局（参照手绘图 2）：
   - Python 3.14.5 有 pymupdf、pypdf、pillow、numpy、scipy 等；缺 ffmpeg、tesseract、python-pptx、python-docx 等，可按需安装纯 Python 库或用模型 API 做 OCR/图片理解/音视频转写。
   - 网络：npm/GitHub/PyPI/hf-mirror/modelscope 可达；huggingface.co 不可靠；无代理。
 - 其他工程实现细节由施工 AI 决定，但不得违背本 spec 与 `GLOSSARY.md`。
+- 已确认的实现约定（2026-12-22，拆票前拍板）：
+  - 所有施工会话使用 Node 22（把 `D:\devtools\node-v22.24.0-win-x64` 加进 PATH）；默认 PATH 的 Node 16 会让 pnpm 报错；依赖版本锁定，Electron 锁 44.10.2 命中本机缓存。
+  - 本地后端运行在 Electron 主进程；渲染进程只经 preload 的 typed API / contextBridge 访问，不暴露 Node。
+  - 持久化用 JSON 文件 + 工作区文件夹，不引入原生数据库模块；应用数据根下放各全局 JSON 数据；工作区目录按 `workspaces/<mode>/<workspace>/` 组织，内含 `学习档案.md`、`library/`（源文件、消化产物、`INDEX.md`）、`artifacts/` 与线程数据。
+  - agent 循环经 `AgentRuntime` 接口隔离：AI SDK 7 `ToolLoopAgent` 适配器 + 可注入 mock 运行时；自动化验收默认用 mock / fixtures，真实模型 key 冒烟可选。
+  - API Key 用 `@napi-rs/keyring` 写入 Windows 凭据管理器，不以明文写入配置文件或备份。
+  - 视觉用 CSS 变量设计令牌（简约风基线、亮/暗两套），组件不硬编码颜色；详细视觉待甲方与界面设计智能体对齐后只替换令牌。
+  - 测试用 Vitest；每张 ticket 的验收标准即验收 agent 的依据。
 
 ## 6. 建议施工顺序（2 天，非验收）
 
