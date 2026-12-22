@@ -52,6 +52,8 @@ const EXAM_SMOKE_NAME = '冒烟测试工作区';
 const EXAM_RENAMED_NAME = '冒烟重命名';
 const EXPLORATION_SMOKE_NAME = '探索冒烟';
 const DEFAULT_WORKSPACE_NAME = '默认工作区';
+/** 01 smoke 契约：workbench IPC 通道 + 07 固定关窗事件订阅方法（不新增 invoke 通道）。 */
+const WORKBENCH_EVENT_API_KEYS = Object.freeze(['onAppCloseRequest']);
 const THEME_TO_LIGHT_LABEL = '切换到浅色主题';
 const THEME_TO_DARK_LABEL = '切换到深色主题';
 
@@ -376,7 +378,7 @@ async function readThemeTimelineState(client, timeoutMs) {
 
 async function runInitialChecks({ client, runner, options, dataRoot, workbenchApiKeys }) {
   const timeoutMs = options.timeoutMs;
-  const expectedWorkbenchKeys = [...workbenchApiKeys].sort();
+  const expectedWorkbenchKeys = [...workbenchApiKeys, ...WORKBENCH_EVENT_API_KEYS].sort();
 
   await runner.check(`页面标题包含「${PRODUCT_TITLE}」`, async () => {
     const title = await evaluate(client, 'document.title', { awaitPromise: false, timeoutMs });
@@ -431,7 +433,7 @@ async function runInitialChecks({ client, runner, options, dataRoot, workbenchAp
   );
 
   await runner.check(
-    `window.workbench 暴露的 API 键与 contract.ts 的 IPC_CHANNELS 一致（${expectedWorkbenchKeys.length} 个）`,
+    `window.workbench 暴露的 API 键与 contract.ts 的 IPC_CHANNELS + 固定事件方法 onAppCloseRequest 一致（${expectedWorkbenchKeys.length} 个）`,
     async () => {
       const info = await evaluate(
         client,
@@ -443,7 +445,11 @@ async function runInitialChecks({ client, runner, options, dataRoot, workbenchAp
         { awaitPromise: false, timeoutMs }
       );
       assert(info && info.exists, 'window.workbench 不存在');
-      assertDeepEqual(info.keys, expectedWorkbenchKeys, 'window.workbench 键列表（期望来自 contract.ts 的 IPC_CHANNELS）');
+      assertDeepEqual(
+        info.keys,
+        expectedWorkbenchKeys,
+        'window.workbench 键列表（期望来自 contract.ts 的 IPC_CHANNELS + onAppCloseRequest 事件订阅）'
+      );
       return info.keys;
     }
   );

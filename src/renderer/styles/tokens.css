@@ -57,6 +57,11 @@
   --transition-fast: 140ms ease;
   --transition-panel: 240ms cubic-bezier(0.22, 1, 0.36, 1);
   --focus-ring: var(--color-accent);
+
+  /* 计时页（ticket 07 界面返工）圆角语义令牌，映射到 01 圆角体系 */
+  --timer-radius-card: var(--radius-2xl);
+  --timer-radius-panel: var(--radius-xl);
+  --timer-radius-pill: var(--radius-full);
 }
 
 :root,
@@ -85,6 +90,8 @@
   --color-accent-soft-strong: rgba(185, 166, 255, 0.26);
   --color-accent-pink: #f0a3c4;
   --color-accent-peach: #ffc39c;
+  --color-accent-warm: var(--color-accent-pink);
+  --color-accent-gradient: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-warm) 100%);
   --color-success: #86e8c6;
   --color-success-soft: rgba(134, 232, 198, 0.14);
   --color-warning: #f6cb86;
@@ -207,6 +214,67 @@
   --shadow-window-close:
     inset 0 0 0 1px rgba(255, 170, 185, 0.14),
     0 3px 10px rgba(217, 98, 125, 0.35);
+
+  /* 计时页（ticket 07）语义令牌：全部映射到 01 品牌令牌，随主题自动适配 */
+  --timer-page-glow:
+    radial-gradient(58% 44% at 12% 0%, color-mix(in srgb, var(--color-accent) 22%, transparent) 0%, transparent 72%),
+    radial-gradient(46% 38% at 92% 4%, color-mix(in srgb, var(--color-accent-pink) 14%, transparent) 0%, transparent 74%),
+    radial-gradient(52% 40% at 78% 100%, color-mix(in srgb, var(--color-accent-peach) 12%, transparent) 0%, transparent 76%);
+  --timer-card-bg: var(--gradient-card);
+  --timer-card-border: var(--color-border);
+  --timer-card-border-strong: var(--color-border-strong);
+  --timer-card-shadow: var(--shadow-card);
+  --timer-dialog-bg: linear-gradient(160deg, var(--color-surface-raised) 0%, var(--color-surface) 100%);
+  --timer-surface-soft: color-mix(in srgb, var(--color-accent) 5%, transparent);
+  --timer-surface-soft-hover: color-mix(in srgb, var(--color-accent) 9%, transparent);
+  --timer-surface-border: var(--color-border);
+  --timer-divider: var(--color-border-subtle);
+  --timer-input-bg: var(--color-surface);
+  --timer-mode-track-bg: var(--color-segmented-bg);
+  --timer-mode-track-border: var(--color-border-subtle);
+  --timer-mode-track-shadow: var(--shadow-sm);
+  --timer-mode-pill-bg: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-accent) 28%, transparent) 0%,
+    color-mix(in srgb, var(--color-accent-pink) 18%, transparent) 100%
+  );
+  --timer-mode-pill-border: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  --timer-mode-pill-text: var(--color-text);
+  --timer-mode-pill-shadow: var(--shadow-sm);
+  --timer-dial-glow: radial-gradient(
+    circle at 50% 46%,
+    color-mix(in srgb, var(--color-accent) 20%, transparent) 0%,
+    color-mix(in srgb, var(--color-accent-pink) 8%, transparent) 38%,
+    transparent 68%
+  );
+  --timer-ring-track: var(--color-ring-track);
+  --timer-ring-halo: color-mix(in srgb, var(--color-accent) 32%, transparent);
+  --timer-ring-mid: var(--color-ring-mid);
+  --timer-ring-glow: var(--glow-ring);
+  --timer-status-bg: var(--color-surface-glass);
+  --timer-status-border: var(--color-border);
+  --timer-status-text: var(--color-text-muted);
+  --timer-status-success: var(--color-success);
+  --timer-pill-bg: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  --timer-pill-border: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --timer-pill-text: var(--color-text-muted);
+  --timer-pill-muted-text: var(--color-text-faint);
+  --timer-pill-accent-bg: var(--color-accent-soft);
+  --timer-pill-accent-border: var(--color-accent-soft-strong);
+  --timer-pill-accent-text: var(--color-nav-active-text);
+  --timer-primary-bg: var(--gradient-primary);
+  --timer-primary-bg-hover: var(--gradient-primary-hover);
+  --timer-primary-text: var(--color-on-gradient);
+  --timer-primary-shadow: var(--shadow-primary);
+  --timer-primary-shadow-hover: var(--shadow-primary);
+  --timer-end-bg: var(--color-surface-raised);
+  --timer-end-bg-hover: var(--color-surface-hover);
+  --timer-end-border: var(--color-border-strong);
+  --timer-end-text: var(--color-text);
+  --timer-record-bg: var(--color-surface-raised);
+  --timer-record-bg-hover: var(--color-surface-hover);
+  --timer-notice-bg: var(--gradient-card);
+  --timer-notice-shadow: var(--shadow-lg);
 }
 
 [data-theme='light'] {
@@ -234,6 +302,8 @@
   --color-accent-soft-strong: rgba(95, 68, 216, 0.18);
   --color-accent-pink: #d95f96;
   --color-accent-peach: #e98a55;
+  --color-accent-warm: var(--color-accent-pink);
+  --color-accent-gradient: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-warm) 100%);
   --color-success: #0a6b4f;
   --color-success-soft: rgba(10, 107, 79, 0.12);
   --color-warning: #7d4e07;
@@ -350,4 +420,65 @@
   --shadow-window-close:
     inset 0 0 0 1px rgba(255, 255, 255, 0.16),
     0 3px 10px rgba(217, 98, 125, 0.3);
+
+  /* 计时页（ticket 07）语义令牌：全部映射到 01 品牌令牌，随主题自动适配 */
+  --timer-page-glow:
+    radial-gradient(58% 44% at 12% 0%, color-mix(in srgb, var(--color-accent) 22%, transparent) 0%, transparent 72%),
+    radial-gradient(46% 38% at 92% 4%, color-mix(in srgb, var(--color-accent-pink) 14%, transparent) 0%, transparent 74%),
+    radial-gradient(52% 40% at 78% 100%, color-mix(in srgb, var(--color-accent-peach) 12%, transparent) 0%, transparent 76%);
+  --timer-card-bg: var(--gradient-card);
+  --timer-card-border: var(--color-border);
+  --timer-card-border-strong: var(--color-border-strong);
+  --timer-card-shadow: var(--shadow-card);
+  --timer-dialog-bg: linear-gradient(160deg, var(--color-surface-raised) 0%, var(--color-surface) 100%);
+  --timer-surface-soft: color-mix(in srgb, var(--color-accent) 5%, transparent);
+  --timer-surface-soft-hover: color-mix(in srgb, var(--color-accent) 9%, transparent);
+  --timer-surface-border: var(--color-border);
+  --timer-divider: var(--color-border-subtle);
+  --timer-input-bg: var(--color-surface);
+  --timer-mode-track-bg: var(--color-segmented-bg);
+  --timer-mode-track-border: var(--color-border-subtle);
+  --timer-mode-track-shadow: var(--shadow-sm);
+  --timer-mode-pill-bg: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-accent) 28%, transparent) 0%,
+    color-mix(in srgb, var(--color-accent-pink) 18%, transparent) 100%
+  );
+  --timer-mode-pill-border: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  --timer-mode-pill-text: var(--color-text);
+  --timer-mode-pill-shadow: var(--shadow-sm);
+  --timer-dial-glow: radial-gradient(
+    circle at 50% 46%,
+    color-mix(in srgb, var(--color-accent) 20%, transparent) 0%,
+    color-mix(in srgb, var(--color-accent-pink) 8%, transparent) 38%,
+    transparent 68%
+  );
+  --timer-ring-track: var(--color-ring-track);
+  --timer-ring-halo: color-mix(in srgb, var(--color-accent) 32%, transparent);
+  --timer-ring-mid: var(--color-ring-mid);
+  --timer-ring-glow: var(--glow-ring);
+  --timer-status-bg: var(--color-surface-glass);
+  --timer-status-border: var(--color-border);
+  --timer-status-text: var(--color-text-muted);
+  --timer-status-success: var(--color-success);
+  --timer-pill-bg: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  --timer-pill-border: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --timer-pill-text: var(--color-text-muted);
+  --timer-pill-muted-text: var(--color-text-faint);
+  --timer-pill-accent-bg: var(--color-accent-soft);
+  --timer-pill-accent-border: var(--color-accent-soft-strong);
+  --timer-pill-accent-text: var(--color-nav-active-text);
+  --timer-primary-bg: var(--gradient-primary);
+  --timer-primary-bg-hover: var(--gradient-primary-hover);
+  --timer-primary-text: var(--color-on-gradient);
+  --timer-primary-shadow: var(--shadow-primary);
+  --timer-primary-shadow-hover: var(--shadow-primary);
+  --timer-end-bg: var(--color-surface-raised);
+  --timer-end-bg-hover: var(--color-surface-hover);
+  --timer-end-border: var(--color-border-strong);
+  --timer-end-text: var(--color-text);
+  --timer-record-bg: var(--color-surface-raised);
+  --timer-record-bg-hover: var(--color-surface-hover);
+  --timer-notice-bg: var(--gradient-card);
+  --timer-notice-shadow: var(--shadow-lg);
 }

@@ -3,6 +3,7 @@ import type { Snapshot } from '../shared/domain';
 import type { WorkbenchActions } from './actions';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
+import { TimerNoticeBanner } from './components/timer/TimerNoticeBanner';
 import { getUserFacingErrorMessage } from './error-message';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
@@ -11,12 +12,13 @@ import {
   InspirationPage,
   ManagementPage,
   ProfilePage,
-  StatsPage,
-  TimerPage
+  StatsPage
 } from './pages/SimplePlaceholderPage';
+import { TimerPage } from './pages/TimerPage';
 import { TodoPage } from './pages/TodoPage';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { ROUTES, isKnownRoute } from './router';
+import { TimerProvider } from './timer/TimerContext';
 import { TodoProvider } from './todo/TodoProvider';
 import { useHashRoute } from './useHashRoute';
 
@@ -49,7 +51,7 @@ function renderRoute(route: string, snapshot: Snapshot): React.JSX.Element {
   }
 }
 
-export function App(): React.JSX.Element {
+function WorkbenchShell(): React.JSX.Element {
   const route = useHashRoute();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -143,8 +145,33 @@ export function App(): React.JSX.Element {
             <Sidebar snapshot={snapshot} route={route} actions={actions} />
             <main className="app-main">{renderRoute(route, snapshot)}</main>
           </div>
+          {/* 提示层位于标题栏下方的内容区：transform 建立 fixed 包含块，避免全局计时提示遮挡标题栏窗口按钮。 */}
+          <div
+            style={{
+              position: 'fixed',
+              top: 'var(--titlebar-height)',
+              right: 0,
+              bottom: 0,
+              left: 0,
+              zIndex: 70,
+              pointerEvents: 'none',
+              transform: 'translateZ(0)'
+            }}
+          >
+            <div style={{ pointerEvents: 'auto' }}>
+              <TimerNoticeBanner />
+            </div>
+          </div>
         </div>
       </div>
     </TodoProvider>
+  );
+}
+
+export function App(): React.JSX.Element {
+  return (
+    <TimerProvider api={window.workbench}>
+      <WorkbenchShell />
+    </TimerProvider>
   );
 }

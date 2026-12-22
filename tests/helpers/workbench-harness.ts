@@ -8,6 +8,8 @@ import {
   registerWorkbenchIpc,
   type WorkbenchShellLike
 } from '../../src/main/backend/ipc';
+import { openTimerStore, type TimerStore } from '../../src/main/backend/timer-store';
+import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import type { WorkbenchApi } from '../../src/shared/contract';
 import { createFakeIpcMain } from './fake-ipc';
@@ -35,7 +37,7 @@ export interface WorkbenchHarness {
 }
 
 /**
- * 把真实文件存储 + IPC 注册 + preload API 串起来，作为渲染层测试的后端替身。
+ * 把真实文件存储（工作台/资料库 + 计时）+ IPC 注册 + preload API 串起来，作为渲染层测试的后端替身。
  * 不 mock 领域逻辑，只绕开 Electron 进程本身。
  */
 export async function createWorkbenchHarness(
@@ -59,16 +61,20 @@ export async function createWorkbenchHarness(
     }
   };
 
-  const openStore = (): Promise<WorkbenchStore> =>
-    openWorkbenchStore({
+  let store: WorkbenchStore;
+  let timerStore: TimerStore;
+  const ipc = createFakeIpcMain();
+
+  const openStores = async (): Promise<void> => {
+    store = await openWorkbenchStore({
       dataRoot,
       digestProcessors: options.digestProcessors,
       libraryHooks: options.libraryHooks,
       digestOptions: options.digestOptions,
       onWarning: options.onWarning
     });
-  let store = await openStore();
-  const ipc = createFakeIpcMain();
+    timerStore = await openTimerStore({ dataRoot });
+  };
 
   const register = (): void => {
     ipc.clear();
@@ -76,8 +82,10 @@ export async function createWorkbenchHarness(
       isTrustedSender: () => true,
       shell: recordingShell
     });
+    registerTimerIpc(ipc.ipcMain, timerStore, { isTrustedSender: () => true });
   };
 
+  await openStores();
   register();
   const api = createWorkbenchApi(ipc.invoke);
 
@@ -87,7 +95,7 @@ export async function createWorkbenchHarness(
     shellCalls,
     restart: async () => {
       await store.dispose();
-      store = await openStore();
+      await openStores();
       register();
     },
     dispose: async () => {
