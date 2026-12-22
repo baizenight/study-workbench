@@ -2,6 +2,10 @@ import { promises as fs, type Stats } from 'node:fs';
 import path from 'node:path';
 import { writeTextAtomic } from './fs-utils';
 
+export const LIBRARY_SOURCES_DIR = 'sources';
+export const LIBRARY_DIGESTED_DIR = 'digested';
+export const LIBRARY_INDEX_FILE = 'INDEX.md';
+export const LIBRARY_TRASH_DIR = '.trash';
 export const SYMLINK_ERROR = '资料库路径不能经过符号链接或重解析点';
 
 /**

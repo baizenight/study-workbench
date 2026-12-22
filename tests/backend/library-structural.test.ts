@@ -313,6 +313,114 @@ describe('资料库结构收口：manifest 提交点、对账与 GC（D2）', ()
     );
   });
 
+  it('重命名先提交 manifest：物理改名失败只告警并由启动对账收敛，大小写-only 统一经临时名', async () => {
+    const dataRoot = await makeDataRoot();
+    const processors = doneProcessor();
+    const injector = makeInjector();
+    const warnings: string[] = [];
+    const operations: Array<{ operation: LibraryFileOperation; target: string }> = [];
+    const hooks: LibraryFileHooks = {
+      beforeOperation(operation, target) {
+        if (operation === 'rename-source' || operation === 'reconcile-source') {
+          operations.push({ operation, target });
+        }
+        void injector.hooks.beforeOperation?.(operation, target);
+      }
+    };
+    let store = await openStore(dataRoot, {
+      digestProcessors: processors,
+      libraryHooks: hooks,
+      onWarning: (message) => warnings.push(message)
+    });
+    const scope = await defaultScope(store);
+    const entryId = await importOne(store, scope, 'OldName.txt', utf8('重命名原文'));
+    await waitForNoDigesting(store, scope);
+    const libraryDir = libraryDirFor(dataRoot, scope.workspaceId);
+    const sourceDir = path.join(libraryDir, LIBRARY_SOURCES_DIR, entryId);
+
+    injector.fail('rename-source');
+    const renamed = await store.renameLibraryEntry({ ...scope, entryId, title: 'NewName' });
+    expect(renamed.entries[0]?.title).toBe('NewName');
+    expect(renamed.entries[0]?.fileName).toBe('NewName.txt');
+    expect((await readManifest(libraryDir)).entries[0]?.title).toBe('NewName');
+    expect(await pathExists(path.join(sourceDir, 'OldName.txt'))).toBe(true);
+    expect(warnings.some((warning) => warning.includes('同步源文件名失败'))).toBe(true);
+
+    await store.dispose();
+    operations.length = 0;
+    store = await openStore(dataRoot, { digestProcessors: processors, libraryHooks: hooks });
+    expect(await pathExists(path.join(sourceDir, 'NewName.txt'))).toBe(true);
+    expect(await pathExists(path.join(sourceDir, 'OldName.txt'))).toBe(false);
+    expect(operations.some((item) => item.operation === 'reconcile-source')).toBe(true);
+    expect(new TextDecoder().decode((await store.readLibrarySource({ ...scope, entryId })).bytes)).toBe(
+      '重命名原文'
+    );
+
+    // 大小写-only 重命名：临时名统一为 .source-rename-<id>-<token>.tmp。
+    operations.length = 0;
+    const caseRenamed = await store.renameLibraryEntry({ ...scope, entryId, title: 'newname' });
+    expect(caseRenamed.entries[0]?.fileName).toBe('newname.txt');
+    expect((await readManifest(libraryDir)).entries[0]?.fileName).toBe('newname.txt');
+    const caseOperations = operations.map((item) => path.basename(item.target));
+    expect(caseOperations).toHaveLength(2);
+    expect(caseOperations[0]).toMatch(new RegExp(`^\\.source-rename-${entryId}-\\d+\\.tmp$`));
+    expect(caseOperations[1]).toBe('newname.txt');
+    if (process.platform === 'win32') {
+      expect(await fs.readdir(sourceDir)).toContain('newname.txt');
+    }
+
+    // 启动对账遇到大小写-only 同样走统一临时名。
+    const manifest = await readManifest(libraryDir);
+    manifest.entries[0]!.title = 'NEWNAME';
+    manifest.entries[0]!.fileName = 'NEWNAME.txt';
+    await writeManifest(libraryDir, manifest);
+    await store.dispose();
+    operations.length = 0;
+    store = await openStore(dataRoot, { digestProcessors: processors, libraryHooks: hooks });
+    const reconcileOperations = operations.map((item) => path.basename(item.target));
+    expect(
+      reconcileOperations.some((name) =>
+        new RegExp(`^\\.source-rename-${entryId}-\\d+\\.tmp$`).test(name)
+      )
+    ).toBe(true);
+    expect(reconcileOperations.at(-1)).toBe('NEWNAME.txt');
+    if (process.platform === 'win32') {
+      expect(await fs.readdir(sourceDir)).toContain('NEWNAME.txt');
+    }
+    expect(new TextDecoder().decode((await store.readLibrarySource({ ...scope, entryId })).bytes)).toBe(
+      '重命名原文'
+    );
+  });
+
+  it('重命名 manifest 提交失败时不改内存、清单与源文件名，重试后成功', async () => {
+    const dataRoot = await makeDataRoot();
+    const processors = doneProcessor();
+    const injector = makeInjector();
+    let store = await openStore(dataRoot, { digestProcessors: processors, libraryHooks: injector.hooks });
+    const scope = await defaultScope(store);
+    const entryId = await importOne(store, scope, '旧名.txt', utf8('旧名原文'));
+    await waitForNoDigesting(store, scope);
+    const libraryDir = libraryDirFor(dataRoot, scope.workspaceId);
+    const sourceDir = path.join(libraryDir, LIBRARY_SOURCES_DIR, entryId);
+
+    injector.fail('write-manifest');
+    await expect(
+      store.renameLibraryEntry({ ...scope, entryId, title: '新名' })
+    ).rejects.toThrow(/注入失败：write-manifest/);
+    expect((await store.getLibrary(scope)).entries[0]?.title).toBe('旧名');
+    expect((await readManifest(libraryDir)).entries[0]?.title).toBe('旧名');
+    expect(await pathExists(path.join(sourceDir, '旧名.txt'))).toBe(true);
+    expect(await pathExists(path.join(sourceDir, '新名.txt'))).toBe(false);
+
+    await store.renameLibraryEntry({ ...scope, entryId, title: '新名' });
+    expect((await store.getLibrary(scope)).entries[0]?.title).toBe('新名');
+    expect(await pathExists(path.join(sourceDir, '新名.txt'))).toBe(true);
+    expect(await pathExists(path.join(sourceDir, '旧名.txt'))).toBe(false);
+    await store.dispose();
+    store = await openStore(dataRoot, { digestProcessors: processors });
+    expect((await store.getLibrary(scope)).entries[0]?.title).toBe('新名');
+  });
+
   it('启动 GC 清理孤儿源文件、孤儿消化产物、旧临时文件与历史 .trash，保留有效条目', async () => {
     const dataRoot = await makeDataRoot();
     const processors = doneProcessor();

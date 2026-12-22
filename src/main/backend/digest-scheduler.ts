@@ -67,8 +67,9 @@ export function resolveDigestSchedulerOptions(
  * 消化任务调度器：
  * - 限制同时运行的处理器数量；
  * - 每个任务有独立超时，取消通过 AbortSignal 通知处理器；
- * - 超时/取消后必须等待处理器真正收尾（或最多 cancelGraceMs 宽限）才释放并发槽位，
- *   因此忽略 signal 的处理器也不会让实际并发超过 maxConcurrent。
+ * - 超时/取消后等待处理器收尾（最多 cancelGraceMs 宽限）再释放并发槽位；正常响应 signal 的
+ *   处理器因此不会超额，但超过宽限仍不返回的失控处理器会被放弃等待并释放槽位，
+ *   此后若其仍在运行，实际并发可能短暂超过 maxConcurrent。
  */
 export class DigestScheduler {
   private readonly maxConcurrent: number;

@@ -24,6 +24,8 @@ import {
 } from '../../shared/library-limits';
 import type { DigestPipelineOptions, DigestProcessorRegistry } from './digest';
 import { DigestScheduler, type DigestTaskOutcome } from './digest-scheduler';
+import { isRecord } from './fs-utils';
+import { recoverLibraryOnStartup, renameSourceFile } from './library-recovery';
 import { renderLibraryIndex } from './library-index';
 import {
   LIBRARY_MANIFEST_FILE,
@@ -37,6 +39,9 @@ import {
   serializeManifest
 } from './library-manifest';
 import {
+  LIBRARY_DIGESTED_DIR,
+  LIBRARY_INDEX_FILE,
+  LIBRARY_SOURCES_DIR,
   SYMLINK_ERROR,
   SafeStoreFs,
   SerialQueue,
@@ -46,12 +51,15 @@ import {
 } from './safe-fs';
 
 export { LIBRARY_MANIFEST_FILE } from './library-manifest';
-export const LIBRARY_TRASH_DIR = '.trash';
-export { resolveLibraryPath, SYMLINK_ERROR } from './safe-fs';
+export {
+  LIBRARY_DIGESTED_DIR,
+  LIBRARY_INDEX_FILE,
+  LIBRARY_SOURCES_DIR,
+  LIBRARY_TRASH_DIR,
+  SYMLINK_ERROR,
+  resolveLibraryPath
+} from './safe-fs';
 export type { LibraryFileHooks, LibraryFileOperation } from './safe-fs';
-export const LIBRARY_SOURCES_DIR = 'sources';
-export const LIBRARY_DIGESTED_DIR = 'digested';
-export const LIBRARY_INDEX_FILE = 'INDEX.md';
 
 const SAFE_ENTRY_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 
@@ -64,10 +72,6 @@ export interface FileLibraryOptions {
   hooks?: LibraryFileHooks;
   digestOptions?: DigestPipelineOptions;
   onWarning?: (warning: string) => void;
-}
-
-function isModeRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null;
 }
 
 export class FileLibrary {
@@ -157,12 +161,16 @@ export class FileLibrary {
     }
     this.entries = entries;
 
-    await this.reconcileSources();
-    const stateChanged = await this.cleanupOrphansAndTemp(stamp);
-    if (stateChanged) {
-      const normalized = normalizeStoredEntries(this.entries);
-      await this.writeManifestOnly(normalized);
-      this.entries = normalized;
+    const recovery = await recoverLibraryOnStartup({
+      safeFs: this.safeFs,
+      entries,
+      stamp,
+      emitWarning: (message) => this.emitWarning(message),
+      nextTempToken: () => this.nextRenameToken()
+    });
+    this.entries = recovery.entries;
+    if (recovery.stateChanged) {
+      await this.writeManifestOnly(this.entries);
     }
     await this.ensureIndexBestEffort(this.entries);
   }
@@ -188,14 +196,14 @@ export class FileLibrary {
       for (let index = 0; index < rawFiles.length; index += 1) {
         const raw = rawFiles[index];
         const fallbackName =
-          isModeRecord(raw) && typeof raw.name === 'string' && raw.name.trim()
+          isRecord(raw) && typeof raw.name === 'string' && raw.name.trim()
             ? truncateText(raw.name.replace(/\s+/g, ' ').trim(), 60)
             : '未命名文件';
         if (index >= LIBRARY_MAX_BATCH_FILES) {
           skipped.push({ name: fallbackName, reason: LIBRARY_IMPORT_SKIP_REASONS.tooManyFiles });
           continue;
         }
-        if (!isModeRecord(raw) || typeof raw.name !== 'string') {
+        if (!isRecord(raw) || typeof raw.name !== 'string') {
           skipped.push({ name: fallbackName, reason: '文件信息无效' });
           continue;
         }
@@ -257,11 +265,10 @@ export class FileLibrary {
           await this.safeFs.writeText(sourcePath, content, 'write-source');
         } catch (error) {
           if (sourceDir) {
-            try {
-              await this.safeFs.removeDir(sourceDir, 'remove-source');
-            } catch {
-              // 孤儿目录留给启动 GC 清理。
-            }
+            const directory = sourceDir;
+            await this.cleanupBestEffort(() =>
+              this.safeFs.removeDir(directory, 'remove-source')
+            );
           }
           skipped.push({ name: fallbackName, reason: describeError(error, '无法写入资料库') });
           continue;
@@ -281,13 +288,11 @@ export class FileLibrary {
         await this.writeManifestOnly(normalized);
       } catch (error) {
         for (const dir of createdSourceDirs) {
-          try {
-            await this.safeFs.removeDir(dir, 'remove-source');
-          } catch (cleanupError) {
-            this.emitWarning(
+          await this.cleanupBestEffort(
+            () => this.safeFs.removeDir(dir, 'remove-source'),
+            (cleanupError) =>
               `导入失败后清理源文件目录失败：${describeError(cleanupError, '清理失败')}`
-            );
-          }
+          );
         }
         throw error;
       }
@@ -348,8 +353,8 @@ export class FileLibrary {
         if (existing) throw new Error(`目标源文件已存在：${targetFileName}`);
       }
 
-      await this.moveSourceFile(oldPath, newPath, entry.id, caseOnly);
-
+      // 清单是提交点：先提交新 title/fileName，再 best-effort 同步物理文件名；
+      // 同步失败不改变 API 成功结果，下次启动对账会按清单把唯一候选文件收敛为清单名。
       const now = this.now();
       const renamed: LibraryEntry = {
         ...cloneEntry(entry),
@@ -358,24 +363,23 @@ export class FileLibrary {
         updatedAt: now
       };
       const nextEntries = this.entries.map((item) => (item.id === entry.id ? renamed : item));
-      try {
-        await this.commitManifest(nextEntries);
-      } catch (error) {
-        try {
-          const backStat = await lstatIfExists(newPath);
-          if (backStat && !backStat.isSymbolicLink() && backStat.isFile()) {
-            await this.moveSourceFile(newPath, oldPath, entry.id, caseOnly);
-          }
-        } catch (restoreError) {
-          this.emitWarning(
-            `保存重命名失败后无法恢复源文件名（将由下次启动对账收敛）：${describeError(
-              restoreError,
-              '恢复失败'
-            )}`
-          );
-        }
-        throw error;
-      }
+      await this.commitManifest(nextEntries);
+      await this.cleanupBestEffort(
+        () =>
+          renameSourceFile(this.safeFs, {
+            entryId: entry.id,
+            fromPath: oldPath,
+            toPath: newPath,
+            caseOnly,
+            operation: 'rename-source',
+            tempToken: this.nextRenameToken()
+          }),
+        (error) =>
+          `重命名资料「${title}」后同步源文件名失败（将由下次启动对账收敛）：${describeError(
+            error,
+            '同步失败'
+          )}`
+      );
       return this.snapshot();
     });
   }
@@ -386,46 +390,42 @@ export class FileLibrary {
     }
     try {
       return await this.enqueue(async () => {
-      const entry = this.findEntry(rawId);
-      const sourceDir = await this.safeFs.resolveSafePath(LIBRARY_SOURCES_DIR, entry.id);
-      const digestPath = await this.safeFs.resolveSafePath(
-        LIBRARY_DIGESTED_DIR,
-        `${entry.id}.md`
-      );
-      const sourceStat = await lstatIfExists(sourceDir);
-      const digestStat = await lstatIfExists(digestPath);
-      if (sourceStat && (sourceStat.isSymbolicLink() || !sourceStat.isDirectory())) {
-        throw new Error(SYMLINK_ERROR);
-      }
-      if (digestStat && (digestStat.isSymbolicLink() || !digestStat.isFile())) {
-        throw new Error('消化产物路径无效');
-      }
-
-      const nextEntries = this.entries.filter((item) => item.id !== entry.id);
-      await this.commitManifest(nextEntries);
-      this.generations.delete(entry.id);
-
-      // manifest 已提交移除；后续清理是尽力而为，失败留给下次启动 GC，不改变 API 成功结果。
-      try {
-        await this.safeFs.removeDir(sourceDir, 'remove-source');
-      } catch (error) {
-        this.emitWarning(
-          `删除资料「${entry.title}」后清理源文件失败（将在下次启动重试）：${describeError(
-            error,
-            '清理失败'
-          )}`
+        const entry = this.findEntry(rawId);
+        const sourceDir = await this.safeFs.resolveSafePath(LIBRARY_SOURCES_DIR, entry.id);
+        const digestPath = await this.safeFs.resolveSafePath(
+          LIBRARY_DIGESTED_DIR,
+          `${entry.id}.md`
         );
-      }
-      try {
-        await this.safeFs.removeFile(digestPath, 'remove-digest');
-      } catch (error) {
-        this.emitWarning(
-          `删除资料「${entry.title}」后清理消化产物失败（将在下次启动重试）：${describeError(
-            error,
-            '清理失败'
-          )}`
+        const sourceStat = await lstatIfExists(sourceDir);
+        const digestStat = await lstatIfExists(digestPath);
+        if (sourceStat && (sourceStat.isSymbolicLink() || !sourceStat.isDirectory())) {
+          throw new Error(SYMLINK_ERROR);
+        }
+        if (digestStat && (digestStat.isSymbolicLink() || !digestStat.isFile())) {
+          throw new Error('消化产物路径无效');
+        }
+
+        const nextEntries = this.entries.filter((item) => item.id !== entry.id);
+        await this.commitManifest(nextEntries);
+        this.generations.delete(entry.id);
+
+        // manifest 已提交移除；后续清理是尽力而为，失败留给下次启动 GC，不改变 API 成功结果。
+        await this.cleanupBestEffort(
+          () => this.safeFs.removeDir(sourceDir, 'remove-source'),
+          (error) =>
+            `删除资料「${entry.title}」后清理源文件失败（将在下次启动重试）：${describeError(
+              error,
+              '清理失败'
+            )}`
         );
-      }
+        await this.cleanupBestEffort(
+          () => this.safeFs.removeFile(digestPath, 'remove-digest'),
+          (error) =>
+            `删除资料「${entry.title}」后清理消化产物失败（将在下次启动重试）：${describeError(
+              error,
+              '清理失败'
+            )}`
+        );
         return this.snapshot();
       });
     } catch (error) {
@@ -446,6 +446,7 @@ export class FileLibrary {
       this.scheduleDigest(entry.id, generation);
     });
   }
+
   async retryDigest(rawId: unknown): Promise<LibrarySnapshot> {
     return this.enqueue(async () => {
       const entry = this.findEntry(rawId);
@@ -660,260 +661,20 @@ export class FileLibrary {
     }
   }
 
-  private async reconcileSources(): Promise<void> {
-    for (const entry of this.entries) {
-      try {
-        const sourceDir = await this.safeFs.resolveSafePath(LIBRARY_SOURCES_DIR, entry.id);
-        const dirStat = await lstatIfExists(sourceDir);
-        if (!dirStat) {
-          this.emitWarning(`对账：资料「${entry.title}」的源文件目录不存在。`);
-          continue;
-        }
-        if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
-          this.emitWarning(`对账：资料「${entry.title}」的源文件目录无效。`);
-          continue;
-        }
-        const names = await fs.readdir(sourceDir);
-        if (names.includes(entry.fileName)) {
-          const expectedPath = await this.safeFs.resolveSafePath(
-            LIBRARY_SOURCES_DIR,
-            entry.id,
-            entry.fileName
-          );
-          const expectedStat = await lstatIfExists(expectedPath);
-          if (!expectedStat || expectedStat.isSymbolicLink() || !expectedStat.isFile()) {
-            this.emitWarning(`对账：资料「${entry.title}」的源文件无效。`);
-          }
-          continue;
-        }
-        const candidates: string[] = [];
-        for (const name of names) {
-          const candidatePath = await this.safeFs.resolveSafePath(
-            LIBRARY_SOURCES_DIR,
-            entry.id,
-            name
-          );
-          const stat = await lstatIfExists(candidatePath);
-          if (stat && !stat.isSymbolicLink() && stat.isFile()) candidates.push(name);
-        }
-        if (candidates.length === 1) {
-          const fromName = candidates[0]!;
-          const fromPath = await this.safeFs.resolveSafePath(
-            LIBRARY_SOURCES_DIR,
-            entry.id,
-            fromName
-          );
-          const toPath = await this.safeFs.resolveSafePath(
-            LIBRARY_SOURCES_DIR,
-            entry.id,
-            entry.fileName
-          );
-          if (
-            fromName !== entry.fileName &&
-            fromName.toLowerCase() === entry.fileName.toLowerCase()
-          ) {
-            const tempPath = await this.safeFs.resolveSafePath(
-              LIBRARY_SOURCES_DIR,
-              entry.id,
-              `.reconcile-${entry.id}-${this.nextGeneration()}.tmp`
-            );
-            await this.safeFs.rename(fromPath, tempPath, 'reconcile-source');
-            try {
-              await this.safeFs.rename(tempPath, toPath, 'reconcile-source');
-            } catch (error) {
-              await this.safeFs.rename(tempPath, fromPath, 'reconcile-source').catch(() => undefined);
-              throw error;
-            }
-          } else {
-            await this.safeFs.rename(fromPath, toPath, 'reconcile-source');
-          }
-        } else if (candidates.length === 0) {
-          this.emitWarning(`对账：资料「${entry.title}」的源文件缺失。`);
-        } else {
-          this.emitWarning(
-            `对账：资料「${entry.title}」的源文件目录存在多个候选文件，无法自动收敛。`
-          );
-        }
-      } catch (error) {
-        this.emitWarning(
-          `对账资料「${entry.title}」失败：${describeError(error, '未知错误')}`
-        );
-      }
+  private async cleanupBestEffort(
+    action: () => Promise<void>,
+    warning?: (error: unknown) => string
+  ): Promise<void> {
+    try {
+      await action();
+    } catch (error) {
+      if (warning) this.emitWarning(warning(error));
     }
   }
 
-  private async cleanupOrphansAndTemp(stamp: string): Promise<boolean> {
-    let dirty = false;
-
-    // 1. done 条目必须有消化产物；缺失或路径异常时把状态收敛为可重试失败。
-    const checked: LibraryEntry[] = [];
-    for (const entry of this.entries) {
-      if (entry.digest.status !== 'done') {
-        checked.push(cloneEntry(entry));
-        continue;
-      }
-      try {
-        const digestPath = await this.safeFs.resolveSafePath(
-          LIBRARY_DIGESTED_DIR,
-          `${entry.id}.md`
-        );
-        const stat = await lstatIfExists(digestPath);
-        if (!stat || stat.isSymbolicLink() || !stat.isFile()) {
-          checked.push({
-            ...cloneEntry(entry),
-            digest: { status: 'failed', updatedAt: stamp, error: '消化产物缺失，请重新消化' },
-            updatedAt: stamp
-          });
-          dirty = true;
-          this.emitWarning(`资料「${entry.title}」的消化产物不存在，已标记为可重试的失败状态。`);
-          continue;
-        }
-      } catch (error) {
-        checked.push({
-          ...cloneEntry(entry),
-          digest: {
-            status: 'failed',
-            updatedAt: stamp,
-            error: `消化产物不可用：${describeError(error, '路径无效')}`
-          },
-          updatedAt: stamp
-        });
-        dirty = true;
-        this.emitWarning(
-          `资料「${entry.title}」的消化产物校验失败，已标记为可重试的失败状态：${describeError(
-            error,
-            '未知错误'
-          )}`
-        );
-        continue;
-      }
-      checked.push(cloneEntry(entry));
-    }
-    if (dirty) this.entries = normalizeStoredEntries(checked);
-
-    // 2. sources 孤儿目录与多余文件。
-    const activeById = new Map(this.entries.map((entry) => [entry.id, entry]));
-    try {
-      const sourcesDir = await this.safeFs.resolveSafePath(LIBRARY_SOURCES_DIR);
-      const names = await fs.readdir(sourcesDir);
-      for (const name of names) {
-        try {
-          if (!activeById.has(name)) {
-            const target = path.join(sourcesDir, name);
-            const stat = await lstatIfExists(target);
-            if (!stat) continue;
-            if (stat.isSymbolicLink()) await this.safeFs.removeFile(target, 'purge-orphan');
-            else if (stat.isDirectory()) await this.safeFs.removeDir(target, 'purge-orphan');
-            else await this.safeFs.removeFile(target, 'purge-orphan');
-            continue;
-          }
-          const entry = activeById.get(name)!;
-          const sourceDir = await this.safeFs.resolveSafePath(LIBRARY_SOURCES_DIR, name);
-          const children = await fs.readdir(sourceDir);
-          if (!children.includes(entry.fileName)) continue;
-          const expectedPath = await this.safeFs.resolveSafePath(
-            LIBRARY_SOURCES_DIR,
-            name,
-            entry.fileName
-          );
-          const expectedStat = await lstatIfExists(expectedPath);
-          if (!expectedStat || expectedStat.isSymbolicLink() || !expectedStat.isFile()) continue;
-          for (const child of children) {
-            if (child === entry.fileName) continue;
-            try {
-              const childPath = path.join(sourceDir, child);
-              const childStat = await lstatIfExists(childPath);
-              if (!childStat) continue;
-              if (childStat.isSymbolicLink()) {
-                await this.safeFs.removeFile(childPath, 'purge-orphan');
-              } else if (childStat.isDirectory()) {
-                await this.safeFs.removeDir(childPath, 'purge-orphan');
-              } else {
-                await this.safeFs.removeFile(childPath, 'purge-orphan');
-              }
-            } catch (error) {
-              this.emitWarning(
-                `清理资料「${entry.title}」的孤儿文件 ${child} 失败：${describeError(
-                  error,
-                  '清理失败'
-                )}`
-              );
-            }
-          }
-        } catch (error) {
-          this.emitWarning(`清理源文件孤儿 ${name} 失败：${describeError(error, '清理失败')}`);
-        }
-      }
-    } catch (error) {
-      this.emitWarning(`清理源文件孤儿目录失败：${describeError(error, '清理失败')}`);
-    }
-
-    // 3. digested 孤儿文件：只保留 manifest 中 done 条目的产物。
-    const doneIds = new Set(
-      this.entries.filter((entry) => entry.digest.status === 'done').map((entry) => entry.id)
-    );
-    const allowedDigests = new Set([...doneIds].map((id) => `${id}.md`));
-    try {
-      const digestedDir = await this.safeFs.resolveSafePath(LIBRARY_DIGESTED_DIR);
-      const names = await fs.readdir(digestedDir);
-      for (const name of names) {
-        try {
-          const target = path.join(digestedDir, name);
-          const stat = await lstatIfExists(target);
-          if (!stat) continue;
-          if (allowedDigests.has(name) && !stat.isSymbolicLink() && stat.isFile()) continue;
-          if (stat.isSymbolicLink()) await this.safeFs.removeFile(target, 'purge-orphan');
-          else if (stat.isDirectory()) await this.safeFs.removeDir(target, 'purge-orphan');
-          else await this.safeFs.removeFile(target, 'purge-orphan');
-        } catch (error) {
-          this.emitWarning(`清理消化产物孤儿 ${name} 失败：${describeError(error, '清理失败')}`);
-        }
-      }
-    } catch (error) {
-      this.emitWarning(`清理消化产物孤儿目录失败：${describeError(error, '清理失败')}`);
-    }
-
-    // 4. 历史 .trash 一次性清理（只迁移清理，不再写入），根目录旧临时文件。
-    await this.cleanupLegacyTrash();
-    await this.cleanupRootTempFiles();
-    return dirty;
-  }
-
-  private async cleanupLegacyTrash(): Promise<void> {
-    const legacyTrash = path.join(this.libraryDir, '.trash');
-    try {
-      const stat = await lstatIfExists(legacyTrash);
-      if (!stat) return;
-      if (stat.isSymbolicLink() || !stat.isDirectory()) {
-        await this.safeFs.removeFile(legacyTrash, 'cleanup-trash');
-        return;
-      }
-      const safePath = await this.safeFs.resolveSafePath('.trash');
-      await this.safeFs.removeDir(safePath, 'cleanup-trash');
-    } catch (error) {
-      this.emitWarning(`清理历史 .trash 失败：${describeError(error, '清理失败')}`);
-    }
-  }
-
-  private async cleanupRootTempFiles(): Promise<void> {
-    try {
-      const names = await fs.readdir(this.libraryDir);
-      for (const name of names) {
-        if (!name.endsWith('.tmp')) continue;
-        try {
-          const target = path.join(this.libraryDir, name);
-          const stat = await lstatIfExists(target);
-          if (!stat) continue;
-          if (stat.isSymbolicLink() || stat.isFile()) {
-            await this.safeFs.removeFile(target, 'remove-temp');
-          }
-        } catch (error) {
-          this.emitWarning(`清理临时文件 ${name} 失败：${describeError(error, '清理失败')}`);
-        }
-      }
-    } catch (error) {
-      this.emitWarning(`清理临时文件失败：${describeError(error, '未知错误')}`);
-    }
+  private nextRenameToken(): number {
+    this.renameTempCounter += 1;
+    return this.renameTempCounter;
   }
 
   private findEntry(rawId: unknown): LibraryEntry {
@@ -958,37 +719,8 @@ export class FileLibrary {
     throw new Error('同名资料过多，无法生成唯一名称');
   }
 
-  private async moveSourceFile(
-    fromPath: string,
-    toPath: string,
-    entryId: string,
-    caseOnly: boolean
-  ): Promise<void> {
-    if (!caseOnly) {
-      await this.safeFs.rename(fromPath, toPath, 'rename-source');
-      return;
-    }
-    this.renameTempCounter += 1;
-    const tempPath = await this.safeFs.resolveSafePath(
-      LIBRARY_SOURCES_DIR,
-      entryId,
-      `.rename-${entryId}-${this.renameTempCounter}.tmp`
-    );
-    await this.safeFs.rename(fromPath, tempPath, 'rename-source');
-    try {
-      await this.safeFs.rename(tempPath, toPath, 'rename-source');
-    } catch (error) {
-      try {
-        await this.safeFs.rename(tempPath, fromPath, 'rename-source');
-      } catch {
-        // 临时名目录内只有单个普通文件，下次启动对账会按 manifest 收敛。
-      }
-      throw error;
-    }
-  }
-
   private async removeDigestBestEffort(entryId: string): Promise<void> {
-    try {
+    await this.cleanupBestEffort(async () => {
       const digestPath = await this.safeFs.resolveSafePath(
         LIBRARY_DIGESTED_DIR,
         `${entryId}.md`
@@ -996,9 +728,7 @@ export class FileLibrary {
       const stat = await lstatIfExists(digestPath);
       if (!stat || stat.isSymbolicLink() || !stat.isFile()) return;
       await this.safeFs.removeFile(digestPath, 'remove-digest');
-    } catch {
-      // 清理失败留给启动 GC；状态不会引用该产物。
-    }
+    });
   }
 
   private scheduleDigest(entryId: string, generation: number): void {
