@@ -49,7 +49,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ticket-worktree.ps
 3. 交付前用 code-review 两轴自查：
    - Spec：逐条核对验收项与 Out of Scope，列出证据；无 scope creep。
    - Standards：对照仓库文档规范与常见代码异味，记录已发现并修复的问题。
-4. 提交 commit 带 (ticket NN)；报告包含：改动文件/行数、执行的命令与结果、真机/截图证据、self-review 结论、遗留非阻塞项/依赖。
+4. 多用子代理并行加速：把独立的调研、互不重叠的模块/测试/文档工作与两轴 self-review 委派给多个子代理；不要让子代理并发修改共享文件；主会话负责设计决策、整合与最终验证。
+5. 提交 commit 带 (ticket NN)；报告包含：改动文件/行数、执行的命令与结果、真机/截图证据、self-review 结论、遗留非阻塞项/依赖，以及子代理分工与结果。
 
 完成定义（全部满足才算可验收）：
 - [ ] 本票所有验收项有可复核证据
@@ -110,6 +111,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ticket-worktree.ps
 5. **依赖安装**：在工作树里用 Node 22 执行一次 `pnpm install`（pnpm 共享 store，很快）。不要改 `package.json` 里已锁定的 Electron/核心依赖版本。
 6. **提交前自检**：`pnpm verify` 通过；commit 信息带 `(ticket NN)`；不要自己合并回 master，不要在分支上改票文件。
 7. **跟踪文件**：`Status`、验收勾选与 `## Comments` 由 PM 在 `master` 上统一回写；施工会话只在交付报告中提供证据与 self-review。
+8. **多用子代理加速施工（施工标准）**：施工会话应积极使用子代理并行处理**相互独立**的工作，而不是全部串行独做。适合委派的包括：代码库定位与方案调研、互不重叠的独立模块实现、独立测试/夹具编写、文档与 README 更新、交付前的 Standards / Spec 两轴 self-review。要求：给每个子代理明确的范围、工作树路径、约束与验收输出；**不要让多个子代理同时修改同一批共享文件**（`contract.ts`、`AGENTS`/README、`tokens.css`、同一 store/组件等），共享文件由主会话统一修改或串行整合；主会话负责设计决策、整合、TDD 把关、运行 `pnpm verify`/真机验证并提交；交付报告中说明使用了哪些子代理及其分工和结果。
 
 ## 合并规则
 

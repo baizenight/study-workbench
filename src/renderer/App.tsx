@@ -9,11 +9,8 @@ import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
-import {
-  InspirationPage,
-  ManagementPage,
-  StatsPage
-} from './pages/SimplePlaceholderPage';
+import { InspirationPage, ManagementPage } from './pages/SimplePlaceholderPage';
+import { StatsPage } from './pages/StatsPage';
 import { TimerPage } from './pages/TimerPage';
 import { TodoPage } from './pages/TodoPage';
 import { WorkspacePage } from './pages/WorkspacePage';
