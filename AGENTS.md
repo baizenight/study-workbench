@@ -18,3 +18,4 @@
 
 - 主仓库目录（`master`）只用于集成、验收与 PM 文档；施工会话必须在自己的工作树（`git worktree`）与分支 `ticket/<NN>-<slug>` 内工作，禁止直接在主仓库或 `master` 上开发、合并。
 - 工作树由主仓库的 `scripts/ticket-worktree.ps1 start <NN>` 创建；流程、规则、合并与派活提示模板见 `docs/agents/parallel-workflow.md`。
+- 票据生命周期（`Status` 状态机）、验收门禁与施工提示模板见 `docs/agents/ticket-lifecycle.md`；工作流改善采纳与需用户参与事项见 `docs/agents/workflow-improvements.md`；当前 frontier 用 `scripts/ticket-worktree.ps1 status` 查询，不要依赖手工维护的并行建议。

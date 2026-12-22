@@ -7,7 +7,9 @@
 - 每个功能一个目录：`.scratch/<feature-slug>/`
 - spec 文件：`.scratch/<feature-slug>/spec.md`
 - 实现 tickets 一票一文件：`.scratch/<feature-slug>/issues/<NN>-<slug>.md`，从 `01` 开始编号；绝不使用单个合并的 tickets 汇总文件
-- triage 状态记录在每个 issue 文件靠顶部的 `Status:` 行（角色字符串见 `triage-labels.md`）
+- 分拣标签与生命周期状态分开：分拣角色见 `triage-labels.md`；施工/完成状态写在每个 issue 文件顶部的 `**Status:** <value>` 行，取值与流转见 `ticket-lifecycle.md`（`ready-for-agent` / `in-progress` / `in-review` / `needs-rework` / `ready-to-merge` / `done` / `split`）
+- 票文件只在 `master` 上由 PM 更新；施工分支不得修改票文件
+- 验收通过时由 PM 勾选已通过验收项、在 `## Comments` 记录验收证据（命令结果、复审轮次、遗留/非阻塞项）并把 `Status` 设为 `ready-to-merge`；合并由 `ticket-worktree.ps1 finish` 执行并自动置为 `done`
 - 评论与对话历史追加到文件底部 `## Comments` 标题下
 
 ## 当 skill 说“发布到 issue tracker”时

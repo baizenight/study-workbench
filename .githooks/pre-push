@@ -1,0 +1,8 @@
+#!/bin/sh
+# Local pre-push gate. Enable once with: git config core.hooksPath .githooks
+# Requires Node 22 and pnpm on PATH (see README).
+if ! command -v pnpm >/dev/null 2>&1; then
+  echo "pre-push: pnpm not found on PATH; install Node 22 and pnpm before pushing." >&2
+  exit 1
+fi
+pnpm verify

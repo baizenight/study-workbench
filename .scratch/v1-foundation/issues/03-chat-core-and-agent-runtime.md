@@ -4,7 +4,14 @@
 
 **Blocked by:** 01：应用骨架与工作区；02：个人设置与模型配置（BYOK）
 
-**Status:** ready-for-agent
+**Status:** split
+
+> **拆分说明（2026-12-22 PM）：** 本票已拆为三个垂直切片，原票验收标准由子票共同覆盖：
+> - `03a-chat-thread-core-slice.md`：对话线程持久化、`AgentRuntime` 接口、Mock 运行时与最小发送/流式/停止/重试闭环；
+> - `03b-chat-ui-rendering-and-layout.md`：Markdown/数学公式渲染、Codex 式工作界面布局与 Composer 骨架；
+> - `03c-chat-real-runtime-and-model-switching.md`：AI SDK 7 真实模型适配器、模型切换、系统提示词扩展点与可读错误恢复。
+>
+> 原票正文与验收项保留作为追溯基线；实施与验收以子票为准。
 
 - [ ] 在备考工作区新建、切换、重命名、删除对话线程；重启后线程与消息历史仍在
 - [ ] 发送消息得到流式输出；可中途停止；可重试并得到新回答

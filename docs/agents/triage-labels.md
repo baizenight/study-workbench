@@ -11,3 +11,5 @@
 | `wontfix` | `wontfix` | 不会处理 |
 
 当 skill 提到某个角色（如“打上 AFK-ready 的 triage 标签”）时，使用本表中对应的标签字符串。
+
+> 分拣标签只回答“这张票能不能做/由谁做”；票据的施工与完成状态（`in-progress`、`in-review`、`needs-rework`、`ready-to-merge`、`done`、`split`）及阶段门禁见 `ticket-lifecycle.md`。不要把 `ready-for-agent` 当作完成态。

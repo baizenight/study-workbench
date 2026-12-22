@@ -13,7 +13,10 @@
     "start": "npm run build && electron .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "verify": "npm run typecheck && npm run test && npm run build",
+    "smoke": "node scripts/smoke.mjs",
+    "smoke:keyring": "node scripts/smoke-keyring.mjs"
   },
   "engines": {
     "node": ">=22"
