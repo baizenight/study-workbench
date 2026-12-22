@@ -2,7 +2,7 @@
 // 这个文件不导入 electron，也不在导入时执行任何副作用；便于直接用 node 导入做纯函数自测。
 
 import { spawn } from 'node:child_process';
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -23,15 +23,7 @@ export const DEFAULT_OPTIONS = Object.freeze({
 });
 
 export const PRODUCT_TITLE = '香香软软小南梁专属可爱学习大集吧';
-export const WORKBENCH_API_KEYS = Object.freeze([
-  'createWorkspace',
-  'deleteWorkspace',
-  'getSnapshot',
-  'renameWorkspace',
-  'selectWorkspace',
-  'setActiveMode',
-  'setTheme'
-]);
+export const WORKBENCH_CONTRACT_RELATIVE_PATH = path.join('src', 'shared', 'contract.ts');
 export const WINDOW_CONTROLS_API_KEYS = Object.freeze([
   'close',
   'getState',
@@ -95,6 +87,212 @@ export function isMainModule(metaUrl, entry = process.argv[1]) {
   const a = path.resolve(entry);
   const b = path.resolve(fileURLToPath(metaUrl));
   return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+// ---------------------------------------------------------------------------
+// 从 src/shared/contract.ts 派生 IPC_CHANNELS 键（smoke 在 Node 运行，不能直接 import TS）
+// ---------------------------------------------------------------------------
+
+function isIdentifierStart(ch) {
+  return (
+    (ch >= 'A' && ch <= 'Z') ||
+    (ch >= 'a' && ch <= 'z') ||
+    ch === '_' ||
+    ch === '$'
+  );
+}
+
+function isIdentifierPart(ch) {
+  return isIdentifierStart(ch) || (ch >= '0' && ch <= '9');
+}
+
+function skipTrivia(text, index) {
+  let i = index;
+  for (;;) {
+    while (i < text.length && /\s/.test(text[i])) i += 1;
+    if (text.startsWith('//', i)) {
+      const newline = text.indexOf('\n', i + 2);
+      i = newline === -1 ? text.length : newline + 1;
+      continue;
+    }
+    if (text.startsWith('/*', i)) {
+      const end = text.indexOf('*/', i + 2);
+      if (end === -1) throw new Error('IPC_CHANNELS 解析失败：块注释未闭合');
+      i = end + 2;
+      continue;
+    }
+    break;
+  }
+  return i;
+}
+
+function skipQuotedLiteral(text, index) {
+  const quote = text[index];
+  let i = index + 1;
+  while (i < text.length) {
+    const ch = text[i];
+    if (ch === '\\') {
+      i += 2;
+      continue;
+    }
+    if (ch === quote) return i + 1;
+    i += 1;
+  }
+  return -1;
+}
+
+function findMatchingBrace(source, openIndex) {
+  let depth = 0;
+  let i = openIndex;
+  while (i < source.length) {
+    const ch = source[i];
+    if (ch === "'" || ch === '"' || ch === '`') {
+      const next = skipQuotedLiteral(source, i);
+      if (next === -1) return -1;
+      i = next;
+      continue;
+    }
+    if (source.startsWith('//', i)) {
+      const newline = source.indexOf('\n', i + 2);
+      i = newline === -1 ? source.length : newline + 1;
+      continue;
+    }
+    if (source.startsWith('/*', i)) {
+      const end = source.indexOf('*/', i + 2);
+      if (end === -1) return -1;
+      i = end + 2;
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+    i += 1;
+  }
+  return -1;
+}
+
+/**
+ * 解析 contract.ts 源码中的 `export const IPC_CHANNELS = { key: 'channel', ... } as const`。
+ * 返回键顺序与通道映射；对缺失声明、非字符串值、空值、重复键/重复通道均报错。
+ */
+export function parseIpcChannels(source) {
+  if (typeof source !== 'string' || source.length === 0) {
+    throw new Error('解析 IPC_CHANNELS 失败：契约源码为空');
+  }
+  const declaration =
+    /export\s+const\s+IPC_CHANNELS\s*=\s*\{/.exec(source) ??
+    /\bconst\s+IPC_CHANNELS\s*=\s*\{/.exec(source);
+  if (!declaration) {
+    throw new Error('解析 IPC_CHANNELS 失败：contract.ts 中未找到 IPC_CHANNELS 对象字面量');
+  }
+  const openIndex = declaration.index + declaration[0].length - 1;
+  const closeIndex = findMatchingBrace(source, openIndex);
+  if (closeIndex === -1) {
+    throw new Error('解析 IPC_CHANNELS 失败：对象字面量未闭合');
+  }
+  const body = source.slice(openIndex + 1, closeIndex);
+  const keys = [];
+  const channels = {};
+  const seenChannels = new Map();
+  let i = 0;
+
+  for (;;) {
+    i = skipTrivia(body, i);
+    if (i >= body.length) break;
+
+    if (!isIdentifierStart(body[i])) {
+      throw new Error(`解析 IPC_CHANNELS 失败：位置 ${i} 处期望属性名，实际为 ${JSON.stringify(body[i])}`);
+    }
+    const keyStart = i;
+    i += 1;
+    while (i < body.length && isIdentifierPart(body[i])) i += 1;
+    const key = body.slice(keyStart, i);
+
+    i = skipTrivia(body, i);
+    if (body[i] !== ':') {
+      throw new Error(`解析 IPC_CHANNELS 失败：属性 ${key} 后缺少冒号`);
+    }
+    i += 1;
+    i = skipTrivia(body, i);
+    const quote = body[i];
+    if (quote !== "'" && quote !== '"') {
+      throw new Error(`解析 IPC_CHANNELS 失败：属性 ${key} 的值不是字符串字面量`);
+    }
+    i += 1;
+    let value = '';
+    let closed = false;
+    while (i < body.length) {
+      const ch = body[i];
+      if (ch === '\\') {
+        const next = body[i + 1];
+        if (next === "'" || next === '"' || next === '\\') {
+          value += next;
+          i += 2;
+          continue;
+        }
+        throw new Error(`解析 IPC_CHANNELS 失败：属性 ${key} 的字符串包含不支持的转义`);
+      }
+      if (ch === quote) {
+        closed = true;
+        i += 1;
+        break;
+      }
+      if (ch === '\n' || ch === '\r') {
+        throw new Error(`解析 IPC_CHANNELS 失败：属性 ${key} 的字符串未闭合`);
+      }
+      value += ch;
+      i += 1;
+    }
+    if (!closed) {
+      throw new Error(`解析 IPC_CHANNELS 失败：属性 ${key} 的字符串未闭合`);
+    }
+    if (value.trim().length === 0) {
+      throw new Error(`解析 IPC_CHANNELS 失败：属性 ${key} 的通道字符串为空`);
+    }
+    if (Object.prototype.hasOwnProperty.call(channels, key)) {
+      throw new Error(`解析 IPC_CHANNELS 失败：存在重复键 ${key}`);
+    }
+    if (seenChannels.has(value)) {
+      throw new Error(
+        `解析 IPC_CHANNELS 失败：通道字符串 ${JSON.stringify(value)} 被 ${seenChannels.get(value)} 与 ${key} 重复使用`
+      );
+    }
+    channels[key] = value;
+    seenChannels.set(value, key);
+    keys.push(key);
+
+    i = skipTrivia(body, i);
+    if (i < body.length) {
+      if (body[i] !== ',') {
+        throw new Error(`解析 IPC_CHANNELS 失败：属性 ${key} 后存在多余内容 ${JSON.stringify(body[i])}`);
+      }
+      i += 1;
+      // 允许尾逗号：下一轮 skipTrivia 后若到达结尾会自然结束；连续逗号视为语法错误在下一轮报出。
+    }
+  }
+
+  if (keys.length === 0) {
+    throw new Error('解析 IPC_CHANNELS 失败：未解析到任何通道');
+  }
+  return { keys, channels };
+}
+
+export async function loadIpcChannels(root, { contractRelativePath = WORKBENCH_CONTRACT_RELATIVE_PATH } = {}) {
+  const contractPath = path.join(root, contractRelativePath);
+  let source;
+  try {
+    source = await readFile(contractPath, 'utf8');
+  } catch (error) {
+    throw new Error(`无法读取契约文件（${contractPath}）：${errorMessage(error)}`);
+  }
+  const parsed = parseIpcChannels(source);
+  return {
+    contractPath,
+    keys: Object.freeze(parsed.keys.slice()),
+    channels: Object.freeze({ ...parsed.channels })
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -181,7 +379,7 @@ export function formatHelp() {
     `  --width <n>          视口宽度（默认：${DEFAULT_OPTIONS.width}）`,
     `  --height <n>         视口高度（默认：${DEFAULT_OPTIONS.height}）`,
     '  --skip-build         跳过构建，直接使用现有 dist/ 与 dist-electron/',
-    '  --screenshots-only   仅启动检查、主题切换、验证与两张截图，跳过写操作 CRUD',
+    '  --screenshots-only   仅启动检查、主题切换、亮色重载无闪回与两张截图；跳过写操作 CRUD 与亮色重启启动检查',
     '  --keep-data          保留临时数据目录与 Chromium profile（便于排查）',
     `  --timeout <ms>       等待与步骤超时（默认：${DEFAULT_OPTIONS.timeoutMs}）`,
     '  --json               仅向 stdout 输出最终 JSON 结果（日志与构建输出走 stderr）',
@@ -193,6 +391,9 @@ export function formatHelp() {
     '  node scripts/smoke.mjs --width 1280 --height 800 --json',
     '',
     '说明：脚本每次都会创建独立的临时数据目录与 Chromium profile，不读写正式用户数据；',
+    '      完整模式（默认）先验证亮色 reload 无闪回，再关闭应用并用同一数据目录重启验证亮色启动；',
+    '      --screenshots-only 执行 reload 无闪回校验，但跳过 CRUD 与重启启动校验；',
+    '      window.workbench 的键集合从 src/shared/contract.ts 的 IPC_CHANNELS 动态派生；',
     '      Electron 进程只按本次启动的 PID 结束，不会按镜像名结束其它 Electron 进程。'
   ].join('\n');
 }
@@ -767,7 +968,7 @@ export class CdpClient {
     return () => this.#closeHandlers.delete(handler);
   }
 
-  send(method, params = {}, { timeoutMs } = {}) {
+  send(method, params = {}, { timeoutMs, sessionId } = {}) {
     return new Promise((resolve, reject) => {
       if (this.#closed || !this.#ws || this.#ws.readyState !== WS_OPEN) {
         reject(new Error(`CDP 连接不可用，无法发送命令：${method}`));
@@ -797,7 +998,11 @@ export class CdpClient {
         }
       });
       try {
-        this.#ws.send(JSON.stringify({ id, method, params }));
+        const message = { id, method, params };
+        if (typeof sessionId === 'string' && sessionId.length > 0) {
+          message.sessionId = sessionId;
+        }
+        this.#ws.send(JSON.stringify(message));
       } catch (error) {
         const pending = this.#pending.get(id);
         if (pending) {
@@ -874,11 +1079,12 @@ export class CdpClient {
 
     if (typeof message.method === 'string') {
       const params = message.params ?? {};
+      const sessionId = typeof message.sessionId === 'string' ? message.sessionId : undefined;
       const handlers = this.#methodHandlers.get(message.method);
       if (handlers) {
         for (const handler of [...handlers]) {
           try {
-            handler(params);
+            handler(params, sessionId);
           } catch {
             // 监听器异常不影响 CDP 读取
           }
@@ -886,7 +1092,7 @@ export class CdpClient {
       }
       for (const handler of [...this.#eventHandlers]) {
         try {
-          handler(message.method, params);
+          handler(message.method, params, sessionId);
         } catch {
           // 同上
         }
@@ -1041,6 +1247,244 @@ export async function waitForPageTarget({
 }
 
 // ---------------------------------------------------------------------------
+// 亮色主题无闪回：时间线脚本 / 浏览器级 CDP 首启注入
+// ---------------------------------------------------------------------------
+
+/**
+ * 生成注入脚本（供 Page.addScriptToEvaluateOnNewDocument 使用）：
+ * 在 document 创建早期监听 <html> 出现与 data-theme 属性变化，按顺序去重记录所有
+ * data-theme 值到 window.__workbenchThemeTimeline，同时写入本次注入的 token 标记新文档。
+ * CDP 注入的脚本由调试器直接执行，不受页面 CSP 的 script-src 限制。
+ */
+export function buildThemeTimelineScript(token) {
+  const tokenLiteral = JSON.stringify(String(token));
+  return `(() => {
+  const token = ${tokenLiteral};
+  const timeline = [];
+  window.__workbenchThemeTimeline = timeline;
+  window.__workbenchThemeTimelineToken = token;
+
+  const record = () => {
+    const root = document.documentElement;
+    if (!root) return false;
+    const theme = root.getAttribute('data-theme');
+    if (theme === null) return true;
+    if (timeline.length === 0 || timeline[timeline.length - 1] !== theme) {
+      timeline.push(theme);
+    }
+    return true;
+  };
+
+  let attributeObserver = null;
+  const observeRoot = (root) => {
+    if (!root) return false;
+    record();
+    if (!attributeObserver) {
+      attributeObserver = new MutationObserver(() => {
+        record();
+      });
+      attributeObserver.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    }
+    return true;
+  };
+
+  if (!observeRoot(document.documentElement)) {
+    const documentObserver = new MutationObserver(() => {
+      const root = document.documentElement;
+      if (root && observeRoot(root)) {
+        try { documentObserver.disconnect(); } catch (_) {}
+      }
+    });
+    try {
+      documentObserver.observe(document, { childList: true, subtree: true });
+    } catch (_) {}
+    const checkRoot = () => {
+      const root = document.documentElement;
+      if (root && observeRoot(root)) {
+        try { documentObserver.disconnect(); } catch (_) {}
+      }
+    };
+    document.addEventListener('readystatechange', checkRoot);
+    document.addEventListener('DOMContentLoaded', checkRoot);
+  }
+})();`;
+}
+
+/** 校验主题时间线：期望非空且只出现过 expectedTheme（默认 light）。 */
+export function analyzeThemeTimeline(timeline, expectedTheme = 'light') {
+  if (!Array.isArray(timeline)) {
+    return {
+      ok: false,
+      problems: ['主题时间线缺失（window.__workbenchThemeTimeline 不是数组）'],
+      timeline: null
+    };
+  }
+  const observed = timeline.slice();
+  const problems = [];
+  if (observed.length === 0) {
+    problems.push('主题时间线为空（未观察到任何 data-theme 值）');
+  } else {
+    const unexpected = observed.filter((value) => value !== expectedTheme);
+    if (unexpected.length > 0) {
+      problems.push(
+        `期望时间线只出现「${expectedTheme}」，实际序列为 ${JSON.stringify(observed)}（说明亮色加载/启动期间出现了其它主题闪回）`
+      );
+    }
+  }
+  return { ok: problems.length === 0, problems, timeline: observed };
+}
+
+/**
+ * 轮询 Chromium/Electron 的 /json/version 获取浏览器级 CDP WebSocket 地址。
+ * 端点已响应但缺少 webSocketDebuggerUrl 或返回 404 时返回 null（调用方应回退到页面级 CDP）。
+ */
+export async function waitForBrowserEndpoint({
+  port,
+  timeoutMs = 30000,
+  intervalMs = 100,
+  fetchImpl = globalThis.fetch,
+  onPoll
+} = {}) {
+  if (typeof fetchImpl !== 'function') {
+    throw new Error('当前 Node 环境缺少全局 fetch（需要 Node 22 及以上）');
+  }
+  if (!Number.isInteger(port) || port <= 0) throw new Error(`无效的调试端口：${port}`);
+  const versionUrl = `http://127.0.0.1:${port}/json/version`;
+  const deadline = Date.now() + timeoutMs;
+  let lastError = null;
+
+  for (;;) {
+    if (typeof onPoll === 'function') onPoll();
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), Math.min(800, Math.max(250, timeoutMs)));
+      let response;
+      try {
+        response = await fetchImpl(versionUrl, {
+          signal: controller.signal,
+          headers: { accept: 'application/json' }
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+      if (response.ok) {
+        const info = await response.json();
+        const wsUrl = info && typeof info === 'object' ? info.webSocketDebuggerUrl : null;
+        if (typeof wsUrl === 'string' && wsUrl.length > 0) {
+          return {
+            webSocketDebuggerUrl: wsUrl,
+            browser: typeof info.Browser === 'string' ? info.Browser : null,
+            protocolVersion:
+              typeof info['Protocol-Version'] === 'string' ? info['Protocol-Version'] : null
+          };
+        }
+        return null;
+      }
+      if (response.status === 404) return null;
+      lastError = new Error(`/json/version 返回 HTTP ${response.status}`);
+    } catch (error) {
+      lastError = error;
+    }
+
+    if (Date.now() >= deadline) {
+      throw new Error(
+        `等待 Electron 浏览器级调试端点超时（${timeoutMs}ms，${versionUrl}）${
+          lastError ? `；最后错误：${errorMessage(lastError)}` : ''
+        }`
+      );
+    }
+    await sleep(intervalMs);
+  }
+}
+
+/**
+ * 在浏览器级 CDP 连接上调用 Target.setAutoAttach({ waitForDebuggerOnStart: true, flatten: true })，
+ * 等新 page target 暂停后通过 flat session 注册新文档脚本，再 Runtime.runIfWaitingForDebugger 放行。
+ * 返回 { ok, sessionId, targetId, targetUrl, waitingForDebugger, identifier, error }。
+ */
+export async function injectThemeTimelineBeforeFirstDocument(
+  browserClient,
+  { source, timeoutMs = 4000, attachTimeoutMs = 6000, log } = {}
+) {
+  if (typeof source !== 'string' || source.length === 0) {
+    return { ok: false, error: '缺少要注入的时间线脚本', sessionId: null };
+  }
+  let attachPromise = null;
+  let finished = false;
+
+  const off = browserClient.onEvent((method, params) => {
+    if (finished || method !== 'Target.attachedToTarget') return;
+    const info = params?.targetInfo;
+    if (!info || info.type !== 'page') return;
+    if (typeof info.url === 'string' && info.url.startsWith('devtools://')) return;
+    if (attachPromise) return;
+    const sessionId = params?.sessionId;
+    if (typeof sessionId !== 'string' || sessionId.length === 0) return;
+
+    attachPromise = (async () => {
+      let error = null;
+      let identifier = null;
+      try {
+        await browserClient.send('Page.enable', {}, { sessionId, timeoutMs });
+        const added = await browserClient.send(
+          'Page.addScriptToEvaluateOnNewDocument',
+          { source },
+          { sessionId, timeoutMs }
+        );
+        identifier = typeof added?.identifier === 'string' ? added.identifier : null;
+      } catch (caught) {
+        error = caught;
+      } finally {
+        try {
+          await browserClient.send(
+            'Runtime.runIfWaitingForDebugger',
+            {},
+            { sessionId, timeoutMs }
+          );
+        } catch (caught) {
+          if (!error) error = caught;
+        }
+      }
+      return {
+        ok: !error,
+        sessionId,
+        targetId: typeof info.targetId === 'string' ? info.targetId : null,
+        targetUrl: typeof info.url === 'string' ? info.url : null,
+        waitingForDebugger: params.waitingForDebugger === true,
+        identifier,
+        error: error ? errorMessage(error) : null
+      };
+    })();
+  });
+
+  try {
+    log?.('[smoke] 亮色重启：尝试浏览器级 Target.setAutoAttach，在首次文档脚本前注入时间线…');
+    await browserClient.send(
+      'Target.setAutoAttach',
+      { autoAttach: true, waitForDebuggerOnStart: true, flatten: true },
+      { timeoutMs }
+    );
+    const deadline = Date.now() + attachTimeoutMs;
+    while (!attachPromise) {
+      if (Date.now() >= deadline) {
+        return {
+          ok: false,
+          error: `等待浏览器级自动附加页面 target 超时（${attachTimeoutMs}ms）`,
+          sessionId: null
+        };
+      }
+      await sleep(25);
+    }
+    return await attachPromise;
+  } catch (error) {
+    return { ok: false, error: errorMessage(error), sessionId: null };
+  } finally {
+    finished = true;
+    off();
+  }
+}
+
+// ---------------------------------------------------------------------------
 // 截图
 // ---------------------------------------------------------------------------
 
@@ -1141,6 +1585,46 @@ export function formatSummary(result) {
       lines.push(`  - ${formatDiagnostic(item)}`);
     }
     if (diagnosticErrors.length > 8) lines.push(`  … 另有 ${diagnosticErrors.length - 8} 条`);
+  }
+
+  const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+  if (warnings.length > 0) {
+    lines.push('');
+    lines.push(`警告：${warnings.length} 条`);
+    for (const warning of warnings) {
+      lines.push(`  - ${typeof warning === 'string' ? warning : warning?.message ?? String(warning)}`);
+    }
+  }
+
+  const themeStartup = result.themeStartup;
+  if (themeStartup && typeof themeStartup === 'object') {
+    const reloadState = themeStartup.reloadNoFlash ?? null;
+    const restartState = themeStartup.restartStartup ?? null;
+    if (reloadState?.checked || restartState?.checked) {
+      lines.push('');
+      lines.push('亮色无闪回校验：');
+      if (reloadState?.checked) {
+        lines.push(
+          `  - 亮色重载：${
+            Array.isArray(reloadState.observedTimeline)
+              ? `主题时间线 ${JSON.stringify(reloadState.observedTimeline)}`
+              : '未读取到主题时间线'
+          }`
+        );
+      }
+      if (restartState?.checked) {
+        const modeLabel = restartState.firstFrameInjected
+          ? '首次文档脚本前注入（自动验证启动首帧）'
+          : '重载回退（启动首帧需人工确认）';
+        const timelineText = Array.isArray(restartState.observedTimeline)
+          ? `主题时间线 ${JSON.stringify(restartState.observedTimeline)}`
+          : '未读取到主题时间线';
+        lines.push(`  - 亮色重启：${modeLabel}，${timelineText}`);
+        if (restartState.reason) lines.push(`    回退原因：${restartState.reason}`);
+      } else if (options.screenshotsOnly) {
+        lines.push('  - 亮色重启：--screenshots-only 跳过（启动首帧需完整模式或人工确认）');
+      }
+    }
   }
 
   lines.push('');

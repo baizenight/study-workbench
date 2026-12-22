@@ -11,16 +11,17 @@ import path from 'node:path';
 import electronPath from 'electron';
 import {
   CdpClient,
-  WORKBENCH_API_KEYS,
   WINDOW_CONTROLS_API_KEYS,
   PRODUCT_TITLE,
   analyzeCsp,
+  analyzeThemeTimeline,
   assert,
   assertDeepEqual,
   assertEqual,
   buildElectronArgs,
   buildElectronEnv,
   buildTaskkillArgs,
+  buildThemeTimelineScript,
   captureScreenshot,
   createCheckRunner,
   createDiagnostics,
@@ -30,14 +31,17 @@ import {
   formatHelp,
   formatSummary,
   getFreePort,
+  injectThemeTimelineBeforeFirstDocument,
   isMainModule,
   killProcessTree,
+  loadIpcChannels,
   parseArgs,
   removeDirectory,
   resolveRootFromMetaUrl,
   runBuild,
   sleep,
   verifyBuildOutputs,
+  waitForBrowserEndpoint,
   waitForChildExit,
   waitForEval,
   waitForPageTarget
@@ -63,9 +67,11 @@ function createState() {
   return {
     child: null,
     client: null,
+    browserClient: null,
     tempRoot: null,
     dataRoot: null,
     profileDir: null,
+    restartProfileDir: null,
     keepData: false,
     cleanupPromise: null,
     cleaned: false,
@@ -145,6 +151,74 @@ function buildEarlyExitMessage(exitInfo, outputTail) {
   ].join('\n');
 }
 
+function createAliveChecker({ launchState, getClient }) {
+  return () => {
+    if (launchState.error) {
+      throw new Error(
+        `启动 Electron 失败：${errorMessage(launchState.error)}${
+          launchState.outputTail.trim()
+            ? `\n--- Electron 输出末尾 ---\n${launchState.outputTail.trim()}`
+            : ''
+        }`
+      );
+    }
+    if (launchState.exited) {
+      throw new Error(buildEarlyExitMessage(launchState.exitInfo, launchState.outputTail));
+    }
+    const client = typeof getClient === 'function' ? getClient() : null;
+    if (client && client.closed) {
+      throw new Error('CDP 连接已关闭（Electron 可能已退出）');
+    }
+  };
+}
+
+async function spawnElectronInstance({ root, dataRoot, profileDir, log, state }) {
+  const port = await getFreePort();
+  const args = buildElectronArgs({ port, profileDir });
+  const env = buildElectronEnv(process.env, { dataDir: dataRoot });
+  log(`[smoke] 启动 Electron（调试端口 ${port}）：${electronPath} ${args.join(' ')}`);
+  let child;
+  try {
+    child = spawn(electronPath, args, {
+      cwd: root,
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: false
+    });
+  } catch (error) {
+    throw new Error(`启动 Electron 失败：${errorMessage(error)}`);
+  }
+  state.child = child;
+  const launchState = { exited: false, exitInfo: null, error: null, outputTail: '' };
+  attachElectronProcess(child, { log, launchState });
+  return { child, port, args, launchState };
+}
+
+async function connectPageSession({ port, timeoutMs, assertAlive, state, diagnostics, log }) {
+  let target;
+  try {
+    target = await waitForPageTarget({ port, timeoutMs, onPoll: assertAlive });
+  } catch (error) {
+    assertAlive();
+    throw error;
+  }
+  log(`[smoke] 已发现调试页面：${target.url ?? '(无 URL)'}（${target.id ?? '无 id'}）`);
+  const client = new CdpClient(target.webSocketDebuggerUrl, { defaultTimeoutMs: timeoutMs });
+  state.client = client;
+  try {
+    await client.connect();
+  } catch (error) {
+    throw new Error(`连接 CDP 失败：${errorMessage(error)}`);
+  }
+  if (diagnostics) {
+    client.onEvent((method, params) => diagnostics.handleEvent(method, params));
+  }
+  for (const method of ['Page.enable', 'Runtime.enable', 'Log.enable', 'Network.enable']) {
+    await client.send(method, {}, { timeoutMs });
+  }
+  return { client, target };
+}
+
 async function callWorkbench(client, method, arg, timeoutMs) {
   const argLiteral = arg === undefined ? '' : JSON.stringify(arg);
   const methodLiteral = JSON.stringify(method);
@@ -171,7 +245,7 @@ async function callWorkbench(client, method, arg, timeoutMs) {
   return outcome;
 }
 
-async function waitForPageReady(client, { timeoutMs, assertAlive }) {
+async function waitForPageReady(client, { timeoutMs, assertAlive, requireToken }) {
   const deadline = Date.now() + timeoutMs;
   const checkAlive = () => {
     if (typeof assertAlive === 'function') assertAlive();
@@ -190,6 +264,12 @@ async function waitForPageReady(client, { timeoutMs, assertAlive }) {
     });
   };
 
+  if (typeof requireToken === 'string' && requireToken.length > 0) {
+    await waitCondition(
+      `window.__workbenchThemeTimelineToken === ${JSON.stringify(requireToken)}`,
+      '页面就绪：新文档时间线注入标记出现'
+    );
+  }
   await waitCondition('document.readyState === "complete"', '页面就绪：document.readyState 为 complete');
   await waitCondition(
     'Boolean(document.querySelector("#root") && document.querySelector("#root").childElementCount > 0)',
@@ -267,8 +347,23 @@ async function applyViewport(client, { width, height, timeoutMs }) {
   await sleep(100);
 }
 
-async function runInitialChecks({ client, runner, options }) {
+async function readThemeTimelineState(client, timeoutMs) {
+  const state = await evaluate(
+    client,
+    `(() => ({
+      token: typeof window.__workbenchThemeTimelineToken === 'string' ? window.__workbenchThemeTimelineToken : null,
+      timeline: Array.isArray(window.__workbenchThemeTimeline) ? window.__workbenchThemeTimeline.slice() : null,
+      theme: document.documentElement ? document.documentElement.dataset.theme ?? null : null
+    }))()`,
+    { awaitPromise: false, returnByValue: true, timeoutMs }
+  );
+  if (!state || typeof state !== 'object') return { token: null, timeline: null, theme: null };
+  return state;
+}
+
+async function runInitialChecks({ client, runner, options, dataRoot, workbenchApiKeys }) {
   const timeoutMs = options.timeoutMs;
+  const expectedWorkbenchKeys = [...workbenchApiKeys].sort();
 
   await runner.check(`页面标题包含「${PRODUCT_TITLE}」`, async () => {
     const title = await evaluate(client, 'document.title', { awaitPromise: false, timeoutMs });
@@ -322,20 +417,23 @@ async function runInitialChecks({ client, runner, options }) {
     }
   );
 
-  await runner.check('window.workbench 暴露的 API 键精确匹配', async () => {
-    const info = await evaluate(
-      client,
-      `(() => {
-        const api = window.workbench;
-        if (!api || (typeof api !== 'object' && typeof api !== 'function')) return { exists: false, keys: [] };
-        return { exists: true, keys: Object.keys(api).sort() };
-      })()`,
-      { awaitPromise: false, timeoutMs }
-    );
-    assert(info && info.exists, 'window.workbench 不存在');
-    assertDeepEqual(info.keys, WORKBENCH_API_KEYS, 'window.workbench 键列表');
-    return info.keys;
-  });
+  await runner.check(
+    `window.workbench 暴露的 API 键与 contract.ts 的 IPC_CHANNELS 一致（${expectedWorkbenchKeys.length} 个）`,
+    async () => {
+      const info = await evaluate(
+        client,
+        `(() => {
+          const api = window.workbench;
+          if (!api || (typeof api !== 'object' && typeof api !== 'function')) return { exists: false, keys: [] };
+          return { exists: true, keys: Object.keys(api).sort() };
+        })()`,
+        { awaitPromise: false, timeoutMs }
+      );
+      assert(info && info.exists, 'window.workbench 不存在');
+      assertDeepEqual(info.keys, expectedWorkbenchKeys, 'window.workbench 键列表（期望来自 contract.ts 的 IPC_CHANNELS）');
+      return info.keys;
+    }
+  );
 
   await runner.check('window.windowControls 暴露的 API 键精确匹配', async () => {
     const info = await evaluate(
@@ -413,6 +511,25 @@ async function runInitialChecks({ client, runner, options }) {
     );
     return { theme: snapshot.settings.theme, examNames };
   });
+
+  await runner.check('数据目录（初始）：settings.json 与 todos.json 已创建且为有效 JSON', async () => {
+    const settings = await readJsonFile(path.join(dataRoot, 'settings.json'), 'settings.json');
+    assertEqual(settings?.theme, 'dark', '初始 settings.json 的 theme');
+    const todos = await readJsonFile(path.join(dataRoot, 'todos.json'), 'todos.json');
+    assert(todos && typeof todos === 'object' && !Array.isArray(todos), 'todos.json 顶层应为对象');
+    assert(Array.isArray(todos.items), 'todos.json 缺少 items 数组');
+    assert(todos.items.length === 0, `初始 todos.json 应为空列表，实际 ${todos.items.length} 条`);
+    return { theme: settings.theme, todoCount: todos.items.length };
+  });
+
+  await runner.check('初始待办：getTodos() 返回空 items（06 待办 API 可用）', async () => {
+    const outcome = await callWorkbench(client, 'getTodos', undefined, timeoutMs);
+    if (!outcome.ok) throw new Error(`getTodos 失败：${outcome.error ?? '未知错误'}`);
+    const todoSnapshot = outcome.value;
+    assert(todoSnapshot && Array.isArray(todoSnapshot.items), 'getTodos 未返回 items 数组');
+    assertEqual(todoSnapshot.items.length, 0, '初始待办数量');
+    return { itemCount: todoSnapshot.items.length };
+  });
 }
 
 async function runThemeToggleChecks({ client, runner, options, dataRoot, assertAlive }) {
@@ -482,10 +599,287 @@ async function runThemeToggleChecks({ client, runner, options, dataRoot, assertA
   });
 
   await runner.check('主题切换：磁盘 settings.json 持久化 theme=light', async () => {
-    const settings = await readJsonFile(path.join(dataRoot, 'settings.json'), ' settings.json ');
+    const settings = await readJsonFile(path.join(dataRoot, 'settings.json'), 'settings.json');
     assertEqual(settings?.theme, 'light', 'settings.json 中的 theme');
     return { theme: settings.theme };
   });
+}
+
+async function runThemeReloadChecks({ client, runner, options, assertAlive, report }) {
+  const timeoutMs = options.timeoutMs;
+  const token = `reload-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  report.checked = true;
+  let reloadReady = false;
+
+  await runner.check(
+    '主题重载：注册时间线脚本并 Page.reload 后等待页面就绪',
+    async () => {
+      const source = buildThemeTimelineScript(token);
+      const added = await client.send('Page.addScriptToEvaluateOnNewDocument', { source }, { timeoutMs });
+      await client.send('Page.reload', { ignoreCache: true }, { timeoutMs });
+      await waitForPageReady(client, { timeoutMs, assertAlive, requireToken: token });
+      reloadReady = true;
+      return { identifier: added?.identifier ?? null, token };
+    }
+  );
+
+  await runner.check('主题重载：reload 后 dataset.theme 与快照 settings.theme 均为 light', async () => {
+    if (!reloadReady) throw new Error('前置失败：reload 未完成或页面未就绪');
+    const state = await readThemeTimelineState(client, timeoutMs);
+    assertEqual(state.theme, 'light', 'reload 后 documentElement.dataset.theme');
+    const outcome = await callWorkbench(client, 'getSnapshot', undefined, timeoutMs);
+    if (!outcome.ok) throw new Error(`getSnapshot 失败：${outcome.error ?? '未知错误'}`);
+    assertEqual(outcome.value?.settings?.theme, 'light', 'reload 后快照 settings.theme');
+    return { theme: state.theme, snapshotTheme: outcome.value.settings.theme };
+  });
+
+  await runner.check("主题重载：data-theme 时间线仅 ['light']（无暗色闪回）", async () => {
+    if (!reloadReady) throw new Error('前置失败：reload 未完成或页面未就绪');
+    const state = await readThemeTimelineState(client, timeoutMs);
+    report.observedTimeline = state.timeline;
+    const analysis = analyzeThemeTimeline(state.timeline, 'light');
+    assert(
+      analysis.ok,
+      `亮色重载主题时间线不符合预期：${analysis.problems.join('；')}（reload 后当前 dataset.theme=${JSON.stringify(state.theme)}）`
+    );
+    return analysis;
+  });
+}
+
+async function runLightRestartChecks({
+  root,
+  state,
+  runner,
+  options,
+  dataRoot,
+  log,
+  platform = process.platform,
+  report,
+  warnings
+}) {
+  const timeoutMs = options.timeoutMs;
+  report.checked = true;
+
+  const closed = await runner.check(
+    '亮色重启：关闭首次启动实例并释放单实例锁/数据目录',
+    async () => {
+      const exited = await closeElectronSession(state, { log, platform });
+      if (!exited) {
+        throw new Error('首次启动的 Electron 未能优雅退出，无法在同一数据目录上重启。');
+      }
+      await sleep(250);
+      return true;
+    }
+  );
+  if (!closed.ok) return;
+
+  const restartProfileDir = path.join(state.tempRoot, 'profile-restart');
+  await mkdir(restartProfileDir, { recursive: true });
+  state.restartProfileDir = restartProfileDir;
+  log(`[smoke] 亮色重启：使用同一数据目录 ${dataRoot} 与新的 Chromium profile ${restartProfileDir}`);
+
+  const { port, launchState } = await spawnElectronInstance({
+    root,
+    dataRoot,
+    profileDir: restartProfileDir,
+    log,
+    state
+  });
+  const assertAliveRestart = createAliveChecker({
+    launchState,
+    getClient: () => state.client
+  });
+  const restartDiagnostics = createDiagnostics();
+  const firstToken = `restart-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+  // 1) 先在浏览器级 CDP 上自动附加并暂停首个 page target，在首次文档脚本执行前注入时间线脚本。
+  let fallbackReason = null;
+  let browserAttach = null;
+  try {
+    const endpoint = await waitForBrowserEndpoint({
+      port,
+      timeoutMs: Math.min(timeoutMs, 6000),
+      intervalMs: 25,
+      onPoll: assertAliveRestart
+    });
+    if (!endpoint) {
+      fallbackReason = '浏览器级调试端点（/json/version）不可用';
+    } else {
+      const browserClient = new CdpClient(endpoint.webSocketDebuggerUrl, {
+        defaultTimeoutMs: timeoutMs
+      });
+      state.browserClient = browserClient;
+      await browserClient.connect();
+      browserAttach = await injectThemeTimelineBeforeFirstDocument(browserClient, {
+        source: buildThemeTimelineScript(firstToken),
+        timeoutMs: Math.min(timeoutMs, 4000),
+        attachTimeoutMs: Math.min(timeoutMs, 6000),
+        log
+      });
+      if (browserAttach.ok) {
+        log(
+          `[smoke] 亮色重启：浏览器级自动附加成功（waitingForDebugger=${browserAttach.waitingForDebugger}，target=${browserAttach.targetId ?? '未知'}）`
+        );
+      } else {
+        fallbackReason = browserAttach.error ?? '浏览器级自动附加失败';
+      }
+    }
+  } catch (error) {
+    assertAliveRestart();
+    fallbackReason = `浏览器级首帧注入失败：${errorMessage(error)}`;
+  }
+
+  if (fallbackReason) {
+    log(`[smoke][warn] 亮色重启：${fallbackReason}；准备退化为页面级 reload 时间线校验`);
+    if (state.browserClient) {
+      try {
+        state.browserClient.close();
+      } catch {
+        // ignore
+      }
+      state.browserClient = null;
+    }
+  }
+
+  // 2) 连接页面级 CDP，启用诊断与 Page/Runtime/Log/Network。
+  const { client } = await connectPageSession({
+    port,
+    timeoutMs,
+    assertAlive: assertAliveRestart,
+    state,
+    diagnostics: restartDiagnostics,
+    log
+  });
+  log('[smoke] 亮色重启：CDP 已连接，已启用 Page / Runtime / Log / Network');
+
+  const waitingForDebugger =
+    browserAttach && typeof browserAttach.waitingForDebugger === 'boolean'
+      ? browserAttach.waitingForDebugger
+      : null;
+  let method = 'reload-fallback';
+  let firstFrameInjected = false;
+  let activeToken = firstToken;
+
+  if (!fallbackReason) {
+    try {
+      await waitForEval(
+        client,
+        `window.__workbenchThemeTimelineToken === ${JSON.stringify(firstToken)}`,
+        {
+          timeoutMs: Math.min(timeoutMs, 6000),
+          intervalMs: 100,
+          description: '亮色重启首次文档时间线注入标记',
+          beforePoll: assertAliveRestart
+        }
+      );
+      method = 'auto-attach-first-document';
+      firstFrameInjected = true;
+    } catch (error) {
+      fallbackReason = `首次文档未出现时间线注入标记（${errorMessage(error)}）`;
+      log(`[smoke][warn] 亮色重启：${fallbackReason}；准备退化为页面级 reload 时间线校验`);
+      if (state.browserClient) {
+        try {
+          state.browserClient.close();
+        } catch {
+          // ignore
+        }
+        state.browserClient = null;
+      }
+    }
+  }
+
+  if (!firstFrameInjected) {
+    method = 'reload-fallback';
+    activeToken = `restart-reload-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const warning = `亮色重启首帧注入未能自动验证：${fallbackReason ?? '未知原因'}。已退化为 Page.reload 时间线校验，应用“亮色启动首帧无闪回”仍需人工确认。`;
+    warnings.push(warning);
+    log(`[smoke][warn] ${warning}`);
+  }
+
+  report.method = method;
+  report.firstFrameInjected = firstFrameInjected;
+  report.waitingForDebugger = waitingForDebugger;
+  report.reason = firstFrameInjected ? null : fallbackReason;
+
+  let readyCheck;
+  if (firstFrameInjected) {
+    readyCheck = await runner.check(
+      '亮色重启：首次文档脚本前注入时间线并等待页面就绪（自动验证启动首帧）',
+      async () => {
+        await waitForPageReady(client, {
+          timeoutMs,
+          assertAlive: assertAliveRestart,
+          requireToken: activeToken
+        });
+        return true;
+      }
+    );
+  } else {
+    readyCheck = await runner.check(
+      '亮色重启：页面级 CDP 注入时间线并 reload 等待就绪（首帧需人工确认）',
+      async () => {
+        const added = await client.send(
+          'Page.addScriptToEvaluateOnNewDocument',
+          { source: buildThemeTimelineScript(activeToken) },
+          { timeoutMs }
+        );
+        await client.send('Page.reload', { ignoreCache: true }, { timeoutMs });
+        await waitForPageReady(client, {
+          timeoutMs,
+          assertAlive: assertAliveRestart,
+          requireToken: activeToken
+        });
+        return { identifier: added?.identifier ?? null, token: activeToken };
+      }
+    );
+  }
+
+  const recordRestartDiagnosticsCheck = async () => {
+    await runner.check(
+      '亮色重启运行期间无未处理异常 / console.error / 日志错误 / 网络加载失败 / HTTP ≥ 400',
+      () => {
+        if (restartDiagnostics.errors.length > 0) {
+          const lines = restartDiagnostics.errors.slice(0, 8).map(formatDiagnostic);
+          const more =
+            restartDiagnostics.errors.length > 8
+              ? `；另有 ${restartDiagnostics.errors.length - 8} 条`
+              : '';
+          throw new Error(`${restartDiagnostics.errors.length} 条运行时错误：${lines.join('；')}${more}`);
+        }
+      }
+    );
+    restartDiagnostics.disable();
+  };
+
+  if (!readyCheck.ok) {
+    await recordRestartDiagnosticsCheck();
+    return;
+  }
+
+  await runner.check('亮色重启：dataset.theme=light 且快照 settings.theme=light', async () => {
+    const stateView = await readThemeTimelineState(client, timeoutMs);
+    assertEqual(stateView.theme, 'light', '重启后 documentElement.dataset.theme');
+    const outcome = await callWorkbench(client, 'getSnapshot', undefined, timeoutMs);
+    if (!outcome.ok) throw new Error(`getSnapshot 失败：${outcome.error ?? '未知错误'}`);
+    assertEqual(outcome.value?.settings?.theme, 'light', '重启后快照 settings.theme');
+    return { theme: stateView.theme, snapshotTheme: outcome.value.settings.theme };
+  });
+
+  const timelineCheckName = firstFrameInjected
+    ? "亮色重启：首次启动时间线仅 ['light']（无暗色闪回）"
+    : "亮色重启：reload 后时间线仅 ['light']（首帧注入未自动确认，需人工确认启动首帧）";
+  await runner.check(timelineCheckName, async () => {
+    const stateView = await readThemeTimelineState(client, timeoutMs);
+    report.observedTimeline = stateView.timeline;
+    const analysis = analyzeThemeTimeline(stateView.timeline, 'light');
+    assert(
+      analysis.ok,
+      `亮色重启主题时间线不符合预期：${analysis.problems.join('；')}（重启后当前 dataset.theme=${JSON.stringify(stateView.theme)}，注入方式=${method}）`
+    );
+    return analysis;
+  });
+
+  await recordRestartDiagnosticsCheck();
 }
 
 async function runCrudChecks({ client, runner, options, dataRoot }) {
@@ -532,18 +926,19 @@ async function runCrudChecks({ client, runner, options, dataRoot }) {
     assertEqual(renamed.name, EXAM_RENAMED_NAME, '快照中的工作区名称');
 
     const metaPath = path.join(dataRoot, 'workspaces', 'exam', examId, 'workspace.json');
-    const meta = await readJsonFile(metaPath, ' workspace.json ');
+    const meta = await readJsonFile(metaPath, 'workspace.json');
     assertEqual(meta?.name, EXAM_RENAMED_NAME, 'workspace.json 中的工作区名称');
     return { id: examId, name: renamed.name };
   });
 
   await runner.check(
-    '数据目录：exam 工作区文件布局完整（settings.json、workspace.json、学习档案.md、library/INDEX.md、artifacts/、threads/threads.json）',
+    '数据目录：根文件与 exam 工作区布局完整（settings.json、todos.json、workspace.json、学习档案.md、library/INDEX.md、artifacts/、threads/threads.json）',
     async () => {
       if (!examId) throw new Error('前置失败：冒烟测试工作区未创建');
       const workspaceDir = path.join(dataRoot, 'workspaces', 'exam', examId);
       const requiredFiles = [
         ['settings.json', path.join(dataRoot, 'settings.json')],
+        ['todos.json', path.join(dataRoot, 'todos.json')],
         ['workspaces/exam/<id>/workspace.json', path.join(workspaceDir, 'workspace.json')],
         ['workspaces/exam/<id>/学习档案.md', path.join(workspaceDir, '学习档案.md')],
         ['workspaces/exam/<id>/library/INDEX.md', path.join(workspaceDir, 'library', 'INDEX.md')],
@@ -774,6 +1169,28 @@ async function shutdownElectron(state, { log, platform }) {
   return waitForChildExit(child, 3000);
 }
 
+async function closeElectronSession(state, { log, platform = process.platform }) {
+  const exited = await shutdownElectron(state, { log, platform });
+  if (state.client) {
+    try {
+      state.client.close();
+    } catch {
+      // ignore
+    }
+  }
+  if (state.browserClient) {
+    try {
+      state.browserClient.close();
+    } catch {
+      // ignore
+    }
+  }
+  state.client = null;
+  state.browserClient = null;
+  if (exited) state.child = null;
+  return exited;
+}
+
 function cleanupRuntime(state, { log, platform = process.platform }) {
   if (state.cleanupPromise) return state.cleanupPromise;
   state.cleanupPromise = (async () => {
@@ -801,11 +1218,21 @@ function cleanupRuntime(state, { log, platform = process.platform }) {
         // ignore
       }
     }
+    if (state.browserClient) {
+      try {
+        state.browserClient.close();
+      } catch {
+        // ignore
+      }
+    }
 
     if (state.tempRoot) {
       if (state.keepData) {
         log(`[smoke] --keep-data：已保留临时数据目录 ${state.dataRoot}`);
         log(`[smoke] --keep-data：已保留 Chromium profile ${state.profileDir}`);
+        if (state.restartProfileDir) {
+          log(`[smoke] --keep-data：已保留重启校验 Chromium profile ${state.restartProfileDir}`);
+        }
         log(`[smoke] --keep-data：临时根目录 ${state.tempRoot}`);
       } else {
         try {
@@ -873,6 +1300,19 @@ async function runSmoke(options, { root, state, log, platform = process.platform
   const diagnostics = createDiagnostics();
   const screenshots = [];
   const errors = [];
+  const warnings = [];
+  const themeStartup = {
+    reloadNoFlash: { checked: false, observedTimeline: null },
+    restartStartup: {
+      checked: false,
+      method: null,
+      firstFrameInjected: false,
+      waitingForDebugger: null,
+      observedTimeline: null,
+      reason: null
+    }
+  };
+  let workbenchContract = null;
   const runner = createCheckRunner({
     onResult: (record) => {
       log(record.ok ? `✓ ${record.name}` : `✗ ${record.name}：${record.error}`);
@@ -904,8 +1344,13 @@ async function runSmoke(options, { root, state, log, platform = process.platform
   log(`[smoke] 截图输出目录：${outDir}`);
   log(`[smoke] 目标视口：${width}x${height} @1x；超时：${timeoutMs}ms`);
 
-  let currentStage = 'build';
+  let currentStage = 'contract';
   try {
+    workbenchContract = await loadIpcChannels(root);
+    log(
+      `[smoke] 从 ${path.relative(root, workbenchContract.contractPath)} 解析到 ${workbenchContract.keys.length} 个 IPC_CHANNELS 键：${workbenchContract.keys.join(', ')}`
+    );
+    currentStage = 'build';
     if (!options.skipBuild) {
       log('[smoke] 开始构建主进程与渲染层…');
       await runBuild(root, { log });
@@ -928,68 +1373,25 @@ async function runSmoke(options, { root, state, log, platform = process.platform
     log(`[smoke] 工作台数据目录：${dataRoot}`);
 
     currentStage = 'launch';
-    const port = await getFreePort();
-    const args = buildElectronArgs({ port, profileDir });
-    const env = buildElectronEnv(process.env, { dataDir: dataRoot });
-    log(`[smoke] 启动 Electron（调试端口 ${port}）：${electronPath} ${args.join(' ')}`);
-    let child;
-    try {
-      child = spawn(electronPath, args, {
-        cwd: root,
-        env,
-        stdio: ['ignore', 'pipe', 'pipe'],
-        windowsHide: false
-      });
-    } catch (error) {
-      throw new Error(`启动 Electron 失败：${errorMessage(error)}`);
-    }
-    state.child = child;
-    const launchState = { exited: false, exitInfo: null, error: null, outputTail: '' };
-    attachElectronProcess(child, { log, launchState });
-
-    const assertAlive = () => {
-      if (launchState.error) {
-        throw new Error(
-          `启动 Electron 失败：${errorMessage(launchState.error)}${
-            launchState.outputTail.trim() ? `\n--- Electron 输出末尾 ---\n${launchState.outputTail.trim()}` : ''
-          }`
-        );
-      }
-      if (launchState.exited) {
-        throw new Error(buildEarlyExitMessage(launchState.exitInfo, launchState.outputTail));
-      }
-      if (client && client.closed) {
-        throw new Error('CDP 连接已关闭（Electron 可能已退出）');
-      }
-    };
+    const { port, launchState } = await spawnElectronInstance({
+      root,
+      dataRoot,
+      profileDir,
+      log,
+      state
+    });
+    const assertAlive = createAliveChecker({ launchState, getClient: () => state.client });
 
     currentStage = 'cdp';
-    let target;
-    try {
-      target = await waitForPageTarget({
-        port,
-        timeoutMs,
-        onPoll: assertAlive
-      });
-    } catch (error) {
-      if (launchState.error || launchState.exited) assertAlive();
-      throw error;
-    }
-    log(
-      `[smoke] 已发现调试页面：${target.url ?? '(无 URL)'}（${target.id ?? '无 id'}）`
-    );
-
-    client = new CdpClient(target.webSocketDebuggerUrl, { defaultTimeoutMs: timeoutMs });
-    state.client = client;
-    try {
-      await client.connect();
-    } catch (error) {
-      throw new Error(`连接 CDP 失败：${errorMessage(error)}`);
-    }
-    client.onEvent((method, params) => diagnostics.handleEvent(method, params));
-    for (const method of ['Page.enable', 'Runtime.enable', 'Log.enable', 'Network.enable']) {
-      await client.send(method, {}, { timeoutMs });
-    }
+    const { client: pageClient } = await connectPageSession({
+      port,
+      timeoutMs,
+      assertAlive,
+      state,
+      diagnostics,
+      log
+    });
+    client = pageClient;
     cdpAttached = true;
     log('[smoke] CDP 已连接，已启用 Page / Runtime / Log / Network');
 
@@ -1026,7 +1428,13 @@ async function runSmoke(options, { root, state, log, platform = process.platform
       });
 
       currentStage = 'initial-checks';
-      await runInitialChecks({ client, runner, options });
+      await runInitialChecks({
+        client,
+        runner,
+        options,
+        dataRoot,
+        workbenchApiKeys: workbenchContract.keys
+      });
 
       currentStage = 'screenshot-dark';
       await mkdir(outDir, { recursive: true });
@@ -1066,6 +1474,15 @@ async function runSmoke(options, { root, state, log, platform = process.platform
         screenshots.push({ name: 'home-light', theme: 'light', file: lightFile, ...shot });
         log(`[smoke] 已保存亮色主页截图：${shot.path}（${shot.width}x${shot.height}，${shot.bytes} 字节）`);
         return shot;
+      });
+
+      currentStage = 'theme-reload';
+      await runThemeReloadChecks({
+        client,
+        runner,
+        options,
+        assertAlive,
+        report: themeStartup.reloadNoFlash
       });
 
       currentStage = 'popup-probe';
@@ -1118,11 +1535,28 @@ async function runSmoke(options, { root, state, log, platform = process.platform
         currentStage = 'crud';
         await runCrudChecks({ client, runner, options, dataRoot });
       } else {
-        log('[smoke] --screenshots-only：跳过写操作 CRUD 与工作区数据目录检查');
+        log('[smoke] --screenshots-only：跳过写操作 CRUD 与工作区布局检查（启动级 settings.json / todos.json 已在初始检查中校验）');
       }
 
       await sleep(200);
       await recordDiagnosticsCheck();
+
+      if (!options.screenshotsOnly) {
+        currentStage = 'light-restart';
+        await runLightRestartChecks({
+          root,
+          state,
+          runner,
+          options,
+          dataRoot,
+          log,
+          platform,
+          report: themeStartup.restartStartup,
+          warnings
+        });
+      } else {
+        log('[smoke] --screenshots-only：跳过亮色重启启动检查');
+      }
     }
   } catch (error) {
     errors.push({ stage: currentStage, message: errorMessage(error) });
@@ -1148,12 +1582,16 @@ async function runSmoke(options, { root, state, log, platform = process.platform
     ok,
     root,
     options: describeOptions(options, root, outDir),
+    workbenchApiKeys: workbenchContract ? [...workbenchContract.keys] : [],
     checks: runner.checks,
     screenshots,
     dataRoot: state.dataRoot ?? null,
     dataRetained: Boolean(state.keepData && state.tempRoot),
     tempRoot: state.tempRoot ?? null,
     profileDir: state.profileDir ?? null,
+    restartProfileDir: state.restartProfileDir ?? null,
+    themeStartup,
+    warnings,
     diagnostics: {
       errors: diagnostics.errors,
       ignored: diagnostics.ignored
@@ -1202,12 +1640,16 @@ async function cliMain() {
       ok: false,
       root,
       options: describeOptions(options, root, outDir),
+      workbenchApiKeys: [],
       checks: [],
       screenshots: [],
       dataRoot: state.dataRoot ?? null,
       dataRetained: Boolean(state.keepData && state.tempRoot),
       tempRoot: state.tempRoot ?? null,
       profileDir: state.profileDir ?? null,
+      restartProfileDir: state.restartProfileDir ?? null,
+      themeStartup: null,
+      warnings: [],
       diagnostics: { errors: [], ignored: [] },
       errors: [
         { stage: 'internal', message: errorMessage(error) },

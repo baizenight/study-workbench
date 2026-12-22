@@ -30,6 +30,7 @@ export type IconName =
   | 'arrow-right'
   | 'check'
   | 'trend-up'
+  | 'bar-chart'
   | 'sliders'
   | 'clock';
 
@@ -56,9 +57,10 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
   ),
   more: (
     <>
-      <circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" />
-      <circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none" />
+      <rect x="4" y="4" width="6.5" height="6.5" rx="1.6" />
+      <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" />
+      <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" />
+      <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" />
     </>
   ),
   'chevron-down': <path d="m6 9 6 6 6-6" />,
@@ -149,6 +151,14 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <path d="M15 8h5v5" />
     </>
   ),
+  'bar-chart': (
+    <>
+      <path d="M3.5 3.5v15a2 2 0 0 0 2 2h15" />
+      <path d="M17.5 17V9" />
+      <path d="M12.5 17V5.5" />
+      <path d="M7.5 17v-3.5" />
+    </>
+  ),
   sliders: (
     <>
       <path d="M4.5 7h5M13.5 7h6" />
@@ -178,6 +188,7 @@ export function Icon({ name, size = 18, className }: IconProps): React.JSX.Eleme
     <svg
       aria-hidden="true"
       focusable="false"
+      data-icon={name}
       className={className}
       width={size}
       height={size}

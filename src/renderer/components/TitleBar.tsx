@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { WindowControlsApi, WindowState } from '../../shared/contract';
+import { BrandMarkGlyph } from './BrandMark';
 import { Icon } from './Icon';
 
 export const TITLE_BAR_PRODUCT_NAME = '香香软软小南梁专属可爱学习大集吧';
@@ -160,7 +161,7 @@ export function TitleBar(): React.JSX.Element {
     <header className="title-bar">
       <div className="title-bar-brand">
         <span className="title-bar-brand-icon" aria-hidden="true">
-          <Icon name="sparkle" size={18} />
+          <BrandMarkGlyph size={14} className="title-bar-brand-mark" />
         </span>
         <span className="title-bar-brand-name">{TITLE_BAR_PRODUCT_NAME}</span>
         <span className="title-bar-brand-version">{TITLE_BAR_VERSION_LABEL}</span>

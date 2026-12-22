@@ -1,12 +1,24 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import { BOOT_THEME_CHANNEL } from '../shared/contract';
+import { isTheme } from '../shared/domain';
 import { applyBootThemeToDocument, parseThemeArgument } from '../shared/theme-bootstrap';
 import { createWindowControlsApi, createWorkbenchApi, type OnFn } from './api';
 
 const preloadProcess = process as NodeJS.Process & { isMainFrame?: boolean };
 
+function resolveBootTheme(): ReturnType<typeof parseThemeArgument> {
+  const fromArgv = parseThemeArgument(preloadProcess.argv);
+  try {
+    const persisted = ipcRenderer.sendSync(BOOT_THEME_CHANNEL);
+    return isTheme(persisted) ? persisted : fromArgv;
+  } catch {
+    return fromArgv;
+  }
+}
+
 // 只有主窗口主帧才暴露工作台 API；后续隔离的 HTML 预览等子帧无法访问写通道，也不注册任何监听。
 if (preloadProcess.isMainFrame === true) {
-  const bootTheme = parseThemeArgument(preloadProcess.argv);
+  const bootTheme = resolveBootTheme();
   if (typeof document !== 'undefined') {
     applyBootThemeToDocument(bootTheme, document);
   }

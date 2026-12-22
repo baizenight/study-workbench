@@ -16,6 +16,9 @@ export const IPC_CHANNELS = {
   deleteTodo: 'workbench:delete-todo'
 } as const;
 
+/** 主进程同步读取当前持久化主题的专用通道（不放入 IPC_CHANNELS，避免改变工作台 API 集合）。 */
+export const BOOT_THEME_CHANNEL = 'workbench:get-boot-theme';
+
 export interface CreateWorkspaceRequest {
   mode: Mode;
   name: string;

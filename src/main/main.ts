@@ -2,7 +2,13 @@ import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { WINDOW_CONTROL_CHANNELS, type WindowState } from '../shared/contract';
-import { createIpcSenderGuard, registerWorkbenchIpc } from './backend/ipc';
+import type { Theme } from '../shared/domain';
+import {
+  createIpcSenderGuard,
+  createWindowBackgroundSync,
+  registerBootThemeIpc,
+  registerWorkbenchIpc
+} from './backend/ipc';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
 import {
   bindWindowStateEvents,
@@ -14,6 +20,7 @@ import { createWindowOptions, isAllowedNavigation } from './window-options';
 let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
 let ipcRegistered = false;
+let currentTheme: Theme = 'dark';
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL;
 const isDev = Boolean(devServerUrl);
@@ -36,7 +43,15 @@ async function ensureBackend(): Promise<WorkbenchStore> {
   store ??= await openWorkbenchStore({ dataRoot: resolveDataRoot() });
   if (!ipcRegistered) {
     const isTrustedSender = createIpcSenderGuard(navigationPolicy);
-    registerWorkbenchIpc(ipcMain, store, { isTrustedSender });
+    const syncWindowBackground = createWindowBackgroundSync(() => mainWindow);
+    registerWorkbenchIpc(ipcMain, store, {
+      isTrustedSender,
+      onSnapshot: (snapshot) => {
+        currentTheme = snapshot.settings.theme;
+        syncWindowBackground(snapshot);
+      }
+    });
+    registerBootThemeIpc(ipcMain, () => currentTheme, { isTrustedSender });
     registerWindowControlIpc(ipcMain, () => mainWindow, { isTrustedSender });
     ipcRegistered = true;
   }
@@ -50,6 +65,7 @@ function sendWindowState(window: BrowserWindow, state: WindowState): void {
 
 async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
   const snapshot = await workbenchStore.getSnapshot();
+  currentTheme = snapshot.settings.theme;
   const window = new BrowserWindow(createWindowOptions(preloadPath, isDev, snapshot.settings.theme));
   mainWindow = window;
 

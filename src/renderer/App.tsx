@@ -78,12 +78,13 @@ export function App(): React.JSX.Element {
     };
   }, [loadAttempt]);
 
-  const theme = snapshot?.settings.theme;
+  // 加载态 / 载入失败时 snapshot 为 null，绝不写 data-theme：保留 preload 写入的 boot 主题。
+  // 只有拿到真实 snapshot 后才同步主题，且 effect 只依赖 snapshot.settings.theme。
+  const snapshotTheme = snapshot === null ? null : snapshot.settings.theme;
   useEffect(() => {
-    if (theme) {
-      document.documentElement.dataset.theme = theme;
-    }
-  }, [theme]);
+    if (snapshotTheme === null) return;
+    document.documentElement.dataset.theme = snapshotTheme;
+  }, [snapshotTheme]);
 
   const applySnapshot = useCallback(async (operation: () => Promise<Snapshot>): Promise<void> => {
     setSnapshot(await operation());

@@ -9,9 +9,11 @@ import {
   type Snapshot,
   type Workspace
 } from '../../shared/domain';
+import { summarizeTodoDay } from '../../shared/todo';
 import type { WorkbenchActions } from '../actions';
 import { getUserFacingErrorMessage } from '../error-message';
 import { ROUTES, isMoreRoute, navigate } from '../router';
+import { useTodos } from '../todo/TodoProvider';
 import { BrandMark } from './BrandMark';
 import { DeleteWorkspaceDialog } from './DeleteWorkspaceDialog';
 import { Icon, type IconName } from './Icon';
@@ -30,7 +32,6 @@ interface NavLinkProps {
   currentRoute: string;
   sub?: boolean;
   badge?: string;
-  statusDot?: boolean;
 }
 
 type EditingState = { kind: 'create' } | { kind: 'rename'; id: string } | null;
@@ -41,8 +42,7 @@ function NavLink({
   icon,
   currentRoute,
   sub = false,
-  badge,
-  statusDot = false
+  badge
 }: NavLinkProps): React.JSX.Element {
   const active = currentRoute === path;
   return (
@@ -62,12 +62,14 @@ function NavLink({
           {badge}
         </span>
       ) : null}
-      {statusDot ? <span className="nav-status-dot" aria-hidden="true" /> : null}
     </a>
   );
 }
 
 export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.Element {
+  const { todos, today, loading: todosLoading, error: todosError } = useTodos();
+  const pendingTodoCount =
+    todosLoading || todosError !== null ? 0 : summarizeTodoDay(todos, today).pending;
   const activeMode = snapshot.settings.activeMode;
   const modeWorkspaces = workspacesInMode(snapshot.workspaces, activeMode);
   const selectedWorkspace = selectedWorkspaceForMode(snapshot, activeMode);
@@ -202,8 +204,14 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
 
           <div className="nav-section">
             <p className="nav-group-label">快速工具</p>
-            <NavLink path={ROUTES.todo} label="待办" icon="todo" currentRoute={route} badge="6" />
-            <NavLink path={ROUTES.timer} label="计时" icon="timer" currentRoute={route} statusDot />
+            <NavLink
+              path={ROUTES.todo}
+              label="待办"
+              icon="todo"
+              currentRoute={route}
+              badge={pendingTodoCount > 0 ? String(pendingTodoCount) : undefined}
+            />
+            <NavLink path={ROUTES.timer} label="计时" icon="timer" currentRoute={route} />
             <button
               type="button"
               className={`nav-link nav-link-button${moreOpen ? ' nav-link-open' : ''}`}
@@ -216,12 +224,12 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
             </button>
             {moreOpen ? (
               <div className="nav-sublist">
-                <NavLink path={ROUTES.stats} label="学习统计" icon="chevron-right" currentRoute={route} sub />
-                <NavLink path={ROUTES.inspiration} label="每日灵感" icon="chevron-right" currentRoute={route} sub />
+                <NavLink path={ROUTES.stats} label="学习统计" icon="bar-chart" currentRoute={route} sub />
+                <NavLink path={ROUTES.inspiration} label="每日灵感" icon="sparkles" currentRoute={route} sub />
                 <NavLink
                   path={ROUTES.management}
                   label="预设与技巧管理"
-                  icon="chevron-right"
+                  icon="sliders"
                   currentRoute={route}
                   sub
                 />

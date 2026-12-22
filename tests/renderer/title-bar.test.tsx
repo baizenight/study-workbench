@@ -62,6 +62,10 @@ describe('TitleBar 自定义标题栏', () => {
     const brandSvg = decorativeIcon?.querySelector('svg');
     expect(brandSvg).not.toBeNull();
     expect(brandSvg).toHaveAttribute('aria-hidden', 'true');
+    expect(brandSvg).toHaveAttribute('focusable', 'false');
+    expect(brandSvg).toHaveAttribute('viewBox', '0 0 24 24');
+    expect(brandSvg).toHaveAttribute('fill', 'currentColor');
+    expect(brandSvg?.querySelectorAll('.brand-mark-star')).toHaveLength(2);
     expect(container.querySelectorAll('[style]')).toHaveLength(0);
   });
 

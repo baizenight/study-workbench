@@ -44,10 +44,19 @@ describe('侧边栏视觉结构', () => {
     const brandIcon = brand?.querySelector('svg');
     expect(brandIcon).not.toBeNull();
     expect(brandIcon).toHaveAttribute('aria-hidden', 'true');
+    expect(brandIcon).toHaveAttribute('focusable', 'false');
+    expect(brandIcon).toHaveAttribute('viewBox', '0 0 24 24');
+    expect(brandIcon).toHaveAttribute('fill', 'currentColor');
+    expect(brand?.querySelectorAll('.brand-mark-star')).toHaveLength(2);
+    expect(brand?.querySelectorAll('[style]')).toHaveLength(0);
     expect(brand?.querySelector('[aria-hidden="true"]')).not.toBeNull();
 
-    for (const decorative of sidebar.querySelectorAll('.nav-badge, .nav-status-dot')) {
+    // 无待办时没有假徽标；计时也不再显示常亮状态点。
+    expect(sidebar.querySelector('.nav-badge')).toBeNull();
+    expect(sidebar.querySelector('.nav-status-dot')).toBeNull();
+    for (const decorative of sidebar.querySelectorAll('svg')) {
       expect(decorative).toHaveAttribute('aria-hidden', 'true');
+      expect(decorative).toHaveAttribute('focusable', 'false');
     }
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -67,17 +76,77 @@ describe('侧边栏视觉结构', () => {
 
     const moreButton = within(mainNav).getByRole('button', { name: '更多' });
     expect(moreButton).toHaveAttribute('aria-expanded', 'false');
+    const moreIcon = moreButton.querySelector('svg[data-icon="more"]');
+    expect(moreIcon).not.toBeNull();
+    expect(moreIcon).toHaveAttribute('aria-hidden', 'true');
+    expect(moreIcon?.querySelectorAll('rect')).toHaveLength(4);
     expect(within(mainNav).queryByRole('link', { name: '学习统计' })).not.toBeInTheDocument();
 
     await user.click(moreButton);
 
     expect(within(mainNav).getByRole('button', { name: '更多' })).toHaveAttribute('aria-expanded', 'true');
-    for (const name of ['学习统计', '每日灵感', '预设与技巧管理']) {
-      expect(within(mainNav).getByRole('link', { name })).toBeInTheDocument();
+    const subItems = [
+      ['学习统计', 'bar-chart'],
+      ['每日灵感', 'sparkles'],
+      ['预设与技巧管理', 'sliders']
+    ] as const;
+    for (const [name, icon] of subItems) {
+      const link = within(mainNav).getByRole('link', { name });
+      expect(link).toHaveAccessibleName(name);
+      const svg = link.querySelector('svg');
+      expect(svg).toHaveAttribute('data-icon', icon);
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
+      expect(svg).toHaveAttribute('focusable', 'false');
     }
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('待办徽标展示今天未完成待办数量、aria-hidden 且随新增与勾选实时更新', async () => {
+    const user = userEvent.setup();
+    await harness.api.createTodo({ title: '已存在待办' });
+    await harness.api.createTodo({ title: '已完成待办' });
+    const created = await harness.api.getTodos();
+    const completedTodo = created.items.find((item) => item.title === '已完成待办');
+    expect(completedTodo).toBeDefined();
+    await harness.api.setTodoCompleted({ id: completedTodo?.id ?? '', completed: true });
+
+    const sidebar = await renderSidebar();
+    const todoLink = within(sidebar).getByRole('link', { name: '待办' });
+
+    await waitFor(() => {
+      expect(todoLink.querySelector('.nav-badge')).toHaveTextContent(/^1$/);
+    });
+    expect(todoLink.querySelector('.nav-badge')).toHaveAttribute('aria-hidden', 'true');
+    expect(todoLink).toHaveAccessibleName('待办');
+    expect(within(sidebar).getByRole('link', { name: '计时' }).querySelector('.nav-status-dot')).toBeNull();
+
+    await user.click(todoLink);
+    expect(await screen.findByRole('heading', { level: 1, name: '待办' })).toBeInTheDocument();
+    const addInput = await screen.findByRole('textbox', { name: '新增待办' });
+    await user.type(addInput, '新待办');
+    await user.click(screen.getByRole('button', { name: '添加' }));
+    expect(await screen.findByRole('checkbox', { name: '完成待办 新待办' })).toBeInTheDocument();
+
+    await waitFor(() => {
+      const currentLink = within(sidebar).getByRole('link', { name: '待办' });
+      expect(currentLink.querySelector('.nav-badge')).toHaveTextContent(/^2$/);
+      expect(currentLink).toHaveAccessibleName('待办');
+    });
+
+    await user.click(await screen.findByRole('checkbox', { name: '完成待办 已存在待办' }));
+    await waitFor(() => {
+      expect(
+        within(sidebar).getByRole('link', { name: '待办' }).querySelector('.nav-badge')
+      ).toHaveTextContent(/^1$/);
+    });
+
+    await user.click(await screen.findByRole('checkbox', { name: '完成待办 新待办' }));
+    await waitFor(() => {
+      expect(within(sidebar).getByRole('link', { name: '待办' }).querySelector('.nav-badge')).toBeNull();
+    });
+    expect(within(sidebar).getByRole('link', { name: '待办' })).toHaveAccessibleName('待办');
   });
 
   it('保留模式切换、新建工作区与主题切换按钮，点击主题按钮后名称随主题变化', async () => {

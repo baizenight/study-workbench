@@ -10,6 +10,7 @@ vi.mock('electron', () => ({
   contextBridge: { exposeInMainWorld: vi.fn() },
   ipcRenderer: {
     invoke: vi.fn(),
+    sendSync: vi.fn(),
     on: vi.fn(),
     removeListener: vi.fn()
   }
@@ -19,6 +20,7 @@ interface MockElectron {
   contextBridge: { exposeInMainWorld: ReturnType<typeof vi.fn> };
   ipcRenderer: {
     invoke: ReturnType<typeof vi.fn>;
+    sendSync: ReturnType<typeof vi.fn>;
     on: ReturnType<typeof vi.fn>;
     removeListener: ReturnType<typeof vi.fn>;
   };
