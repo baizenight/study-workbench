@@ -180,6 +180,8 @@ export interface OpenWorkbenchStoreOptions {
   digestOptions?: DigestPipelineOptions;
   /** 资料库数据修复/重置时的可读警告回调。 */
   onWarning?: (warning: string) => void;
+  /** 删除工作区前回调（用于中止并清理该工作区的对话运行等跨模块联动）。 */
+  beforeWorkspaceDelete?: (workspace: Pick<Workspace, 'id' | 'mode'>) => Promise<void> | void;
 }
 
 
@@ -535,7 +537,10 @@ class FileWorkbenchStore implements WorkbenchStore {
     private readonly digestProcessors: DigestProcessorRegistry,
     private readonly libraryHooks?: LibraryFileHooks,
     private readonly digestOptions?: DigestPipelineOptions,
-    private readonly onWarning?: (warning: string) => void
+    private readonly onWarning?: (warning: string) => void,
+    private readonly beforeWorkspaceDelete?: (
+      workspace: Pick<Workspace, 'id' | 'mode'>
+    ) => Promise<void> | void
   ) {}
 
   async init(): Promise<void> {
@@ -598,6 +603,7 @@ class FileWorkbenchStore implements WorkbenchStore {
       if (!isMode(input.mode)) throw new Error('工作区模式无效');
       const workspace = this.findWorkspace(input.id, input.mode);
       const workspaceDir = this.workspaceDir(workspace.mode, workspace.id);
+      await this.beforeWorkspaceDelete?.({ id: workspace.id, mode: workspace.mode });
       const key = libraryKey(workspace.mode, workspace.id);
       const library = this.libraries.get(key);
       if (library) {
@@ -1700,7 +1706,8 @@ export async function openWorkbenchStore(options: OpenWorkbenchStoreOptions): Pr
     options.digestProcessors ?? {},
     options.libraryHooks,
     options.digestOptions,
-    options.onWarning
+    options.onWarning,
+    options.beforeWorkspaceDelete
   );
   await store.init();
   return store;

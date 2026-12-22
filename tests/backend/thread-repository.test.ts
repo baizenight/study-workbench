@@ -295,6 +295,42 @@ describe('FileThreadRepository', () => {
       'activeThreadId 类型非法',
       '{"threads":[],"activeThreadId":42}'
     ],
+    [
+      '线程 id 为空白',
+      '{"threads":[{"id":"   ","title":"标题","createdAt":"a","updatedAt":"b","messages":[]}],"activeThreadId":null}'
+    ],
+    [
+      '线程 id 重复',
+      '{"threads":[{"id":"t1","title":"A","createdAt":"a","updatedAt":"b","messages":[]},{"id":"t1","title":"B","createdAt":"a","updatedAt":"b","messages":[]}],"activeThreadId":null}'
+    ],
+    [
+      '消息 id 重复',
+      '{"threads":[{"id":"t1","title":"标题","createdAt":"a","updatedAt":"b","messages":[{"id":"m1","role":"user","content":"x","status":"complete","createdAt":"a"},{"id":"m1","role":"user","content":"y","status":"complete","createdAt":"a"}]}],"activeThreadId":null}'
+    ],
+    [
+      '消息 attempt 非正整数',
+      '{"threads":[{"id":"t1","title":"标题","createdAt":"a","updatedAt":"b","messages":[{"id":"m1","role":"assistant","content":"x","status":"complete","createdAt":"a","attempt":0}]}],"activeThreadId":null}'
+    ],
+    [
+      '消息 attempt 非整数',
+      '{"threads":[{"id":"t1","title":"标题","createdAt":"a","updatedAt":"b","messages":[{"id":"m1","role":"assistant","content":"x","status":"complete","createdAt":"a","attempt":1.5}]}],"activeThreadId":null}'
+    ],
+    [
+      '消息 attempt 类型错误',
+      '{"threads":[{"id":"t1","title":"标题","createdAt":"a","updatedAt":"b","messages":[{"id":"m1","role":"assistant","content":"x","status":"complete","createdAt":"a","attempt":"1"}]}],"activeThreadId":null}'
+    ],
+    [
+      '消息 replyToMessageId 为空白',
+      '{"threads":[{"id":"t1","title":"标题","createdAt":"a","updatedAt":"b","messages":[{"id":"m1","role":"assistant","content":"x","status":"complete","createdAt":"a","replyToMessageId":"  "}]}],"activeThreadId":null}'
+    ],
+    [
+      '消息 errorCode 非法',
+      '{"threads":[{"id":"t1","title":"标题","createdAt":"a","updatedAt":"b","messages":[{"id":"m1","role":"assistant","content":"x","status":"error","createdAt":"a","errorCode":"timeout"}]}],"activeThreadId":null}'
+    ],
+    [
+      '消息 errorMessage 类型错误',
+      '{"threads":[{"id":"t1","title":"标题","createdAt":"a","updatedAt":"b","messages":[{"id":"m1","role":"assistant","content":"x","status":"error","createdAt":"a","errorMessage":42}]}],"activeThreadId":null}'
+    ],
     ['内容为 null', 'null'],
     ['内容为数组', '[]']
   ])('非法结构（%s）同样先备份原始字节再重置为空状态', async (_label, raw) => {
@@ -317,7 +353,7 @@ describe('FileThreadRepository', () => {
     expect(warnings[0]).toContain(backupPath);
   });
 
-  it('合法结构允许可选字段与省略 activeThreadId，且不备份不告警', async () => {
+  it('合法结构保留已知可选字段、丢弃未知字段，省略 activeThreadId 归一为 null', async () => {
     const scope = scopeFor('exam', 'ws-valid-shape');
     const filePath = threadsFilePath(dataRoot, scope);
     await fs.mkdir(path.dirname(filePath), { recursive: true });
@@ -339,7 +375,7 @@ describe('FileThreadRepository', () => {
               replyToMessageId: 'm0',
               errorCode: 'auth',
               errorMessage: '鉴权失败',
-              customOptionalField: 'allowed'
+              customOptionalField: 'dropped'
             }
           ],
           extraThreadField: true
@@ -352,10 +388,92 @@ describe('FileThreadRepository', () => {
     const repo = makeRepo(dataRoot, { onWarning: (warning) => warnings.push(warning) });
     const state = await repo.read(scope);
 
-    expect(state.activeThreadId).toBeNull();
-    expect(state.threads).toEqual(stored.threads);
+    expect(state).toEqual({
+      threads: [
+        {
+          id: 't1',
+          title: '标题',
+          createdAt: 'a',
+          updatedAt: 'b',
+          messages: [
+            {
+              id: 'm1',
+              role: 'assistant',
+              status: 'stopped',
+              content: '',
+              createdAt: 'c',
+              attempt: 2,
+              replyToMessageId: 'm0',
+              errorCode: 'auth',
+              errorMessage: '鉴权失败'
+            }
+          ]
+        }
+      ],
+      activeThreadId: null
+    });
+    expect(state.threads[0]).not.toHaveProperty('extraThreadField');
+    expect(state.threads[0]!.messages[0]).not.toHaveProperty('customOptionalField');
     expect(warnings).toEqual([]);
     expect(await listBackupNames(dataRoot, scope)).toEqual([]);
+  });
+
+  it('写入时同样按严格结构丢弃未知字段并保留已知可选字段', async () => {
+    const scope = scopeFor('exam', 'ws-strict-write');
+    const repo = makeRepo(dataRoot);
+    const withUnknown = {
+      threads: [
+        {
+          ...makeThread('thread-strict', '严格写入'),
+          extraThreadField: 'dropped',
+          messages: [
+            {
+              ...makeMessage('m-strict', {
+                role: 'assistant',
+                status: 'error',
+                attempt: 3,
+                replyToMessageId: 'm-user',
+                errorCode: 'network',
+                errorMessage: '网络错误'
+              }),
+              unknownMessageField: 42
+            }
+          ]
+        }
+      ],
+      activeThreadId: 'thread-strict',
+      unknownTopLevelField: true
+    } as unknown as ChatThreadState;
+
+    await repo.write(scope, withUnknown);
+    const raw = JSON.parse(
+      await fs.readFile(threadsFilePath(dataRoot, scope), 'utf8')
+    ) as ChatThreadState;
+    expect(raw).toEqual({
+      threads: [
+        {
+          id: 'thread-strict',
+          title: '严格写入',
+          createdAt: '2026-12-22T08:00:00.000Z',
+          updatedAt: '2026-12-22T08:30:00.000Z',
+          messages: [
+            {
+              id: 'm-strict',
+              role: 'assistant',
+              content: '导数是什么？',
+              status: 'error',
+              createdAt: '2026-12-22T08:01:00.000Z',
+              attempt: 3,
+              replyToMessageId: 'm-user',
+              errorCode: 'network',
+              errorMessage: '网络错误'
+            }
+          ]
+        }
+      ],
+      activeThreadId: 'thread-strict'
+    });
+    expect(raw).not.toHaveProperty('unknownTopLevelField');
   });
 
   it('备份文件冲突或重复损坏时使用 -1/-2 后缀，绝不覆盖已有备份', async () => {

@@ -100,7 +100,12 @@ async function ensureBackend(): Promise<WorkbenchStore> {
   let workbenchStore = store;
   let activeTimerStore = timerStore;
   if (!workbenchStore) {
-    workbenchStore = await openWorkbenchStore({ dataRoot: resolveDataRoot() });
+    workbenchStore = await openWorkbenchStore({
+      dataRoot: resolveDataRoot(),
+      beforeWorkspaceDelete: async (workspace) => {
+        await chatService?.discardWorkspaceScope(workspace.mode, workspace.id);
+      }
+    });
     store = workbenchStore;
     // 资料库存储一打开就登记退出清理，避免随后打开计时存储失败/退出时漏释放。
     registerLibraryDisposeTask(workbenchStore);

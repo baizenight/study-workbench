@@ -20,13 +20,20 @@ function messageErrorText(message: ChatMessage): string {
 
 interface ChatMessageItemProps {
   message: ChatMessage;
+  isLatest: boolean;
   retrying: boolean;
   onRetry: (messageId: string) => void;
 }
 
-function ChatMessageItem({ message, retrying, onRetry }: ChatMessageItemProps): React.JSX.Element {
+function ChatMessageItem({
+  message,
+  isLatest,
+  retrying,
+  onRetry
+}: ChatMessageItemProps): React.JSX.Element {
   const isUser = message.role === 'user';
-  const canRetry = !isUser && (message.status === 'stopped' || message.status === 'error');
+  const canRetry =
+    isLatest && !isUser && (message.status === 'stopped' || message.status === 'error');
 
   return (
     <article
@@ -253,6 +260,7 @@ export function ChatPanel(): React.JSX.Element {
             <ChatMessageItem
               key={message.id}
               message={message}
+              isLatest={message.id === messages.at(-1)?.id}
               retrying={retryingMessageId === message.id}
               onRetry={(messageId) => {
                 void handleRetry(messageId);

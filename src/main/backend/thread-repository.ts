@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import type { ChatMessage, ChatScope, ChatThread, ChatThreadState } from '../../shared/chat';
+import type { ChatScope, ChatThreadState } from '../../shared/chat';
+import { parseThreadState } from './chat-domain';
 import { isMode } from '../../shared/domain';
 import { isRecord, readJsonFile, writeJsonAtomic } from './fs-utils';
 
@@ -28,49 +29,6 @@ const MAX_BACKUP_NAME_ATTEMPTS = 1000;
 
 function createEmptyState(): ChatThreadState {
   return { threads: [], activeThreadId: null };
-}
-
-function isValidMessage(value: unknown): value is ChatMessage {
-  if (!isRecord(value)) return false;
-  return (
-    typeof value.id === 'string' &&
-    (value.role === 'user' || value.role === 'assistant') &&
-    (value.status === 'complete' ||
-      value.status === 'streaming' ||
-      value.status === 'stopped' ||
-      value.status === 'error') &&
-    typeof value.content === 'string' &&
-    typeof value.createdAt === 'string'
-  );
-}
-
-function isValidThread(value: unknown): value is ChatThread {
-  if (!isRecord(value)) return false;
-  return (
-    typeof value.id === 'string' &&
-    typeof value.title === 'string' &&
-    typeof value.createdAt === 'string' &&
-    typeof value.updatedAt === 'string' &&
-    Array.isArray(value.messages) &&
-    value.messages.every(isValidMessage)
-  );
-}
-
-function parseThreadState(value: unknown): ChatThreadState | null {
-  if (!isRecord(value)) return null;
-  if (!Array.isArray(value.threads)) return null;
-  if (!value.threads.every(isValidThread)) return null;
-  if (
-    value.activeThreadId !== undefined &&
-    value.activeThreadId !== null &&
-    typeof value.activeThreadId !== 'string'
-  ) {
-    return null;
-  }
-  return {
-    threads: value.threads as ChatThread[],
-    activeThreadId: typeof value.activeThreadId === 'string' ? value.activeThreadId : null
-  };
 }
 
 function validateScope(scope: ChatScope): void {

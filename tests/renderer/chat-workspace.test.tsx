@@ -379,11 +379,56 @@ describe('备考对话工作区界面', () => {
     expect(assistants[0]).toBe(firstAssistant);
     expect(firstAssistant).toHaveTextContent('已生成的开头，');
     expect(within(firstAssistant).getByText('已停止生成')).toBeInTheDocument();
-    expect(within(firstAssistant).getByRole('button', { name: '重试' })).toBeInTheDocument();
+    expect(within(firstAssistant).queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
     expect(within(secondAssistant).queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+    expect(within(getChatLog()).queryAllByRole('button', { name: '重试' })).toHaveLength(0);
   });
 
-  it('网络、鉴权与模型不存在错误展示可读中文提示并可重试', async () => {
+  it('停止后再次重试并停止：仅最新一条停止消息显示一个重试按钮', async () => {
+    const gated = createGatedRuntime((attempt) =>
+      attempt === 1
+        ? ['第1次开头，', '停止后不应出现。']
+        : ['第2次开头，', '再次停止后不应出现。']
+    );
+    await startHarness({ runtime: gated.runtime });
+    const user = userEvent.setup();
+    await renderHome();
+    await openDefaultWorkspace(user);
+    const main = getMain();
+    await createThreadFromSidebar(user);
+    await sendChatMessage(user, '请讲解连续性');
+
+    await waitFor(() => expect(getAssistantMessages()).toHaveLength(1));
+    const firstAssistant = getAssistantMessages()[0]!;
+    await waitFor(() => expect(firstAssistant).toHaveTextContent('第1次开头，'));
+    await user.click(within(main).getByRole('button', { name: '停止生成' }));
+    await waitFor(() => {
+      expect(within(firstAssistant).getByText('已停止生成')).toBeInTheDocument();
+    });
+
+    await user.click(within(firstAssistant).getByRole('button', { name: '重试' }));
+    await waitFor(() => expect(getAssistantMessages()).toHaveLength(2));
+    const secondAssistant = getAssistantMessages()[1]!;
+    await waitFor(() => expect(secondAssistant).toHaveTextContent('第2次开头，'));
+    expect(within(secondAssistant).getByRole('status')).toHaveTextContent('正在生成…');
+
+    expect(within(firstAssistant).queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+    expect(within(secondAssistant).queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+    expect(within(getChatLog()).queryAllByRole('button', { name: '重试' })).toHaveLength(0);
+
+    await user.click(within(main).getByRole('button', { name: '停止生成' }));
+    await waitFor(() => {
+      expect(within(secondAssistant).getByText('已停止生成')).toBeInTheDocument();
+    });
+
+    expect(firstAssistant).toHaveTextContent('第1次开头，');
+    expect(within(firstAssistant).getByText('已停止生成')).toBeInTheDocument();
+    expect(within(firstAssistant).queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+    expect(within(secondAssistant).getAllByRole('button', { name: '重试' })).toHaveLength(1);
+    expect(within(getChatLog()).getAllByRole('button', { name: '重试' })).toHaveLength(1);
+  });
+
+  it('网络、鉴权与模型不存在错误展示可读中文提示，仅最新错误可重试', async () => {
     await startHarness();
     const user = userEvent.setup();
     await renderHome();
@@ -410,13 +455,19 @@ describe('备考对话工作区界面', () => {
       expect(within(assistant).getByRole('button', { name: '重试' })).toBeInTheDocument();
       expect(within(assistant).queryByRole('status')).not.toBeInTheDocument();
       expect(within(main).queryByRole('button', { name: '停止生成' })).not.toBeInTheDocument();
+      if (index > 0) {
+        const previous = getAssistantMessages()[index - 1]!;
+        expect(within(previous).getByRole('alert')).toHaveTextContent(cases[index - 1]!.expected);
+        expect(within(previous).queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+      }
+      expect(within(getChatLog()).getAllByRole('button', { name: '重试' })).toHaveLength(1);
       await waitFor(() =>
         expect(within(main).getByRole('textbox', { name: '输入消息' })).toBeEnabled()
       );
     }
   });
 
-  it('错误后的重试产生新的成功回答，旧错误消息仍保留且可再次重试', async () => {
+  it('错误后的重试产生新的成功回答，旧错误消息保留可读提示但不再提供重试', async () => {
     const runtime = createMockAgentRuntime({
       chunkDelayMs: 0,
       fail: (request) => (request.attempt === 1 ? 'auth' : null)
@@ -450,8 +501,48 @@ describe('备考对话工作区界面', () => {
     expect(within(failedAssistant).getByRole('alert')).toHaveTextContent(
       '鉴权失败，请检查 API Key 或登录状态后重试'
     );
-    expect(within(failedAssistant).getByRole('button', { name: '重试' })).toBeInTheDocument();
+    expect(within(failedAssistant).queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
     expect(within(secondAssistant).queryByRole('alert')).not.toBeInTheDocument();
+    expect(within(secondAssistant).queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+    expect(within(getChatLog()).queryAllByRole('button', { name: '重试' })).toHaveLength(0);
+  });
+
+  it('连续两条错误消息仅最新一条显示重试按钮，旧错误仍保留可读提示', async () => {
+    const runtime = createMockAgentRuntime({
+      chunkDelayMs: 0,
+      fail: (request) => (request.attempt <= 2 ? 'network' : null)
+    });
+    await startHarness({ runtime });
+    const user = userEvent.setup();
+    await renderHome();
+    await openDefaultWorkspace(user);
+    await createThreadFromSidebar(user);
+    await sendChatMessage(user, '请解释中值定理');
+
+    await waitFor(() => expect(getAssistantMessages()).toHaveLength(1));
+    const firstAssistant = getAssistantMessages()[0]!;
+    await waitFor(() => {
+      expect(within(firstAssistant).getByRole('alert')).toHaveTextContent(
+        '网络连接失败，请检查网络后重试'
+      );
+    });
+    expect(within(firstAssistant).getByRole('button', { name: '重试' })).toBeInTheDocument();
+
+    await user.click(within(firstAssistant).getByRole('button', { name: '重试' }));
+    await waitFor(() => expect(getAssistantMessages()).toHaveLength(2));
+    const secondAssistant = getAssistantMessages()[1]!;
+    await waitFor(() => {
+      expect(within(secondAssistant).getByRole('alert')).toHaveTextContent(
+        '网络连接失败，请检查网络后重试'
+      );
+    });
+
+    expect(within(firstAssistant).getByRole('alert')).toHaveTextContent(
+      '网络连接失败，请检查网络后重试'
+    );
+    expect(within(firstAssistant).queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+    expect(within(secondAssistant).getAllByRole('button', { name: '重试' })).toHaveLength(1);
+    expect(within(getChatLog()).getAllByRole('button', { name: '重试' })).toHaveLength(1);
   });
 
   it('可在工作区页面内联重命名与删除当前对话线程', async () => {

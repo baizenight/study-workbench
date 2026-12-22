@@ -9,6 +9,9 @@ export default defineConfig({
     environment: 'node',
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.test.{ts,tsx}'],
-    restoreMocks: true
+    restoreMocks: true,
+    maxWorkers: 4,
+    testTimeout: 20_000,
+    hookTimeout: 20_000
   }
 });

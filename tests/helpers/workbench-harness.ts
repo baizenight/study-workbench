@@ -42,7 +42,6 @@ export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStor
   runtime?: AgentRuntime;
   chatMakeId?: () => string;
   chatNow?: () => string;
-  streamStartDelayMs?: number;
 }
 
 export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
@@ -87,6 +86,8 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     }
   };
 
+  let chatService!: ChatService;
+
   const openOptions = {
     dataRoot,
     credentialStore,
@@ -96,12 +97,17 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     digestOptions: options.digestOptions,
     onWarning: options.onWarning,
     ...(options.makeId ? { makeId: options.makeId } : {}),
-    ...(options.now ? { now: options.now } : {})
+    ...(options.now ? { now: options.now } : {}),
+    beforeWorkspaceDelete: async (workspace: {
+      id: string;
+      mode: 'exam' | 'exploration';
+    }) => {
+      await chatService?.discardWorkspaceScope(workspace.mode, workspace.id);
+    }
   };
 
   let store: WorkbenchStore;
   let timerStore: TimerStore;
-  let chatService: ChatService;
   const ipc = createFakeIpcMain();
 
   const openStores = async (): Promise<void> => {
@@ -123,10 +129,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       },
       onWarning: options.onWarning,
       ...(options.chatMakeId ? { makeId: options.chatMakeId } : {}),
-      ...(options.chatNow ? { now: options.chatNow } : {}),
-      ...(options.streamStartDelayMs !== undefined
-        ? { streamStartDelayMs: options.streamStartDelayMs }
-        : {})
+      ...(options.chatNow ? { now: options.chatNow } : {})
     });
   };
 
