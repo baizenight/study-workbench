@@ -34,6 +34,8 @@ export interface TodoDayEntry {
   todo: TodoItem;
   /** 按所查看日期计算的状态：完成日 <= 查看日才算已完成。 */
   completedOnDay: boolean;
+  /** 查看日早于实际完成日（已完成于之后某天）时为 true；此视角下不可勾选。 */
+  completedLater: boolean;
   /** 创建日早于查看日、且查看日当天仍未完成（或当天之后才完成）时为 true。 */
   rolledOver: boolean;
   /** 顺延时来自哪一天（即 createdOn）；未顺延为 null。 */
@@ -142,10 +144,12 @@ export function todosForDate(todos: readonly TodoItem[], date: DateKey): TodoDay
     if (completedOn !== null && completedOn < date) continue;
 
     const completedOnDay = completedOn !== null && completedOn <= date;
+    const completedLater = completedOn !== null && completedOn > date;
     const rolledOver = todo.createdOn < date && !completedOnDay;
     entries.push({
       todo,
       completedOnDay,
+      completedLater,
       rolledOver,
       rolledOverFrom: rolledOver ? todo.createdOn : null
     });

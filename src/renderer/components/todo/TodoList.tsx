@@ -31,7 +31,7 @@ function TodoListItem({
   onUpdate,
   onDelete
 }: TodoListItemProps): React.JSX.Element {
-  const { todo, completedOnDay, rolledOver, rolledOverFrom } = entry;
+  const { todo, completedOnDay, completedLater, rolledOver, rolledOverFrom } = entry;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(todo.title);
   const [editError, setEditError] = useState<string | null>(null);
@@ -101,6 +101,7 @@ function TodoListItem({
         type="checkbox"
         className="todo-checkbox"
         checked={completedOnDay}
+        disabled={completedLater}
         aria-label={completedOnDay ? `取消完成待办 ${todo.title}` : `完成待办 ${todo.title}`}
         onChange={() => void handleToggle(!completedOnDay)}
       />
@@ -137,6 +138,11 @@ function TodoListItem({
           {rolledOver ? (
             <span className="badge todo-rollover-badge" title={rolledOverTitle}>
               顺延
+            </span>
+          ) : null}
+          {completedLater && todo.completedOn ? (
+            <span className="badge todo-completion-notice">
+              已于 {formatShortDate(todo.completedOn)} 完成
             </span>
           ) : null}
           {variant === 'page' ? (

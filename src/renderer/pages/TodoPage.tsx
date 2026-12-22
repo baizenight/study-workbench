@@ -16,7 +16,8 @@ import { useTodos } from '../todo/TodoProvider';
 export function TodoPage(): React.JSX.Element {
   const { todos, today, loading, error, reload, createTodo, updateTodo, setTodoCompleted, deleteTodo } =
     useTodos();
-  const [selectedDate, setSelectedDate] = useState<DateKey>(today);
+  const [manualDate, setManualDate] = useState<DateKey | null>(null);
+  const selectedDate = manualDate ?? today;
   const [draft, setDraft] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
 
@@ -51,7 +52,7 @@ export function TodoPage(): React.JSX.Element {
             <button
               type="button"
               className="button button-ghost button-small"
-              onClick={() => setSelectedDate((current) => addDays(current, -1))}
+              onClick={() => setManualDate(addDays(selectedDate, -1))}
             >
               前一天
             </button>
@@ -62,20 +63,20 @@ export function TodoPage(): React.JSX.Element {
               value={selectedDate}
               onChange={(event) => {
                 const next = event.target.value;
-                if (isDateKey(next)) setSelectedDate(next);
+                if (isDateKey(next)) setManualDate(next);
               }}
             />
             <button
               type="button"
               className="button button-ghost button-small"
-              onClick={() => setSelectedDate((current) => addDays(current, 1))}
+              onClick={() => setManualDate(addDays(selectedDate, 1))}
             >
               后一天
             </button>
             <button
               type="button"
               className="button button-ghost button-small"
-              onClick={() => setSelectedDate(today)}
+              onClick={() => setManualDate(null)}
             >
               回到今天
             </button>

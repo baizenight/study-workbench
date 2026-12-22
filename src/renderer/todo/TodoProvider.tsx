@@ -25,11 +25,16 @@ export interface TodoContextValue {
 
 const TodoContext = createContext<TodoContextValue | null>(null);
 
+function millisecondsUntilNextLocalMidnight(now: Date): number {
+  const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 0);
+  return Math.max(1, nextMidnight.getTime() - now.getTime());
+}
+
 export function TodoProvider({ children }: { children: ReactNode }): React.JSX.Element {
   const [todos, setTodos] = useState<TodoItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const today = todayKey(new Date());
+  const [today, setToday] = useState<DateKey>(() => todayKey(new Date()));
 
   const reload = useCallback(async (): Promise<void> => {
     setLoading(true);
@@ -47,6 +52,30 @@ export function TodoProvider({ children }: { children: ReactNode }): React.JSX.E
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    let timerId: number | undefined;
+
+    const scheduleNextMidnight = (): void => {
+      const now = new Date();
+      timerId = window.setTimeout(() => {
+        setToday(todayKey(new Date()));
+        scheduleNextMidnight();
+      }, millisecondsUntilNextLocalMidnight(now));
+    };
+
+    setToday((current) => {
+      const actual = todayKey(new Date());
+      return current === actual ? current : actual;
+    });
+    scheduleNextMidnight();
+
+    return () => {
+      if (timerId !== undefined) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, []);
 
   const createTodo = useCallback(async (title: string, date?: DateKey): Promise<void> => {
     const snapshot = await window.workbench.createTodo(date === undefined ? { title } : { title, date });

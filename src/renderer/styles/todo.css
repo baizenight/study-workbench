@@ -141,10 +141,15 @@
   text-decoration: line-through;
 }
 
-.todo-rollover-badge {
+.todo-rollover-badge,
+.todo-completion-notice {
   flex: 0 0 auto;
   height: 22px;
   padding: 0 var(--space-2);
+}
+
+.todo-checkbox:disabled {
+  cursor: not-allowed;
 }
 
 .todo-item-actions {
