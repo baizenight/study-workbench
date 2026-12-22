@@ -7,6 +7,7 @@ import type { TimerSnapshot } from '../../src/shared/timer';
 import { TimerNoticeBanner } from '../../src/renderer/components/timer/TimerNoticeBanner';
 import { TimerPage } from '../../src/renderer/pages/TimerPage';
 import { TimerProvider } from '../../src/renderer/timer/TimerContext';
+import { WhiteNoiseProvider } from '../../src/renderer/white-noise/WhiteNoiseContext';
 import { createWorkbenchHarness, type WorkbenchHarness } from '../helpers/workbench-harness';
 
 // 在安装假时钟前捕获真实计时器，用于等待后端真实文件 IPC 完成。
@@ -80,8 +81,10 @@ describe('计时页、科目管理与全局提示', () => {
   function renderTimer(api: WorkbenchApi = harness.api): ReturnType<typeof render> {
     return render(
       <TimerProvider api={api}>
-        <TimerNoticeBanner />
-        <TimerPage />
+        <WhiteNoiseProvider>
+          <TimerNoticeBanner />
+          <TimerPage />
+        </WhiteNoiseProvider>
       </TimerProvider>
     );
   }

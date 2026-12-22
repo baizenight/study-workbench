@@ -8,6 +8,7 @@ import { PageShell } from '../components/PageShell';
 import { SubjectPanel } from '../components/timer/SubjectPanel';
 import { TimerDial } from '../components/timer/TimerDial';
 import { TimerRecords } from '../components/timer/TimerRecords';
+import { WhiteNoisePanel } from '../components/timer/WhiteNoisePanel';
 import { useTimerController } from '../timer/TimerContext';
 
 export function TimerPage(): React.JSX.Element {
@@ -77,6 +78,7 @@ export function TimerPage(): React.JSX.Element {
       <div className="timer-layout">
         <TimerDial controller={controller} subjectLabel={subjectLabel} />
         <SubjectPanel controller={controller} />
+        <WhiteNoisePanel />
         <TimerRecords records={controller.records} subjects={controller.subjects} />
       </div>
     </PageShell>
