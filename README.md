@@ -340,7 +340,7 @@ docs/
 
 ## 测试与验收基础
 
-- 测试框架：Vitest（Node 环境测主进程/preload/后端/设计令牌源文件；jsdom 环境测渲染层）。`pnpm test` 运行全部用例（分 backend / main / renderer / shared / smoke 套件）；当前为 **44 个测试文件、461 项用例全部通过**（以 `pnpm test` 实际输出为准）。
+- 测试框架：Vitest（Node 环境测主进程/preload/后端/设计令牌源文件；jsdom 环境测渲染层）。`pnpm test` 运行全部用例（分 backend / main / renderer / shared / smoke 套件）；当前为 **44 个测试文件、462 项用例全部通过**（以 `pnpm test` 实际输出为准）。
 - 渲染层测试不启动 Electron，而是用 `tests/helpers/workbench-harness.ts` 把真实 `openWorkbenchStore` + `openTimerStore` + 真实 `registerWorkbenchIpc` / `registerTimerIpc` + 真实 `createWorkbenchApi` 串起来，经 `window.workbench` 驱动整个界面，覆盖重启后持久化；`tests/helpers/window-controls-stub.ts` 提供可控的 `window.windowControls` 替身。
 - 覆盖范围：
   - 工作区存储：默认工作区、目录布局、模式隔离、重命名/删除/选中、重启恢复、非法输入、路径安全、损坏设置回退；
@@ -401,7 +401,7 @@ node scripts/smoke.mjs --skip-build --screenshots-only --out docs/ui/screenshots
 
 ### 手工验收记录（2026-12-22，Windows 11 Build 26300，150% 缩放）
 
-> 以下为主仓库已合并的 01/06 基线验收记录；ticket 07（计时器与科目）已合并入 `master`。当前分支 `ticket/12-library-foundation-and-file-ops` 的最终联调、冒烟、用例数量（当前实测 44 个测试文件 / 461 项用例全部通过）与资料库验收记录由 PM 集成验收统一补充，合并后的正式完成状态以 `master` 为准。
+> 以下为主仓库已合并的 01/06 基线验收记录；ticket 07（计时器与科目）已合并入 `master`。当前分支 `ticket/12-library-foundation-and-file-ops` 的最终联调、冒烟、用例数量（当前实测 44 个测试文件 / 462 项用例全部通过）与资料库验收记录由 PM 集成验收统一补充，合并后的正式完成状态以 `master` 为准。
 
 - **亮色重载与冷启动首帧无闪回（自动）**：`node scripts/smoke.mjs --skip-build --out docs/ui/screenshots` 完整模式全部检查通过、0 失败、无 warnings（检查项数量以脚本实际输出为准）；切换浅色主题后 `Page.reload` 采集的 `data-theme` 时间线仅为 `['light']`，`settings.json` 持久化为 `light`；完整模式重启实例时设置 `STUDY_WORKBENCH_SMOKE_START_GATE` 门闩，待主进程创建窗口并加载 `about:blank` 后轮询 `/json/list` 找到该 page target，直连其 `webSocketDebuggerUrl` 执行 `Page.enable` 与 `Page.addScriptToEvaluateOnNewDocument` 注入时间线脚本，再写入门闩放行业务导航；业务首文档在自身脚本执行前即被时间线观察，重启后 `dataset.theme`、快照与磁盘主题均为 `light`，首帧时间线只出现 `['light']`、无暗色闪回。正常路径不进入 `Page.reload` 回退、无「首帧需人工确认」warning；降级回退仅作为异常保护保留，出现 warning 不能视为自动通过。曾记录的真机手势验收方式（真实鼠标最小化、拖动标题栏、双击最大化/还原等）保留在下一条。
 - **窗口手势（真实鼠标输入 + User32 窗口状态校验）**：

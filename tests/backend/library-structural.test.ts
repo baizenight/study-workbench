@@ -575,4 +575,19 @@ describe('资料库结构收口：manifest 提交点、对账与 GC（D2）', ()
     expect(await pathExists(digestPath)).toBe(false);
     expect(await pathExists(path.join(libraryDir, LIBRARY_TRASH_DIR))).toBe(false);
   });
+
+  it('dispose 后拒绝再次创建或访问资料库，避免退出期间重建未释放实例', async () => {
+    const dataRoot = await makeDataRoot();
+    const store = await openStore(dataRoot, { digestProcessors: doneProcessor() });
+    const scope = await defaultScope(store);
+    await importOne(store, scope, '关闭前.txt', utf8('关闭前'));
+    await waitForNoDigesting(store, scope);
+
+    await store.dispose();
+    await expect(store.getLibrary(scope)).rejects.toThrow('工作区存储已关闭');
+    await expect(
+      store.importLibraryFiles({ ...scope, files: [{ name: '迟到.txt', bytes: utf8('迟到') }] })
+    ).rejects.toThrow('工作区存储已关闭');
+    await expect(store.dispose()).resolves.toBeUndefined();
+  });
 });

@@ -10,6 +10,8 @@ export interface QuitCoordinatorOptions {
 
 export interface QuitCoordinator {
   handleBeforeQuit(event: BeforeQuitEventLike): void;
+  /** 协同器已完成退出清理并放行第二次 `app.quit()` 后为 true。 */
+  isQuitAllowed(): boolean;
 }
 
 /**
@@ -38,6 +40,9 @@ export function createQuitCoordinator(options: QuitCoordinatorOptions): QuitCoor
   };
 
   return {
+    isQuitAllowed(): boolean {
+      return quitAllowed;
+    },
     handleBeforeQuit(event: BeforeQuitEventLike): void {
       if (quitAllowed) return;
       event.preventDefault();

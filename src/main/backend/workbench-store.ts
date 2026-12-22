@@ -273,6 +273,7 @@ class FileWorkbenchStore implements WorkbenchStore {
   private todos: TodoItem[] = [];
   private queue: Promise<unknown> = Promise.resolve();
   private readonly libraries = new Map<string, FileLibrary>();
+  private disposed = false;
 
   constructor(
     private readonly dataRoot: string,
@@ -478,6 +479,7 @@ class FileWorkbenchStore implements WorkbenchStore {
   }
 
   private async libraryFor(workspace: Workspace): Promise<FileLibrary> {
+    if (this.disposed) throw new Error('工作区存储已关闭，无法访问资料库');
     const key = libraryKey(workspace.mode, workspace.id);
     const existing = this.libraries.get(key);
     if (existing) return existing;
@@ -497,6 +499,7 @@ class FileWorkbenchStore implements WorkbenchStore {
   }
 
   dispose(): Promise<void> {
+    this.disposed = true;
     return this.enqueue(async () => {
       const libraries = [...this.libraries.values()];
       this.libraries.clear();

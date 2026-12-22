@@ -20,6 +20,7 @@ describe('应用退出协调器（before-quit 接线）', () => {
     const quit = vi.fn();
     const coordinator = createQuitCoordinator({ runShutdown, quit });
 
+    expect(coordinator.isQuitAllowed()).toBe(false);
     const first = makeEvent();
     coordinator.handleBeforeQuit(first);
     expect(first.preventDefault).toHaveBeenCalledTimes(1);
@@ -35,6 +36,7 @@ describe('应用退出协调器（before-quit 接线）', () => {
     release();
     await flush();
     expect(quit).toHaveBeenCalledTimes(1);
+    expect(coordinator.isQuitAllowed()).toBe(true);
 
     const afterQuit = makeEvent();
     coordinator.handleBeforeQuit(afterQuit);

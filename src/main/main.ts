@@ -65,13 +65,15 @@ function registerLibraryDisposeTask(workbenchStore: WorkbenchStore): void {
 async function ensureBackend(): Promise<WorkbenchStore> {
   let workbenchStore = store;
   let activeTimerStore = timerStore;
-  if (!workbenchStore || !activeTimerStore) {
-    const dataRoot = resolveDataRoot();
-    workbenchStore ??= await openWorkbenchStore({ dataRoot });
-    activeTimerStore ??= await openTimerStore({ dataRoot });
+  if (!workbenchStore) {
+    workbenchStore = await openWorkbenchStore({ dataRoot: resolveDataRoot() });
     store = workbenchStore;
-    timerStore = activeTimerStore;
+    // 资料库存储一打开就登记退出清理，避免随后打开计时存储失败/退出时漏释放。
     registerLibraryDisposeTask(workbenchStore);
+  }
+  if (!activeTimerStore) {
+    activeTimerStore = await openTimerStore({ dataRoot: resolveDataRoot() });
+    timerStore = activeTimerStore;
   }
   if (!ipcRegistered) {
     const isTrustedSender = createIpcSenderGuard(navigationPolicy);
@@ -262,7 +264,8 @@ if (!hasSingleInstanceLock) {
     });
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
+    // macOS 普通关窗只隐藏应用；但退出协调器已放行（Cmd+Q/显式退出）时必须继续退出。
+    if (process.platform !== 'darwin' || quitCoordinator.isQuitAllowed()) {
       app.quit();
     }
   });
