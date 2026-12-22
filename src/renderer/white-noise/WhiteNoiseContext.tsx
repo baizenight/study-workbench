@@ -14,7 +14,7 @@ import {
   type WhiteNoiseControllerValue
 } from './controller';
 
-export type { WhiteNoiseControllerValue } from './controller';
+export type { WhiteNoiseControllerValue, WhiteNoiseErrorKind } from './controller';
 
 export interface WhiteNoiseProviderProps {
   children: ReactNode;
@@ -28,14 +28,15 @@ const loadingValue: WhiteNoiseControllerValue = {
   selectedId: null,
   selectedTrack: null,
   isPlaying: false,
+  starting: false,
   volume: WHITE_NOISE_DEFAULT_VOLUME,
   loading: true,
   busy: false,
   error: null,
+  errorKind: null,
   importNotice: null,
   dismissError: () => undefined,
   dismissImportNotice: () => undefined,
-  reload: () => undefined,
   retry: () => undefined,
   importFiles: async () => undefined,
   selectTrack: () => undefined,

@@ -1588,7 +1588,7 @@
     box-shadow var(--transition-fast);
 }
 
-.timer-noise-track-select:hover {
+.timer-noise-track-select:hover:not(:disabled) {
   border-color: var(--timer-pill-accent-border);
 }
 
@@ -1596,6 +1596,11 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   box-shadow: var(--shadow-focus);
+}
+
+.timer-noise-track-select:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 
 .timer-noise-track-icon {

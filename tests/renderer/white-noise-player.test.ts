@@ -50,6 +50,10 @@ function deferred<T>(): Deferred<T> {
 
 const AUDIO_BYTES = new Uint8Array([1, 2, 3, 4]);
 
+function fixedBytes(bytes: Uint8Array = AUDIO_BYTES): () => Promise<Uint8Array> {
+  return () => Promise.resolve(bytes);
+}
+
 function makeTrack(id: string): WhiteNoiseTrack {
   return {
     id,
@@ -76,10 +80,12 @@ describe('白噪音播放器', () => {
 
     resetFakeAudioContext();
     const noAudio = createWhiteNoisePlayer();
-    expect(await noAudio.play(makeTrack('a'), AUDIO_BYTES, 60)).toEqual({
+    const loadNoAudio = vi.fn(fixedBytes());
+    expect(await noAudio.play(makeTrack('a'), loadNoAudio, 60)).toEqual({
       ok: false,
       error: '当前环境不支持音频播放'
     });
+    expect(loadNoAudio).not.toHaveBeenCalled();
     expect(FakeAudioContext.instances).toHaveLength(0);
     noAudio.dispose();
 
@@ -90,19 +96,24 @@ describe('白噪音播放器', () => {
     }
     installFakeAudioContext(BrokenAudioContext as unknown as typeof FakeAudioContext);
     const broken = createWhiteNoisePlayer();
-    expect(await broken.play(makeTrack('a'), AUDIO_BYTES, 60)).toEqual({
+    const loadBroken = vi.fn(fixedBytes());
+    expect(await broken.play(makeTrack('a'), loadBroken, 60)).toEqual({
       ok: false,
       error: '当前环境不支持音频播放'
     });
+    expect(loadBroken).not.toHaveBeenCalled();
     broken.dispose();
   });
 
-  it('首次 play 才懒创建 context，解码独立 ArrayBuffer 并正确连接节点链与增益', async () => {
+  it('首次 play 才懒创建 context，懒加载并解码独立 ArrayBuffer，正确连接节点链与增益', async () => {
     const player = createWhiteNoisePlayer();
     const backing = new Uint8Array([9, 9, 1, 2, 3, 4, 9]);
     const view = backing.subarray(2, 6);
+    const load = vi.fn(fixedBytes(view));
 
-    expect(await player.play(makeTrack('a'), view, 60)).toEqual({ ok: true });
+    expect(FakeAudioContext.instances).toHaveLength(0);
+    expect(await player.play(makeTrack('a'), load, 60)).toEqual({ ok: true });
+    expect(load).toHaveBeenCalledTimes(1);
     expect(FakeAudioContext.instances).toHaveLength(1);
     const ctx = latestContext();
 
@@ -140,42 +151,53 @@ describe('白噪音播放器', () => {
     player.dispose();
   });
 
-  it('play 记录并 clamp 音量：0 严格静音，新播放使用传入音量', async () => {
+  it('play 记录并 clamp 音量：0 严格静音，新播放使用传入音量且缓存命中不重复加载', async () => {
     const player = createWhiteNoisePlayer();
     player.setVolume(0);
     player.setVolume(35);
     expect(FakeAudioContext.instances).toHaveLength(0);
 
     const track = makeTrack('a');
-    expect(await player.play(track, AUDIO_BYTES, 0)).toEqual({ ok: true });
+    const load = vi.fn(fixedBytes());
+    expect(await player.play(track, load, 0)).toEqual({ ok: true });
     const ctx = latestContext();
     expect(ctx.gains[0]!.gain.value).toBe(0);
     expect(Object.is(ctx.gains[0]!.gain.value, 0)).toBe(true);
 
     player.pause();
     await flush();
-    expect(await player.play(track, AUDIO_BYTES, 35)).toEqual({ ok: true });
+    expect(await player.play(track, load, 35)).toEqual({ ok: true });
     expect(ctx.gains[1]!.gain.value).toBe(0.35);
 
     player.pause();
     await flush();
-    expect(await player.play(track, AUDIO_BYTES, 200)).toEqual({ ok: true });
+    expect(await player.play(track, load, 200)).toEqual({ ok: true });
     expect(ctx.gains[2]!.gain.value).toBe(1);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(ctx.decodedInputs).toHaveLength(1);
     player.dispose();
   });
 
-  it('同一曲目复用解码缓存；切换曲目重新解码并释放旧节点，切换不触发 suspend/resume', async () => {
+  it('同一曲目复用解码缓存且完全不调用 loadBytes；切换曲目重新加载解码并释放旧节点，切换不触发 suspend/resume', async () => {
     const player = createWhiteNoisePlayer();
     const a = makeTrack('a');
     const b = makeTrack('b');
+    const loadA = vi.fn(async () => new Uint8Array([1]));
+    const loadB = vi.fn(async () => new Uint8Array([2]));
 
-    expect(await player.play(a, new Uint8Array([1]), 60)).toEqual({ ok: true });
+    expect(await player.play(a, loadA, 60)).toEqual({ ok: true });
     const ctx = latestContext();
+    expect(loadA).toHaveBeenCalledTimes(1);
     expect(ctx.decodedInputs).toHaveLength(1);
     const firstSource = ctx.bufferSources[0]!;
     const firstGain = ctx.gains[0]!;
 
-    expect(await player.play(a, new Uint8Array([1]), 60)).toEqual({ ok: true });
+    const failLoad = vi.fn(async () => {
+      throw new Error('缓存命中不应读取字节');
+    });
+    expect(await player.play(a, failLoad, 60)).toEqual({ ok: true });
+    expect(failLoad).not.toHaveBeenCalled();
+    expect(loadA).toHaveBeenCalledTimes(1);
     expect(ctx.decodedInputs).toHaveLength(1);
     expect(firstSource.stoppedAt).toHaveLength(1);
     expect(firstSource.disconnected).toBe(true);
@@ -183,7 +205,8 @@ describe('白噪音播放器', () => {
     const secondSource = ctx.bufferSources[1]!;
     const secondGain = ctx.gains[1]!;
 
-    expect(await player.play(b, new Uint8Array([2]), 60)).toEqual({ ok: true });
+    expect(await player.play(b, loadB, 60)).toEqual({ ok: true });
+    expect(loadB).toHaveBeenCalledTimes(1);
     expect(ctx.decodedInputs).toHaveLength(2);
     expect(secondSource.stoppedAt).toHaveLength(1);
     expect(secondSource.disconnected).toBe(true);
@@ -199,10 +222,11 @@ describe('白噪音播放器', () => {
     player.dispose();
   });
 
-  it('pause/stop 停止并释放节点、挂起一次且幂等；恢复播放会 resume 并启动新 source', async () => {
+  it('pause/stop 停止并释放节点、挂起一次且幂等；恢复播放不会重新加载字节，只 resume 并启动新 source', async () => {
     const player = createWhiteNoisePlayer();
     const track = makeTrack('a');
-    await player.play(track, AUDIO_BYTES, 60);
+    const load = vi.fn(fixedBytes());
+    await player.play(track, load, 60);
     const ctx = latestContext();
     const firstSource = ctx.bufferSources[0]!;
     const firstGain = ctx.gains[0]!;
@@ -217,7 +241,12 @@ describe('白噪音播放器', () => {
     expect(ctx.suspendCalls).toBe(1);
     expect(ctx.state).toBe('suspended');
 
-    expect(await player.play(track, AUDIO_BYTES, 35)).toEqual({ ok: true });
+    const resumeLoad = vi.fn(async () => {
+      throw new Error('暂停恢复不应重新读取字节');
+    });
+    expect(await player.play(track, resumeLoad, 35)).toEqual({ ok: true });
+    expect(resumeLoad).not.toHaveBeenCalled();
+    expect(load).toHaveBeenCalledTimes(1);
     expect(ctx.resumeCalls).toBe(1);
     expect(ctx.state).toBe('running');
     expect(ctx.decodedInputs).toHaveLength(1);
@@ -243,12 +272,13 @@ describe('白噪音播放器', () => {
     audioOptions = { suspendImpl: () => suspend.promise };
     const player = createWhiteNoisePlayer();
     const track = makeTrack('a');
-    expect(await player.play(track, AUDIO_BYTES, 60)).toEqual({ ok: true });
+    const load = vi.fn(fixedBytes());
+    expect(await player.play(track, load, 60)).toEqual({ ok: true });
     const ctx = latestContext();
     const firstSource = ctx.bufferSources[0]!;
 
     player.pause();
-    const pendingPlay = player.play(track, AUDIO_BYTES, 60);
+    const pendingPlay = player.play(track, load, 60);
     await flush();
     expect(ctx.suspendCalls).toBe(1);
     expect(ctx.resumeCalls).toBe(0);
@@ -257,6 +287,7 @@ describe('白噪音播放器', () => {
 
     suspend.resolve();
     expect(await pendingPlay).toEqual({ ok: true });
+    expect(load).toHaveBeenCalledTimes(1);
     expect(ctx.state).toBe('running');
     expect(ctx.resumeCalls).toBe(1);
     expect(ctx.bufferSources).toHaveLength(2);
@@ -265,13 +296,13 @@ describe('白噪音播放器', () => {
     player.dispose();
   });
 
-  it('resume 失败、恢复后仍非 running 或上下文已关闭时返回可读错误且不创建节点', async () => {
+  it('resume 失败或恢复后仍非 running 时返回可读错误且不创建节点', async () => {
     audioOptions = {
       state: 'suspended',
       resumeImpl: () => Promise.reject(new Error('no output'))
     };
     const player = createWhiteNoisePlayer();
-    const failure = await player.play(makeTrack('a'), AUDIO_BYTES, 60);
+    const failure = await player.play(makeTrack('a'), fixedBytes(), 60);
     expect(failure).toEqual({
       ok: false,
       error: '无法启动音频播放，请检查系统音频输出后重试'
@@ -281,24 +312,16 @@ describe('白噪音播放器', () => {
     expect(ctx.gains).toHaveLength(0);
     expect(ctx.bufferSources).toHaveLength(0);
 
-    audioOptions.resumeImpl = undefined;
     ctx.resume = () => {
       ctx.resumeCalls += 1;
       return Promise.resolve();
     };
     ctx.state = 'suspended';
-    expect(await player.play(makeTrack('b'), AUDIO_BYTES, 60)).toEqual({
+    expect(await player.play(makeTrack('b'), fixedBytes(), 60)).toEqual({
       ok: false,
       error: '无法启动音频播放，请检查系统音频输出后重试'
     });
-    expect(ctx.gains).toHaveLength(0);
-    expect(ctx.bufferSources).toHaveLength(0);
-
-    ctx.dispatchStateChange('closed');
-    expect(await player.play(makeTrack('c'), AUDIO_BYTES, 60)).toEqual({
-      ok: false,
-      error: '无法启动音频播放，请检查系统音频输出后重试'
-    });
+    expect(ctx.resumeCalls).toBe(2);
     expect(ctx.gains).toHaveLength(0);
     expect(ctx.bufferSources).toHaveLength(0);
     player.dispose();
@@ -308,8 +331,9 @@ describe('白噪音播放器', () => {
     audioOptions.decodeImpl = () => Promise.reject(new Error('bad codec'));
     const player = createWhiteNoisePlayer();
     const track = makeTrack('a');
+    const load = vi.fn(fixedBytes());
 
-    expect(await player.play(track, AUDIO_BYTES, 60)).toEqual({
+    expect(await player.play(track, load, 60)).toEqual({
       ok: false,
       error: '无法解码音频文件，请确认格式受支持且文件未损坏'
     });
@@ -321,7 +345,7 @@ describe('白噪音播放器', () => {
     audioOptions.decodeImpl = () => {
       throw 'not an error object';
     };
-    expect(await player.play(track, AUDIO_BYTES, 60)).toEqual({
+    expect(await player.play(track, load, 60)).toEqual({
       ok: false,
       error: '无法解码音频文件，请确认格式受支持且文件未损坏'
     });
@@ -331,7 +355,7 @@ describe('白噪音播放器', () => {
     ctx.decodeAudioData = () => {
       throw new Error('sync decode failure');
     };
-    expect(await player.play(track, AUDIO_BYTES, 60)).toEqual({
+    expect(await player.play(track, load, 60)).toEqual({
       ok: false,
       error: '无法解码音频文件，请确认格式受支持且文件未损坏'
     });
@@ -340,9 +364,67 @@ describe('白噪音播放器', () => {
 
     audioOptions.decodeImpl = undefined;
     ctx.decodeAudioData = FakeAudioContext.prototype.decodeAudioData;
-    expect(await player.play(track, AUDIO_BYTES, 60)).toEqual({ ok: true });
+    expect(await player.play(track, load, 60)).toEqual({ ok: true });
+    expect(load).toHaveBeenCalledTimes(4);
     expect(ctx.bufferSources).toHaveLength(1);
     expect(ctx.gains[0]!.gain.value).toBe(0.6);
+    player.dispose();
+  });
+
+  it('loadBytes 抛错、返回非法字节或同步抛错时返回可读失败、不启动播放且可重试', async () => {
+    const player = createWhiteNoisePlayer();
+    const track = makeTrack('a');
+
+    const throwing = vi.fn(async () => {
+      throw new Error('文件丢失');
+    });
+    expect(await player.play(track, throwing, 60)).toEqual({
+      ok: false,
+      error: '无法读取音频文件：文件丢失'
+    });
+    const ctx = latestContext();
+    expect(throwing).toHaveBeenCalledTimes(1);
+    expect(ctx.decodedInputs).toHaveLength(0);
+    expect(ctx.gains).toHaveLength(0);
+    expect(ctx.bufferSources).toHaveLength(0);
+
+    const emptyMessage = vi.fn(async () => {
+      throw new Error('   ');
+    });
+    expect(await player.play(track, emptyMessage, 60)).toEqual({
+      ok: false,
+      error: '无法读取音频文件，请重试'
+    });
+
+    const invalidValue = vi.fn(async () => null as unknown as Uint8Array);
+    expect(await player.play(track, invalidValue, 60)).toEqual({
+      ok: false,
+      error: '无法读取音频文件，请重试'
+    });
+
+    const emptyBytes = vi.fn(async () => new Uint8Array(0));
+    expect(await player.play(track, emptyBytes, 60)).toEqual({
+      ok: false,
+      error: '无法读取音频文件，请重试'
+    });
+
+    const syncThrow = vi.fn(() => {
+      throw new Error('同步失败');
+    });
+    expect(await player.play(track, syncThrow, 60)).toEqual({
+      ok: false,
+      error: '无法读取音频文件：同步失败'
+    });
+    expect(ctx.decodedInputs).toHaveLength(0);
+    expect(ctx.gains).toHaveLength(0);
+    expect(ctx.bufferSources).toHaveLength(0);
+
+    const retryLoad = vi.fn(async () => AUDIO_BYTES);
+    expect(await player.play(track, retryLoad, 60)).toEqual({ ok: true });
+    expect(retryLoad).toHaveBeenCalledTimes(1);
+    expect(ctx.decodedInputs).toHaveLength(1);
+    expect(ctx.bufferSources).toHaveLength(1);
+    expect(ctx.gains).toHaveLength(1);
     player.dispose();
   });
 
@@ -350,7 +432,7 @@ describe('白噪音播放器', () => {
     const decodeA = deferred<FakeAudioBuffer>();
     audioOptions.decodeImpl = () => decodeA.promise;
     const player = createWhiteNoisePlayer();
-    const pending = player.play(makeTrack('a'), AUDIO_BYTES, 60);
+    const pending = player.play(makeTrack('a'), fixedBytes(), 60);
     await flush();
     const ctx = latestContext();
     expect(ctx.decodedInputs).toHaveLength(1);
@@ -365,7 +447,7 @@ describe('白噪音播放器', () => {
     const decodeB = deferred<FakeAudioBuffer>();
     audioOptions.decodeImpl = () => decodeB.promise;
     const player2 = createWhiteNoisePlayer();
-    const pending2 = player2.play(makeTrack('b'), AUDIO_BYTES, 60);
+    const pending2 = player2.play(makeTrack('b'), fixedBytes(), 60);
     await flush();
     const ctx2 = latestContext();
     player2.dispose();
@@ -385,8 +467,10 @@ describe('白噪音播放器', () => {
       return next.promise;
     };
     const player = createWhiteNoisePlayer();
-    const pA = player.play(makeTrack('a'), new Uint8Array([1]), 60);
-    const pB = player.play(makeTrack('b'), new Uint8Array([2]), 60);
+    const pA = player.play(makeTrack('a'), fixedBytes(new Uint8Array([1])), 60);
+    await flush();
+    expect(decodes).toHaveLength(1);
+    const pB = player.play(makeTrack('b'), fixedBytes(new Uint8Array([2])), 60);
     await flush();
     const ctx = latestContext();
     expect(ctx.decodedInputs).toHaveLength(2);
@@ -407,19 +491,19 @@ describe('白噪音播放器', () => {
 
   it('快速连续切换曲目时只有最新曲目会启动 source', async () => {
     const player = createWhiteNoisePlayer();
-    const pA = player.play(makeTrack('a'), new Uint8Array([1]), 60);
-    const pB = player.play(makeTrack('b'), new Uint8Array([2]), 60);
-    const pC = player.play(makeTrack('c'), new Uint8Array([3]), 60);
+    const pA = player.play(makeTrack('a'), fixedBytes(new Uint8Array([1])), 60);
+    const pB = player.play(makeTrack('b'), fixedBytes(new Uint8Array([2])), 60);
+    const pC = player.play(makeTrack('c'), fixedBytes(new Uint8Array([3])), 60);
     const [rA, rB, rC] = await Promise.all([pA, pB, pC]);
     expect(rA).toEqual({ ok: false, error: '播放已被取消' });
     expect(rB).toEqual({ ok: false, error: '播放已被取消' });
     expect(rC).toEqual({ ok: true });
     const ctx = latestContext();
-    expect(ctx.decodedInputs).toHaveLength(3);
+    expect(ctx.decodedInputs).toHaveLength(1);
     expect(ctx.bufferSources).toHaveLength(1);
     expect(ctx.bufferSources[0]!.startedAt).toHaveLength(1);
     expect(ctx.gains).toHaveLength(1);
-    expect(ctx.bufferSources[0]!.buffer).toBe(ctx.buffers[2]);
+    expect(ctx.bufferSources[0]!.buffer).toBe(ctx.buffers[0]);
     player.dispose();
   });
 
@@ -433,9 +517,9 @@ describe('白噪音播放器', () => {
       return Promise.resolve();
     };
     const player = createWhiteNoisePlayer();
-    const pA = player.play(makeTrack('a'), AUDIO_BYTES, 60);
+    const pA = player.play(makeTrack('a'), fixedBytes(), 60);
     await flush();
-    const pB = player.play(makeTrack('b'), AUDIO_BYTES, 60);
+    const pB = player.play(makeTrack('b'), fixedBytes(), 60);
     await flush();
     expect(await pB).toEqual({ ok: true });
     const ctx = latestContext();
@@ -451,7 +535,7 @@ describe('白噪音播放器', () => {
     const resumePause = deferred<void>();
     audioOptions = { state: 'suspended', resumeImpl: () => resumePause.promise };
     const player2 = createWhiteNoisePlayer();
-    const pending = player2.play(makeTrack('c'), AUDIO_BYTES, 60);
+    const pending = player2.play(makeTrack('c'), fixedBytes(), 60);
     await flush();
     const ctx2 = latestContext();
     player2.pause();
@@ -466,7 +550,7 @@ describe('白噪音播放器', () => {
   it('播放中系统挂起后自动恢复 running 时不中断播放也不报错', async () => {
     const onInterrupted = vi.fn();
     const player = createWhiteNoisePlayer({ onInterrupted });
-    await player.play(makeTrack('a'), AUDIO_BYTES, 60);
+    await player.play(makeTrack('a'), fixedBytes(), 60);
     const ctx = latestContext();
     const source = ctx.bufferSources[0]!;
     expect(ctx.listenerCount('statechange')).toBe(1);
@@ -488,7 +572,7 @@ describe('白噪音播放器', () => {
     const onInterrupted = vi.fn();
     audioOptions.resumeImpl = () => Promise.reject(new Error('device lost'));
     const player = createWhiteNoisePlayer({ onInterrupted });
-    await player.play(makeTrack('a'), AUDIO_BYTES, 60);
+    await player.play(makeTrack('a'), fixedBytes(), 60);
     const ctx = latestContext();
     const source = ctx.bufferSources[0]!;
     const gain = ctx.gains[0]!;
@@ -515,7 +599,7 @@ describe('白噪音播放器', () => {
   it('系统挂起后 resume 完成但上下文仍非 running 时按中断处理', async () => {
     const onInterrupted = vi.fn();
     const player = createWhiteNoisePlayer({ onInterrupted });
-    await player.play(makeTrack('a'), AUDIO_BYTES, 60);
+    await player.play(makeTrack('a'), fixedBytes(), 60);
     const ctx = latestContext();
     const source = ctx.bufferSources[0]!;
     ctx.resume = () => {
@@ -538,7 +622,7 @@ describe('白噪音播放器', () => {
   it('系统挂起自动恢复尚未完成时暂停，恢复完成后会再次挂起而不是空转', async () => {
     const resume = deferred<void>();
     const player = createWhiteNoisePlayer();
-    await player.play(makeTrack('a'), AUDIO_BYTES, 60);
+    await player.play(makeTrack('a'), fixedBytes(), 60);
     const ctx = latestContext();
     audioOptions.resumeImpl = () => resume.promise;
 
@@ -556,7 +640,7 @@ describe('白噪音播放器', () => {
   it('正常 pause 引起的挂起不触发中断回调与自动恢复', async () => {
     const onInterrupted = vi.fn();
     const player = createWhiteNoisePlayer({ onInterrupted });
-    await player.play(makeTrack('a'), AUDIO_BYTES, 60);
+    await player.play(makeTrack('a'), fixedBytes(), 60);
     const ctx = latestContext();
 
     player.pause();
@@ -569,16 +653,16 @@ describe('白噪音播放器', () => {
     expect(onInterrupted).not.toHaveBeenCalled();
     expect(ctx.bufferSources[0]!.stoppedAt).toHaveLength(1);
 
-    expect(await player.play(makeTrack('a'), AUDIO_BYTES, 60)).toEqual({ ok: true });
+    expect(await player.play(makeTrack('a'), fixedBytes(), 60)).toEqual({ ok: true });
     expect(ctx.resumeCalls).toBe(1);
     expect(onInterrupted).not.toHaveBeenCalled();
     player.dispose();
   });
 
-  it('上下文变为 closed 时清理 active 并回调可读错误', async () => {
+  it('上下文变为 closed 时清理 active 并回调可读错误，之后再次 play 会重建上下文成功', async () => {
     const onInterrupted = vi.fn();
     const player = createWhiteNoisePlayer({ onInterrupted });
-    await player.play(makeTrack('a'), AUDIO_BYTES, 60);
+    await player.play(makeTrack('a'), fixedBytes(), 60);
     const ctx = latestContext();
     const source = ctx.bufferSources[0]!;
     const gain = ctx.gains[0]!;
@@ -590,16 +674,176 @@ describe('白噪音播放器', () => {
     expect(source.stoppedAt).toHaveLength(1);
     expect(source.disconnected).toBe(true);
     expect(gain.disconnected).toBe(true);
+    expect(ctx.listenerCount('statechange')).toBe(0);
 
     ctx.dispatchStateChange('closed');
     player.pause();
     expect(onInterrupted).toHaveBeenCalledTimes(1);
     expect(source.stoppedAt).toHaveLength(1);
-    expect(await player.play(makeTrack('b'), AUDIO_BYTES, 60)).toEqual({
-      ok: false,
-      error: '无法启动音频播放，请检查系统音频输出后重试'
-    });
+
+    const loadB = vi.fn(async () => AUDIO_BYTES);
+    expect(await player.play(makeTrack('b'), loadB, 60)).toEqual({ ok: true });
+    expect(loadB).toHaveBeenCalledTimes(1);
+    expect(FakeAudioContext.instances).toHaveLength(2);
+    const nextCtx = latestContext();
+    expect(nextCtx).not.toBe(ctx);
+    expect(nextCtx.bufferSources).toHaveLength(1);
+    expect(nextCtx.bufferSources[0]!.startedAt).toHaveLength(1);
     expect(ctx.bufferSources).toHaveLength(1);
+    expect(onInterrupted).toHaveBeenCalledTimes(1);
+    player.dispose();
+    expect(nextCtx.closeCalls).toBe(1);
+    expect(nextCtx.listenerCount('statechange')).toBe(0);
+  });
+
+  it('现有上下文已 closed（未触发 statechange）时 ensureContext 移除监听并重建成功', async () => {
+    const player = createWhiteNoisePlayer();
+    await player.play(makeTrack('a'), fixedBytes(), 60);
+    const ctx1 = latestContext();
+    const source1 = ctx1.bufferSources[0]!;
+    ctx1.state = 'closed';
+
+    const loadB = vi.fn(async () => AUDIO_BYTES);
+    expect(await player.play(makeTrack('b'), loadB, 60)).toEqual({ ok: true });
+    const ctx2 = latestContext();
+    expect(FakeAudioContext.instances).toHaveLength(2);
+    expect(ctx2).not.toBe(ctx1);
+    expect(ctx1.listenerCount('statechange')).toBe(0);
+    expect(source1.stoppedAt).toHaveLength(1);
+    expect(source1.disconnected).toBe(true);
+    expect(ctx1.gains[0]!.disconnected).toBe(true);
+    expect(loadB).toHaveBeenCalledTimes(1);
+    expect(ctx2.bufferSources).toHaveLength(1);
+    expect(ctx2.bufferSources[0]!.startedAt).toHaveLength(1);
+    player.dispose();
+  });
+
+  it('解码等待期间上下文被关闭会丢弃旧上下文、重建并继续本次播放', async () => {
+    const decodes: Deferred<FakeAudioBuffer>[] = [];
+    audioOptions.decodeImpl = () => {
+      const next = deferred<FakeAudioBuffer>();
+      decodes.push(next);
+      return next.promise;
+    };
+    const player = createWhiteNoisePlayer();
+    const load = vi.fn(async () => AUDIO_BYTES);
+    const pending = player.play(makeTrack('a'), load, 60);
+    await flush();
+    const ctx1 = latestContext();
+    expect(decodes).toHaveLength(1);
+    expect(ctx1.decodedInputs).toHaveLength(1);
+
+    ctx1.dispatchStateChange('closed');
+    expect(ctx1.listenerCount('statechange')).toBe(0);
+    decodes[0]!.resolve(new FakeAudioBuffer());
+    await flush();
+    const ctx2 = latestContext();
+    expect(FakeAudioContext.instances).toHaveLength(2);
+    expect(ctx2).not.toBe(ctx1);
+    expect(decodes).toHaveLength(2);
+    expect(ctx2.decodedInputs).toHaveLength(1);
+
+    decodes[1]!.resolve(new FakeAudioBuffer());
+    expect(await pending).toEqual({ ok: true });
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(ctx1.gains).toHaveLength(0);
+    expect(ctx1.bufferSources).toHaveLength(0);
+    expect(ctx2.bufferSources).toHaveLength(1);
+    expect(ctx2.bufferSources[0]!.startedAt).toHaveLength(1);
+    expect(ctx2.bufferSources[0]!.buffer).toBe(ctx2.buffers[0]);
+    player.dispose();
+  });
+
+  it('resume 等待期间上下文被关闭会重建并继续本次播放', async () => {
+    const resume = deferred<void>();
+    audioOptions = { state: 'suspended', resumeImpl: () => resume.promise };
+    const player = createWhiteNoisePlayer();
+    const load = vi.fn(async () => AUDIO_BYTES);
+    const pending = player.play(makeTrack('a'), load, 60);
+    await flush();
+    const ctx1 = latestContext();
+    expect(ctx1.resumeCalls).toBe(1);
+    expect(ctx1.decodedInputs).toHaveLength(1);
+
+    ctx1.dispatchStateChange('closed');
+    resume.resolve();
+    await flush();
+    const ctx2 = latestContext();
+    expect(FakeAudioContext.instances).toHaveLength(2);
+    expect(ctx2).not.toBe(ctx1);
+    expect(ctx2.resumeCalls).toBe(1);
+    expect(await pending).toEqual({ ok: true });
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(ctx1.bufferSources).toHaveLength(0);
+    expect(ctx2.bufferSources).toHaveLength(1);
+    expect(ctx2.bufferSources[0]!.startedAt).toHaveLength(1);
+    expect(ctx2.bufferSources[0]!.buffer).toBe(ctx1.buffers[0]);
+    expect(ctx2.state).toBe('running');
+    player.dispose();
+  });
+
+  it('等待暂停挂起完成期间上下文被关闭会重建并继续本次播放', async () => {
+    const suspend = deferred<void>();
+    audioOptions = { suspendImpl: () => suspend.promise };
+    const player = createWhiteNoisePlayer();
+    await player.play(makeTrack('a'), fixedBytes(), 60);
+    const ctx1 = latestContext();
+
+    player.pause();
+    expect(ctx1.suspendCalls).toBe(1);
+    const loadB = vi.fn(async () => new Uint8Array([2]));
+    const pending = player.play(makeTrack('b'), loadB, 60);
+    await flush();
+    expect(loadB).not.toHaveBeenCalled();
+
+    ctx1.dispatchStateChange('closed');
+    suspend.resolve();
+    expect(await pending).toEqual({ ok: true });
+    const ctx2 = latestContext();
+    expect(FakeAudioContext.instances).toHaveLength(2);
+    expect(ctx2).not.toBe(ctx1);
+    expect(loadB).toHaveBeenCalledTimes(1);
+    expect(ctx2.decodedInputs).toHaveLength(1);
+    expect(ctx2.bufferSources).toHaveLength(1);
+    expect(ctx2.bufferSources[0]!.startedAt).toHaveLength(1);
+    expect(ctx1.listenerCount('statechange')).toBe(0);
+    player.dispose();
+  });
+
+  it('解码缓存按 LRU 最多保留 3 首，命中刷新最近使用并淘汰最旧曲目', async () => {
+    const player = createWhiteNoisePlayer();
+    const a = makeTrack('a');
+    const b = makeTrack('b');
+    const c = makeTrack('c');
+    const d = makeTrack('d');
+    const loadA = vi.fn(async () => new Uint8Array([1]));
+    const loadB = vi.fn(async () => new Uint8Array([2]));
+    const loadC = vi.fn(async () => new Uint8Array([3]));
+    const loadD = vi.fn(async () => new Uint8Array([4]));
+
+    expect(await player.play(a, loadA, 60)).toEqual({ ok: true });
+    expect(await player.play(b, loadB, 60)).toEqual({ ok: true });
+    expect(await player.play(c, loadC, 60)).toEqual({ ok: true });
+    const ctx = latestContext();
+    expect(ctx.decodedInputs).toHaveLength(3);
+
+    expect(await player.play(a, loadA, 60)).toEqual({ ok: true });
+    expect(loadA).toHaveBeenCalledTimes(1);
+    expect(ctx.decodedInputs).toHaveLength(3);
+
+    expect(await player.play(d, loadD, 60)).toEqual({ ok: true });
+    expect(loadD).toHaveBeenCalledTimes(1);
+    expect(ctx.decodedInputs).toHaveLength(4);
+
+    expect(await player.play(a, loadA, 60)).toEqual({ ok: true });
+    expect(await player.play(c, loadC, 60)).toEqual({ ok: true });
+    expect(loadA).toHaveBeenCalledTimes(1);
+    expect(loadC).toHaveBeenCalledTimes(1);
+    expect(ctx.decodedInputs).toHaveLength(4);
+
+    expect(await player.play(b, loadB, 60)).toEqual({ ok: true });
+    expect(loadB).toHaveBeenCalledTimes(2);
+    expect(ctx.decodedInputs).toHaveLength(5);
     player.dispose();
   });
 
@@ -607,19 +851,25 @@ describe('白噪音播放器', () => {
     const player = createWhiteNoisePlayer();
     const a = makeTrack('a');
     const b = makeTrack('b');
-    await player.play(a, AUDIO_BYTES, 60);
-    await player.play(b, AUDIO_BYTES, 60);
+    const loadA = vi.fn(async () => AUDIO_BYTES);
+    const loadB = vi.fn(async () => AUDIO_BYTES);
+    await player.play(a, loadA, 60);
+    await player.play(b, loadB, 60);
     const ctx = latestContext();
     const sourceB = ctx.bufferSources[1]!;
     expect(ctx.decodedInputs).toHaveLength(2);
+    expect(loadA).toHaveBeenCalledTimes(1);
+    expect(loadB).toHaveBeenCalledTimes(1);
 
     player.removeTrack('a');
     expect(sourceB.stoppedAt).toHaveLength(0);
     expect(ctx.decodedInputs).toHaveLength(2);
 
-    expect(await player.play(a, AUDIO_BYTES, 60)).toEqual({ ok: true });
+    expect(await player.play(a, loadA, 60)).toEqual({ ok: true });
+    expect(loadA).toHaveBeenCalledTimes(2);
     expect(ctx.decodedInputs).toHaveLength(3);
-    expect(await player.play(b, AUDIO_BYTES, 60)).toEqual({ ok: true });
+    expect(await player.play(b, loadB, 60)).toEqual({ ok: true });
+    expect(loadB).toHaveBeenCalledTimes(1);
     expect(ctx.decodedInputs).toHaveLength(3);
 
     const activeSource = ctx.bufferSources[3]!;
@@ -634,15 +884,33 @@ describe('白噪音播放器', () => {
     await flush();
     expect(ctx.state).toBe('suspended');
 
-    expect(await player.play(b, AUDIO_BYTES, 60)).toEqual({ ok: true });
+    expect(await player.play(b, loadB, 60)).toEqual({ ok: true });
+    expect(loadB).toHaveBeenCalledTimes(2);
     expect(ctx.decodedInputs).toHaveLength(4);
+    player.dispose();
+  });
+
+  it('removeTrack 匹配尚未完成的 pending 时取消播放且不缓存解码结果', async () => {
+    const load = deferred<Uint8Array>();
+    const player = createWhiteNoisePlayer();
+    const pending = player.play(makeTrack('a'), () => load.promise, 60);
+    await flush();
+    const ctx = latestContext();
+
+    player.removeTrack('a');
+    load.resolve(AUDIO_BYTES);
+    expect(await pending).toEqual({ ok: false, error: '播放已被取消' });
+    expect(ctx.decodedInputs).toHaveLength(0);
+    expect(ctx.gains).toHaveLength(0);
+    expect(ctx.bufferSources).toHaveLength(0);
     player.dispose();
   });
 
   it('dispose 幂等、停止节点、移除 statechange 监听、关闭上下文并拒绝后续播放', async () => {
     const onInterrupted = vi.fn();
     const player = createWhiteNoisePlayer({ onInterrupted });
-    await player.play(makeTrack('a'), AUDIO_BYTES, 60);
+    const loadA = vi.fn(async () => AUDIO_BYTES);
+    await player.play(makeTrack('a'), loadA, 60);
     const ctx = latestContext();
     const source = ctx.bufferSources[0]!;
     const gain = ctx.gains[0]!;
@@ -662,10 +930,12 @@ describe('白噪音播放器', () => {
     ctx.dispatchStateChange('suspended');
     expect(onInterrupted).not.toHaveBeenCalled();
 
-    expect(await player.play(makeTrack('b'), AUDIO_BYTES, 60)).toEqual({
+    const blockedLoad = vi.fn(async () => AUDIO_BYTES);
+    expect(await player.play(makeTrack('b'), blockedLoad, 60)).toEqual({
       ok: false,
       error: '音频播放器已释放'
     });
+    expect(blockedLoad).not.toHaveBeenCalled();
     expect(FakeAudioContext.instances).toHaveLength(1);
     expect(ctx.bufferSources).toHaveLength(1);
     expect(ctx.gains).toHaveLength(1);

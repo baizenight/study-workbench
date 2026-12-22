@@ -24,14 +24,23 @@ export type LibraryFileOperation =
   | 'reconcile-source'
   | 'purge-orphan'
   | 'remove-temp'
-  | 'cleanup-trash';
+  | 'cleanup-trash'
+  | 'write-audio'
+  | 'remove-audio'
+  | 'cleanup-audio';
 
 export interface LibraryFileHooks {
   beforeOperation?: (operation: LibraryFileOperation, targetPath: string) => void | Promise<void>;
 }
 
+export interface SafeStoreFsMessages {
+  symlink?: string;
+  outOfBounds?: string;
+}
+
 export interface SafeStoreFsOptions {
   hooks?: LibraryFileHooks;
+  messages?: SafeStoreFsMessages;
 }
 
 /**
@@ -89,10 +98,15 @@ export class SerialQueue {
 export class SafeStoreFs {
   readonly rootDir: string;
   private readonly hooks: LibraryFileHooks;
+  private readonly symlinkMessage: string;
+  private readonly outOfBoundsMessage: string;
 
   constructor(rootDir: string, options: SafeStoreFsOptions = {}) {
     this.rootDir = path.resolve(rootDir);
     this.hooks = options.hooks ?? {};
+    this.symlinkMessage = options.messages?.symlink ?? SYMLINK_ERROR;
+    this.outOfBoundsMessage =
+      options.messages?.outOfBounds ?? '文件路径超出当前工作区资料库范围';
   }
 
   async ensureRootSafe(): Promise<string> {
@@ -100,34 +114,39 @@ export class SafeStoreFs {
     if (!existing) {
       await fs.mkdir(this.rootDir, { recursive: true });
     } else if (existing.isSymbolicLink() || !existing.isDirectory()) {
-      throw new Error(SYMLINK_ERROR);
+      throw new Error(this.symlinkMessage);
     }
     const stat = await fs.lstat(this.rootDir);
-    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error(SYMLINK_ERROR);
+    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error(this.symlinkMessage);
     return fs.realpath(this.rootDir);
   }
 
-  async assertNotSymlink(target: string, message = SYMLINK_ERROR): Promise<Stats | undefined> {
+  async assertNotSymlink(target: string, message?: string): Promise<Stats | undefined> {
     const stat = await lstatIfExists(target);
     if (!stat) return undefined;
-    if (stat.isSymbolicLink()) throw new Error(message);
+    if (stat.isSymbolicLink()) throw new Error(message ?? this.symlinkMessage);
     return stat;
   }
 
   async resolveSafePath(...segments: string[]): Promise<string> {
     const lexicalRoot = this.rootDir;
-    const target = resolveLibraryPath(lexicalRoot, ...segments);
+    let target: string;
+    try {
+      target = resolveLibraryPath(lexicalRoot, ...segments);
+    } catch {
+      throw new Error(this.outOfBoundsMessage);
+    }
     const realRoot = await this.ensureRootSafe();
     const relative = path.relative(lexicalRoot, target);
     const parts = relative.split(path.sep).filter(Boolean);
-    if (parts.length === 0) throw new Error('文件路径超出当前工作区资料库范围');
+    if (parts.length === 0) throw new Error(this.outOfBoundsMessage);
 
     let cursor = lexicalRoot;
     for (let index = 0; index < parts.length; index += 1) {
       cursor = path.join(cursor, parts[index]!);
       const stat = await lstatIfExists(cursor);
       if (!stat) break;
-      if (stat.isSymbolicLink()) throw new Error(SYMLINK_ERROR);
+      if (stat.isSymbolicLink()) throw new Error(this.symlinkMessage);
       if (index < parts.length - 1 && !stat.isDirectory()) break;
     }
 
@@ -135,7 +154,7 @@ export class SafeStoreFs {
     for (;;) {
       const stat = await lstatIfExists(probe);
       if (stat) {
-        if (stat.isSymbolicLink()) throw new Error(SYMLINK_ERROR);
+        if (stat.isSymbolicLink()) throw new Error(this.symlinkMessage);
         const realProbe = await fs.realpath(probe);
         const probeIsRoot = path.resolve(probe) === lexicalRoot;
         if (probeIsRoot && realProbe === realRoot) break;
@@ -146,15 +165,15 @@ export class SafeStoreFs {
           rel.startsWith(`..${path.sep}`) ||
           path.isAbsolute(rel)
         ) {
-          throw new Error('文件路径超出当前工作区资料库范围');
+          throw new Error(this.outOfBoundsMessage);
         }
         break;
       }
       const parent = path.dirname(probe);
-      if (parent === probe) throw new Error('文件路径超出当前工作区资料库范围');
+      if (parent === probe) throw new Error(this.outOfBoundsMessage);
       const relParent = path.relative(lexicalRoot, parent);
       if (relParent === '..' || relParent.startsWith(`..${path.sep}`) || path.isAbsolute(relParent)) {
-        throw new Error('文件路径超出当前工作区资料库范围');
+        throw new Error(this.outOfBoundsMessage);
       }
       probe = parent;
     }
@@ -165,12 +184,14 @@ export class SafeStoreFs {
     const target = await this.resolveSafePath(...segments);
     const stat = await lstatIfExists(target);
     if (stat) {
-      if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error(SYMLINK_ERROR);
+      if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error(this.symlinkMessage);
       return target;
     }
     await fs.mkdir(target, { recursive: true });
     const created = await fs.lstat(target);
-    if (created.isSymbolicLink() || !created.isDirectory()) throw new Error(SYMLINK_ERROR);
+    if (created.isSymbolicLink() || !created.isDirectory()) {
+      throw new Error(this.symlinkMessage);
+    }
     return target;
   }
 

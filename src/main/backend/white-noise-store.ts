@@ -20,10 +20,20 @@ import {
   type WhiteNoiseSnapshot,
   type WhiteNoiseTrack
 } from '../../shared/white-noise';
-import { isRecord, readJsonFile, writeJsonAtomic, writeTextAtomic } from './fs-utils';
-import { SerialQueue } from './safe-fs';
+import { isRecord, readJsonFile } from './fs-utils';
+import { SafeStoreFs, SerialQueue, lstatIfExists } from './safe-fs';
 
-export interface OpenWhiteNoiseStoreOptions { dataRoot: string; makeId?: () => string; now?: () => Date; }
+export interface WhiteNoiseStoreHooks {
+  beforeWrite?: (kind: 'manifest' | 'audio', targetPath: string) => void | Promise<void>;
+  beforeBackup?: (targetPath: string) => void | Promise<void>;
+}
+
+export interface OpenWhiteNoiseStoreOptions {
+  dataRoot: string;
+  makeId?: () => string;
+  now?: () => Date;
+  hooks?: WhiteNoiseStoreHooks;
+}
 
 export interface WhiteNoiseStore {
   getWhiteNoiseSnapshot(): Promise<WhiteNoiseSnapshot>;
@@ -41,21 +51,32 @@ const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|
 const ERROR = {
   closed: '白噪音存储已关闭',
   manifestWrite: '保存白噪音清单失败，请重试',
+  manifestPathInvalid: '白噪音清单路径无效',
   fileWrite: '写入音频文件失败',
   notFound: '音频不存在或已被删除',
   invalidPath: '音频路径无效',
+  symlinkPath: '白噪音存储路径不能经过符号链接或重解析点',
+  outOfBounds: '白噪音文件路径超出应用数据目录范围',
+  backupFailed: '无法备份白噪音清单（white-noise.json），已保留原文件：',
   missingAudio: '音频文件不存在，请删除后重新导入',
   emptyAudio: '音频文件内容为空，请删除后重新导入',
   largeAudio: '音频文件超过 50 MB 上限，请删除后重新导入',
+  sizeMismatch: '音频文件大小与记录不一致，请删除后重新导入',
   readFailed: '读取音频文件失败，请稍后重试'
 } as const;
+const PATH_SAFETY_MESSAGES: ReadonlySet<string> = new Set([
+  ERROR.symlinkPath,
+  ERROR.outOfBounds
+]);
 
-function resolveAudioPath(audioDir: string, id: string, extension: WhiteNoiseExtension): string {
-  if (!SAFE_TRACK_ID.test(id) || !isWhiteNoiseExtension(extension)) throw new Error(ERROR.invalidPath);
-  const root = path.resolve(audioDir);
-  const target = path.resolve(root, `${id}${extension}`);
-  if (!target.startsWith(`${root}${path.sep}`)) throw new Error(ERROR.invalidPath);
-  return target;
+function describeError(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message.trim()) return error.message.trim();
+  if (typeof error === 'string' && error.trim()) return error.trim();
+  return fallback;
+}
+
+function isPathSafetyError(error: unknown): boolean {
+  return error instanceof Error && PATH_SAFETY_MESSAGES.has(error.message);
 }
 
 function isIsoDateString(value: unknown): value is string {
@@ -74,24 +95,81 @@ function validateStoredTrack(raw: unknown): WhiteNoiseTrack | null {
   return { id, name, extension, mimeType, size, importedAt };
 }
 
-function isManifestDocument(value: unknown): value is { tracks: unknown[] } {
-  return isRecord(value) && value.version === MANIFEST_VERSION && Array.isArray(value.tracks);
+function parseStoredTracks(rawTracks: readonly unknown[]): {
+  tracks: WhiteNoiseTrack[];
+  dropped: number;
+} {
+  const tracks: WhiteNoiseTrack[] = [];
+  const seen = new Set<string>();
+  let dropped = 0;
+  for (const raw of rawTracks) {
+    const track = validateStoredTrack(raw);
+    if (!track || seen.has(track.id)) {
+      dropped += 1;
+      continue;
+    }
+    seen.add(track.id);
+    tracks.push(track);
+  }
+  return { tracks, dropped };
 }
 
-async function isolateCorruptManifest(manifestPath: string, stampText: string): Promise<void> {
-  const stamp = stampText.replace(/[^0-9A-Za-z]/g, '-') || String(Date.now());
-  for (let attempt = 1; attempt <= 100; attempt += 1) {
-    const suffix = attempt === 1 ? '' : `-${attempt}`;
-    try {
-      await fs.rename(manifestPath, `${manifestPath}.corrupt-${stamp}${suffix}`);
-      return;
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if (code === 'ENOENT') return;
-      if (code === 'EEXIST' || code === 'EPERM' || code === 'ENOTEMPTY') continue;
-      throw error;
+function serializeManifest(tracks: readonly WhiteNoiseTrack[]): string {
+  return `${JSON.stringify({ version: MANIFEST_VERSION, tracks }, null, 2)}\n`;
+}
+
+function createSafeFs(dataRoot: string, hooks?: WhiteNoiseStoreHooks): SafeStoreFs {
+  return new SafeStoreFs(dataRoot, {
+    messages: { symlink: ERROR.symlinkPath, outOfBounds: ERROR.outOfBounds },
+    hooks: {
+      beforeOperation: (operation, targetPath) => {
+        if (operation === 'backup-manifest') return hooks?.beforeBackup?.(targetPath);
+        if (operation === 'write-manifest') return hooks?.beforeWrite?.('manifest', targetPath);
+        if (operation === 'write-audio') return hooks?.beforeWrite?.('audio', targetPath);
+      }
     }
+  });
+}
+
+async function resolveManifestTarget(safeFs: SafeStoreFs): Promise<string> {
+  const manifestPath = await safeFs.resolveSafePath(MANIFEST_FILE);
+  const stat = await lstatIfExists(manifestPath);
+  if (stat && (stat.isSymbolicLink() || !stat.isFile())) {
+    throw new Error(ERROR.manifestPathInvalid);
   }
+  return manifestPath;
+}
+
+async function writeManifest(
+  safeFs: SafeStoreFs,
+  tracks: readonly WhiteNoiseTrack[]
+): Promise<void> {
+  const manifestPath = await resolveManifestTarget(safeFs);
+  await safeFs.writeText(manifestPath, serializeManifest(tracks), 'write-manifest');
+}
+
+async function resolveAudioTarget(
+  safeFs: SafeStoreFs,
+  id: string,
+  extension: WhiteNoiseExtension
+): Promise<string> {
+  if (!SAFE_TRACK_ID.test(id) || !isWhiteNoiseExtension(extension)) {
+    throw new Error(ERROR.invalidPath);
+  }
+  return safeFs.resolveSafePath(AUDIO_DIR, `${id}${extension}`);
+}
+
+async function removeAudioFile(
+  safeFs: SafeStoreFs,
+  id: string,
+  extension: WhiteNoiseExtension
+): Promise<void> {
+  const audioPath = await resolveAudioTarget(safeFs, id, extension);
+  const stat = await lstatIfExists(audioPath);
+  if (!stat) return;
+  if (stat.isSymbolicLink()) throw new Error(ERROR.symlinkPath);
+  if (!stat.isFile()) throw new Error(ERROR.invalidPath);
+  await safeFs.removeFile(audioPath, 'remove-audio');
 }
 
 function readStamp(now: () => Date): string {
@@ -102,27 +180,73 @@ function readStamp(now: () => Date): string {
   }
 }
 
-async function loadTracks(manifestPath: string, audioDir: string, now: () => Date): Promise<WhiteNoiseTrack[]> {
+async function backupManifest(
+  safeFs: SafeStoreFs,
+  manifestPath: string,
+  stampText: string
+): Promise<void> {
+  try {
+    await safeFs.backupFile(manifestPath, MANIFEST_FILE, 'backup-manifest', stampText);
+  } catch (error) {
+    throw new Error(`${ERROR.backupFailed}${describeError(error, '备份失败')}`);
+  }
+}
+
+async function loadTracks(safeFs: SafeStoreFs, now: () => Date): Promise<WhiteNoiseTrack[]> {
+  const manifestPath = await resolveManifestTarget(safeFs);
   const result = await readJsonFile(manifestPath);
   if (result.status === 'missing') return [];
-  if (result.status === 'invalid' || !isManifestDocument(result.value)) {
-    await isolateCorruptManifest(manifestPath, readStamp(now));
+  const stampText = readStamp(now);
+  const raw = result.status === 'ok' ? result.value : undefined;
+  if (
+    result.status === 'invalid' ||
+    !isRecord(raw) ||
+    raw.version !== MANIFEST_VERSION ||
+    !Array.isArray(raw.tracks)
+  ) {
+    await backupManifest(safeFs, manifestPath, stampText);
+    await writeManifest(safeFs, []);
     return [];
   }
-  const tracks: WhiteNoiseTrack[] = [];
-  const seen = new Set<string>();
-  for (const raw of result.value.tracks) {
-    const track = validateStoredTrack(raw);
-    if (!track || seen.has(track.id)) continue;
-    try {
-      resolveAudioPath(audioDir, track.id, track.extension);
-    } catch {
-      continue;
-    }
-    seen.add(track.id);
-    tracks.push(track);
+  const parsed = parseStoredTracks(raw.tracks);
+  if (parsed.dropped > 0) {
+    await backupManifest(safeFs, manifestPath, stampText);
+    await writeManifest(safeFs, parsed.tracks);
   }
-  return tracks;
+  return parsed.tracks;
+}
+
+function isCleanupCandidate(name: string): boolean {
+  const lower = name.toLowerCase();
+  return lower.endsWith('.tmp') || isWhiteNoiseExtension(path.extname(lower));
+}
+
+/**
+ * 启动对账：清理 white-noise/ 下不在清单中的孤儿音频与残留临时文件。
+ * 先逐项安全检查，发现任何符号链接直接拒绝启动，且不跟随链接删除任何文件。
+ */
+async function reconcileAudioDirectory(
+  safeFs: SafeStoreFs,
+  tracks: readonly WhiteNoiseTrack[]
+): Promise<void> {
+  const audioDir = await safeFs.ensureSafeChildDir(AUDIO_DIR);
+  const names = await fs.readdir(audioDir);
+  const referenced = new Set(
+    tracks.map((track) => `${track.id}${track.extension}`.toLowerCase())
+  );
+  const removable: string[] = [];
+  for (const name of names) {
+    const target = await safeFs.resolveSafePath(AUDIO_DIR, name);
+    const stat = await lstatIfExists(target);
+    if (!stat) continue;
+    if (stat.isSymbolicLink()) throw new Error(ERROR.symlinkPath);
+    if (!stat.isFile()) continue;
+    if (referenced.has(name.toLowerCase())) continue;
+    if (isCleanupCandidate(name)) removable.push(target);
+  }
+  for (const target of removable) {
+    await safeFs.removeFile(target, 'cleanup-audio').catch(() => undefined);
+  }
 }
 
 type CoercedBytes =
@@ -178,14 +302,17 @@ function allocateTrackId(existingIds: ReadonlySet<string>, makeId?: () => string
   }
 }
 
-export async function openWhiteNoiseStore(options: OpenWhiteNoiseStoreOptions): Promise<WhiteNoiseStore> {
+export async function openWhiteNoiseStore(
+  options: OpenWhiteNoiseStoreOptions
+): Promise<WhiteNoiseStore> {
   const dataRoot = path.resolve(options.dataRoot);
-  const audioDir = path.join(dataRoot, AUDIO_DIR);
-  const manifestPath = path.join(dataRoot, MANIFEST_FILE);
+  const safeFs = createSafeFs(dataRoot, options.hooks);
+  await safeFs.ensureRootSafe();
+  await safeFs.ensureSafeChildDir(AUDIO_DIR);
   const now = options.now ?? (() => new Date());
   const queue = new SerialQueue();
-  await fs.mkdir(audioDir, { recursive: true });
-  let tracks = await loadTracks(manifestPath, audioDir, now);
+  let tracks = await loadTracks(safeFs, now);
+  await reconcileAudioDirectory(safeFs, tracks);
   let disposed = false;
   let disposePromise: Promise<void> | null = null;
 
@@ -194,9 +321,11 @@ export async function openWhiteNoiseStore(options: OpenWhiteNoiseStoreOptions): 
   };
   const snapshot = (): WhiteNoiseSnapshot => ({ tracks: tracks.map((track) => ({ ...track })) });
   const persist = (nextTracks: readonly WhiteNoiseTrack[]): Promise<void> =>
-    writeJsonAtomic(manifestPath, { version: MANIFEST_VERSION, tracks: nextTracks });
+    writeManifest(safeFs, nextTracks);
 
-  const importWhiteNoiseFiles = async (input: ImportWhiteNoiseFilesRequest): Promise<WhiteNoiseImportResult> => {
+  const importWhiteNoiseFiles = async (
+    input: ImportWhiteNoiseFilesRequest
+  ): Promise<WhiteNoiseImportResult> => {
     ensureOpen();
     if (!isRecord(input) || !Array.isArray(input.files)) throw new Error('导入请求无效');
     const files: unknown[] = input.files;
@@ -205,7 +334,6 @@ export async function openWhiteNoiseStore(options: OpenWhiteNoiseStoreOptions): 
       const skipped: WhiteNoiseImportSkipped[] = [];
       const existingIds = new Set(tracks.map((track) => track.id));
       const newTracks: WhiteNoiseTrack[] = [];
-      const newFilePaths: string[] = [];
       const importedIds: string[] = [];
       let acceptedCount = 0;
       let totalBytes = 0;
@@ -234,23 +362,25 @@ export async function openWhiteNoiseStore(options: OpenWhiteNoiseStoreOptions): 
           continue;
         }
         const id = allocateTrackId(existingIds, options.makeId);
-        const audioPath = resolveAudioPath(audioDir, id, validation.extension);
+        const audioPath = await resolveAudioTarget(safeFs, id, validation.extension);
         let importedAt: string;
         try {
           importedAt = now().toISOString();
-          await writeTextAtomic(audioPath, bytes);
+          await safeFs.writeText(audioPath, bytes, 'write-audio');
         } catch {
-          await fs.rm(audioPath, { force: true }).catch(() => undefined);
           skipped.push({ name: validation.displayName, reason: ERROR.fileWrite });
           continue;
         }
         const track: WhiteNoiseTrack = {
-          id, name: validation.displayName, extension: validation.extension,
-          mimeType: validation.mimeType, size: bytes.byteLength, importedAt
+          id,
+          name: validation.displayName,
+          extension: validation.extension,
+          mimeType: validation.mimeType,
+          size: bytes.byteLength,
+          importedAt
         };
         existingIds.add(id);
         newTracks.push(track);
-        newFilePaths.push(audioPath);
         importedIds.push(id);
         acceptedCount += 1;
         totalBytes += bytes.byteLength;
@@ -260,10 +390,13 @@ export async function openWhiteNoiseStore(options: OpenWhiteNoiseStoreOptions): 
         const nextTracks = [...tracks, ...newTracks];
         try {
           await persist(nextTracks);
-        } catch {
+        } catch (error) {
           await Promise.all(
-            newFilePaths.map((filePath) => fs.rm(filePath, { force: true }).catch(() => undefined))
+            newTracks.map((track) =>
+              removeAudioFile(safeFs, track.id, track.extension).catch(() => undefined)
+            )
           );
+          if (isPathSafetyError(error)) throw error;
           throw new Error(ERROR.manifestWrite);
         }
         tracks = nextTracks;
@@ -272,7 +405,9 @@ export async function openWhiteNoiseStore(options: OpenWhiteNoiseStoreOptions): 
     });
   };
 
-  const deleteWhiteNoiseTrack = async (input: DeleteWhiteNoiseTrackRequest): Promise<WhiteNoiseSnapshot> => {
+  const deleteWhiteNoiseTrack = async (
+    input: DeleteWhiteNoiseTrackRequest
+  ): Promise<WhiteNoiseSnapshot> => {
     ensureOpen();
     if (!isRecord(input) || typeof input.id !== 'string' || input.id.trim().length === 0) {
       throw new Error('删除请求无效');
@@ -282,18 +417,27 @@ export async function openWhiteNoiseStore(options: OpenWhiteNoiseStoreOptions): 
       ensureOpen();
       const target = tracks.find((track) => track.id === id);
       if (!target) throw new Error(ERROR.notFound);
+      const audioPath = await resolveAudioTarget(safeFs, target.id, target.extension);
+      const audioStat = await lstatIfExists(audioPath);
+      if (audioStat && (audioStat.isSymbolicLink() || !audioStat.isFile())) {
+        throw new Error(audioStat.isSymbolicLink() ? ERROR.symlinkPath : ERROR.invalidPath);
+      }
       const nextTracks = tracks.filter((track) => track.id !== id);
-      await persist(nextTracks).catch(() => {
+      try {
+        await persist(nextTracks);
+      } catch (error) {
+        if (isPathSafetyError(error)) throw error;
         throw new Error(ERROR.manifestWrite);
-      });
+      }
       tracks = nextTracks;
-      const audioPath = resolveAudioPath(audioDir, target.id, target.extension);
-      await fs.rm(audioPath, { force: true }).catch(() => undefined);
+      await removeAudioFile(safeFs, target.id, target.extension).catch(() => undefined);
       return snapshot();
     });
   };
 
-  const readWhiteNoiseAudio = async (input: ReadWhiteNoiseAudioRequest): Promise<WhiteNoiseAudioContent> => {
+  const readWhiteNoiseAudio = async (
+    input: ReadWhiteNoiseAudioRequest
+  ): Promise<WhiteNoiseAudioContent> => {
     ensureOpen();
     if (!isRecord(input) || typeof input.id !== 'string' || input.id.trim().length === 0) {
       throw new Error('读取音频请求无效');
@@ -303,9 +447,16 @@ export async function openWhiteNoiseStore(options: OpenWhiteNoiseStoreOptions): 
       ensureOpen();
       const track = tracks.find((candidate) => candidate.id === id);
       if (!track) throw new Error(ERROR.notFound);
-      if (track.size === 0) throw new Error(ERROR.emptyAudio);
-      if (track.size > WHITE_NOISE_MAX_FILE_BYTES) throw new Error(ERROR.largeAudio);
-      const audioPath = resolveAudioPath(audioDir, track.id, track.extension);
+      const audioPath = await resolveAudioTarget(safeFs, track.id, track.extension);
+      const stat = await lstatIfExists(audioPath);
+      if (!stat) throw new Error(ERROR.missingAudio);
+      if (stat.isSymbolicLink()) throw new Error(ERROR.symlinkPath);
+      if (!stat.isFile()) throw new Error(ERROR.readFailed);
+      if (track.size === 0 || stat.size === 0) throw new Error(ERROR.emptyAudio);
+      if (track.size > WHITE_NOISE_MAX_FILE_BYTES || stat.size > WHITE_NOISE_MAX_FILE_BYTES) {
+        throw new Error(ERROR.largeAudio);
+      }
+      if (stat.size !== track.size) throw new Error(ERROR.sizeMismatch);
       let buffer: Buffer;
       try {
         buffer = await fs.readFile(audioPath);
@@ -315,6 +466,7 @@ export async function openWhiteNoiseStore(options: OpenWhiteNoiseStoreOptions): 
       }
       if (buffer.byteLength === 0) throw new Error(ERROR.emptyAudio);
       if (buffer.byteLength > WHITE_NOISE_MAX_FILE_BYTES) throw new Error(ERROR.largeAudio);
+      if (buffer.byteLength !== track.size) throw new Error(ERROR.sizeMismatch);
       return { id: track.id, name: track.name, mimeType: track.mimeType, bytes: new Uint8Array(buffer) };
     });
   };

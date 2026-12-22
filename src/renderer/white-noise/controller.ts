@@ -10,23 +10,33 @@ import {
   type WhiteNoiseImportSkipped,
   type WhiteNoiseTrack
 } from '../../shared/white-noise';
-import { getUserFacingErrorMessage } from '../error-message';
 import { readFileBytes } from '../file-bytes';
 import { createWhiteNoisePlayer, type WhiteNoisePlayer } from './player';
+import {
+  PLAY_FALLBACK_ERROR,
+  formatImportNotice,
+  formatReadFailure,
+  normalizePlayError,
+  resolveSelectedAfterDelete,
+  withPrefix
+} from './controller-helpers';
+
+export type WhiteNoiseErrorKind = 'load' | 'import' | 'play' | 'delete';
 
 export interface WhiteNoiseControllerValue {
   tracks: readonly WhiteNoiseTrack[];
   selectedId: string | null;
   selectedTrack: WhiteNoiseTrack | null;
   isPlaying: boolean;
+  starting: boolean;
   volume: number;
   loading: boolean;
   busy: boolean;
   error: string | null;
+  errorKind: WhiteNoiseErrorKind | null;
   importNotice: string | null;
   dismissError(): void;
   dismissImportNotice(): void;
-  reload(): void;
   retry(): void;
   importFiles(files: readonly File[]): Promise<void>;
   selectTrack(id: string): void;
@@ -49,38 +59,22 @@ interface InternalState {
   isPlaying: boolean;
   volume: number;
   loading: boolean;
-  error: string | null;
   importNotice: string | null;
 }
 
-const MAX_LISTED_SKIPPED = 3;
-
-function withPrefix(prefix: string, error: unknown, fallback: string): string {
-  const detail = getUserFacingErrorMessage(error, '').trim();
-  return detail.length > 0 ? `${prefix}：${detail}` : fallback;
-}
-
-function formatImportNotice(
-  importedCount: number,
-  skipped: readonly WhiteNoiseImportSkipped[]
-): string {
-  if (skipped.length === 0) {
-    return `已导入 ${importedCount} 首音频`;
-  }
-  const listed = skipped
-    .slice(0, MAX_LISTED_SKIPPED)
-    .map((item) => `${item.name}（${item.reason}）`)
-    .join('、');
-  const overflow = skipped.length > MAX_LISTED_SKIPPED ? ' 等' : '';
-  const suffix = `跳过 ${skipped.length} 个：${listed}${overflow}`;
-  return importedCount > 0 ? `已导入 ${importedCount} 首；${suffix}` : `未导入任何音频；${suffix}`;
-}
+type Failure =
+  | { kind: 'load'; message: string }
+  | { kind: 'play'; message: string }
+  | { kind: 'import'; message: string; files: File[] }
+  | { kind: 'delete'; message: string; trackId: string };
 
 /**
  * 白噪音控制器（框架无关的单一状态源）：
  * - 所有状态只写入 internal/snapshot 一份，React 经 useSyncExternalStore 订阅；
  * - 播放器懒创建，只有真正开始时才触碰 Web Audio；
- * - 异步结果按请求序号丢弃过期响应，只有 player.play 成功才标记 isPlaying，避免假播放。
+ * - 音频字节由播放器按需拉取，解码缓存命中时不再走 IPC；
+ * - 失败记录明确的 errorKind 与待重试动作，retry 只重放对应动作，绝不混淆；
+ * - 异步结果按请求序号丢弃过期响应，只有 player.play 成功才标记 isPlaying。
  */
 export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControllerStore {
   let internal: InternalState = {
@@ -89,13 +83,12 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
     isPlaying: false,
     volume: WHITE_NOISE_DEFAULT_VOLUME,
     loading: true,
-    error: null,
     importNotice: null
   };
   let disposed = false;
+  let failure: Failure | null = null;
   let busyOps = 0;
   let starting = false;
-  let loadFailed = false;
   let loadRequestId = 0;
   let playRequestId = 0;
   let player: WhiteNoisePlayer | null = null;
@@ -104,7 +97,6 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
   const actions = {
     dismissError,
     dismissImportNotice,
-    reload,
     retry,
     importFiles,
     selectTrack,
@@ -126,10 +118,12 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
       selectedId: internal.selectedId,
       selectedTrack,
       isPlaying: internal.isPlaying,
+      starting,
       volume: internal.volume,
       loading: internal.loading,
-      busy: busyOps > 0 || starting,
-      error: internal.error,
+      busy: busyOps > 0,
+      error: failure?.message ?? null,
+      errorKind: failure?.kind ?? null,
       importNotice: internal.importNotice,
       ...actions
     };
@@ -144,6 +138,16 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
     }
   }
 
+  function clearFailure(kind?: WhiteNoiseErrorKind): void {
+    if (failure === null) return;
+    if (kind === undefined || failure.kind === kind) failure = null;
+  }
+
+  function fail(next: Failure, patch: Partial<InternalState> = {}): void {
+    failure = next;
+    commit(patch);
+  }
+
   function getPlayer(): WhiteNoisePlayer {
     if (player === null) {
       player = createWhiteNoisePlayer({
@@ -151,7 +155,7 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
           if (disposed) return;
           playRequestId += 1;
           starting = false;
-          commit({ isPlaying: false, error: message });
+          fail({ kind: 'play', message: normalizePlayError(message) }, { isPlaying: false });
         }
       });
     }
@@ -170,7 +174,7 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
       const result = await api.getWhiteNoiseSnapshot();
       if (disposed || requestId !== loadRequestId) return;
       const nextTracks = result.tracks;
-      loadFailed = false;
+      clearFailure('load');
       const current = internal.selectedId;
       const keepCurrent =
         current !== null && nextTracks.some((track) => track.id === current);
@@ -181,46 +185,64 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
       });
     } catch (loadError) {
       if (disposed || requestId !== loadRequestId) return;
-      loadFailed = true;
-      commit({
-        error: withPrefix('读取白噪音列表失败', loadError, '读取白噪音列表失败，请重试'),
-        loading: false
-      });
+      fail(
+        {
+          kind: 'load',
+          message: withPrefix('读取白噪音列表失败', loadError, '读取白噪音列表失败，请重试')
+        },
+        { loading: false }
+      );
     }
   }
 
-  function reload(): void {
-    if (disposed) return;
-    commit({ error: null });
-    void loadSnapshot();
-  }
-
-  async function startPlayback(track: WhiteNoiseTrack): Promise<void> {
+  function startPlayback(track: WhiteNoiseTrack, patch: Partial<InternalState> = {}): void {
     if (disposed) return;
     const requestId = ++playRequestId;
     starting = true;
-    commit({ error: null });
+    clearFailure('play');
+    commit({ ...patch, isPlaying: false });
+    void runPlayback(track, requestId);
+  }
 
-    let bytes: Uint8Array;
+  async function runPlayback(track: WhiteNoiseTrack, requestId: number): Promise<void> {
+    let loadFailure: string | null = null;
+    const loadBytes = async (): Promise<Uint8Array> => {
+      try {
+        const content = await api.readWhiteNoiseAudio({ id: track.id });
+        return content.bytes;
+      } catch (readError) {
+        loadFailure = withPrefix('读取音频失败', readError, '读取音频失败，请重试');
+        throw new Error(loadFailure);
+      }
+    };
+
+    let result: { ok: true } | { ok: false; error: string };
     try {
-      const content = await api.readWhiteNoiseAudio({ id: track.id });
-      bytes = content.bytes;
-    } catch (readError) {
+      result = await getPlayer().play(track, loadBytes, internal.volume);
+    } catch (playError) {
       if (disposed || requestId !== playRequestId) return;
-      player?.pause();
       starting = false;
-      commit({
-        isPlaying: false,
-        error: withPrefix('读取音频失败', readError, '读取音频失败，请重试')
-      });
+      fail(
+        {
+          kind: 'play',
+          message: loadFailure ?? withPrefix('播放白噪音失败', playError, PLAY_FALLBACK_ERROR)
+        },
+        { isPlaying: false }
+      );
       return;
     }
-    if (disposed || requestId !== playRequestId) return;
 
-    const result = await getPlayer().play(track, bytes, internal.volume);
     if (disposed || requestId !== playRequestId) return;
     starting = false;
-    commit({ isPlaying: result.ok, error: result.ok ? null : result.error });
+    if (result.ok) {
+      clearFailure('play');
+      commit({ isPlaying: true });
+      return;
+    }
+    fail(
+      { kind: 'play', message: loadFailure ?? normalizePlayError(result.error) },
+      { isPlaying: false }
+    );
   }
 
   function play(): void {
@@ -228,19 +250,20 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
     const id = internal.selectedId;
     if (id === null) return;
     const track = findTrack(id);
-    if (track !== null) void startPlayback(track);
+    if (track !== null) startPlayback(track);
   }
 
   function pause(): void {
     if (disposed) return;
+    const hadPlayback = internal.isPlaying || starting;
     playRequestId += 1;
     starting = false;
     player?.pause();
-    commit({ isPlaying: false });
+    if (hadPlayback) commit({ isPlaying: false });
   }
 
   function toggle(): void {
-    if (internal.isPlaying) {
+    if (internal.isPlaying || starting) {
       pause();
     } else {
       play();
@@ -258,18 +281,22 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
     if (disposed || id === internal.selectedId) return;
     const track = findTrack(id);
     if (track === null) return;
-    const wasActive = internal.isPlaying || starting;
-    commit({ selectedId: id });
-    if (wasActive) void startPlayback(track);
+    if (!internal.isPlaying && !starting) {
+      commit({ selectedId: id });
+      return;
+    }
+    startPlayback(track, { selectedId: id });
   }
 
   async function importFiles(files: readonly File[]): Promise<void> {
     if (disposed || files.length === 0) return;
+    const batch = Array.from(files);
     busyOps += 1;
-    commit({ error: null, importNotice: null });
+    clearFailure('import');
+    commit({ importNotice: null });
     try {
-      const { accepted, skipped: localSkipped } = precheckWhiteNoiseImportFiles(files);
-      const skipped: WhiteNoiseImportSkipped[] = [...localSkipped];
+      const { accepted, skipped: precheckSkipped } = precheckWhiteNoiseImportFiles(batch);
+      const skipped: WhiteNoiseImportSkipped[] = [...precheckSkipped];
       const payload: WhiteNoiseImportFile[] = [];
       for (const file of accepted) {
         if (disposed) return;
@@ -285,15 +312,8 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
       }
       if (disposed) return;
       if (payload.length === 0) {
-        const allUnreadable =
-          skipped.length > 0 &&
-          skipped.every((item) => item.reason === WHITE_NOISE_IMPORT_MESSAGES.unreadableFile);
-        if (allUnreadable) {
-          commit({
-            error: `读取音频文件失败：${skipped
-              .map((item) => `${item.name}（${item.reason}）`)
-              .join('、')}`
-          });
+        if (accepted.length > 0) {
+          fail({ kind: 'import', message: formatReadFailure(skipped), files: batch });
         } else {
           commit({ importNotice: formatImportNotice(0, skipped) });
         }
@@ -305,10 +325,12 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
         result = await api.importWhiteNoiseFiles({ files: payload });
       } catch (importError) {
         if (disposed) return;
-        commit({
-          error: withPrefix('导入白噪音失败', importError, '导入白噪音失败，请重试'),
-          ...(skipped.length > 0 ? { importNotice: formatImportNotice(0, skipped) } : {})
-        });
+        failure = {
+          kind: 'import',
+          message: withPrefix('导入白噪音失败', importError, '导入白噪音失败，请重试'),
+          files: batch
+        };
+        commit(skipped.length > 0 ? { importNotice: formatImportNotice(0, skipped) } : {});
         return;
       }
       if (disposed) return;
@@ -317,6 +339,7 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
       const current = internal.selectedId;
       const keepCurrent =
         current !== null && nextTracks.some((track) => track.id === current);
+      clearFailure('import');
       commit({
         tracks: nextTracks,
         selectedId: keepCurrent ? current : nextTracks[0]?.id ?? null,
@@ -340,29 +363,21 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
       const result = await api.deleteWhiteNoiseTrack({ id });
       if (disposed) return;
       const nextTracks = result.tracks;
-      let nextSelected = internal.selectedId;
-      if (nextSelected === id) {
-        const previousNeighbor =
-          previousTracks[previousIndex + 1] ?? previousTracks[previousIndex - 1] ?? null;
-        if (
-          previousNeighbor !== null &&
-          nextTracks.some((track) => track.id === previousNeighbor.id)
-        ) {
-          nextSelected = previousNeighbor.id;
-        } else {
-          nextSelected = nextTracks[0]?.id ?? null;
-        }
-      } else if (
-        nextSelected === null ||
-        !nextTracks.some((track) => track.id === nextSelected)
-      ) {
-        nextSelected = nextTracks[0]?.id ?? null;
-      }
+      const nextSelected = resolveSelectedAfterDelete(
+        nextTracks,
+        id,
+        previousTracks,
+        previousIndex,
+        internal.selectedId
+      );
+      clearFailure('delete');
       commit({ tracks: nextTracks, selectedId: nextSelected });
     } catch (deleteError) {
       if (disposed) return;
-      commit({
-        error: withPrefix('删除白噪音失败', deleteError, '删除白噪音失败，请重试')
+      fail({
+        kind: 'delete',
+        message: withPrefix('删除白噪音失败', deleteError, '删除白噪音失败，请重试'),
+        trackId: id
       });
     } finally {
       busyOps = Math.max(0, busyOps - 1);
@@ -378,32 +393,44 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
       playRequestId += 1;
       starting = false;
     }
-    if (wasActive) player?.stop();
     player?.removeTrack(id);
     const previousTracks = internal.tracks;
     const previousIndex = previousTracks.findIndex((track) => track.id === id);
     busyOps += 1;
-    commit({ ...(wasActive ? { isPlaying: false } : {}), error: null });
+    clearFailure('delete');
+    commit(wasActive ? { isPlaying: false } : {});
     void performDelete(id, previousTracks, previousIndex);
   }
 
   function retry(): void {
-    if (disposed) return;
-    commit({ error: null });
-    if (loadFailed) {
-      void loadSnapshot();
-      return;
+    if (disposed || failure === null) return;
+    const pending = failure;
+    failure = null;
+    commit();
+    switch (pending.kind) {
+      case 'load':
+        void loadSnapshot();
+        break;
+      case 'play':
+        play();
+        break;
+      case 'import':
+        void importFiles(pending.files);
+        break;
+      case 'delete':
+        deleteTrack(pending.trackId);
+        break;
     }
-    play();
   }
 
   function dismissError(): void {
-    if (disposed) return;
-    commit({ error: null });
+    if (disposed || failure === null) return;
+    failure = null;
+    commit();
   }
 
   function dismissImportNotice(): void {
-    if (disposed) return;
+    if (disposed || internal.importNotice === null) return;
     commit({ importNotice: null });
   }
 
@@ -413,6 +440,7 @@ export function createWhiteNoiseController(api: WorkbenchApi): WhiteNoiseControl
     loadRequestId += 1;
     playRequestId += 1;
     starting = false;
+    failure = null;
     listeners.clear();
     const activePlayer = player;
     player = null;

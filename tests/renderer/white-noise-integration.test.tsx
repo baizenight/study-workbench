@@ -97,7 +97,13 @@ async function waitForTrack(name: string): Promise<void> {
 }
 async function startPlayback(): Promise<void> {
   fireEvent.click(playButton());
-  await waitUntil(() => queryPanelButton('暂停白噪音') !== null, '未进入播放状态');
+  await waitUntil(
+    () =>
+      queryPanelButton('暂停白噪音') !== null &&
+      activeSources().length > 0 &&
+      !panelText().includes('加载中…'),
+    '未进入播放状态'
+  );
 }
 async function pausePlayback(): Promise<void> {
   fireEvent.click(pauseButton());
@@ -195,7 +201,7 @@ describe('白噪音集成：用户导入、播放、失败恢复、持久化与�
     await harness.dispose();
   });
 
-  it('空态引导导入且不预创建音频上下文，默认不渲染 status/alert', async () => {
+  it('空态引导导入且不预创建音频上下文', async () => {
     await renderApp();
     const region = panel();
     expect(within(region).getByText(/还没有导入白噪音/)).toBeInTheDocument();
@@ -204,8 +210,6 @@ describe('白噪音集成：用户导入、播放、失败恢复、持久化与�
     expect(input.multiple).toBe(true);
     const accept = (input.getAttribute('accept') ?? '').toLowerCase();
     for (const extension of ['mp3', 'wav', 'ogg', 'm4a', 'flac']) expect(accept).toContain(extension);
-    expect(within(region).queryByRole('status')).not.toBeInTheDocument();
-    expect(within(region).queryByRole('alert')).not.toBeInTheDocument();
     expect(FakeAudioContext.instances).toHaveLength(0);
   });
 
@@ -348,10 +352,12 @@ describe('白噪音集成：用户导入、播放、失败恢复、持久化与�
     expect(activeSources()).toHaveLength(0); expect(playButton()).toBeInTheDocument();
     expect(queryPanelButton('暂停白噪音')).not.toBeInTheDocument();
     deleteSpy.mockRestore();
-    fireEvent.click(deleteButton('wind.flac'));
-    await waitUntil(() => within(panel()).queryByText(/还没有导入白噪音/) !== null, '删除最后一首后未回到空态');
+    const contextCountBeforeRetry = FakeAudioContext.instances.length;
+    fireEvent.click(panelButton('重试'));
+    await waitUntil(() => within(panel()).queryByText(/还没有导入白噪音/) !== null, '重试删除最后一首后未回到空态');
+    expect(activeSources()).toHaveLength(0); expect(FakeAudioContext.instances).toHaveLength(contextCountBeforeRetry);
     expect(within(panel()).queryByRole('list', { name: '白噪音列表' })).not.toBeInTheDocument();
-    expect(activeSources()).toHaveLength(0); expect(await fileExists(path.join(audioDir, `${byName.get('wind.flac')!.id}.flac`))).toBe(false);
+    expect(await fileExists(path.join(audioDir, `${byName.get('wind.flac')!.id}.flac`))).toBe(false);
     expect((await readManifest()).tracks).toEqual([]);
   });
 

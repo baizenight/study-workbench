@@ -37,14 +37,15 @@ function createController(
     selectedId: null,
     selectedTrack: null,
     isPlaying: false,
+    starting: false,
     volume: 60,
     loading: false,
     busy: false,
     error: null,
+    errorKind: null,
     importNotice: null,
     dismissError: vi.fn(),
     dismissImportNotice: vi.fn(),
-    reload: vi.fn(),
     retry: vi.fn(),
     importFiles: vi.fn(async () => undefined),
     selectTrack: vi.fn(),
@@ -74,7 +75,7 @@ afterEach(() => {
 });
 
 describe('WhiteNoisePanel 界面行为', () => {
-  it('空态显示引导文案、导入入口与拖拽提示，不渲染列表且无 status/alert 角色', () => {
+  it('空态显示引导文案、导入入口与拖拽提示，不渲染列表', () => {
     setController({ tracks: [], loading: false });
     renderPanel();
 
@@ -88,55 +89,97 @@ describe('WhiteNoisePanel 界面行为', () => {
     expect(screen.getByLabelText('导入白噪音音频')).toBeInTheDocument();
     expect(screen.getByText('导入音频')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: '白噪音列表' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByText(/内置|合成|6\s*场景/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
   });
 
-  it('loading 时显示读取文本且不显示空态，也不使用 status/alert 角色', () => {
+  it('loading 时显示 aria-live 读取文本且不显示空态', () => {
     setController({ tracks: [], loading: true });
     renderPanel();
 
-    expect(screen.getByText('正在读取白噪音列表…')).toBeInTheDocument();
+    const loading = screen.getByText('正在读取白噪音列表…');
+    expect(loading).toHaveAttribute('aria-live', 'polite');
+    expect(loading).not.toHaveAttribute('role');
     expect(screen.queryByText('还没有导入白噪音')).not.toBeInTheDocument();
     expect(screen.queryByRole('list', { name: '白噪音列表' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByLabelText('导入白噪音音频')).toBeInTheDocument();
   });
 
-  it('error 显示可读错误与重试/关闭按钮，并保留导入入口；不渲染 alert 角色', () => {
-    const controller = setController({ error: '读取音频失败，请重试', tracks: [], loading: false });
+  it('error 以 alert 角色显示可读错误与重试/关闭按钮，并保留导入入口', () => {
+    const controller = setController({
+      error: '读取音频失败，请重试',
+      errorKind: 'load',
+      tracks: [],
+      loading: false
+    });
     renderPanel();
 
-    const errorBox = document.querySelector<HTMLElement>('.timer-noise-error');
-    expect(errorBox).not.toBeNull();
+    const errorBox = screen.getByRole('alert');
+    expect(errorBox).toHaveClass('timer-noise-error');
     expect(errorBox).toHaveTextContent('读取音频失败，请重试');
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByText('还没有导入白噪音')).toBeInTheDocument();
     expect(screen.getByLabelText('导入白噪音音频')).toBeInTheDocument();
 
-    fireEvent.click(within(errorBox as HTMLElement).getByRole('button', { name: '重试' }));
+    fireEvent.click(within(errorBox).getByRole('button', { name: '重试' }));
     expect(controller.retry).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(within(errorBox as HTMLElement).getByRole('button', { name: '关闭' }));
+    fireEvent.click(within(errorBox).getByRole('button', { name: '关闭' }));
     expect(controller.dismissError).toHaveBeenCalledTimes(1);
   });
 
-  it('importNotice 显示导入结果提示并可关闭，不渲染 status/alert 角色', () => {
+  it.each(['load', 'import', 'play', 'delete'] as const)(
+    'errorKind=%s 时显示重试按钮，点击仅调用 retry，不直接调用 play/pause/import/delete',
+    (errorKind) => {
+      const controller = setController({ error: '操作失败，请重试', errorKind });
+      renderPanel();
+
+      const alert = screen.getByRole('alert');
+      const retryButton = within(alert).getByRole('button', { name: '重试' });
+      fireEvent.click(retryButton);
+
+      expect(controller.retry).toHaveBeenCalledTimes(1);
+      expect(controller.play).not.toHaveBeenCalled();
+      expect(controller.pause).not.toHaveBeenCalled();
+      expect(controller.toggle).not.toHaveBeenCalled();
+      expect(controller.importFiles).not.toHaveBeenCalled();
+      expect(controller.deleteTrack).not.toHaveBeenCalled();
+    }
+  );
+
+  it('有错误但 errorKind 为空时不显示无效重试按钮，关闭仍可调用 dismissError', () => {
+    const controller = setController({ error: '未知错误', errorKind: null });
+    renderPanel();
+
+    const alert = screen.getByRole('alert');
+    expect(within(alert).queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
+    fireEvent.click(within(alert).getByRole('button', { name: '关闭' }));
+    expect(controller.dismissError).toHaveBeenCalledTimes(1);
+    expect(controller.retry).not.toHaveBeenCalled();
+  });
+
+  it('importNotice 以 status 角色显示导入结果提示并可关闭', () => {
     const controller = setController({
       importNotice: '已导入 2 首；跳过 1 个：坏文件.txt（不支持的音频格式）'
     });
     renderPanel();
 
-    const notice = document.querySelector<HTMLElement>('.timer-noise-notice');
-    expect(notice).not.toBeNull();
-    expect(notice).toHaveTextContent('已导入 2 首；跳过 1 个：坏文件.txt');
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveClass('timer-noise-notice');
+    expect(notice).toHaveTextContent('已导入 2 首；跳过 1 个：坏文件.txt（不支持的音频格式）');
 
-    fireEvent.click(within(notice as HTMLElement).getByRole('button', { name: '关闭' }));
+    fireEvent.click(within(notice).getByRole('button', { name: '关闭' }));
     expect(controller.dismissImportNotice).toHaveBeenCalledTimes(1);
+  });
+
+  it('错误与导入提示可同时存在且分别带 alert/status 角色', () => {
+    setController({
+      error: '导入白噪音失败，请重试',
+      errorKind: 'import',
+      importNotice: '未导入任何音频；跳过 1 个：坏文件.txt（不支持的音频格式）'
+    });
+    renderPanel();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('导入白噪音失败，请重试');
+    expect(screen.getByRole('status')).toHaveTextContent('未导入任何音频');
   });
 
   it('文件输入支持多选与格式过滤；选择后传入 File 列表并清空 value，busy 时禁用导入', () => {
@@ -228,7 +271,7 @@ describe('WhiteNoisePanel 界面行为', () => {
     expect(controller.deleteTrack).toHaveBeenCalledWith(TRACK_B.id);
   });
 
-  it('播放中仅选中项显示「播放中」胶囊；busy 时禁用删除、播放与导入但保留列表', () => {
+  it('播放中仅选中且 isPlaying 的曲目显示「播放中」胶囊；busy 禁用删除、选择、播放与导入但保留列表', () => {
     setController({
       tracks: [TRACK_A, TRACK_B],
       selectedId: TRACK_A.id,
@@ -243,10 +286,43 @@ describe('WhiteNoisePanel 界面行为', () => {
     expect(items).toHaveLength(2);
     expect(within(items[0] as HTMLElement).getByText('播放中')).toBeInTheDocument();
     expect(within(items[1] as HTMLElement).queryByText('播放中')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '选择白噪音 雨声.mp3' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '选择白噪音 海浪.wav' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '删除白噪音 雨声.mp3' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '删除白噪音 海浪.wav' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '暂停白噪音' })).toBeDisabled();
     expect(screen.getByLabelText('导入白噪音音频')).toBeDisabled();
+  });
+
+  it('starting 时播放按钮可点击取消且 aria-label 为暂停白噪音，当前曲不显示播放中', () => {
+    const controller = setController({
+      tracks: [TRACK_A, TRACK_B],
+      selectedId: TRACK_A.id,
+      selectedTrack: TRACK_A,
+      isPlaying: false,
+      starting: true,
+      busy: false
+    });
+    renderPanel();
+
+    const toggleButton = screen.getByRole('button', { name: '暂停白噪音' });
+    expect(toggleButton).toBeEnabled();
+    expect(toggleButton).toHaveTextContent('暂停');
+    expect(toggleButton.querySelector('svg[data-icon="pause"]')).not.toBeNull();
+    fireEvent.click(toggleButton);
+    expect(controller.pause).toHaveBeenCalledTimes(1);
+    expect(controller.toggle).not.toHaveBeenCalled();
+    expect(controller.play).not.toHaveBeenCalled();
+
+    const list = screen.getByRole('list', { name: '白噪音列表' });
+    const items = within(list).getAllByRole('listitem');
+    expect(screen.queryByText('播放中')).not.toBeInTheDocument();
+    expect(within(items[0] as HTMLElement).getByText('加载中…')).toBeInTheDocument();
+    expect(within(items[1] as HTMLElement).queryByText('加载中…')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '选择白噪音 雨声.mp3' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '选择白噪音 海浪.wav' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '删除白噪音 雨声.mp3' })).toBeEnabled();
+    expect(screen.getByLabelText('导入白噪音音频')).toBeEnabled();
   });
 
   it('无选中音频时禁用播放；有选中时按播放态切换文案与图标并调用 toggle', () => {

@@ -13,10 +13,12 @@ export function WhiteNoisePanel(): React.JSX.Element {
     selectedId,
     selectedTrack,
     isPlaying,
+    starting,
     volume,
     loading,
     busy,
     error,
+    errorKind,
     importNotice,
     dismissError,
     dismissImportNotice,
@@ -24,12 +26,14 @@ export function WhiteNoisePanel(): React.JSX.Element {
     importFiles,
     selectTrack,
     toggle,
+    pause,
     setVolume,
     deleteTrack
   } = useWhiteNoiseController();
   const [dragging, setDragging] = useState(false);
 
   const volumeText = volume === 0 ? '已静音' : `${volume}%`;
+  const active = isPlaying || starting;
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
     const input = event.currentTarget;
@@ -64,6 +68,15 @@ export function WhiteNoisePanel(): React.JSX.Element {
     void importFiles(Array.from(files));
   };
 
+  const handleToggle = (): void => {
+    // 启动尚未完成时直接取消本次启动，避免 toggle 在 starting 分支中被忽略。
+    if (starting && !isPlaying) {
+      pause();
+      return;
+    }
+    toggle();
+  };
+
   return (
     <section
       className={`timer-card timer-noise-card${dragging ? ' timer-noise-dragging' : ''}`}
@@ -85,16 +98,18 @@ export function WhiteNoisePanel(): React.JSX.Element {
       </div>
       <div className="timer-noise-body">
         {error ? (
-          <div className="timer-noise-message timer-noise-error">
+          <div className="timer-noise-message timer-noise-error" role="alert">
             <p className="timer-noise-message-text">{error}</p>
             <div className="timer-noise-message-actions">
-              <button
-                type="button"
-                className="button timer-noise-message-action"
-                onClick={retry}
-              >
-                重试
-              </button>
+              {errorKind ? (
+                <button
+                  type="button"
+                  className="button timer-noise-message-action"
+                  onClick={retry}
+                >
+                  重试
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="button timer-noise-message-action"
@@ -107,7 +122,7 @@ export function WhiteNoisePanel(): React.JSX.Element {
         ) : null}
 
         {importNotice ? (
-          <div className="timer-noise-message timer-noise-notice">
+          <div className="timer-noise-message timer-noise-notice" role="status">
             <p className="timer-noise-message-text">{importNotice}</p>
             <div className="timer-noise-message-actions">
               <button
@@ -121,7 +136,11 @@ export function WhiteNoisePanel(): React.JSX.Element {
           </div>
         ) : null}
 
-        {loading ? <p className="timer-noise-loading">正在读取白噪音列表…</p> : null}
+        {loading ? (
+          <p className="timer-noise-loading" aria-live="polite">
+            正在读取白噪音列表…
+          </p>
+        ) : null}
 
         {!loading && tracks.length === 0 ? (
           <div className="timer-noise-empty">
@@ -167,7 +186,9 @@ export function WhiteNoisePanel(): React.JSX.Element {
           <ul className="timer-noise-list" aria-label="白噪音列表">
             {tracks.map((track) => {
               const selected = track.id === selectedId;
-              const playing = isPlaying && selected;
+              const current = selectedTrack?.id === track.id;
+              const playing = isPlaying && current;
+              const startingCurrent = starting && !isPlaying && current;
               return (
                 <li
                   key={track.id}
@@ -179,6 +200,7 @@ export function WhiteNoisePanel(): React.JSX.Element {
                     aria-pressed={selected}
                     aria-label={`选择白噪音 ${track.name}`}
                     onClick={() => selectTrack(track.id)}
+                    disabled={busy}
                   >
                     <span className="timer-noise-track-icon" aria-hidden="true">
                       <Icon name="waveform" size={16} />
@@ -194,6 +216,9 @@ export function WhiteNoisePanel(): React.JSX.Element {
                         </span>
                         {playing ? (
                           <span className="timer-noise-playing-pill">播放中</span>
+                        ) : null}
+                        {startingCurrent ? (
+                          <span className="timer-noise-playing-pill">加载中…</span>
                         ) : null}
                       </span>
                     </span>
@@ -217,12 +242,12 @@ export function WhiteNoisePanel(): React.JSX.Element {
           <button
             type="button"
             className="button timer-noise-toggle"
-            aria-label={isPlaying ? '暂停白噪音' : '播放白噪音'}
+            aria-label={active ? '暂停白噪音' : '播放白噪音'}
             disabled={!selectedTrack || busy}
-            onClick={toggle}
+            onClick={handleToggle}
           >
-            <Icon name={isPlaying ? 'pause' : 'play'} size={16} />
-            <span>{isPlaying ? '暂停' : '播放'}</span>
+            <Icon name={active ? 'pause' : 'play'} size={16} />
+            <span>{active ? '暂停' : '播放'}</span>
           </button>
           <div className="timer-noise-volume">
             <label className="timer-noise-volume-label" htmlFor="timer-noise-volume">
