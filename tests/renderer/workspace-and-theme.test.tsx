@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../src/renderer/App';
 import { createWorkbenchHarness, type WorkbenchHarness } from '../helpers/workbench-harness';
+import { createWindowControlsStub } from '../helpers/window-controls-stub';
 import { pathExists } from '../helpers/temp-dir';
 
 async function renderApp(): Promise<ReturnType<typeof render>> {
@@ -19,6 +20,7 @@ describe('工作区交互、模式隔离与主题', () => {
   beforeEach(async () => {
     harness = await createWorkbenchHarness();
     window.workbench = harness.api;
+    window.windowControls = createWindowControlsStub().api;
     window.location.hash = '';
     document.documentElement.dataset.theme = 'dark';
   });
@@ -26,6 +28,8 @@ describe('工作区交互、模式隔离与主题', () => {
   afterEach(async () => {
     window.location.hash = '';
     Reflect.deleteProperty(window, 'workbench');
+    Reflect.deleteProperty(window, 'windowControls');
+    document.documentElement.dataset.windowMaximized = '';
     await harness.dispose();
   });
 
@@ -207,7 +211,10 @@ describe('工作区交互、模式隔离与主题', () => {
     await user.click(within(sidebar).getByRole('link', { name: '待办' }));
     expect(await screen.findByRole('heading', { level: 1, name: '待办' })).toBeInTheDocument();
 
-    await user.click(within(sidebar).getByRole('button', { name: '更多' }));
+    const moreButton = within(sidebar).getByRole('button', { name: '更多' });
+    if (moreButton.getAttribute('aria-expanded') === 'false') {
+      await user.click(moreButton);
+    }
     await user.click(within(sidebar).getByRole('link', { name: '学习统计' }));
     expect(await screen.findByRole('heading', { level: 1, name: '学习统计' })).toBeInTheDocument();
     expect(modeSelect).toHaveValue('exploration');

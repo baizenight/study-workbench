@@ -23,6 +23,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadIpcChannels } from './lib/electron-harness.mjs';
 
 const require = createRequire(import.meta.url);
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -342,16 +343,30 @@ async function main() {
     await waitForWorkbench(cdp);
 
     const userAgent = await cdp.evaluate('navigator.userAgent');
+    const contractInfo = await loadIpcChannels(appRoot);
+    const expectedWorkbenchMethods = [...contractInfo.keys, 'onAppCloseRequest'].sort();
     const bridge = await cdp.evaluate(`(() => {
       const api = window.workbench;
       const keys = Object.keys(api).sort();
+      const expected = ${JSON.stringify(expectedWorkbenchMethods)};
       return {
         count: keys.length,
+        expectedCount: expected.length,
+        missing: expected.filter((key) => typeof api[key] !== 'function'),
+        extra: keys.filter((key) => !expected.includes(key)),
         hasProfileMethod: typeof api.createModelConfig === 'function' && typeof api.testModelConnection === 'function',
-        hasTodoMethod: typeof api.getTodos === 'function' && typeof api.createTodo === 'function'
+        hasTodoMethod: typeof api.getTodos === 'function' && typeof api.createTodo === 'function',
+        hasTimerMethod: typeof api.getTimerSnapshot === 'function' && typeof api.updateTimerSettings === 'function'
       };
     })()`);
-    if (bridge.count !== 20 || !bridge.hasProfileMethod || !bridge.hasTodoMethod) {
+    if (
+      bridge.count !== bridge.expectedCount ||
+      bridge.missing.length > 0 ||
+      bridge.extra.length > 0 ||
+      !bridge.hasProfileMethod ||
+      !bridge.hasTodoMethod ||
+      !bridge.hasTimerMethod
+    ) {
       throw new Error(`preload 方法数量或组成不符合预期：${JSON.stringify(bridge)}`);
     }
 

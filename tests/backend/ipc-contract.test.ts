@@ -1,10 +1,23 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openWorkbenchStore } from '../../src/main/backend/workbench-store';
 import { InMemoryCredentialStore } from '../../src/main/backend/credentials';
 import { createMockProviderAdapter } from '../../src/main/backend/mock-provider';
 import { createIpcSenderGuard, registerWorkbenchIpc } from '../../src/main/backend/ipc';
+import { openTimerStore } from '../../src/main/backend/timer-store';
+import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
-import { IPC_CHANNELS } from '../../src/shared/contract';
+import {
+  BOOT_THEME_CHANNEL,
+  IPC_CHANNELS,
+  WINDOW_CONTROL_CHANNELS
+} from '../../src/shared/contract';
+import type { Snapshot } from '../../src/shared/domain';
+import {
+  createEmptyTimerSnapshot,
+  toLocalDateKey,
+  type ActiveTimerSession,
+  type TimerRecord
+} from '../../src/shared/timer';
 import { createFakeIpcMain } from '../helpers/fake-ipc';
 import { createTempDir, removeTempDir } from '../helpers/temp-dir';
 
@@ -21,6 +34,40 @@ async function openTestStore(dataRoot: string) {
   });
 }
 
+function makePausedPomodoroSession(subjectId: string, subjectName: string): ActiveTimerSession {
+  const startedAt = '2020-01-01T01:00:00.000Z';
+  return {
+    mode: 'pomodoro',
+    subjectId,
+    subjectName,
+    status: 'paused',
+    startedAt,
+    accumulatedMs: 60_000,
+    runAnchorMs: null,
+    countdownMs: 0,
+    pomodoroFocusMs: 30 * 60 * 1000,
+    pomodoroRestMs: 5 * 60 * 1000,
+    phase: 'focus',
+    phaseStartedAt: startedAt,
+    round: 1,
+    lastActiveAtMs: Date.parse('2020-01-01T01:01:00.000Z')
+  };
+}
+
+function makePomodoroRecord(subjectId: string, subjectName: string): TimerRecord {
+  const startedAt = '2020-01-01T01:00:00.000Z';
+  return {
+    id: 'rec-1',
+    subjectId,
+    subjectName,
+    mode: 'pomodoro',
+    startedAt,
+    endedAt: '2020-01-01T01:10:00.000Z',
+    effectiveSeconds: 600,
+    date: toLocalDateKey(startedAt)
+  };
+}
+
 describe('typed IPC 约定与 preload API', () => {
   let dataRoot: string;
 
@@ -32,39 +79,36 @@ describe('typed IPC 约定与 preload API', () => {
     await removeTempDir(dataRoot);
   });
 
-  it('主进程注册全部工作台通道，preload API 通过通道驱动真实存储', async () => {
+  it('主进程注册全部工作台与计时通道，preload API 通过通道驱动真实存储', async () => {
     const store = await openTestStore(dataRoot);
+    const timerStore = await openTimerStore({ dataRoot });
     const { ipcMain, invoke, channels } = createFakeIpcMain();
+    const onAppCloseConfirmed = vi.fn();
     registerWorkbenchIpc(ipcMain, store, TRUST_ALL);
+    registerTimerIpc(ipcMain, timerStore, { ...TRUST_ALL, onAppCloseConfirmed });
 
+    const expectedChannels = Object.values(IPC_CHANNELS);
+    const expectedChannelCount = Object.keys(IPC_CHANNELS).length;
+    expect(channels).toHaveLength(expectedChannelCount);
+    expect(new Set(channels).size).toBe(expectedChannelCount);
+    expect([...channels].sort()).toEqual([...expectedChannels].sort());
     expect(channels).toEqual(Object.values(IPC_CHANNELS));
-    expect(new Set(channels).size).toBe(channels.length);
+    expect(new Set(channels)).toEqual(new Set(expectedChannels));
+    for (const channel of expectedChannels) {
+      expect(channels).toContain(channel);
+    }
+    expect(channels).not.toContain(BOOT_THEME_CHANNEL);
+    for (const channel of Object.values(WINDOW_CONTROL_CHANNELS)) {
+      expect(channels).not.toContain(channel);
+    }
 
     const api = createWorkbenchApi(invoke);
-    expect(Object.keys(api).sort()).toEqual(
-      [
-        'getSnapshot',
-        'createWorkspace',
-        'renameWorkspace',
-        'deleteWorkspace',
-        'selectWorkspace',
-        'setActiveMode',
-        'setTheme',
-        'getProfileAvatar',
-        'updateProfile',
-        'setProfileAvatar',
-        'createModelConfig',
-        'updateModelConfig',
-        'deleteModelConfig',
-        'setDefaultModel',
-        'testModelConnection',
-        'getTodos',
-        'createTodo',
-        'updateTodo',
-        'setTodoCompleted',
-        'deleteTodo'
-      ].sort()
-    );
+    // 工作台 API 方法与 IPC_CHANNELS 一一对应，额外仅允许固定事件订阅器 onAppCloseRequest。
+    expect(Object.keys(api).sort()).toEqual([...Object.keys(IPC_CHANNELS), 'onAppCloseRequest'].sort());
+    expect(Object.keys(api)).toHaveLength(expectedChannelCount + 1);
+    const unsubscribeAppClose = api.onAppCloseRequest(() => undefined);
+    expect(typeof unsubscribeAppClose).toBe('function');
+    unsubscribeAppClose();
 
     const initial = await api.getSnapshot();
     expect(initial.workspaces.filter((workspace) => workspace.mode === 'exam')).toHaveLength(1);
@@ -114,6 +158,53 @@ describe('typed IPC 约定与 preload API', () => {
 
     const afterDeleteTodo = await api.deleteTodo({ id: todo.id });
     expect(afterDeleteTodo).toEqual({ items: [] });
+
+    const emptyTimer = await api.getTimerSnapshot();
+    expect(emptyTimer.subjects).toEqual([]);
+    expect(emptyTimer.records).toEqual([]);
+    expect(emptyTimer.activeSession).toBeNull();
+    expect(emptyTimer.settings.mode).toBe('stopwatch');
+
+    const withSubject = await api.addSubject({ name: '  高等数学  ' });
+    const subject = withSubject.subjects[0]!;
+    expect(subject.name).toBe('高等数学');
+    expect(withSubject.settings.selectedSubjectId).toBeNull();
+
+    const timerSettings = await api.updateTimerSettings({
+      mode: 'pomodoro',
+      pomodoroFocusMinutes: 30,
+      selectedSubjectId: subject.id
+    });
+    expect(timerSettings.settings).toMatchObject({
+      mode: 'pomodoro',
+      pomodoroFocusMinutes: 30,
+      selectedSubjectId: subject.id
+    });
+
+    const session = makePausedPomodoroSession(subject.id, '旧科目名');
+    const savedSession = await api.saveTimerSession({ session });
+    expect(savedSession.activeSession).toEqual({
+      ...session,
+      subjectName: '高等数学'
+    });
+
+    const record = makePomodoroRecord(subject.id, '高等数学');
+    const committed = await api.commitTimerRecords({ records: [record], session: null });
+    expect(committed.records).toEqual([record]);
+    expect(committed.activeSession).toBeNull();
+
+    const renamedSubject = await api.renameSubject({ id: subject.id, name: '高数' });
+    expect(renamedSubject.subjects[0]?.name).toBe('高数');
+    expect(renamedSubject.records[0]?.subjectName).toBe('高数');
+
+    const deletedSubject = await api.deleteSubject({ id: subject.id });
+    expect(deletedSubject.subjects).toEqual([]);
+    expect(deletedSubject.settings.selectedSubjectId).toBeNull();
+    expect(deletedSubject.records).toHaveLength(1);
+    expect(deletedSubject.records[0]?.subjectName).toBe('高数');
+
+    await expect(api.confirmAppClose()).resolves.toBeUndefined();
+    expect(onAppCloseConfirmed).toHaveBeenCalledTimes(1);
   });
 
   it('个人资料与模型配置通道可通过 IPC 往返并返回快照', async () => {
@@ -183,6 +274,29 @@ describe('typed IPC 约定与 preload API', () => {
     await expect(invoke('workbench:unknown')).rejects.toThrow('未注册的通道');
   });
 
+  it('关窗确认通道仅在可信来源下触发主进程回调', async () => {
+    const store = await openTimerStore({ dataRoot });
+    const onAppCloseConfirmed = vi.fn();
+    const trusted = createFakeIpcMain();
+    registerTimerIpc(trusted.ipcMain, store, {
+      isTrustedSender: () => true,
+      onAppCloseConfirmed
+    });
+    const trustedApi = createWorkbenchApi(trusted.invoke);
+    await trustedApi.confirmAppClose();
+    expect(onAppCloseConfirmed).toHaveBeenCalledTimes(1);
+
+    const untrusted = createFakeIpcMain();
+    const onUntrustedConfirm = vi.fn();
+    registerTimerIpc(untrusted.ipcMain, store, {
+      isTrustedSender: () => false,
+      onAppCloseConfirmed: onUntrustedConfirm
+    });
+    const untrustedApi = createWorkbenchApi(untrusted.invoke);
+    await expect(untrustedApi.confirmAppClose()).rejects.toThrow('拒绝来自不受信任来源的请求');
+    expect(onUntrustedConfirm).not.toHaveBeenCalled();
+  });
+
   it('只信任主帧且地址通过导航白名单的 IPC 调用', async () => {
     const guard = createIpcSenderGuard({
       productionIndexUrl: 'file:///D:/app/dist/renderer/index.html'
@@ -204,51 +318,148 @@ describe('typed IPC 约定与 preload API', () => {
     expect(guard(null)).toBe(false);
   });
 
-  it('不受信任来源的调用在进入存储层前被拒绝', async () => {
+  it('不受信任来源的调用在进入存储层前被全部通道与 API 方法拒绝', async () => {
     const store = await openTestStore(dataRoot);
+    const timerStore = await openTimerStore({ dataRoot });
     const { ipcMain, invoke } = createFakeIpcMain();
-    registerWorkbenchIpc(ipcMain, store, { isTrustedSender: () => false });
-    const api = createWorkbenchApi(invoke);
+    const onAppCloseConfirmed = vi.fn();
+    const isTrustedSender = createIpcSenderGuard({
+      productionIndexUrl: 'file:///D:/app/dist/renderer/index.html'
+    });
+    registerWorkbenchIpc(ipcMain, store, { isTrustedSender });
+    registerTimerIpc(ipcMain, timerStore, { isTrustedSender, onAppCloseConfirmed });
+    const rejection = '拒绝来自不受信任来源的请求';
 
-    await expect(api.getSnapshot()).rejects.toThrow('拒绝来自不受信任来源的请求');
-    await expect(api.createWorkspace({ mode: 'exam', name: '越权' })).rejects.toThrow('拒绝来自不受信任来源的请求');
-    await expect(api.getProfileAvatar()).rejects.toThrow('拒绝来自不受信任来源的请求');
-    await expect(api.updateProfile({ nickname: '越权' })).rejects.toThrow('拒绝来自不受信任来源的请求');
-    await expect(api.getTodos()).rejects.toThrow('拒绝来自不受信任来源的请求');
-    await expect(api.createTodo({ title: '越权' })).rejects.toThrow('拒绝来自不受信任来源的请求');
-    await expect(api.setTodoCompleted({ id: 'x', completed: true })).rejects.toThrow('拒绝来自不受信任来源的请求');
-    await expect(api.deleteTodo({ id: 'x' })).rejects.toThrow('拒绝来自不受信任来源的请求');
+    const channels = Object.values(IPC_CHANNELS);
+    for (const channel of channels) {
+      await expect(invoke(channel, undefined)).rejects.toThrow(rejection);
+    }
+
+    const api = createWorkbenchApi(invoke);
+    const apiMethodKeys = Object.keys(api).filter((key) => key !== 'onAppCloseRequest');
+    expect(apiMethodKeys).toHaveLength(channels.length);
+    for (const key of apiMethodKeys) {
+      const method = (api as unknown as Record<string, (payload: unknown) => Promise<unknown>>)[key]!;
+      await expect(method({ id: 'x' })).rejects.toThrow(rejection);
+    }
+
+    expect(onAppCloseConfirmed).not.toHaveBeenCalled();
+    expect((await store.getSnapshot()).settings.theme).toBe('dark');
+    expect(await store.getTodos()).toEqual({ items: [] });
+    expect(await timerStore.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
   });
 
-  it('全部已注册通道在进入存储层前都会拒绝不受信任来源（逐通道覆盖，不依赖抽样）', async () => {
+  it('每个成功返回快照的通道都会调用 onSnapshot，失败的调用、待办与非快照通道不调用', async () => {
     const store = await openTestStore(dataRoot);
-    const { ipcMain, invoke, channels } = createFakeIpcMain();
-    registerWorkbenchIpc(ipcMain, store, { isTrustedSender: () => false });
-
-    expect(channels).toEqual(Object.values(IPC_CHANNELS));
-    expect(Object.keys(IPC_CHANNELS)).toHaveLength(20);
-    for (const channel of Object.values(IPC_CHANNELS)) {
-      await expect(invoke(channel, {}), channel).rejects.toThrow('拒绝来自不受信任来源的请求');
-    }
-
-    const guardedStoreCalls: string[] = [];
-    const spyStore = new Proxy(store, {
-      get(target, property, receiver) {
-        const value = Reflect.get(target, property, receiver);
-        if (typeof value === 'function') {
-          return (...args: unknown[]) => {
-            guardedStoreCalls.push(String(property));
-            return value.apply(target, args);
-          };
-        }
-        return value;
-      }
+    const { ipcMain, invoke } = createFakeIpcMain();
+    const received: Snapshot[] = [];
+    registerWorkbenchIpc(ipcMain, store, {
+      isTrustedSender: () => true,
+      onSnapshot: (snapshot) => received.push(snapshot)
     });
-    const { ipcMain: blockedIpc, invoke: blockedInvoke } = createFakeIpcMain();
-    registerWorkbenchIpc(blockedIpc, spyStore, { isTrustedSender: () => false });
-    for (const channel of Object.values(IPC_CHANNELS)) {
-      await expect(blockedInvoke(channel, {})).rejects.toThrow('拒绝来自不受信任来源的请求');
-    }
-    expect(guardedStoreCalls).toEqual([]);
+    const api = createWorkbenchApi(invoke);
+
+    const initial = await api.getSnapshot();
+    expect(received).toEqual([initial]);
+
+    const created = await api.createWorkspace({ mode: 'exploration', name: '论文阅读' });
+    expect(received.at(-1)).toEqual(created);
+    const workspace = created.workspaces.find((item) => item.mode === 'exploration')!;
+
+    const renamed = await api.renameWorkspace({ mode: 'exploration', id: workspace.id, name: '文献综述' });
+    expect(received.at(-1)).toEqual(renamed);
+
+    const selected = await api.selectWorkspace({ mode: 'exploration', id: workspace.id });
+    expect(received.at(-1)).toEqual(selected);
+
+    const modeChanged = await api.setActiveMode({ mode: 'exploration' });
+    expect(received.at(-1)).toEqual(modeChanged);
+
+    const themeChanged = await api.setTheme({ theme: 'light' });
+    expect(received.at(-1)).toEqual(themeChanged);
+
+    const deleted = await api.deleteWorkspace({ mode: 'exploration', id: workspace.id });
+    expect(received.at(-1)).toEqual(deleted);
+    expect(received).toHaveLength(7);
+
+    await expect(api.createWorkspace({ mode: 'exam', name: '   ' })).rejects.toThrow('工作区名称不能为空');
+    expect(received).toHaveLength(7);
+
+    const withTodo = await api.createTodo({ title: '复习线代' });
+    await api.getTodos();
+    await api.updateTodo({ id: withTodo.items[0]!.id, title: '复习线性代数' });
+    await api.setTodoCompleted({ id: withTodo.items[0]!.id, completed: true });
+    await api.deleteTodo({ id: withTodo.items[0]!.id });
+    expect(received).toHaveLength(7);
+
+    const profileUpdated = await api.updateProfile({ nickname: '小南梁' });
+    expect(received.at(-1)).toEqual(profileUpdated);
+    expect(received).toHaveLength(8);
+
+    const avatarUpdated = await api.setProfileAvatar({ dataUrl: PIXEL_PNG_DATA_URL });
+    expect(received.at(-1)).toEqual(avatarUpdated);
+    expect(received).toHaveLength(9);
+
+    const firstConfigSnapshot = await api.createModelConfig({
+      name: '测试配置 A',
+      providerTemplateId: 'ollama',
+      baseUrl: 'http://localhost:11434/v1',
+      model: 'qwen2.5:7b'
+    });
+    expect(received.at(-1)).toEqual(firstConfigSnapshot);
+    expect(received).toHaveLength(10);
+    const firstId = firstConfigSnapshot.modelConfigs[0]!.id;
+
+    const secondConfigSnapshot = await api.createModelConfig({
+      name: '测试配置 B',
+      providerTemplateId: 'ollama',
+      baseUrl: 'http://localhost:11434/v1',
+      model: 'qwen2.5:7b'
+    });
+    expect(received.at(-1)).toEqual(secondConfigSnapshot);
+    expect(received).toHaveLength(11);
+    const secondId = secondConfigSnapshot.modelConfigs[1]!.id;
+
+    const updatedConfig = await api.updateModelConfig({
+      id: firstId,
+      name: '测试配置 A2',
+      providerTemplateId: 'ollama',
+      baseUrl: 'http://localhost:11434/v1',
+      model: 'qwen2.5:7b'
+    });
+    expect(received.at(-1)).toEqual(updatedConfig);
+    expect(received).toHaveLength(12);
+
+    const defaultChanged = await api.setDefaultModel({ id: secondId });
+    expect(received.at(-1)).toEqual(defaultChanged);
+    expect(received).toHaveLength(13);
+
+    const configDeleted = await api.deleteModelConfig({ id: secondId });
+    expect(received.at(-1)).toEqual(configDeleted);
+    expect(received).toHaveLength(14);
+
+    const beforeNonSnapshot = received.length;
+    expect(await api.getProfileAvatar()).toBe(PIXEL_PNG_DATA_URL);
+    expect(
+      await api.testModelConnection({
+        providerTemplateId: 'openai',
+        baseUrl: 'https://api.openai.com/v1',
+        model: 'gpt-4o-mini',
+        apiKey: 'sk-test'
+      })
+    ).toMatchObject({ ok: true });
+    expect(received).toHaveLength(beforeNonSnapshot);
+  });
+
+  it('不受信任来源即使配置了 onSnapshot 也不会触发回调', async () => {
+    const store = await openWorkbenchStore({ dataRoot });
+    const { ipcMain, invoke } = createFakeIpcMain();
+    const onSnapshot = vi.fn();
+    registerWorkbenchIpc(ipcMain, store, { isTrustedSender: () => false, onSnapshot });
+    const api = createWorkbenchApi(invoke);
+
+    await expect(api.setTheme({ theme: 'light' })).rejects.toThrow('拒绝来自不受信任来源的请求');
+    expect(onSnapshot).not.toHaveBeenCalled();
+    expect((await store.getSnapshot()).settings.theme).toBe('dark');
   });
 });

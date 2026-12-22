@@ -54,6 +54,39 @@
 - [ ] 保留并复用 `TimerControllerValue` / `TimerProvider` 供 11 的主页计时器卡使用，不改契约既有字段（只增不改）。
 - [ ] 交付时附暗/亮两张计时页实机截图对照示意图，并说明变更摘要与验证结果。
 
+## 返工要求（2026-12-22 二次复审）
+
+> 在 `ticket/07-timer-and-subjects` 分支继续修（基于 `8a0a044`），按 TDD 先补红测；票文件本身不要改，由 PM 回写结果。**本轮只修下面 C/D 项，不要急着 `git merge master` 或重拍最终截图**；等 PM 通知 01 视觉返工合并后再做 E 项收尾。
+
+### C. 必须修复的真实缺陷（二次复审新发现）
+
+- [ ] **C1 未来时间戳的 paused 会话能通过校验并永久卡死**
+  - `validateActiveSession` 目前只校验 `phaseStartedAt >= startedAt`，未校验 `startedAt`/`phaseStartedAt` 不超过当前时间。running 因 `runAnchorMs` 约束被间接限制，但 `status: 'paused'`、`runAnchorMs: null` 且可省略 `lastActiveAtMs` 时没有任何上界。
+  - 后果：伪造 paused 会话 `startedAt = phaseStartedAt = 未来时间` 能成功 `saveTimerSession`；`resumeTimerSession` 设 `runAnchorMs = now` 后被「runAnchorMs < phaseStartedAtMs」拒绝，`endTimerSession` 生成 `endedAt(now) < startedAt(未来)` 又被 commit 校验拒绝，恢复不了也结束不了。
+  - 要求：对所有 status 统一校验 `startedAtMs <= nowMs + 容差`、`phaseStartedAtMs <= nowMs + 容差`（paused 必须覆盖）；补未来时间戳 paused 会话被拒且内存/文件不变的测试。
+- [ ] **C2 stopwatch 的 `accumulatedMs` 无上界**
+  - `validateActiveSession` 对正计时 `accumulatedMs` 仅要求非负有限，伪造 paused stopwatch `accumulatedMs = 1e15` 能保存成功；结束时生成超长 `effectiveSeconds` 被 `isWithinElapsedRange` 拒绝 → 卡死。
+  - 要求：增加通用约束 `accumulatedMs <= max(0, nowMs - startedAtMs) + 容差`（覆盖全部模式，含 stopwatch，与已有阶段上限校验并存）；补 1e15 与超墙钟时长被拒测试。
+- [ ] **C3 关窗超时兜底在 `pauseStore()` 悬挂时永远关不掉窗口**
+  - `timer-close.ts` 的 `fallback()` 当前为 `try { await deps.pauseStore(); } catch {} finish();`，只防 reject 不防 hang；若 `pauseStore()` 永不 resolve（例如 timer-store 串行队列被渲染层坏写盘阻塞），`finish()`/窗口销毁永不执行。
+  - 要求：给 fallback 的 `pauseStore()` 加独立短超时（如 `Promise.race`），超时或失败也必须 `finish()` 销毁窗口；补「pauseStore 永不 resolve 仍关闭窗口」测试。
+
+### D. 文档与口径清理
+
+- [ ] README 第 3 行完成状态改为准确口径（不要宣称 01/07 已完成；注明 06 已合并、01 正在返工）；当前分支未 merge master，通道/API 计数在合入 06 后按并集更新（合并 06 后为 20 invoke + 1 事件 = 21 方法，最终以 `IPC_CHANNELS` 实际并集为准）；`timer-page-*.png` 标注为旧壳层临时截图、待 01 合入后重拍。
+- [ ] `timer-engine.ts` 顶部注释删除「应用重启后追赶」等与 A1「重启不补写」冲突的描述。
+- [ ] 回归 `pnpm typecheck`、`pnpm test`、`pnpm build` 全绿，新增测试计入 README。
+
+### E. 暂缓到 01 合并后的第二轮（本轮不要做）
+
+- 不要现在 `git merge master` 解决 6 文件冲突（README、preload/api.ts、App.tsx、SimplePlaceholderPage.tsx、contract.ts、ipc-contract.test.ts），也不要重拍最终计时页截图或对齐尚未稳定的品牌令牌。
+- 等 PM 通知 01 合并后再统一处理：Todo+Timer 并集、`SimplePlaceholderPage`、`IPC_CHANNELS`/测试计数、`.timer-*` 重名类（`timer-card`、`timer-controls`、`timer-ring-progress`、`timer-ring-track`、`timer-status-dot` 及 `timer-control-primary`）、`TimerNoticeBanner` 遮挡 01 标题栏窗口按钮、`--timer-*` 映射到 01 品牌令牌与对比度、README 计数、重拍暗/亮计时页截图并检查 960px。
+- 非阻塞参考（不挡验收）：SubjectPanel 删除按钮未对当前活动科目禁用；后端 `renameSubject` 仍允许改 activeSubject；心跳写盘失败后的重试频率可加退避；fallback 以超时时刻暂停比首次关闭请求晚最多约 1.5 秒。
+
 ## Comments
 
 - 2026-12-22 复审（PM）：功能主干与测试底子好（139 测试全绿、typecheck 通过），但存在真实缺陷：关闭应用期间照算并自动补写记录（甲方拍板按"退出即暂停、不补写"改）、`timer.json` 损坏无备份且不校验版本、后端校验缺口/计时中允许改设置、暂停到点边界竞态、载入不查重名；另需按 §3.3 示意图对齐计时页视觉并更新 README。已写入上方返工要求。
+- 2026-12-22 二次复审（PM）：基于 `8a0a044` 核查，上一轮 D1–D3 与 A1–A5/B、非阻塞项均已落地，typecheck 通过、16 文件 187 测试全过、build 通过，未越权改票文件。但发现 3 个残留缺陷：未来时间戳的 paused 会话可保存并导致 resume/end 永久卡死（C1）、stopwatch 的 `accumulatedMs` 无上界可导致结束被拒卡死（C2）、关窗 fallback 的 `pauseStore()` 若悬挂则永不销毁窗口（C3）；另 README 完成状态/计数与 `timer-engine.ts` 注释口径过时。已写入上方 C/D，E 项等 01 合入后第二轮处理。分支仍基于 `ebc52b8`，尚未合并 master。
+- 2026-12-22 复审通过（复审报告 + PM 确认）：基于 `2961acd`，C1–C3/D 全部落实；`pnpm typecheck`、`pnpm test`（16 文件 190 用例）、`pnpm build` 通过；未越权改票文件。PM 决定**不要求架构返工**，功能与安全验收通过；E 项（同步 master 解决 6 文件冲突、Todo+Timer 并集与计数、`.timer-*` 类名冲突、TimerNoticeBanner 遮挡标题栏、品牌令牌映射、重拍暗/亮截图及 960px 检查）保留为 01 视觉返工合并后的第二轮收尾，完成后再合入。遗留非阻塞项（活动科目删除按钮 UI 禁用、后端 renameSubject 允许改活动科目、心跳写盘失败退避、fallback 暂停时刻偏晚约 1.5s）记录在案。
+- 架构债（PM 记录，不阻塞本次验收，留待整合阶段统一处理，届时不得再新增重复补丁）：`timer-store.ts` 852 行混合 schema/校验/原子 IO/队列/CRUD；`TimerContext.tsx` 732 行混合生命周期/队列/持久化/tick/关窗握手/派生显示；测试文件 2091/1832 行；与 02/12 重复实现原子写/备份工具；退出/关窗生命周期目前由各票自行挂监听。整合阶段方向：拆 timer-schema/validation（不变量函数）、timer-io、facade，拆 TimerContext 为命令/持久化副作用/纯视图，迁移到 12 的共享 fs-store 与统一 shutdown 协调器（把关窗落盘握手注册为任务）。
+- 2026-12-22 第二轮收尾复审通过并合并：基于 `5db6f50`（合入 master `a721a5f` 的 01 新壳与 06 待办），E 项落实——契约 `IPC_CHANNELS` 20 invoke + `onAppCloseRequest` = 21 方法并保留 windowControls；main/window-options 同时保留 01 窗口控制、boot theme、startup gate 与 07 关窗握手/`backgroundThrottling:false`；App 保留 01 新壳与 TodoProvider、TimerPage 真实页、`TimerNoticeBanner` 移至标题栏下方不遮挡窗口按钮；`.timer-*` 重名类限定在 `.timer-layout` 下；`--timer-*` 映射到 01 品牌令牌且 design-tokens 测试全绿；README 更新为 36 文件/371 测试与 21 方法口径；暗/亮计时页截图按新壳层重拍（1512×982）。实测 `pnpm typecheck`、`pnpm test`（36 文件 371 用例）、`pnpm build` 通过；真机 smoke 39 checks 全过、`ok=true`、无 warning/error，亮色冷启动首帧自动验证通过（timeline 仅 `light`）。工作树干净、未越权改票文件、与 master 无冲突。非阻塞遗留：960px 计时页缺专门截图/布局断言（媒体断点 900/560）、banner 容器用 inline style 可后续抽 CSS 回归测试；此前的 960px 检查项以现有窗口 minWidth 960 与响应式断点覆盖记录，不作为合并障碍。

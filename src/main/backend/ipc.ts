@@ -1,14 +1,64 @@
-import { IPC_CHANNELS } from '../../shared/contract';
-import { isAllowedNavigation, type NavigationPolicy } from '../window-options';
+import { BOOT_THEME_CHANNEL, IPC_CHANNELS } from '../../shared/contract';
+import type { Snapshot, Theme } from '../../shared/domain';
+import { isAllowedNavigation, WINDOW_BACKGROUND_BY_THEME, type NavigationPolicy } from '../window-options';
 import type { WorkbenchStore } from './workbench-store';
 
 export interface IpcMainLike {
   handle(channel: string, listener: (event: unknown, ...args: unknown[]) => unknown): void;
 }
 
+export interface IpcMainEventLike {
+  on(channel: string, listener: (event: { returnValue?: unknown }) => void): void;
+}
+
+export interface RegisterBootThemeIpcOptions {
+  /** 只接受来自可信主帧的同步主题查询。 */
+  isTrustedSender: (event: unknown) => boolean;
+}
+
+/**
+ * 允许 preload 在首帧绘制前同步读取当前持久化主题；不可信来源不会拿到主题值。
+ * 使用独立通道，不加入 IPC_CHANNELS，避免改变 window.workbench 的方法集合。
+ */
+export function registerBootThemeIpc(
+  ipcMain: IpcMainEventLike,
+  getTheme: () => Theme,
+  options: RegisterBootThemeIpcOptions
+): void {
+  ipcMain.on(BOOT_THEME_CHANNEL, (event) => {
+    if (!options.isTrustedSender(event)) {
+      event.returnValue = undefined;
+      return;
+    }
+    event.returnValue = getTheme();
+  });
+}
+
 export interface RegisterWorkbenchIpcOptions {
   /** 只接受来自可信主帧的调用；渲染进程内的子帧（如后续的 HTML 预览）无权访问工作台通道。 */
   isTrustedSender: (event: unknown) => boolean;
+  /** 每个成功返回 Snapshot 的通道完成后调用（失败与待办通道不调用）。 */
+  onSnapshot?: (snapshot: Snapshot) => void;
+}
+
+/** 同步原生窗口底色所需的最小 BrowserWindow 口径，便于在无 Electron 环境单测。 */
+export interface WindowBackgroundTarget {
+  isDestroyed(): boolean;
+  setBackgroundColor(color: string): void;
+}
+
+/**
+ * 运行期主题切换后同步现有 BrowserWindow 的原生底色，避免窗口背景与渲染层主题不一致。
+ * 窗口不存在或已销毁时安全跳过。
+ */
+export function createWindowBackgroundSync(
+  getWindow: () => WindowBackgroundTarget | null
+): (snapshot: Snapshot) => void {
+  return (snapshot) => {
+    const window = getWindow();
+    if (!window || window.isDestroyed()) return;
+    window.setBackgroundColor(WINDOW_BACKGROUND_BY_THEME[snapshot.settings.theme]);
+  };
 }
 
 /**
@@ -41,20 +91,31 @@ export function registerWorkbenchIpc(
     });
   };
 
-  handle(IPC_CHANNELS.getSnapshot, () => store.getSnapshot());
-  handle(IPC_CHANNELS.createWorkspace, (_event, input) => store.createWorkspace(input));
-  handle(IPC_CHANNELS.renameWorkspace, (_event, input) => store.renameWorkspace(input));
-  handle(IPC_CHANNELS.deleteWorkspace, (_event, input) => store.deleteWorkspace(input));
-  handle(IPC_CHANNELS.selectWorkspace, (_event, input) => store.selectWorkspace(input));
-  handle(IPC_CHANNELS.setActiveMode, (_event, input) => store.setActiveMode(input));
-  handle(IPC_CHANNELS.setTheme, (_event, input) => store.setTheme(input));
+  const handleSnapshot = (
+    channel: string,
+    listener: (event: unknown, ...args: unknown[]) => Promise<Snapshot>
+  ): void => {
+    handle(channel, async (event, ...args) => {
+      const snapshot = await listener(event, ...args);
+      options.onSnapshot?.(snapshot);
+      return snapshot;
+    });
+  };
+
+  handleSnapshot(IPC_CHANNELS.getSnapshot, () => store.getSnapshot());
+  handleSnapshot(IPC_CHANNELS.createWorkspace, (_event, input) => store.createWorkspace(input));
+  handleSnapshot(IPC_CHANNELS.renameWorkspace, (_event, input) => store.renameWorkspace(input));
+  handleSnapshot(IPC_CHANNELS.deleteWorkspace, (_event, input) => store.deleteWorkspace(input));
+  handleSnapshot(IPC_CHANNELS.selectWorkspace, (_event, input) => store.selectWorkspace(input));
+  handleSnapshot(IPC_CHANNELS.setActiveMode, (_event, input) => store.setActiveMode(input));
+  handleSnapshot(IPC_CHANNELS.setTheme, (_event, input) => store.setTheme(input));
   handle(IPC_CHANNELS.getProfileAvatar, () => store.getProfileAvatar());
-  handle(IPC_CHANNELS.updateProfile, (_event, input) => store.updateProfile(input));
-  handle(IPC_CHANNELS.setProfileAvatar, (_event, input) => store.setProfileAvatar(input));
-  handle(IPC_CHANNELS.createModelConfig, (_event, input) => store.createModelConfig(input));
-  handle(IPC_CHANNELS.updateModelConfig, (_event, input) => store.updateModelConfig(input));
-  handle(IPC_CHANNELS.deleteModelConfig, (_event, input) => store.deleteModelConfig(input));
-  handle(IPC_CHANNELS.setDefaultModel, (_event, input) => store.setDefaultModel(input));
+  handleSnapshot(IPC_CHANNELS.updateProfile, (_event, input) => store.updateProfile(input));
+  handleSnapshot(IPC_CHANNELS.setProfileAvatar, (_event, input) => store.setProfileAvatar(input));
+  handleSnapshot(IPC_CHANNELS.createModelConfig, (_event, input) => store.createModelConfig(input));
+  handleSnapshot(IPC_CHANNELS.updateModelConfig, (_event, input) => store.updateModelConfig(input));
+  handleSnapshot(IPC_CHANNELS.deleteModelConfig, (_event, input) => store.deleteModelConfig(input));
+  handleSnapshot(IPC_CHANNELS.setDefaultModel, (_event, input) => store.setDefaultModel(input));
   handle(IPC_CHANNELS.testModelConnection, (_event, input) => store.testModelConnection(input));
   handle(IPC_CHANNELS.getTodos, () => store.getTodos());
   handle(IPC_CHANNELS.createTodo, (_event, input) => store.createTodo(input));

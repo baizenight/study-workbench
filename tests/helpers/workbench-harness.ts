@@ -1,8 +1,10 @@
-import { openWorkbenchStore } from '../../src/main/backend/workbench-store';
+import { openWorkbenchStore, type WorkbenchStore } from '../../src/main/backend/workbench-store';
 import { registerWorkbenchIpc } from '../../src/main/backend/ipc';
 import { InMemoryCredentialStore, type CredentialStore } from '../../src/main/backend/credentials';
 import { createMockProviderAdapter } from '../../src/main/backend/mock-provider';
 import type { ProviderAdapter } from '../../src/main/backend/provider-adapter';
+import { openTimerStore, type TimerStore } from '../../src/main/backend/timer-store';
+import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import type { WorkbenchApi } from '../../src/shared/contract';
 import { createFakeIpcMain } from './fake-ipc';
@@ -46,14 +48,22 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     ...(options.now ? { now: options.now } : {})
   };
 
-  let store = await openWorkbenchStore(openOptions);
+  let store: WorkbenchStore;
+  let timerStore: TimerStore;
   const ipc = createFakeIpcMain();
+
+  const openStores = async (): Promise<void> => {
+    store = await openWorkbenchStore(openOptions);
+    timerStore = await openTimerStore({ dataRoot });
+  };
 
   const register = (): void => {
     ipc.clear();
     registerWorkbenchIpc(ipc.ipcMain, store, { isTrustedSender: () => true });
+    registerTimerIpc(ipc.ipcMain, timerStore, { isTrustedSender: () => true });
   };
 
+  await openStores();
   register();
   const api = createWorkbenchApi(ipc.invoke);
 
@@ -63,7 +73,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     credentialStore,
     providerAdapter,
     restart: async () => {
-      store = await openWorkbenchStore(openOptions);
+      await openStores();
       register();
     },
     dispose: async () => {

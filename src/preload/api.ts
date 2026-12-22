@@ -1,14 +1,21 @@
 import type { ConnectionTestResult, Snapshot } from '../shared/domain';
+import type { TimerSnapshot } from '../shared/timer';
 import type { TodoSnapshot } from '../shared/todo';
 import {
   IPC_CHANNELS,
+  WINDOW_CONTROL_CHANNELS,
+  type AddSubjectRequest,
+  type CommitTimerRecordsRequest,
   type CreateModelConfigRequest,
   type CreateTodoRequest,
   type CreateWorkspaceRequest,
   type DeleteModelConfigRequest,
+  type DeleteSubjectRequest,
   type DeleteTodoRequest,
   type DeleteWorkspaceRequest,
+  type RenameSubjectRequest,
   type RenameWorkspaceRequest,
+  type SaveTimerSessionRequest,
   type SelectWorkspaceRequest,
   type SetActiveModeRequest,
   type SetDefaultModelRequest,
@@ -18,17 +25,61 @@ import {
   type TestModelConnectionRequest,
   type UpdateModelConfigRequest,
   type UpdateProfileRequest,
+  type UpdateTimerSettingsRequest,
   type UpdateTodoRequest,
+  type WindowControlsApi,
+  type WindowState,
   type WorkbenchApi
 } from '../shared/contract';
 
 export type InvokeFn = (channel: string, payload?: unknown) => Promise<unknown>;
+export type SubscribeAppCloseRequestFn = (listener: () => void) => () => void;
+
+/** 非 Electron 环境（如测试 harness）下的空订阅实现。 */
+const noopSubscribeAppCloseRequest: SubscribeAppCloseRequestFn = () => () => undefined;
+
+export type OnFn = (
+  channel: string,
+  listener: (event: unknown, ...args: unknown[]) => void
+) => () => void;
+
+export function toWindowState(value: unknown): WindowState {
+  const source =
+    typeof value === 'object' && value !== null
+      ? (value as { maximized?: unknown; fullscreen?: unknown })
+      : {};
+  return {
+    maximized: source.maximized === true,
+    fullscreen: source.fullscreen === true
+  };
+}
+
+export function createWindowControlsApi(invoke: InvokeFn, on: OnFn): WindowControlsApi {
+  return {
+    minimize: async () => {
+      await invoke(WINDOW_CONTROL_CHANNELS.minimize);
+    },
+    toggleMaximize: async () =>
+      toWindowState(await invoke(WINDOW_CONTROL_CHANNELS.toggleMaximize)),
+    close: async () => {
+      await invoke(WINDOW_CONTROL_CHANNELS.close);
+    },
+    getState: async () => toWindowState(await invoke(WINDOW_CONTROL_CHANNELS.getState)),
+    onStateChanged: (listener) =>
+      on(WINDOW_CONTROL_CHANNELS.stateChanged, (_event, state) => {
+        listener(toWindowState(state));
+      })
+  };
+}
 
 /**
  * 构造 preload 暴露的 typed API。测试中注入假的 invoke，即可在不启动 Electron 的情况下
  * 验证渲染进程 → 通道 → 主进程存储的完整链路。
  */
-export function createWorkbenchApi(invoke: InvokeFn): WorkbenchApi {
+export function createWorkbenchApi(
+  invoke: InvokeFn,
+  subscribeAppCloseRequest: SubscribeAppCloseRequestFn = noopSubscribeAppCloseRequest
+): WorkbenchApi {
   return {
     getSnapshot: () => invoke(IPC_CHANNELS.getSnapshot) as Promise<Snapshot>,
     createWorkspace: (input: CreateWorkspaceRequest) =>
@@ -65,6 +116,21 @@ export function createWorkbenchApi(invoke: InvokeFn): WorkbenchApi {
     setTodoCompleted: (input: SetTodoCompletedRequest) =>
       invoke(IPC_CHANNELS.setTodoCompleted, input) as Promise<TodoSnapshot>,
     deleteTodo: (input: DeleteTodoRequest) =>
-      invoke(IPC_CHANNELS.deleteTodo, input) as Promise<TodoSnapshot>
+      invoke(IPC_CHANNELS.deleteTodo, input) as Promise<TodoSnapshot>,
+    getTimerSnapshot: () => invoke(IPC_CHANNELS.getTimerSnapshot) as Promise<TimerSnapshot>,
+    addSubject: (input: AddSubjectRequest) =>
+      invoke(IPC_CHANNELS.addSubject, input) as Promise<TimerSnapshot>,
+    renameSubject: (input: RenameSubjectRequest) =>
+      invoke(IPC_CHANNELS.renameSubject, input) as Promise<TimerSnapshot>,
+    deleteSubject: (input: DeleteSubjectRequest) =>
+      invoke(IPC_CHANNELS.deleteSubject, input) as Promise<TimerSnapshot>,
+    updateTimerSettings: (input: UpdateTimerSettingsRequest) =>
+      invoke(IPC_CHANNELS.updateTimerSettings, input) as Promise<TimerSnapshot>,
+    saveTimerSession: (input: SaveTimerSessionRequest) =>
+      invoke(IPC_CHANNELS.saveTimerSession, input) as Promise<TimerSnapshot>,
+    commitTimerRecords: (input: CommitTimerRecordsRequest) =>
+      invoke(IPC_CHANNELS.commitTimerRecords, input) as Promise<TimerSnapshot>,
+    confirmAppClose: () => invoke(IPC_CHANNELS.confirmAppClose) as Promise<void>,
+    onAppCloseRequest: (listener: () => void) => subscribeAppCloseRequest(listener)
   };
 }

@@ -1,11 +1,12 @@
 import type { Theme } from '../shared/domain';
+import { formatThemeArgument } from '../shared/theme-bootstrap';
 
 export const APP_TITLE = '香香软软小南梁专属可爱学习大集吧';
 
 /** 与 src/renderer/styles/tokens.css 中暗色/亮色主题的 --color-bg 保持一致。 */
 export const WINDOW_BACKGROUND_BY_THEME: Record<Theme, string> = {
-  dark: '#111318',
-  light: '#f6f5f2'
+  dark: '#17151f',
+  light: '#f3f0e8'
 };
 
 export interface WindowOptions {
@@ -13,7 +14,18 @@ export interface WindowOptions {
   height: number;
   minWidth: number;
   minHeight: number;
+  frame: boolean;
+  transparent: boolean;
   backgroundColor: string;
+  roundedCorners: boolean;
+  hasShadow: boolean;
+  thickFrame: boolean;
+  resizable: boolean;
+  minimizable: boolean;
+  maximizable: boolean;
+  fullscreenable: boolean;
+  closable: boolean;
+  movable: boolean;
   title: string;
   autoHideMenuBar: boolean;
   show: boolean;
@@ -28,6 +40,8 @@ export interface WindowOptions {
     nodeIntegrationInWorker: boolean;
     nodeIntegrationInSubFrames: boolean;
     devTools: boolean;
+    backgroundThrottling: boolean;
+    additionalArguments: string[];
   };
 }
 
@@ -37,10 +51,21 @@ export function createWindowOptions(preloadPath: string, isDev: boolean, theme: 
     height: 820,
     minWidth: 960,
     minHeight: 640,
+    frame: false,
+    transparent: false,
     backgroundColor: WINDOW_BACKGROUND_BY_THEME[theme],
+    roundedCorners: true,
+    hasShadow: false,
+    thickFrame: true,
+    resizable: true,
+    minimizable: true,
+    maximizable: true,
+    fullscreenable: true,
+    closable: true,
+    movable: true,
     title: APP_TITLE,
     autoHideMenuBar: true,
-    show: true,
+    show: false,
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,
@@ -51,7 +76,10 @@ export function createWindowOptions(preloadPath: string, isDev: boolean, theme: 
       webviewTag: false,
       nodeIntegrationInWorker: false,
       nodeIntegrationInSubFrames: false,
-      devTools: isDev
+      devTools: isDev,
+      // 关闭后台节流：窗口最小化或被遮挡时计时器仍按真实时间推进，恢复后状态一致。
+      backgroundThrottling: false,
+      additionalArguments: [formatThemeArgument(theme)]
     }
   };
 }

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Snapshot } from '../shared/domain';
 import type { WorkbenchActions } from './actions';
 import { Sidebar } from './components/Sidebar';
+import { TitleBar } from './components/TitleBar';
+import { TimerNoticeBanner } from './components/timer/TimerNoticeBanner';
 import { getUserFacingErrorMessage } from './error-message';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
@@ -10,12 +12,13 @@ import { ProfilePage } from './pages/ProfilePage';
 import {
   InspirationPage,
   ManagementPage,
-  StatsPage,
-  TimerPage
+  StatsPage
 } from './pages/SimplePlaceholderPage';
+import { TimerPage } from './pages/TimerPage';
 import { TodoPage } from './pages/TodoPage';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { ROUTES, isKnownRoute } from './router';
+import { TimerProvider } from './timer/TimerContext';
 import { TodoProvider } from './todo/TodoProvider';
 import { useHashRoute } from './useHashRoute';
 
@@ -48,7 +51,7 @@ function renderRoute(route: string, snapshot: Snapshot, actions: WorkbenchAction
   }
 }
 
-export function App(): React.JSX.Element {
+function WorkbenchShell(): React.JSX.Element {
   const route = useHashRoute();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -77,9 +80,13 @@ export function App(): React.JSX.Element {
     };
   }, [loadAttempt]);
 
+  // 加载态 / 载入失败时 snapshot 为 null，绝不写 data-theme：保留 preload 写入的 boot 主题。
+  // 只有拿到真实 snapshot 后才同步主题，且 effect 只依赖 snapshot.settings.theme。
+  const snapshotTheme = snapshot === null ? null : snapshot.settings.theme;
   useEffect(() => {
-    document.documentElement.dataset.theme = snapshot?.settings.theme ?? 'dark';
-  }, [snapshot?.settings.theme]);
+    if (snapshotTheme === null) return;
+    document.documentElement.dataset.theme = snapshotTheme;
+  }, [snapshotTheme]);
 
   const applySnapshot = useCallback(async (operation: () => Promise<Snapshot>): Promise<void> => {
     setSnapshot(await operation());
@@ -107,30 +114,72 @@ export function App(): React.JSX.Element {
 
   if (loadError) {
     return (
-      <div className="app-fatal" role="alert">
-        <h1 className="app-fatal-title">无法载入学习工作台</h1>
-        <p className="app-fatal-message">{loadError}</p>
-        <button
-          type="button"
-          className="button button-primary"
-          onClick={() => setLoadAttempt((attempt) => attempt + 1)}
-        >
-          重试
-        </button>
+      <div className="app-backdrop">
+        <div className="window-frame">
+          <TitleBar />
+          <div className="app-fatal" role="alert">
+            <h1 className="app-fatal-title">无法载入学习工作台</h1>
+            <p className="app-fatal-message">{loadError}</p>
+            <button
+              type="button"
+              className="button button-primary"
+              onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+            >
+              重试
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!snapshot) {
-    return <div className="app-loading">正在载入…</div>;
+    return (
+      <div className="app-backdrop">
+        <div className="window-frame">
+          <TitleBar />
+          <div className="app-loading">正在载入…</div>
+        </div>
+      </div>
+    );
   }
 
   return (
     <TodoProvider>
-      <div className="app-shell">
-        <Sidebar snapshot={snapshot} route={route} actions={actions} />
-        <main className="app-main">{renderRoute(route, snapshot, actions)}</main>
+      <div className="app-backdrop">
+        <div className="window-frame">
+          <TitleBar />
+          <div className="app-body">
+            <Sidebar snapshot={snapshot} route={route} actions={actions} />
+            <main className="app-main">{renderRoute(route, snapshot, actions)}</main>
+          </div>
+          {/* 提示层位于标题栏下方的内容区：transform 建立 fixed 包含块，避免全局计时提示遮挡标题栏窗口按钮。 */}
+          <div
+            style={{
+              position: 'fixed',
+              top: 'var(--titlebar-height)',
+              right: 0,
+              bottom: 0,
+              left: 0,
+              zIndex: 70,
+              pointerEvents: 'none',
+              transform: 'translateZ(0)'
+            }}
+          >
+            <div style={{ pointerEvents: 'auto' }}>
+              <TimerNoticeBanner />
+            </div>
+          </div>
+        </div>
       </div>
     </TodoProvider>
+  );
+}
+
+export function App(): React.JSX.Element {
+  return (
+    <TimerProvider api={window.workbench}>
+      <WorkbenchShell />
+    </TimerProvider>
   );
 }
