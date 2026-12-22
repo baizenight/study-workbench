@@ -44,6 +44,11 @@ export interface EndTimerResult {
 
 const MS_PER_MINUTE = 60_000;
 
+/** 单次 `advanceTimerSession` 最多补完的番茄钟阶段数，防止长时间跳跃刷出海量记录/提示。 */
+export const MAX_ADVANCE_PHASES = 128;
+/** 单次推进最多跨过的有效时间跨度（24 小时）：边界不得晚于初始运行锚点 + 该值。 */
+export const MAX_ADVANCE_SPAN_MS = 24 * 60 * 60 * 1000;
+
 function isoFromMs(ms: number): string {
   return new Date(ms).toISOString();
 }
@@ -69,7 +74,8 @@ export function createTimerSession(input: CreateTimerSessionInput): ActiveTimerS
     pomodoroRestMs: mode === 'pomodoro' ? settings.pomodoroRestMinutes * MS_PER_MINUTE : 0,
     phase: 'focus',
     phaseStartedAt: isoFromMs(nowMs),
-    round: mode === 'pomodoro' ? 1 : 0
+    round: mode === 'pomodoro' ? 1 : 0,
+    lastActiveAtMs: nowMs
   };
 }
 
@@ -109,7 +115,8 @@ export function pauseTimerSession(session: ActiveTimerSession, nowMs: number): A
     ...session,
     status: 'paused',
     accumulatedMs: currentPhaseElapsedMs(session, nowMs),
-    runAnchorMs: null
+    runAnchorMs: null,
+    lastActiveAtMs: nowMs
   };
 }
 
@@ -121,7 +128,8 @@ export function resumeTimerSession(session: ActiveTimerSession, nowMs: number): 
   return {
     ...session,
     status: 'running',
-    runAnchorMs: nowMs
+    runAnchorMs: nowMs,
+    lastActiveAtMs: nowMs
   };
 }
 
@@ -186,13 +194,20 @@ export function advanceTimerSession(
     };
   }
 
-  // 番茄钟：循环补完所有已到期阶段。
+  // 番茄钟：按时间先后补完已到期阶段，但严格有界：
+  // - 单次最多补完 MAX_ADVANCE_PHASES 个阶段；
+  // - 只处理精确边界不晚于 `初始运行锚点 + MAX_ADVANCE_SPAN_MS` 且不晚于 nowMs 的阶段。
+  // 到达上限后若当前阶段仍已过期，则把会话快进重置为当前阶段的全新运行态（保留推进后的
+  // 阶段与轮次），使返回的会话不再过期、后续 tick 不会继续补写；记录与提示数量因此有界。
   const records: TimerRecord[] = [];
   const alerts: TimerAlert[] = [];
   let current = session;
   let changed = false;
+  const initialAnchorMs = session.runAnchorMs ?? nowMs;
+  const latestBoundaryMs = Math.min(nowMs, initialAnchorMs + MAX_ADVANCE_SPAN_MS);
+  let completedPhases = 0;
 
-  for (;;) {
+  while (completedPhases < MAX_ADVANCE_PHASES) {
     const durationMs = phaseDurationMs(current);
     if (durationMs <= 0) {
       break;
@@ -207,6 +222,9 @@ export function advanceTimerSession(
     }
     // 当前阶段的精确墙钟结束时刻（与 tick 调用时刻无关）。
     const boundaryMs = anchorMs + (durationMs - current.accumulatedMs);
+    if (boundaryMs > latestBoundaryMs) {
+      break;
+    }
 
     if (current.phase === 'focus') {
       const recordId = makeRecordId();
@@ -251,7 +269,27 @@ export function advanceTimerSession(
         phaseStartedAt: isoFromMs(boundaryMs)
       };
     }
+    completedPhases += 1;
     changed = true;
+  }
+
+  const stillOverdue = (candidate: ActiveTimerSession): boolean => {
+    const durationMs = phaseDurationMs(candidate);
+    return durationMs > 0 && currentPhaseElapsedMs(candidate, nowMs) >= durationMs;
+  };
+
+  if (stillOverdue(current)) {
+    // 达到轮数/跨度上限后仍过期：快进重置，绝不留下一个仍待补写的过期会话。
+    current = {
+      ...current,
+      accumulatedMs: 0,
+      runAnchorMs: nowMs,
+      phaseStartedAt: isoFromMs(nowMs),
+      lastActiveAtMs: nowMs
+    };
+    changed = true;
+  } else if (changed) {
+    current = { ...current, lastActiveAtMs: nowMs };
   }
 
   if (!changed) {

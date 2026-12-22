@@ -18,12 +18,19 @@ import {
 } from '../shared/contract';
 
 export type InvokeFn = (channel: string, payload?: unknown) => Promise<unknown>;
+export type SubscribeAppCloseRequestFn = (listener: () => void) => () => void;
+
+/** 非 Electron 环境（如测试 harness）下的空订阅实现。 */
+const noopSubscribeAppCloseRequest: SubscribeAppCloseRequestFn = () => () => undefined;
 
 /**
  * 构造 preload 暴露的 typed API。测试中注入假的 invoke，即可在不启动 Electron 的情况下
  * 验证渲染进程 → 通道 → 主进程存储的完整链路。
  */
-export function createWorkbenchApi(invoke: InvokeFn): WorkbenchApi {
+export function createWorkbenchApi(
+  invoke: InvokeFn,
+  subscribeAppCloseRequest: SubscribeAppCloseRequestFn = noopSubscribeAppCloseRequest
+): WorkbenchApi {
   return {
     getSnapshot: () => invoke(IPC_CHANNELS.getSnapshot) as Promise<Snapshot>,
     createWorkspace: (input: CreateWorkspaceRequest) =>
@@ -49,6 +56,8 @@ export function createWorkbenchApi(invoke: InvokeFn): WorkbenchApi {
     saveTimerSession: (input: SaveTimerSessionRequest) =>
       invoke(IPC_CHANNELS.saveTimerSession, input) as Promise<TimerSnapshot>,
     commitTimerRecords: (input: CommitTimerRecordsRequest) =>
-      invoke(IPC_CHANNELS.commitTimerRecords, input) as Promise<TimerSnapshot>
+      invoke(IPC_CHANNELS.commitTimerRecords, input) as Promise<TimerSnapshot>,
+    confirmAppClose: () => invoke(IPC_CHANNELS.confirmAppClose) as Promise<void>,
+    onAppCloseRequest: (listener: () => void) => subscribeAppCloseRequest(listener)
   };
 }

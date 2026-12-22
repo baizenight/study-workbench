@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { openTimerStore, type TimerStore } from '../../src/main/backend/timer-store';
 import { createWorkbenchApi } from '../../src/preload/api';
 import { IPC_CHANNELS } from '../../src/shared/contract';
 import {
   createEmptyTimerSnapshot,
+  toLocalDateKey,
   type ActiveTimerSession,
   type TimerRecord
 } from '../../src/shared/timer';
@@ -18,7 +19,8 @@ const TIMER_CHANNELS = [
   IPC_CHANNELS.deleteSubject,
   IPC_CHANNELS.updateTimerSettings,
   IPC_CHANNELS.saveTimerSession,
-  IPC_CHANNELS.commitTimerRecords
+  IPC_CHANNELS.commitTimerRecords,
+  IPC_CHANNELS.confirmAppClose
 ] as const;
 
 function sequentialIds(prefix = 'sub'): () => string {
@@ -35,9 +37,9 @@ function makeSession(overrides: Partial<ActiveTimerSession> = {}): ActiveTimerSe
     startedAt: '2026-12-22T01:00:00.000Z',
     accumulatedMs: 0,
     runAnchorMs: Date.parse('2026-12-22T01:00:00.000Z'),
-    countdownMs: 25 * 60 * 1000,
-    pomodoroFocusMs: 25 * 60 * 1000,
-    pomodoroRestMs: 5 * 60 * 1000,
+    countdownMs: 0,
+    pomodoroFocusMs: 0,
+    pomodoroRestMs: 0,
     phase: 'focus',
     phaseStartedAt: '2026-12-22T01:00:00.000Z',
     round: 0,
@@ -54,7 +56,7 @@ function makeRecord(overrides: Partial<TimerRecord> = {}): TimerRecord {
     startedAt: '2026-12-22T01:00:00.000Z',
     endedAt: '2026-12-22T01:10:00.000Z',
     effectiveSeconds: 600,
-    date: '2026-12-22',
+    date: toLocalDateKey('2026-12-22T01:00:00.000Z'),
     ...overrides
   };
 }
@@ -94,13 +96,15 @@ describe('计时器 IPC 注册与信任边界', () => {
     await expect(api.commitTimerRecords({ records: [], session: null })).rejects.toThrow(
       '拒绝来自不受信任来源的请求'
     );
+    await expect(api.confirmAppClose()).rejects.toThrow('拒绝来自不受信任来源的请求');
 
     expect(await store.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
   });
 
   it('可信来源可经全部计时通道驱动真实存储并返回快照', async () => {
     const { ipcMain, invoke } = createFakeIpcMain();
-    registerTimerIpc(ipcMain, store, { isTrustedSender: () => true });
+    const onAppCloseConfirmed = vi.fn();
+    registerTimerIpc(ipcMain, store, { isTrustedSender: () => true, onAppCloseConfirmed });
     const api = createWorkbenchApi(invoke);
 
     expect(await api.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
@@ -121,7 +125,12 @@ describe('计时器 IPC 注册与信任边界', () => {
       selectedSubjectId: subject.id
     });
 
-    const session = makeSession({ subjectId: subject.id, subjectName: '旧名称', mode: 'countdown' });
+    const session = makeSession({
+      subjectId: subject.id,
+      subjectName: '旧名称',
+      mode: 'countdown',
+      countdownMs: 40 * 60 * 1000
+    });
     const saved = await api.saveTimerSession({ session });
     expect(saved.activeSession).toEqual({ ...session, subjectName: '数学' });
 
@@ -129,7 +138,9 @@ describe('计时器 IPC 注册与信任边界', () => {
       id: 'rec-1',
       subjectId: subject.id,
       subjectName: '数学',
-      mode: 'countdown'
+      mode: 'countdown',
+      effectiveSeconds: 600,
+      endedAt: '2026-12-22T01:10:00.000Z'
     });
     const committed = await api.commitTimerRecords({ records: [record], session: null });
     expect(committed.records).toEqual([record]);
@@ -143,6 +154,8 @@ describe('计时器 IPC 注册与信任边界', () => {
     expect(deleted.subjects).toEqual([]);
     expect(deleted.records).toHaveLength(1);
     expect(deleted.settings.selectedSubjectId).toBeNull();
+    expect(await api.confirmAppClose()).toBeUndefined();
+    expect(onAppCloseConfirmed).toHaveBeenCalledTimes(1);
   });
 
   it('存储层校验错误经 IPC 原样拒绝且不改变快照', async () => {
@@ -152,6 +165,7 @@ describe('计时器 IPC 注册与信任边界', () => {
 
     await api.addSubject({ name: '数学' });
     await api.addSubject({ name: '英语' });
+    await expect(api.updateTimerSettings({ mode: 'invalid' as never })).rejects.toThrow('计时模式无效');
     await api.saveTimerSession({ session: makeSession({ subjectId: 'sub_1', subjectName: '数学' }) });
     const before = await api.getTimerSnapshot();
 
@@ -159,7 +173,7 @@ describe('计时器 IPC 注册与信任边界', () => {
     await expect(api.renameSubject({ id: 'missing', name: '新名字' })).rejects.toThrow('科目不存在');
     await expect(api.deleteSubject({ id: 'sub_1' })).rejects.toThrow('该科目正在计时中，无法删除');
     await expect(api.deleteSubject({ id: 'missing' })).rejects.toThrow('科目不存在');
-    await expect(api.updateTimerSettings({ mode: 'invalid' as never })).rejects.toThrow('计时模式无效');
+    await expect(api.updateTimerSettings({ mode: 'countdown' })).rejects.toThrow('计时进行中，无法修改设置');
     await expect(
       api.saveTimerSession({ session: makeSession({ subjectId: 'ghost', subjectName: '数学' }) })
     ).rejects.toThrow('科目不存在');

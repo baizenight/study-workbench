@@ -13,6 +13,8 @@ import type { TimerStore } from './timer-store';
 export interface RegisterTimerIpcOptions {
   /** 只接受来自可信主帧的调用；渲染进程内的子帧无权访问计时通道。 */
   isTrustedSender: (event: unknown) => boolean;
+  /** 渲染层完成关窗前暂停落盘后确认；主进程据此销毁主窗口。 */
+  onAppCloseConfirmed?: () => void;
 }
 
 /**
@@ -45,4 +47,7 @@ export function registerTimerIpc(
   handle(IPC_CHANNELS.commitTimerRecords, (_event, input) =>
     store.commitTimerRecords(input as CommitTimerRecordsRequest)
   );
+  handle(IPC_CHANNELS.confirmAppClose, () => {
+    options.onAppCloseConfirmed?.();
+  });
 }

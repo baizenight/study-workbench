@@ -55,7 +55,17 @@ export function TimerPage(): React.JSX.Element {
     : `${TIMER_MODE_LABELS[controller.mode]} · 选择科目后开始学习`;
 
   return (
-    <PageShell title="计时" meta={<span className="context-line">{metaText}</span>}>
+    <PageShell
+      title="计时"
+      meta={
+        <span
+          className={`context-line timer-page-meta${controller.activeSession ? ' timer-page-meta-active' : ''}`}
+        >
+          <span className="timer-page-meta-dot" aria-hidden="true" />
+          {metaText}
+        </span>
+      }
+    >
       <div className="timer-layout">
         <TimerDial controller={controller} subjectLabel={subjectLabel} />
         <SubjectPanel controller={controller} />

@@ -5,6 +5,7 @@ import {
   POMODORO_PHASE_LABELS,
   TIMER_MODES,
   TIMER_MODE_LABELS,
+  formatClockFromSeconds,
   type PomodoroPhase,
   type TimerMode,
   type TimerStatus
@@ -52,6 +53,12 @@ export function computeRingProgress(controller: TimerControllerValue): number {
   return Math.min(1, Math.max(0, 1 - remaining / totalSeconds));
 }
 
+/**
+ * 状态胶囊文案：
+ * - 空闲：`准备开始`；
+ * - 暂停：`已暂停`（集成测试依赖精确文案）；
+ * - 运行中：`正计时 · 计时中` / `倒计时 · 计时中` / `番茄钟 · 专注中` / `番茄钟 · 休息中`。
+ */
 export function describeTimerStatus(
   mode: TimerMode,
   status: TimerStatus,
@@ -60,15 +67,66 @@ export function describeTimerStatus(
   if (status === 'paused') return '已暂停';
   if (status === 'idle') return '准备开始';
   if (mode === 'pomodoro') {
-    return phase === 'rest' ? '休息中' : '专注中';
+    return phase === 'rest' ? '番茄钟 · 休息中' : '番茄钟 · 专注中';
   }
-  return '计时中';
+  return `${TIMER_MODE_LABELS[mode]} · 计时中`;
 }
 
 function parseMinutes(value: string): number {
   const trimmed = value.trim();
   if (trimmed === '') return Number.NaN;
   return Number(trimmed);
+}
+
+function PlayIcon(): React.JSX.Element {
+  return (
+    <svg
+      className="timer-control-icon"
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M8 5.4v13.2a.6.6 0 0 0 .92.5l10.2-6.6a.6.6 0 0 0 0-1l-10.2-6.6a.6.6 0 0 0-.92.5Z" />
+    </svg>
+  );
+}
+
+function PauseIcon(): React.JSX.Element {
+  return (
+    <svg
+      className="timer-control-icon"
+      viewBox="0 0 24 24"
+      width="18"
+      height="18"
+      fill="currentColor"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="7" y="5" width="3.6" height="14" rx="1.4" />
+      <rect x="13.4" y="5" width="3.6" height="14" rx="1.4" />
+    </svg>
+  );
+}
+
+function StopIcon(): React.JSX.Element {
+  return (
+    <svg
+      className="timer-control-icon"
+      viewBox="0 0 24 24"
+      width="17"
+      height="17"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="6" y="6" width="12" height="12" rx="2.6" />
+    </svg>
+  );
 }
 
 interface CountdownSettingsProps {
@@ -284,11 +342,17 @@ export function TimerDial({ controller, subjectLabel }: TimerDialProps): React.J
 
   let phaseCaption: string | null = null;
   if (mode === 'pomodoro') {
-    if (phase !== null) {
-      phaseCaption = `第 ${Math.max(1, round)} 轮 · ${POMODORO_PHASE_LABELS[phase]}`;
-    } else {
-      phaseCaption = `专注 ${controller.settings.pomodoroFocusMinutes} 分钟 · 休息 ${controller.settings.pomodoroRestMinutes} 分钟`;
-    }
+    const session = controller.activeSession?.mode === 'pomodoro' ? controller.activeSession : null;
+    const currentPhase: PomodoroPhase = phase ?? session?.phase ?? 'focus';
+    const currentRound = Math.max(1, round > 0 ? round : (session?.round ?? 1));
+    const durationMs = session
+      ? currentPhase === 'focus'
+        ? session.pomodoroFocusMs
+        : session.pomodoroRestMs
+      : (currentPhase === 'focus'
+          ? controller.settings.pomodoroFocusMinutes
+          : controller.settings.pomodoroRestMinutes) * 60_000;
+    phaseCaption = `第 ${currentRound} 轮 · ${formatClockFromSeconds(durationMs / 1000)} ${POMODORO_PHASE_LABELS[currentPhase]}`;
   }
 
   const primaryLabel = status === 'idle' ? '开始' : status === 'running' ? '暂停' : '继续';
@@ -349,13 +413,14 @@ export function TimerDial({ controller, subjectLabel }: TimerDialProps): React.J
       <div className="timer-dial">
         <svg className="timer-dial-ring" viewBox="0 0 240 240" aria-hidden="true" focusable="false">
           <defs>
-            <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <linearGradient id={gradientId} x1="10%" y1="90%" x2="90%" y2="10%">
               <stop offset="0%" stopColor="var(--color-accent)" />
+              <stop offset="55%" stopColor="var(--timer-ring-mid)" />
               <stop offset="100%" stopColor="var(--color-accent-warm)" />
             </linearGradient>
           </defs>
           <circle className="timer-ring-halo" cx="120" cy="120" r="114" />
-          <circle className="timer-ring-track" cx="120" cy="120" r="100" />
+          <circle className="timer-ring-track" cx="120" cy="120" r={RING_RADIUS} />
           <circle
             className="timer-ring-progress"
             cx="120"
@@ -378,17 +443,20 @@ export function TimerDial({ controller, subjectLabel }: TimerDialProps): React.J
             {displayClock}
           </div>
           {phaseCaption ? <p className="timer-dial-phase">{phaseCaption}</p> : null}
-          <p className={`timer-dial-subject${subjectLabel ? '' : ' timer-dial-subject-empty'}`}>
-            {subjectLabel ? (
-              <>
-                本次科目：<strong>{subjectLabel}</strong>
-              </>
-            ) : (
-              '尚未选择学习科目'
-            )}
-          </p>
         </div>
       </div>
+
+      <p className={`timer-subject-pill${subjectLabel ? '' : ' timer-subject-pill-empty'}`}>
+        <span className="timer-subject-pill-dot" aria-hidden="true" />
+        {subjectLabel ? (
+          <>
+            <span className="timer-subject-pill-label">本次科目</span>
+            <strong className="timer-subject-pill-name">{subjectLabel}</strong>
+          </>
+        ) : (
+          <span className="timer-subject-pill-label">尚未选择学习科目</span>
+        )}
+      </p>
 
       <div className="timer-controls">
         <button
@@ -397,11 +465,13 @@ export function TimerDial({ controller, subjectLabel }: TimerDialProps): React.J
           disabled={status === 'idle' && !controller.canStart}
           onClick={handlePrimary}
         >
-          {primaryLabel}
+          {status === 'running' ? <PauseIcon /> : <PlayIcon />}
+          <span>{primaryLabel}</span>
         </button>
         {status !== 'idle' ? (
           <button type="button" className="button timer-control-end" onClick={handleEnd}>
-            结束
+            <StopIcon />
+            <span>结束</span>
           </button>
         ) : null}
       </div>

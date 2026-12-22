@@ -14,6 +14,7 @@ import {
   findSubject,
   formatClockFromSeconds,
   isTimerMode,
+  recoverInterruptedSession,
   validateMinuteSetting,
   type ActiveTimerSession,
   type PomodoroPhase,
@@ -52,6 +53,12 @@ export interface TimerProviderProps {
 }
 
 const DEFAULT_TICK_MS = 250;
+
+/**
+ * 运行中心跳保存“最后活跃时间”的间隔（毫秒）。
+ * 异常退出（崩溃/强杀）后，最多保留到最近一次心跳时刻的有效时长，关闭期间不计入。
+ */
+export const TIMER_HEARTBEAT_INTERVAL_MS = 15_000;
 
 const FALLBACK_SETTINGS: TimerSettings = createDefaultTimerSettings();
 const EMPTY_SUBJECTS: Subject[] = [];
@@ -132,6 +139,8 @@ export function TimerProvider({
   const mountedRef = useRef(true);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const loadRequestIdRef = useRef(0);
+  /** 已收到主进程关窗请求：停止运行中的周期 tick/心跳，只允许关窗收尾落盘。 */
+  const closingRef = useRef(false);
 
   // 通过 ref 读取最新的注入函数，避免包装组件每次渲染传入新函数导致副作用重跑。
   const nowRef = useRef(now);
@@ -196,43 +205,33 @@ export function TimerProvider({
       }
 
       const session = loaded.activeSession;
-      if (!session) {
+      if (!session || session.status !== 'running') {
         applySnapshot(loaded);
         setReady(true);
         return;
       }
 
-      const nowMs = nowRef.current();
-      const advanced = advanceTimerSession(session, nowMs, createRecordIdRef.current);
-      if (advanced.session === session && advanced.records.length === 0) {
-        applySnapshot(loaded);
-        setReady(true);
-        return;
-      }
-
-      // 恢复时发现会话已越过边界（应用关闭期间到期）：立即补写记录/推进阶段。
+      // 异常退出后残留的 running 会话：只按已持久化进度（lastActiveAtMs 兜底 runAnchorMs）
+      // 折算为 paused，绝不按当前时间补齐关闭期间，也不补写记录/推进阶段/发出提示。
+      const recoveredPaused = recoverInterruptedSession(session);
       try {
-        const committed = await api.commitTimerRecords({
-          records: advanced.records,
-          session: advanced.session
-        });
+        const saved = await api.saveTimerSession({ session: recoveredPaused });
         if (!isCurrent()) {
           return;
         }
-        applySnapshot(committed);
+        applySnapshot(saved);
         setReady(true);
-        emitAlerts(advanced.alerts);
       } catch (error) {
         if (!isCurrent()) {
           return;
         }
-        // 补写失败：保留加载到的会话，让后续 tick 重试，同时提示保存失败。
-        applySnapshot(loaded);
+        // 落盘失败也先以恢复后的暂停态展示（避免界面显示仍在运行），并提示保存失败。
+        applySnapshot({ ...loaded, activeSession: recoveredPaused });
         setReady(true);
         setActionError(getUserFacingErrorMessage(error, '保存计时状态失败'));
       }
     },
-    [api, applySnapshot, emitAlerts]
+    [api, applySnapshot]
   );
 
   const reload = useCallback((): Promise<void> => {
@@ -302,6 +301,36 @@ export function TimerProvider({
     applySnapshot(next);
   }, [api, applySnapshot, requireSnapshot]);
 
+  /**
+   * 暂停当前运行中的会话（暂停按钮与关窗握手共用，必须在队列任务内调用）：
+   * 先 `advanceTimerSession` 补齐到 `now`（消除到点与下一次 tick 之间的竞态）：
+   * - 倒计时已自然完成（`advanced.session === null`）：按完成提交记录/清空会话并提示响铃；
+   * - 番茄钟越过阶段边界：提交阶段记录与“推进后阶段的暂停会话”，并提示响铃；
+   * - 未越过边界：仅保存暂停会话，不产生记录/提示。
+   */
+  const persistPausedSession = useCallback(
+    async (session: ActiveTimerSession): Promise<void> => {
+      const nowMs = nowRef.current();
+      const advanced = advanceTimerSession(session, nowMs, createRecordIdRef.current);
+      if (advanced.session === null) {
+        const next = await api.commitTimerRecords({ records: advanced.records, session: null });
+        applySnapshot(next);
+        emitAlerts(advanced.alerts);
+        return;
+      }
+      const paused = pauseTimerSession(advanced.session, nowMs);
+      if (advanced.session !== session || advanced.records.length > 0) {
+        const next = await api.commitTimerRecords({ records: advanced.records, session: paused });
+        applySnapshot(next);
+        emitAlerts(advanced.alerts);
+      } else {
+        const next = await api.saveTimerSession({ session: paused });
+        applySnapshot(next);
+      }
+    },
+    [api, applySnapshot, emitAlerts]
+  );
+
   const pauseInternal = useCallback(async (): Promise<void> => {
     const current = requireSnapshot();
     const session = current.activeSession;
@@ -311,10 +340,8 @@ export function TimerProvider({
     if (session.status === 'paused') {
       throw new Error('计时已暂停');
     }
-    const paused = pauseTimerSession(session, nowRef.current());
-    const next = await api.saveTimerSession({ session: paused });
-    applySnapshot(next);
-  }, [api, applySnapshot, requireSnapshot]);
+    await persistPausedSession(session);
+  }, [persistPausedSession, requireSnapshot]);
 
   const resumeInternal = useCallback(async (): Promise<void> => {
     const current = requireSnapshot();
@@ -353,6 +380,9 @@ export function TimerProvider({
   // #endregion
 
   const runTick = useCallback(async (): Promise<void> => {
+    if (closingRef.current) {
+      return;
+    }
     try {
       const current = snapshotRef.current;
       const session = current?.activeSession ?? null;
@@ -361,21 +391,66 @@ export function TimerProvider({
       }
       const nowMs = nowRef.current();
       const advanced = advanceTimerSession(session, nowMs, createRecordIdRef.current);
-      if (advanced.session === session && advanced.records.length === 0) {
+      if (advanced.session !== session || advanced.records.length > 0) {
+        const next = await api.commitTimerRecords({
+          records: advanced.records,
+          session: advanced.session
+        });
+        applySnapshot(next);
+        emitAlerts(advanced.alerts);
         return;
       }
-      const next = await api.commitTimerRecords({
-        records: advanced.records,
-        session: advanced.session
-      });
-      applySnapshot(next);
-      emitAlerts(advanced.alerts);
+      if (closingRef.current) {
+        return;
+      }
+      // 运行中心跳：定期持久化最后活跃时间，供异常退出后恢复时按最后保存时刻折算为暂停。
+      const lastActiveAtMs = session.lastActiveAtMs ?? session.runAnchorMs ?? nowMs;
+      if (nowMs - lastActiveAtMs >= TIMER_HEARTBEAT_INTERVAL_MS) {
+        const heartbeat: ActiveTimerSession = { ...session, lastActiveAtMs: nowMs };
+        const next = await api.saveTimerSession({ session: heartbeat });
+        applySnapshot(next);
+      }
     } catch (error) {
       if (mountedRef.current) {
         setActionError(getUserFacingErrorMessage(error, '保存计时状态失败'));
       }
     }
   }, [api, applySnapshot, emitAlerts]);
+
+  /**
+   * 主进程关窗握手：收到请求后停止周期 tick，在串行队列中把运行中会话按此刻暂停落盘
+   * （倒计时/番茄钟先 advance，按完成或阶段边界处理），最后无论成败都确认关闭。
+   */
+  const handleAppCloseRequest = useCallback((): void => {
+    closingRef.current = true;
+    void enqueue(async () => {
+      try {
+        const current = snapshotRef.current;
+        const session = current?.activeSession ?? null;
+        if (session && session.status === 'running') {
+          await persistPausedSession(session);
+        }
+      } catch (error) {
+        if (mountedRef.current) {
+          setActionError(getUserFacingErrorMessage(error, '保存计时状态失败'));
+        }
+      } finally {
+        try {
+          await api.confirmAppClose();
+        } catch {
+          // 确认关闭失败不应阻塞渲染层；主进程有兜底处理。
+        }
+      }
+    }).catch(() => undefined);
+  }, [api, enqueue, persistPausedSession]);
+
+  // 主进程关窗请求订阅：卸载时取消订阅。
+  useEffect(() => {
+    const unsubscribe = api.onAppCloseRequest(handleAppCloseRequest);
+    return () => {
+      unsubscribe();
+    };
+  }, [api, handleAppCloseRequest]);
 
   // 运行中：按 tickMs 重绘表盘并推进会话；暂停/结束/卸载时自动清理。
   const isRunning = snapshot?.activeSession?.status === 'running';
@@ -385,6 +460,9 @@ export function TimerProvider({
       return;
     }
     const intervalId = setInterval(() => {
+      if (closingRef.current) {
+        return;
+      }
       if (mountedRef.current) {
         setClockTick((tick) => tick + 1);
       }

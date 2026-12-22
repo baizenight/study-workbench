@@ -29,11 +29,11 @@ describe('typed IPC 约定与 preload API', () => {
     registerTimerIpc(ipcMain, timerStore, TRUST_ALL);
 
     expect(channels).toEqual(Object.values(IPC_CHANNELS));
-    expect(channels).toHaveLength(14);
+    expect(channels).toHaveLength(15);
     expect(new Set(channels).size).toBe(channels.length);
 
     const api = createWorkbenchApi(invoke);
-    expect(Object.keys(api).sort()).toEqual(Object.keys(IPC_CHANNELS).sort());
+    expect(Object.keys(api).sort()).toEqual([...Object.keys(IPC_CHANNELS), 'onAppCloseRequest'].sort());
 
     const initial = await api.getSnapshot();
     expect(initial.workspaces.filter((workspace) => workspace.mode === 'exam')).toHaveLength(1);
@@ -103,6 +103,29 @@ describe('typed IPC 约定与 preload API', () => {
   it('未注册的通道不会被 preload API 之外的方式暴露', async () => {
     const { invoke } = createFakeIpcMain();
     await expect(invoke('workbench:unknown')).rejects.toThrow('未注册的通道');
+  });
+
+  it('关窗确认通道仅在可信来源下触发主进程回调', async () => {
+    const store = await openTimerStore({ dataRoot });
+    const onAppCloseConfirmed = vi.fn();
+    const trusted = createFakeIpcMain();
+    registerTimerIpc(trusted.ipcMain, store, {
+      isTrustedSender: () => true,
+      onAppCloseConfirmed
+    });
+    const trustedApi = createWorkbenchApi(trusted.invoke);
+    await trustedApi.confirmAppClose();
+    expect(onAppCloseConfirmed).toHaveBeenCalledTimes(1);
+
+    const untrusted = createFakeIpcMain();
+    const onUntrustedConfirm = vi.fn();
+    registerTimerIpc(untrusted.ipcMain, store, {
+      isTrustedSender: () => false,
+      onAppCloseConfirmed: onUntrustedConfirm
+    });
+    const untrustedApi = createWorkbenchApi(untrusted.invoke);
+    await expect(untrustedApi.confirmAppClose()).rejects.toThrow('拒绝来自不受信任来源的请求');
+    expect(onUntrustedConfirm).not.toHaveBeenCalled();
   });
 
   it('只信任主帧且地址通过导航白名单的 IPC 调用', async () => {

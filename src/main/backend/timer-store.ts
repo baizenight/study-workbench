@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { promises as fs } from 'node:fs';
+import { constants as fsConstants, promises as fs } from 'node:fs';
 import path from 'node:path';
 import type {
   AddSubjectRequest,
@@ -15,6 +15,8 @@ import {
   isPomodoroPhase,
   isTimerMode,
   normalizeSubjectName,
+  recoverInterruptedSession,
+  toLocalDateKey,
   validateMinuteSetting,
   type ActiveTimerSession,
   type Subject,
@@ -26,11 +28,21 @@ import {
 const TIMER_FILE = 'timer.json';
 const TIMER_FILE_VERSION = 1;
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const EFFECTIVE_SECONDS_TOLERANCE_MS = 1000;
+const MAX_BACKUP_NAME_ATTEMPTS = 100;
+
+export interface TimerStoreHooks {
+  /** 在每次实际写盘（原子写 timer.json）前调用；抛错则本次写盘失败（用于测试写盘失败注入）。 */
+  beforeWrite?: (file: string) => Promise<void> | void;
+  /** 在备份复制原文件前调用；抛错则备份失败（原文件不得被改写）。 */
+  beforeBackup?: (source: string, backupTarget: string) => Promise<void> | void;
+}
 
 export interface OpenTimerStoreOptions {
   dataRoot: string;
   makeId?: () => string;
   now?: () => Date;
+  hooks?: TimerStoreHooks;
 }
 
 export interface TimerStore {
@@ -49,6 +61,12 @@ interface PersistedTimerData {
   records: TimerRecord[];
   settings: TimerSettings;
   activeSession: ActiveTimerSession | null;
+}
+
+interface LoadedTimerFile {
+  snapshot: TimerSnapshot;
+  backupNeeded: boolean;
+  writeNeeded: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -106,6 +124,59 @@ function validateTimerRecord(raw: unknown): TimerRecord {
   return { id, subjectId, subjectName, mode, startedAt, endedAt, effectiveSeconds, date };
 }
 
+function isWithinElapsedRange(record: TimerRecord): boolean {
+  const elapsedMs = Date.parse(record.endedAt) - Date.parse(record.startedAt);
+  return record.effectiveSeconds * 1000 <= elapsedMs + EFFECTIVE_SECONDS_TOLERANCE_MS;
+}
+
+/** 载入时的历史记录校验：保留已删除科目的记录，也不按当前配置时长裁剪。 */
+function validateLoadedRecord(raw: unknown): TimerRecord {
+  const record = validateTimerRecord(raw);
+  if (record.date !== toLocalDateKey(record.startedAt)) {
+    throw new Error('计时记录日期无效');
+  }
+  if (!isWithinElapsedRange(record)) {
+    throw new Error('计时记录有效时长无效');
+  }
+  return record;
+}
+
+/** 新提交记录的领域校验：科目存在、日期为开始时间本地日、时长不超范围与配置上限。 */
+function validateCommittedRecord(
+  record: TimerRecord,
+  subjects: readonly Subject[],
+  payloadSession: ActiveTimerSession | null,
+  settings: TimerSettings
+): void {
+  if (!subjects.some((subject) => subject.id === record.subjectId)) {
+    throw new Error('计时记录科目不存在');
+  }
+  if (record.date !== toLocalDateKey(record.startedAt)) {
+    throw new Error('计时记录日期必须与开始时间的本地日期一致');
+  }
+  if (!isWithinElapsedRange(record)) {
+    throw new Error('计时记录有效时长超过起止时间范围');
+  }
+
+  if (record.mode === 'countdown') {
+    const maxMs =
+      payloadSession && payloadSession.mode === 'countdown'
+        ? payloadSession.countdownMs
+        : settings.countdownMinutes * 60_000;
+    if (record.effectiveSeconds * 1000 > maxMs) {
+      throw new Error('计时记录有效时长超过配置时长');
+    }
+  } else if (record.mode === 'pomodoro') {
+    const maxMs =
+      payloadSession && payloadSession.mode === 'pomodoro'
+        ? payloadSession.pomodoroFocusMs
+        : settings.pomodoroFocusMinutes * 60_000;
+    if (record.effectiveSeconds * 1000 > maxMs) {
+      throw new Error('计时记录有效时长超过配置时长');
+    }
+  }
+}
+
 function validateActiveSession(raw: unknown, subjects: readonly Subject[]): ActiveTimerSession {
   if (!isRecord(raw)) throw new Error('计时会话无效');
   const {
@@ -121,7 +192,8 @@ function validateActiveSession(raw: unknown, subjects: readonly Subject[]): Acti
     pomodoroRestMs,
     phase,
     phaseStartedAt,
-    round
+    round,
+    lastActiveAtMs
   } = raw;
 
   if (!isTimerMode(mode)) throw new Error('计时会话无效');
@@ -131,6 +203,9 @@ function validateActiveSession(raw: unknown, subjects: readonly Subject[]): Acti
   if (!isNonEmptyString(subjectName)) throw new Error('计时会话无效');
   if (status !== 'running' && status !== 'paused') throw new Error('计时会话无效');
   if (!isValidDateString(startedAt) || !isValidDateString(phaseStartedAt)) {
+    throw new Error('计时会话无效');
+  }
+  if (Date.parse(phaseStartedAt) < Date.parse(startedAt)) {
     throw new Error('计时会话无效');
   }
   if (!isNonNegativeFiniteNumber(accumulatedMs)) throw new Error('计时会话无效');
@@ -154,7 +229,43 @@ function validateActiveSession(raw: unknown, subjects: readonly Subject[]): Acti
     throw new Error('计时会话无效');
   }
 
-  return {
+  if (mode === 'stopwatch') {
+    if (
+      countdownMs !== 0 ||
+      pomodoroFocusMs !== 0 ||
+      pomodoroRestMs !== 0 ||
+      phase !== 'focus' ||
+      round !== 0
+    ) {
+      throw new Error('计时会话无效');
+    }
+  } else if (mode === 'countdown') {
+    if (
+      countdownMs <= 0 ||
+      round !== 0 ||
+      phase !== 'focus' ||
+      pomodoroFocusMs !== 0 ||
+      pomodoroRestMs !== 0
+    ) {
+      throw new Error('计时会话无效');
+    }
+  } else if (mode === 'pomodoro') {
+    if (pomodoroFocusMs <= 0 || pomodoroRestMs <= 0 || round < 1 || countdownMs !== 0) {
+      throw new Error('计时会话无效');
+    }
+  }
+
+  if (lastActiveAtMs !== undefined) {
+    if (
+      typeof lastActiveAtMs !== 'number' ||
+      !Number.isFinite(lastActiveAtMs) ||
+      lastActiveAtMs < 0
+    ) {
+      throw new Error('计时会话无效');
+    }
+  }
+
+  const normalized: ActiveTimerSession = {
     mode,
     subjectId,
     subjectName: subject.name,
@@ -169,119 +280,206 @@ function validateActiveSession(raw: unknown, subjects: readonly Subject[]): Acti
     phaseStartedAt,
     round
   };
+  if (lastActiveAtMs !== undefined) {
+    normalized.lastActiveAtMs = lastActiveAtMs;
+  }
+  return normalized;
 }
 
-function sanitizeSubjects(raw: unknown): Subject[] {
-  if (!Array.isArray(raw)) return [];
+function sanitizeSubjects(raw: readonly unknown[]): { subjects: Subject[]; dirty: boolean } {
   const subjects: Subject[] = [];
   const seenIds = new Set<string>();
+  const seenNames = new Set<string>();
+  let dirty = false;
 
   for (const item of raw) {
-    if (!isRecord(item)) continue;
-    if (!isNonEmptyString(item.id) || seenIds.has(item.id)) continue;
+    if (!isRecord(item)) {
+      dirty = true;
+      continue;
+    }
+    if (!isNonEmptyString(item.id) || seenIds.has(item.id)) {
+      dirty = true;
+      continue;
+    }
 
     let name: string;
     try {
       name = normalizeSubjectName(item.name);
     } catch {
+      dirty = true;
+      continue;
+    }
+    if (name !== item.name) dirty = true;
+    if (seenNames.has(name)) {
+      dirty = true;
       continue;
     }
 
-    if (!isNonEmptyString(item.createdAt)) continue;
-    const updatedAt = isNonEmptyString(item.updatedAt) ? item.updatedAt : item.createdAt;
+    if (!isNonEmptyString(item.createdAt)) {
+      dirty = true;
+      continue;
+    }
+    let updatedAt: string;
+    if (isNonEmptyString(item.updatedAt)) {
+      updatedAt = item.updatedAt;
+    } else {
+      updatedAt = item.createdAt;
+      dirty = true;
+    }
 
     seenIds.add(item.id);
+    seenNames.add(name);
     subjects.push({ id: item.id, name, createdAt: item.createdAt, updatedAt });
   }
 
-  return subjects;
+  return { subjects, dirty };
 }
 
-function sanitizeRecords(raw: unknown): TimerRecord[] {
-  if (!Array.isArray(raw)) return [];
+function sanitizeRecords(raw: readonly unknown[]): { records: TimerRecord[]; dirty: boolean } {
   const records: TimerRecord[] = [];
   const seenIds = new Set<string>();
+  let dirty = false;
 
   for (const item of raw) {
+    let record: TimerRecord;
     try {
-      const record = validateTimerRecord(item);
-      if (seenIds.has(record.id)) continue;
-      seenIds.add(record.id);
-      records.push(record);
+      record = validateLoadedRecord(item);
     } catch {
-      // Skip invalid records on load instead of blocking startup.
+      dirty = true;
+      continue;
     }
+    if (seenIds.has(record.id)) {
+      dirty = true;
+      continue;
+    }
+    seenIds.add(record.id);
+    records.push(record);
   }
 
   records.sort(compareRecords);
-  return records;
+  return { records, dirty };
 }
 
-function sanitizeSettings(raw: unknown, subjects: readonly Subject[]): TimerSettings {
+function sanitizeSettings(
+  raw: Record<string, unknown>,
+  subjects: readonly Subject[]
+): { settings: TimerSettings; dirty: boolean } {
   const settings = createDefaultTimerSettings();
-  if (!isRecord(raw)) return settings;
+  let dirty = false;
 
   if (isTimerMode(raw.mode)) {
     settings.mode = raw.mode;
+  } else {
+    dirty = true;
   }
   try {
     settings.countdownMinutes = validateMinuteSetting(raw.countdownMinutes, '倒计时时长');
   } catch {
-    // Keep default.
+    dirty = true;
   }
   try {
     settings.pomodoroFocusMinutes = validateMinuteSetting(raw.pomodoroFocusMinutes, '专注时长');
   } catch {
-    // Keep default.
+    dirty = true;
   }
   try {
     settings.pomodoroRestMinutes = validateMinuteSetting(raw.pomodoroRestMinutes, '休息时长');
   } catch {
-    // Keep default.
+    dirty = true;
   }
-  settings.selectedSubjectId =
-    typeof raw.selectedSubjectId === 'string' && subjects.some((subject) => subject.id === raw.selectedSubjectId)
-      ? raw.selectedSubjectId
-      : null;
 
-  return settings;
+  const selected = raw.selectedSubjectId;
+  if (selected === null) {
+    settings.selectedSubjectId = null;
+  } else if (typeof selected === 'string' && subjects.some((subject) => subject.id === selected)) {
+    settings.selectedSubjectId = selected;
+  } else {
+    settings.selectedSubjectId = null;
+    dirty = true;
+  }
+
+  return { settings, dirty };
 }
 
-function sanitizeTimerData(raw: unknown): TimerSnapshot {
-  if (!isRecord(raw)) {
-    return createEmptyTimerSnapshot();
+function parseTimerFile(rawText: string): LoadedTimerFile {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText) as unknown;
+  } catch {
+    return { snapshot: createEmptyTimerSnapshot(), backupNeeded: true, writeNeeded: true };
   }
 
-  const subjects = sanitizeSubjects(raw.subjects);
-  const records = sanitizeRecords(raw.records);
-  const settings = sanitizeSettings(raw.settings, subjects);
+  if (
+    !isRecord(parsed) ||
+    parsed.version !== TIMER_FILE_VERSION ||
+    !Array.isArray(parsed.subjects) ||
+    !Array.isArray(parsed.records) ||
+    !isRecord(parsed.settings)
+  ) {
+    return { snapshot: createEmptyTimerSnapshot(), backupNeeded: true, writeNeeded: true };
+  }
+
+  let invalidFound = false;
+  let normalizedOnly = false;
+
+  const subjectsResult = sanitizeSubjects(parsed.subjects);
+  if (subjectsResult.dirty) invalidFound = true;
+  const subjects = subjectsResult.subjects;
+
+  const recordsResult = sanitizeRecords(parsed.records);
+  if (recordsResult.dirty) invalidFound = true;
+  const records = recordsResult.records;
+
+  const settingsResult = sanitizeSettings(parsed.settings, subjects);
+  if (settingsResult.dirty) invalidFound = true;
+  const settings = settingsResult.settings;
 
   let activeSession: ActiveTimerSession | null = null;
-  if (raw.activeSession !== null && raw.activeSession !== undefined) {
+  const rawActive = parsed.activeSession;
+  if (rawActive === undefined) {
+    invalidFound = true;
+  } else if (rawActive !== null) {
     try {
-      activeSession = validateActiveSession(raw.activeSession, subjects);
+      const validated = validateActiveSession(rawActive, subjects);
+      if (validated.status === 'running') {
+        activeSession = recoverInterruptedSession(validated);
+        normalizedOnly = true;
+      } else {
+        activeSession = validated;
+        if (
+          isRecord(rawActive) &&
+          typeof rawActive.subjectName === 'string' &&
+          rawActive.subjectName !== validated.subjectName
+        ) {
+          normalizedOnly = true;
+        }
+      }
     } catch {
       activeSession = null;
+      invalidFound = true;
     }
   }
 
-  return { subjects, records, settings, activeSession };
+  return {
+    snapshot: { subjects, records, settings, activeSession },
+    backupNeeded: invalidFound,
+    writeNeeded: invalidFound || normalizedOnly
+  };
 }
 
-async function readJsonIfPossible(file: string): Promise<unknown | undefined> {
-  try {
-    const raw = await fs.readFile(file, 'utf8');
-    return JSON.parse(raw) as unknown;
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT' || error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
+function formatBackupTimestamp(date: Date): string {
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  const day = `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}`;
+  const time = `${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}`;
+  return `${day}-${time}`;
 }
 
-async function writeJsonAtomic(file: string, value: unknown): Promise<void> {
+async function writeJsonAtomic(
+  file: string,
+  value: unknown,
+  hooks: TimerStoreHooks
+): Promise<void> {
+  await hooks.beforeWrite?.(file);
   await fs.mkdir(path.dirname(file), { recursive: true });
   const tempFile = `${file}.${process.pid}.${randomUUID()}.tmp`;
   try {
@@ -300,13 +498,33 @@ class FileTimerStore implements TimerStore {
   constructor(
     private readonly dataRoot: string,
     private readonly makeId: () => string,
-    private readonly now: () => Date
+    private readonly now: () => Date,
+    private readonly hooks: TimerStoreHooks
   ) {}
 
   async init(): Promise<void> {
     await fs.mkdir(this.dataRoot, { recursive: true });
-    const raw = await readJsonIfPossible(this.filePath());
-    this.state = sanitizeTimerData(raw);
+    const file = this.filePath();
+
+    let rawText: string;
+    try {
+      rawText = await fs.readFile(file, 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        this.state = createEmptyTimerSnapshot();
+        return;
+      }
+      throw error;
+    }
+
+    const loaded = parseTimerFile(rawText);
+    if (loaded.backupNeeded) {
+      await this.backupOriginal(file);
+    }
+    if (loaded.writeNeeded) {
+      await this.writeSnapshot(loaded.snapshot);
+    }
+    this.state = loaded.snapshot;
   }
 
   getTimerSnapshot(): Promise<TimerSnapshot> {
@@ -395,6 +613,9 @@ class FileTimerStore implements TimerStore {
 
   updateTimerSettings(input: UpdateTimerSettingsRequest): Promise<TimerSnapshot> {
     return this.enqueue(async () => {
+      if (this.state.activeSession !== null) {
+        throw new Error('计时进行中，无法修改设置');
+      }
       if (!isRecord(input)) throw new Error('计时设置无效');
 
       const nextSettings: TimerSettings = { ...this.state.settings };
@@ -463,6 +684,7 @@ class FileTimerStore implements TimerStore {
         if (existingIds.has(record.id) || payloadIds.has(record.id)) {
           throw new Error('计时记录已存在');
         }
+        validateCommittedRecord(record, this.state.subjects, activeSession, this.state.settings);
         payloadIds.add(record.id);
         addedRecords.push(record);
       }
@@ -517,7 +739,34 @@ class FileTimerStore implements TimerStore {
     return path.join(this.dataRoot, TIMER_FILE);
   }
 
+  private async backupOriginal(source: string): Promise<void> {
+    const stamp = formatBackupTimestamp(this.now());
+    const base = `${source}.bak-${stamp}`;
+    try {
+      for (let attempt = 0; attempt < MAX_BACKUP_NAME_ATTEMPTS; attempt += 1) {
+        const target = attempt === 0 ? base : `${base}-${attempt}`;
+        await this.hooks.beforeBackup?.(source, target);
+        try {
+          await fs.copyFile(source, target, fsConstants.COPYFILE_EXCL);
+          return;
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+            continue;
+          }
+          throw error;
+        }
+      }
+      throw new Error('无法生成唯一的备份文件名');
+    } catch {
+      throw new Error('计时数据备份失败');
+    }
+  }
+
   private async persist(snapshot: TimerSnapshot): Promise<void> {
+    await this.writeSnapshot(snapshot);
+  }
+
+  private async writeSnapshot(snapshot: TimerSnapshot): Promise<void> {
     const data: PersistedTimerData = {
       version: TIMER_FILE_VERSION,
       subjects: snapshot.subjects.map((subject) => ({ ...subject })),
@@ -525,7 +774,7 @@ class FileTimerStore implements TimerStore {
       settings: { ...snapshot.settings },
       activeSession: snapshot.activeSession ? { ...snapshot.activeSession } : null
     };
-    await writeJsonAtomic(this.filePath(), data);
+    await writeJsonAtomic(this.filePath(), data, this.hooks);
   }
 }
 
@@ -536,7 +785,8 @@ export async function openTimerStore(options: OpenTimerStoreOptions): Promise<Ti
   const store = new FileTimerStore(
     path.resolve(options.dataRoot),
     options.makeId ?? (() => `sub_${randomUUID()}`),
-    options.now ?? (() => new Date())
+    options.now ?? (() => new Date()),
+    options.hooks ?? {}
   );
   await store.init();
   return store;

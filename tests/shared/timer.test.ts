@@ -5,11 +5,13 @@ import {
   formatEffectiveDuration,
   normalizeSubjectName,
   recordSubjectDisplayName,
+  recoverInterruptedSession,
   resolveSubjectDisplayName,
   summarizeBySubject,
   toLocalDateKey,
   totalEffectiveSeconds,
   validateMinuteSetting,
+  type ActiveTimerSession,
   type Subject,
   type TimerRecord
 } from '../../src/shared/timer';
@@ -156,5 +158,71 @@ describe('subject display and statistics policy', () => {
   it('returns an empty list without records', () => {
     expect(summarizeBySubject([], [math])).toEqual([]);
     expect(totalEffectiveSeconds([])).toBe(0);
+  });
+});
+
+describe('abnormal-exit recovery of running sessions', () => {
+  const baseSession: ActiveTimerSession = {
+    mode: 'stopwatch',
+    subjectId: 'sub_math',
+    subjectName: '高等数学',
+    status: 'running',
+    startedAt: '2026-12-22T01:00:00.000Z',
+    accumulatedMs: 5_000,
+    runAnchorMs: Date.parse('2026-12-22T01:05:00.000Z'),
+    countdownMs: 0,
+    pomodoroFocusMs: 0,
+    pomodoroRestMs: 0,
+    phase: 'focus',
+    phaseStartedAt: '2026-12-22T01:00:00.000Z',
+    round: 0
+  };
+
+  it('pauses at lastActiveAtMs and adds only anchor→lastActive to accumulated time', () => {
+    const recovered = recoverInterruptedSession({
+      ...baseSession,
+      lastActiveAtMs: Date.parse('2026-12-22T01:05:12.000Z')
+    });
+    expect(recovered).toMatchObject({
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 17_000,
+      lastActiveAtMs: Date.parse('2026-12-22T01:05:12.000Z')
+    });
+  });
+
+  it('falls back to runAnchorMs when heartbeat timestamp is missing or stale', () => {
+    expect(recoverInterruptedSession(baseSession)).toMatchObject({
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 5_000,
+      lastActiveAtMs: Date.parse('2026-12-22T01:05:00.000Z')
+    });
+
+    const earlierHeartbeat = recoverInterruptedSession({
+      ...baseSession,
+      lastActiveAtMs: Date.parse('2026-12-22T01:04:00.000Z')
+    });
+    expect(earlierHeartbeat).toMatchObject({
+      status: 'paused',
+      accumulatedMs: 5_000,
+      lastActiveAtMs: Date.parse('2026-12-22T01:05:00.000Z')
+    });
+  });
+
+  it('leaves paused sessions paused without changing accumulated time', () => {
+    const paused = recoverInterruptedSession({
+      ...baseSession,
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 9_000
+    });
+    expect(paused).toEqual({
+      ...baseSession,
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 9_000
+    });
+    expect(paused).not.toBe(baseSession);
   });
 });

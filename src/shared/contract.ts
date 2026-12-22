@@ -15,8 +15,12 @@ export const IPC_CHANNELS = {
   deleteSubject: 'timer:delete-subject',
   updateTimerSettings: 'timer:update-settings',
   saveTimerSession: 'timer:save-session',
-  commitTimerRecords: 'timer:commit-records'
+  commitTimerRecords: 'timer:commit-records',
+  confirmAppClose: 'timer:confirm-close'
 } as const;
+
+/** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；请求在关窗前暂停并落盘计时。 */
+export const APP_CLOSE_REQUEST_EVENT = 'timer:app-close-request';
 
 export interface CreateWorkspaceRequest {
   mode: Mode;
@@ -96,4 +100,11 @@ export interface WorkbenchApi {
   updateTimerSettings(input: UpdateTimerSettingsRequest): Promise<TimerSnapshot>;
   saveTimerSession(input: SaveTimerSessionRequest): Promise<TimerSnapshot>;
   commitTimerRecords(input: CommitTimerRecordsRequest): Promise<TimerSnapshot>;
+  /** 主进程关窗握手：渲染层完成暂停落盘后调用，主进程才销毁窗口。 */
+  confirmAppClose(): Promise<void>;
+  /**
+   * 订阅主进程关窗请求事件（仅固定事件通道，不接受任意通道名）；返回取消订阅函数。
+   * 非 Electron 环境（如测试 harness）下为空实现。
+   */
+  onAppCloseRequest(listener: () => void): () => void;
 }

@@ -215,7 +215,9 @@ describe('计时页、科目管理与全局提示', () => {
     expect(screen.queryByText('还没有科目，请先新增一个科目再开始计时')).not.toBeInTheDocument();
     expect(screen.queryByText('请先选择学习科目后再开始计时')).not.toBeInTheDocument();
     expect(within(getDial()).getByText('高等数学')).toBeInTheDocument();
-    expect(within(getDial()).getByText('准备开始')).toBeInTheDocument();
+    expect(within(getDial()).getByText('本次科目')).toBeInTheDocument();
+    const idleStatusChip = within(getDial()).getByText('准备开始').parentElement;
+    expect(idleStatusChip?.querySelector('.timer-status-dot')).not.toBeNull();
     expect(screen.getByRole('option', { name: '请选择科目' })).toBeInTheDocument();
   });
 
@@ -237,6 +239,7 @@ describe('计时页、科目管理与全局提示', () => {
     expect(screen.getByText('请先选择学习科目后再开始计时')).toBeInTheDocument();
     expect(screen.queryByText('还没有科目，请先新增一个科目再开始计时')).not.toBeInTheDocument();
     expect(within(getDial()).getByText('尚未选择学习科目')).toBeInTheDocument();
+    expect(within(getDial()).queryByText('本次科目')).not.toBeInTheDocument();
     const snapshot = await waitForSnapshot(
       (current) => current.settings.selectedSubjectId === null,
       '清空科目选择未持久化'
@@ -367,7 +370,20 @@ describe('计时页、科目管理与全局提示', () => {
     await waitForReady();
     const user = setupUser();
 
-    expect(screen.getByRole('tab', { name: '正计时' })).toHaveAttribute('aria-selected', 'true');
+    const tablist = screen.getByRole('tablist', { name: '计时模式' });
+    expect(within(tablist).getAllByRole('tab')).toHaveLength(3);
+    expect(within(tablist).getByRole('tab', { name: '正计时' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    expect(within(tablist).getByRole('tab', { name: '倒计时' })).toHaveAttribute(
+      'aria-selected',
+      'false'
+    );
+    expect(within(tablist).getByRole('tab', { name: '番茄钟' })).toHaveAttribute(
+      'aria-selected',
+      'false'
+    );
     expect(
       screen.getByText('正计时从 0 开始累计有效学习时长，可随时暂停、继续或结束。')
     ).toBeInTheDocument();
@@ -410,6 +426,7 @@ describe('计时页、科目管理与全局提示', () => {
     const restInput = screen.getByLabelText('休息时长（分钟）');
     expect(focusInput).toHaveValue(25);
     expect(restInput).toHaveValue(5);
+    expect(within(getDial()).getByText('第 1 轮 · 25:00 专注')).toBeInTheDocument();
 
     fireEvent.change(focusInput, { target: { value: '1.5' } });
     fireEvent.change(restInput, { target: { value: '5' } });
@@ -456,12 +473,18 @@ describe('计时页、科目管理与全局提示', () => {
 
     const dial = getDial();
     expect(within(dial).getByLabelText('计时表盘 00:00')).toBeInTheDocument();
+    const startButton = screen.getByRole('button', { name: '开始' });
+    expect(startButton.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 
     await user.click(screen.getByRole('button', { name: '开始' }));
     await waitUntil(() => screen.queryByRole('button', { name: '暂停' }) !== null, '开始后未显示暂停');
-    expect(screen.getByRole('button', { name: '结束' })).toBeInTheDocument();
+    const pauseButton = screen.getByRole('button', { name: '暂停' });
+    expect(pauseButton.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    const endButton = screen.getByRole('button', { name: '结束' });
+    expect(endButton).toBeInTheDocument();
+    expect(endButton.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(screen.queryByRole('button', { name: '开始' })).not.toBeInTheDocument();
-    expect(within(dial).getByText('计时中')).toBeInTheDocument();
+    expect(within(dial).getByText('正计时 · 计时中')).toBeInTheDocument();
 
     expect(screen.getByRole('tab', { name: '正计时' })).toBeDisabled();
     expect(screen.getByRole('tab', { name: '倒计时' })).toBeDisabled();
@@ -478,6 +501,9 @@ describe('计时页、科目管理与全局提示', () => {
     await user.click(screen.getByRole('button', { name: '暂停' }));
     await waitUntil(() => screen.queryByRole('button', { name: '继续' }) !== null, '暂停后未显示继续');
     expect(within(dial).getByText('已暂停')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: '继续' }).querySelector('svg[aria-hidden="true"]')
+    ).not.toBeNull();
 
     await advanceFake(1000);
     expect(screen.getByLabelText('计时表盘 00:02')).toBeInTheDocument();
@@ -548,7 +574,7 @@ describe('计时页、科目管理与全局提示', () => {
 
     await user.click(screen.getByRole('button', { name: '开始' }));
     await waitUntil(() => screen.queryByRole('button', { name: '暂停' }) !== null, '倒计时未开始');
-    expect(within(dial).getByText('计时中')).toBeInTheDocument();
+    expect(within(dial).getByText('倒计时 · 计时中')).toBeInTheDocument();
     expect(screen.getByLabelText('倒计时时长（分钟）')).toBeDisabled();
     expect(screen.getByRole('button', { name: '应用' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '15 分钟' })).toBeDisabled();
@@ -616,21 +642,21 @@ describe('计时页、科目管理与全局提示', () => {
       '番茄钟表盘未更新为 01:00'
     );
     await waitUntil(isStartEnabled, '番茄钟设置保存后开始按钮未启用');
-    expect(within(dial).getByText('第 1 轮 · 专注')).toBeInTheDocument();
+    expect(within(dial).getByText('第 1 轮 · 01:00 专注')).toBeInTheDocument();
     expect(within(dial).getByLabelText('计时表盘 01:00')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '开始' }));
     await waitUntil(() => screen.queryByRole('button', { name: '暂停' }) !== null, '番茄钟未开始');
-    expect(within(dial).getByText('专注中')).toBeInTheDocument();
-    expect(within(dial).getByText('第 1 轮 · 专注')).toBeInTheDocument();
+    expect(within(dial).getByText('番茄钟 · 专注中')).toBeInTheDocument();
+    expect(within(dial).getByText('第 1 轮 · 01:00 专注')).toBeInTheDocument();
 
     await advanceFake(61_000);
     await waitUntil(() => screen.queryByText('专注结束') !== null, '专注结束未展示应用内提示');
     let banner = screen.getByRole('status');
     expect(banner).toHaveTextContent('专注结束');
     expect(banner).toHaveTextContent('休息 1 分钟');
-    await waitUntil(() => within(dial).queryByText('第 1 轮 · 休息') !== null, '未进入休息阶段');
-    expect(within(dial).getByText('休息中')).toBeInTheDocument();
+    await waitUntil(() => within(dial).queryByText('第 1 轮 · 01:00 休息') !== null, '未进入休息阶段');
+    expect(within(dial).getByText('番茄钟 · 休息中')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '暂停' })).toBeInTheDocument();
 
     const recordsPanel = getRecordsPanel();
@@ -647,8 +673,8 @@ describe('计时页、科目管理与全局提示', () => {
     banner = screen.getByRole('status');
     expect(banner).toHaveTextContent('休息结束');
     expect(banner).toHaveTextContent('开始第 2 轮专注');
-    await waitUntil(() => within(dial).queryByText('第 2 轮 · 专注') !== null, '未进入第 2 轮专注');
-    expect(within(dial).getByText('专注中')).toBeInTheDocument();
+    await waitUntil(() => within(dial).queryByText('第 2 轮 · 01:00 专注') !== null, '未进入第 2 轮专注');
+    expect(within(dial).getByText('番茄钟 · 专注中')).toBeInTheDocument();
     expect(within(dial).getByText('政治')).toBeInTheDocument();
 
     const snapshot = await harness.api.getTimerSnapshot();

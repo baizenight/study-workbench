@@ -1,16 +1,23 @@
 import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { APP_CLOSE_REQUEST_EVENT } from '../shared/contract';
 import { createIpcSenderGuard, registerWorkbenchIpc } from './backend/ipc';
 import { registerTimerIpc } from './backend/timer-ipc';
 import { openTimerStore, type TimerStore } from './backend/timer-store';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
+import {
+  createCloseHandshake,
+  pauseRunningTimerForClose,
+  type CloseHandshake
+} from './timer-close';
 import { createWindowOptions, isAllowedNavigation } from './window-options';
 
 let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
 let timerStore: TimerStore | null = null;
 let ipcRegistered = false;
+let activeCloseHandshake: CloseHandshake | null = null;
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL;
 const isDev = Boolean(devServerUrl);
@@ -42,7 +49,12 @@ async function ensureBackend(): Promise<WorkbenchStore> {
   if (!ipcRegistered) {
     const isTrustedSender = createIpcSenderGuard(navigationPolicy);
     registerWorkbenchIpc(ipcMain, workbenchStore, { isTrustedSender });
-    registerTimerIpc(ipcMain, activeTimerStore, { isTrustedSender });
+    registerTimerIpc(ipcMain, activeTimerStore, {
+      isTrustedSender,
+      onAppCloseConfirmed: () => {
+        activeCloseHandshake?.confirm();
+      }
+    });
     ipcRegistered = true;
   }
   return workbenchStore;
@@ -52,6 +64,7 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
   const snapshot = await workbenchStore.getSnapshot();
   const window = new BrowserWindow(createWindowOptions(preloadPath, isDev, snapshot.settings.theme));
   mainWindow = window;
+  const activeTimerStore = timerStore;
 
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, url) => {
@@ -60,9 +73,38 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
     }
   });
 
+  // 正常关窗/退出握手：先让渲染层在退出时刻暂停并落盘，确认或超时兜底后再销毁窗口。
+  const closeHandshake = createCloseHandshake({
+    sendCloseRequest: () => {
+      if (!window.isDestroyed()) {
+        window.webContents.send(APP_CLOSE_REQUEST_EVENT);
+      }
+    },
+    pauseStore: async () => {
+      if (activeTimerStore) {
+        await pauseRunningTimerForClose(activeTimerStore, Date.now());
+      }
+    },
+    destroyWindow: () => {
+      if (!window.isDestroyed()) {
+        window.destroy();
+      }
+    }
+  });
+  activeCloseHandshake = closeHandshake;
+
+  window.on('close', (event) => {
+    // 始终先阻止默认关闭，由握手在渲染层暂停落盘（或超时兜底）后 destroy。
+    event.preventDefault();
+    closeHandshake.begin();
+  });
+
   window.on('closed', () => {
     if (mainWindow === window) {
       mainWindow = null;
+    }
+    if (activeCloseHandshake === closeHandshake) {
+      activeCloseHandshake = null;
     }
   });
 

@@ -64,6 +64,11 @@ export interface ActiveTimerSession {
   phaseStartedAt: string;
   /** 番茄钟当前专注轮次（1 起）；非番茄钟固定为 0。 */
   round: number;
+  /**
+   * 最近一次确认“应用仍活跃”的时间戳（epoch ms）：开始/继续/暂停/翻阶段/周期心跳时更新。
+   * 仅用于异常退出后恢复时把残留 running 会话安全折算为 paused（不会按重开时间补算关闭期间）。
+   */
+  lastActiveAtMs?: number;
 }
 
 /** 完成的一段有效学习记录；写入后不再修改（重命名科目时由后端同步 subjectName 快照）。 */
@@ -94,6 +99,40 @@ export function isTimerMode(value: unknown): value is TimerMode {
 
 export function isPomodoroPhase(value: unknown): value is PomodoroPhase {
   return (POMODORO_PHASES as readonly unknown[]).includes(value);
+}
+
+/**
+ * 异常退出恢复/载入：把残留的 running 会话折算为 paused，绝不把关闭期间计入有效时长。
+ * - 有 `lastActiveAtMs` 时暂停在最后活跃时刻（周期心跳兜底）；
+ * - 没有时退回到 `runAnchorMs`（最后一次落盘时刻）；
+ * - 暂停时只累加锚点到恢复点之间的部分，不产生任何记录或阶段推进。
+ */
+export function recoverInterruptedSession(session: ActiveTimerSession): ActiveTimerSession {
+  if (session.status !== 'running') {
+    return { ...session };
+  }
+  const anchor = session.runAnchorMs;
+  const persistedLastActive =
+    typeof session.lastActiveAtMs === 'number' && Number.isFinite(session.lastActiveAtMs)
+      ? session.lastActiveAtMs
+      : null;
+  if (anchor === null) {
+    return {
+      ...session,
+      status: 'paused',
+      runAnchorMs: null,
+      lastActiveAtMs: persistedLastActive !== null ? persistedLastActive : session.lastActiveAtMs
+    };
+  }
+  const recoverAtMs =
+    persistedLastActive !== null && persistedLastActive >= anchor ? persistedLastActive : anchor;
+  return {
+    ...session,
+    status: 'paused',
+    accumulatedMs: session.accumulatedMs + Math.max(0, recoverAtMs - anchor),
+    runAnchorMs: null,
+    lastActiveAtMs: recoverAtMs
+  };
 }
 
 export function createDefaultTimerSettings(): TimerSettings {

@@ -4,6 +4,8 @@ import {
   createTimerSession,
   currentPhaseElapsedMs,
   endTimerSession,
+  MAX_ADVANCE_PHASES,
+  MAX_ADVANCE_SPAN_MS,
   pauseTimerSession,
   phaseDurationMs,
   resumeTimerSession
@@ -69,7 +71,8 @@ describe('createTimerSession 与基础纯函数', () => {
       pomodoroRestMs: 0,
       phase: 'focus',
       phaseStartedAt: iso(BASE),
-      round: 0
+      round: 0,
+      lastActiveAtMs: BASE
     });
     expect(phaseDurationMs(session)).toBe(0);
   });
@@ -93,6 +96,7 @@ describe('createTimerSession 与基础纯函数', () => {
     expect(session.runAnchorMs).toBe(BASE);
     expect(session.startedAt).toBe(iso(BASE));
     expect(session.phaseStartedAt).toBe(iso(BASE));
+    expect(session.lastActiveAtMs).toBe(BASE);
     expect(phaseDurationMs(session)).toBe(45 * MINUTE);
   });
 
@@ -111,6 +115,7 @@ describe('createTimerSession 与基础纯函数', () => {
     expect(session.phase).toBe('focus');
     expect(session.round).toBe(1);
     expect(session.phaseStartedAt).toBe(iso(BASE));
+    expect(session.lastActiveAtMs).toBe(BASE);
     expect(phaseDurationMs(session)).toBe(30 * MINUTE);
     expect(phaseDurationMs({ ...session, phase: 'rest' })).toBe(7 * MINUTE);
   });
@@ -147,13 +152,14 @@ describe('createTimerSession 与基础纯函数', () => {
     expect(paused.status).toBe('paused');
     expect(paused.accumulatedMs).toBe(8_000);
     expect(paused.runAnchorMs).toBeNull();
+    expect(paused.lastActiveAtMs).toBe(BASE + 8_000);
     expect(currentPhaseElapsedMs(paused, BASE + 999_999)).toBe(8_000);
 
     // 原会话未被修改
     expect(session).toEqual(snapshot);
   });
 
-  it('pauseTimerSession：已暂停时返回同一引用；resumeTimerSession：运行中返回同一引用', () => {
+  it('pauseTimerSession：已暂停时返回同一引用并保持 lastActiveAtMs；resumeTimerSession：运行中返回同一引用', () => {
     const running = createTimerSession({
       mode: 'stopwatch',
       subject,
@@ -162,15 +168,19 @@ describe('createTimerSession 与基础纯函数', () => {
     });
 
     const paused = pauseTimerSession(running, BASE + 5_000);
+    expect(paused.lastActiveAtMs).toBe(BASE + 5_000);
     expect(pauseTimerSession(paused, BASE + 50_000)).toBe(paused);
+    expect(paused.lastActiveAtMs).toBe(BASE + 5_000);
 
     expect(resumeTimerSession(running, BASE + 9_000)).toBe(running);
+    expect(running.lastActiveAtMs).toBe(BASE);
 
     const resumed = resumeTimerSession(paused, BASE + 60_000);
     expect(resumed).not.toBe(paused);
     expect(resumed.status).toBe('running');
     expect(resumed.accumulatedMs).toBe(5_000);
     expect(resumed.runAnchorMs).toBe(BASE + 60_000);
+    expect(resumed.lastActiveAtMs).toBe(BASE + 60_000);
     expect(paused.status).toBe('paused');
     expect(paused.runAnchorMs).toBeNull();
     expect(currentPhaseElapsedMs(resumed, BASE + 64_500)).toBe(9_500);
@@ -411,7 +421,8 @@ describe('番茄钟', () => {
       round: 1,
       accumulatedMs: 0,
       runAnchorMs: boundary,
-      phaseStartedAt: iso(boundary)
+      phaseStartedAt: iso(boundary),
+      lastActiveAtMs: boundary
     });
     expect(session).toEqual(original);
   });
@@ -442,7 +453,8 @@ describe('番茄钟', () => {
       round: 2,
       accumulatedMs: 0,
       runAnchorMs: restBoundary,
-      phaseStartedAt: iso(restBoundary)
+      phaseStartedAt: iso(restBoundary),
+      lastActiveAtMs: restBoundary
     });
   });
 
@@ -532,7 +544,8 @@ describe('番茄钟', () => {
       round: 3,
       accumulatedMs: 0,
       runAnchorMs: BASE + 8 * MINUTE,
-      phaseStartedAt: iso(BASE + 8 * MINUTE)
+      phaseStartedAt: iso(BASE + 8 * MINUTE),
+      lastActiveAtMs: jumpMs
     });
     // 当前休息阶段尚未结束，无剩余记录
     expect(currentPhaseElapsedMs(result.session!, jumpMs)).toBe(30 * SECOND);
@@ -564,6 +577,7 @@ describe('番茄钟', () => {
     const completed = advanceTimerSession(resumed, boundary, makeId);
     expect(completed.session?.phase).toBe('rest');
     expect(completed.session?.runAnchorMs).toBe(boundary);
+    expect(completed.session?.lastActiveAtMs).toBe(boundary);
     expect(completed.records).toEqual([
       {
         id: 'rec-1',
@@ -704,5 +718,172 @@ describe('本地日期归档', () => {
         date: '2026-03-11'
       })
     ]);
+  });
+});
+
+describe('番茄钟推进上限与最后活跃时间', () => {
+  it('advanceTimerSession 有变化时把 lastActiveAtMs 更新为 nowMs；无变化返回同一引用且不改动', () => {
+    const shortSettings = makeSettings({ pomodoroFocusMinutes: 1, pomodoroRestMinutes: 1 });
+    const session = createTimerSession({ mode: 'pomodoro', subject, settings: shortSettings, nowMs: BASE });
+    expect(session.lastActiveAtMs).toBe(BASE);
+
+    const unchanged = advanceTimerSession(session, BASE + 30 * SECOND, makeIdFactory());
+    expect(unchanged.session).toBe(session);
+    expect(unchanged.session?.lastActiveAtMs).toBe(BASE);
+    expect(unchanged.records).toEqual([]);
+    expect(unchanged.alerts).toEqual([]);
+
+    // 专注 60s 边界在 BASE+1min，调用时刻已到 BASE+65s（处于休息阶段中段）
+    const nowMs = BASE + 65 * SECOND;
+    const changed = advanceTimerSession(session, nowMs, makeIdFactory());
+    expect(changed.session).not.toBe(session);
+    expect(changed.session?.phase).toBe('rest');
+    expect(changed.session?.runAnchorMs).toBe(BASE + MINUTE);
+    expect(changed.session?.phaseStartedAt).toBe(iso(BASE + MINUTE));
+    expect(changed.session?.lastActiveAtMs).toBe(nowMs);
+    expect(changed.records).toHaveLength(1);
+    expect(changed.records[0]?.endedAt).toBe(iso(BASE + MINUTE));
+    expect(changed.alerts).toHaveLength(1);
+  });
+
+  it('番茄钟跳跃 30 天：最多补完 MAX_ADVANCE_PHASES 个阶段，记录/提示有界，并快进重置为不过期的干净阶段', () => {
+    expect(MAX_ADVANCE_PHASES).toBe(128);
+    expect(MAX_ADVANCE_SPAN_MS).toBe(24 * 60 * 60 * 1000);
+
+    const shortSettings = makeSettings({ pomodoroFocusMinutes: 1, pomodoroRestMinutes: 1 });
+    const session = createTimerSession({ mode: 'pomodoro', subject, settings: shortSettings, nowMs: BASE });
+    const jumpMs = BASE + 30 * 24 * 60 * 60 * 1000;
+    const result = advanceTimerSession(session, jumpMs, makeIdFactory());
+
+    expect(result.records).toHaveLength(MAX_ADVANCE_PHASES / 2);
+    expect(result.alerts).toHaveLength(MAX_ADVANCE_PHASES);
+    expect(result.records[0]).toEqual({
+      id: 'rec-1',
+      subjectId: 'sub-math',
+      subjectName: '数学',
+      mode: 'pomodoro',
+      startedAt: iso(BASE),
+      endedAt: iso(BASE + MINUTE),
+      effectiveSeconds: 60,
+      date: LOCAL_DATE
+    });
+    expect(result.records[1]).toMatchObject({
+      id: 'rec-2',
+      startedAt: iso(BASE + 2 * MINUTE),
+      endedAt: iso(BASE + 3 * MINUTE),
+      effectiveSeconds: 60
+    });
+    expect(result.records[result.records.length - 1]).toMatchObject({
+      startedAt: iso(BASE + 126 * MINUTE),
+      endedAt: iso(BASE + 127 * MINUTE),
+      effectiveSeconds: 60
+    });
+    expect(result.alerts[0]).toMatchObject({
+      kind: 'pomodoro-focus-finished',
+      finishedAtMs: BASE + MINUTE,
+      round: 1,
+      restMinutes: 1
+    });
+    expect(result.alerts[result.alerts.length - 1]).toEqual({
+      kind: 'pomodoro-rest-finished',
+      finishedAtMs: BASE + 128 * MINUTE,
+      round: 64,
+      nextRound: 65
+    });
+    const finishedTimes = result.alerts.map((alert) => alert.finishedAtMs);
+    expect([...finishedTimes].sort((left, right) => left - right)).toEqual(finishedTimes);
+
+    // 128 个阶段后回到专注第 65 轮；仍远超边界则快进重置到 jumpMs 的干净专注阶段
+    expect(result.session).toEqual({
+      ...session,
+      phase: 'focus',
+      round: 65,
+      accumulatedMs: 0,
+      runAnchorMs: jumpMs,
+      phaseStartedAt: iso(jumpMs),
+      lastActiveAtMs: jumpMs
+    });
+    expect(phaseDurationMs(result.session!)).toBe(MINUTE);
+    expect(currentPhaseElapsedMs(result.session!, jumpMs)).toBe(0);
+
+    // 后续 tick 不再继续补写/响铃
+    const nextTick = advanceTimerSession(result.session!, jumpMs + SECOND, makeIdFactory());
+    expect(nextTick.session).toBe(result.session);
+    expect(nextTick.records).toEqual([]);
+    expect(nextTick.alerts).toEqual([]);
+  });
+
+  it('番茄钟跳跃超过 24 小时上限：阶段边界不超过 初始锚点+MAX_ADVANCE_SPAN_MS，仍过期则重置', () => {
+    const longSettings = makeSettings({ pomodoroFocusMinutes: 30, pomodoroRestMinutes: 30 });
+    const session = createTimerSession({ mode: 'pomodoro', subject, settings: longSettings, nowMs: BASE });
+    const hardStopMs = BASE + MAX_ADVANCE_SPAN_MS;
+    const jumpMs = BASE + 30 * 24 * 60 * 60 * 1000;
+    const result = advanceTimerSession(session, jumpMs, makeIdFactory());
+
+    // 24h 内每 30 分钟一个阶段：共 48 个阶段（未到 128 阶段上限），其中 24 个专注记录
+    expect(result.records).toHaveLength(24);
+    expect(result.alerts).toHaveLength(48);
+    for (const alert of result.alerts) {
+      expect(alert.finishedAtMs).toBeLessThanOrEqual(hardStopMs);
+    }
+    expect(result.records[result.records.length - 1]).toMatchObject({
+      endedAt: iso(hardStopMs - 30 * MINUTE),
+      effectiveSeconds: 1_800
+    });
+    expect(result.alerts[result.alerts.length - 1]).toEqual({
+      kind: 'pomodoro-rest-finished',
+      finishedAtMs: hardStopMs,
+      round: 24,
+      nextRound: 25
+    });
+
+    // 上限后仍过期：快进到当前阶段（专注第 25 轮）在 jumpMs 的干净运行态
+    expect(result.session).toEqual({
+      ...session,
+      phase: 'focus',
+      round: 25,
+      accumulatedMs: 0,
+      runAnchorMs: jumpMs,
+      phaseStartedAt: iso(jumpMs),
+      lastActiveAtMs: jumpMs
+    });
+    const nextTick = advanceTimerSession(result.session!, jumpMs + 10 * SECOND, makeIdFactory());
+    expect(nextTick.session).toBe(result.session);
+    expect(nextTick.records).toEqual([]);
+    expect(nextTick.alerts).toEqual([]);
+  });
+
+  it('跳跃恰好在阶段边界且未超上限：正常推进并把 lastActiveAtMs 设为调用时刻', () => {
+    const shortSettings = makeSettings({ pomodoroFocusMinutes: 1, pomodoroRestMinutes: 1 });
+    const session = createTimerSession({ mode: 'pomodoro', subject, settings: shortSettings, nowMs: BASE });
+
+    // 精确 2 分钟边界：专注 1 → 休息 1 → 专注第 2 轮
+    const exactBoundary = BASE + 2 * MINUTE;
+    const exact = advanceTimerSession(session, exactBoundary, makeIdFactory());
+    expect(exact.records).toHaveLength(1);
+    expect(exact.alerts).toHaveLength(2);
+    expect(exact.session).toMatchObject({
+      phase: 'focus',
+      round: 2,
+      accumulatedMs: 0,
+      runAnchorMs: exactBoundary,
+      phaseStartedAt: iso(exactBoundary),
+      lastActiveAtMs: exactBoundary
+    });
+
+    // 恰好完成 128 个阶段且此刻不欠账：不触发重置，锚点保持精确边界
+    const maxBoundary = BASE + MAX_ADVANCE_PHASES * MINUTE;
+    const capped = advanceTimerSession(session, maxBoundary, makeIdFactory());
+    expect(capped.records).toHaveLength(MAX_ADVANCE_PHASES / 2);
+    expect(capped.alerts).toHaveLength(MAX_ADVANCE_PHASES);
+    expect(capped.session).toMatchObject({
+      phase: 'focus',
+      round: 65,
+      accumulatedMs: 0,
+      runAnchorMs: maxBoundary,
+      phaseStartedAt: iso(maxBoundary),
+      lastActiveAtMs: maxBoundary
+    });
+    expect(currentPhaseElapsedMs(capped.session!, maxBoundary)).toBe(0);
   });
 });

@@ -1,12 +1,15 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { openTimerStore } from '../../src/main/backend/timer-store';
+import { openTimerStore, type TimerStoreHooks } from '../../src/main/backend/timer-store';
 import {
+  createDefaultTimerSettings,
   createEmptyTimerSnapshot,
   summarizeBySubject,
+  toLocalDateKey,
   type ActiveTimerSession,
-  type TimerRecord
+  type TimerRecord,
+  type TimerSettings
 } from '../../src/shared/timer';
 import { createTempDir, pathExists, removeTempDir } from '../helpers/temp-dir';
 
@@ -21,8 +24,18 @@ function tickingNow(startIso = '2026-12-22T01:00:00.000Z'): () => Date {
   return () => new Date(start + tick++ * 1000);
 }
 
+function fixedNow(iso = '2026-12-22T01:02:03.000Z'): () => Date {
+  const value = Date.parse(iso);
+  return () => new Date(value);
+}
+
+function fullSettings(overrides: Partial<TimerSettings> = {}): TimerSettings {
+  return { ...createDefaultTimerSettings(), ...overrides };
+}
+
 function makeSession(overrides: Partial<ActiveTimerSession> = {}): ActiveTimerSession {
-  return {
+  const mode = overrides.mode ?? 'stopwatch';
+  const base: ActiveTimerSession = {
     mode: 'stopwatch',
     subjectId: 'sub_1',
     subjectName: '数学',
@@ -30,28 +43,60 @@ function makeSession(overrides: Partial<ActiveTimerSession> = {}): ActiveTimerSe
     startedAt: '2026-12-22T01:00:00.000Z',
     accumulatedMs: 0,
     runAnchorMs: Date.parse('2026-12-22T01:00:00.000Z'),
-    countdownMs: 25 * 60 * 1000,
-    pomodoroFocusMs: 25 * 60 * 1000,
-    pomodoroRestMs: 5 * 60 * 1000,
+    countdownMs: 0,
+    pomodoroFocusMs: 0,
+    pomodoroRestMs: 0,
     phase: 'focus',
     phaseStartedAt: '2026-12-22T01:00:00.000Z',
-    round: 0,
-    ...overrides
+    round: 0
   };
+  const modeFields: Partial<ActiveTimerSession> =
+    mode === 'countdown'
+      ? { countdownMs: 25 * 60 * 1000 }
+      : mode === 'pomodoro'
+        ? {
+            pomodoroFocusMs: 25 * 60 * 1000,
+            pomodoroRestMs: 5 * 60 * 1000,
+            round: 1
+          }
+        : {};
+  return { ...base, ...modeFields, ...overrides, mode };
 }
 
 function makeRecord(overrides: Partial<TimerRecord> = {}): TimerRecord {
-  return {
+  const startedAt = overrides.startedAt ?? '2026-12-22T01:00:00.000Z';
+  const endedAt = overrides.endedAt ?? '2026-12-22T01:10:00.000Z';
+  const base: TimerRecord = {
     id: 'rec-1',
     subjectId: 'sub_1',
     subjectName: '数学',
     mode: 'stopwatch',
-    startedAt: '2026-12-22T01:00:00.000Z',
-    endedAt: '2026-12-22T01:10:00.000Z',
+    startedAt,
+    endedAt,
     effectiveSeconds: 600,
-    date: '2026-12-22',
-    ...overrides
+    date: toLocalDateKey(startedAt)
   };
+  return { ...base, ...overrides };
+}
+
+function timerFilePath(root: string): string {
+  return path.join(root, 'timer.json');
+}
+
+async function writeRawTimerFile(root: string, raw: string): Promise<void> {
+  await fs.mkdir(root, { recursive: true });
+  await fs.writeFile(timerFilePath(root), raw, 'utf8');
+}
+
+async function writeTimerData(root: string, data: unknown): Promise<string> {
+  const raw = JSON.stringify(data);
+  await writeRawTimerFile(root, raw);
+  return raw;
+}
+
+async function listBackupNames(root: string): Promise<string[]> {
+  const entries = await fs.readdir(root);
+  return entries.filter((name) => name.startsWith('timer.json.bak-')).sort();
 }
 
 describe('计时器与科目数据存储', () => {
@@ -65,7 +110,7 @@ describe('计时器与科目数据存储', () => {
     await removeTempDir(dataRoot);
   });
 
-  it('初始为空快照，首次写入才创建 timer.json，返回快照为独立副本', async () => {
+  it('初始为空快照，缺失文件不备份不写盘，首次写入才创建 timer.json，返回快照为独立副本', async () => {
     const store = await openTimerStore({ dataRoot, makeId: sequentialIds('sub'), now: tickingNow() });
     const empty = await store.getTimerSnapshot();
     expect(empty).toEqual(createEmptyTimerSnapshot());
@@ -77,8 +122,9 @@ describe('计时器与科目数据存储', () => {
       selectedSubjectId: null
     });
 
-    const timerFile = path.join(dataRoot, 'timer.json');
+    const timerFile = timerFilePath(dataRoot);
     expect(await pathExists(timerFile)).toBe(false);
+    expect(await listBackupNames(dataRoot)).toEqual([]);
 
     const afterAdd = await store.addSubject({ name: '数学' });
     expect(afterAdd.subjects).toEqual([
@@ -91,6 +137,7 @@ describe('计时器与科目数据存储', () => {
     ]);
     expect(afterAdd.settings.selectedSubjectId).toBeNull();
     expect(await pathExists(timerFile)).toBe(true);
+    expect(await listBackupNames(dataRoot)).toEqual([]);
 
     const raw = JSON.parse(await fs.readFile(timerFile, 'utf8'));
     expect(raw).toEqual({
@@ -260,9 +307,10 @@ describe('计时器与科目数据存储', () => {
 
     const reopened = await openTimerStore({ dataRoot });
     expect(await reopened.getTimerSnapshot()).toEqual(deleted);
+    expect(await listBackupNames(dataRoot)).toEqual([]);
   });
 
-  it('更新计时设置会校验各字段、支持部分更新、允许计时中修改并持久化', async () => {
+  it('更新计时设置会校验各字段、支持部分更新、计时中拒绝修改并在结束后恢复', async () => {
     const store = await openTimerStore({ dataRoot, makeId: sequentialIds('sub'), now: tickingNow() });
     await store.addSubject({ name: '数学' });
     await store.addSubject({ name: '英语' });
@@ -319,26 +367,39 @@ describe('计时器与科目数据存储', () => {
     expect(cleared.settings.mode).toBe('pomodoro');
 
     await store.saveTimerSession({ session: makeSession({ subjectId: 'sub_1', subjectName: '数学' }) });
-    const whileActive = await store.updateTimerSettings({ countdownMinutes: 30, selectedSubjectId: 'sub_2' });
-    expect(whileActive.activeSession?.subjectId).toBe('sub_1');
-    expect(whileActive.settings.countdownMinutes).toBe(30);
-    expect(whileActive.settings.selectedSubjectId).toBe('sub_2');
+    const beforeActive = await store.getTimerSnapshot();
+    const fileBeforeActive = await fs.readFile(timerFilePath(dataRoot), 'utf8');
 
-    await expect(
-      store.updateTimerSettings({ countdownMinutes: 50, selectedSubjectId: 'ghost' })
-    ).rejects.toThrow('科目不存在');
-    await expect(store.updateTimerSettings({ countdownMinutes: 50, mode: 'bad' as never })).rejects.toThrow(
-      '计时模式无效'
+    await expect(store.updateTimerSettings({ countdownMinutes: 30 })).rejects.toThrow('计时进行中，无法修改设置');
+    await expect(store.updateTimerSettings({ selectedSubjectId: 'sub_2' })).rejects.toThrow(
+      '计时进行中，无法修改设置'
     );
-    expect((await store.getTimerSnapshot()).settings).toEqual(whileActive.settings);
+    await expect(store.updateTimerSettings({ mode: 'countdown' })).rejects.toThrow('计时进行中，无法修改设置');
+    await expect(store.updateTimerSettings({ mode: 'bad' as never })).rejects.toThrow('计时进行中，无法修改设置');
+    await expect(store.updateTimerSettings({ selectedSubjectId: 'ghost' })).rejects.toThrow(
+      '计时进行中，无法修改设置'
+    );
+    await expect(store.updateTimerSettings(null as never)).rejects.toThrow('计时进行中，无法修改设置');
+    expect(await store.getTimerSnapshot()).toEqual(beforeActive);
+    expect(await fs.readFile(timerFilePath(dataRoot), 'utf8')).toBe(fileBeforeActive);
+    expect(await listBackupNames(dataRoot)).toEqual([]);
+
+    await store.saveTimerSession({ session: null });
+    const afterIdle = await store.updateTimerSettings({ countdownMinutes: 30, selectedSubjectId: 'sub_2' });
+    expect(afterIdle.settings).toEqual({
+      mode: 'pomodoro',
+      countdownMinutes: 30,
+      pomodoroFocusMinutes: 50,
+      pomodoroRestMinutes: 10,
+      selectedSubjectId: 'sub_2'
+    });
+    expect(afterIdle.activeSession).toBeNull();
 
     const reopened = await openTimerStore({ dataRoot });
-    const persisted = await reopened.getTimerSnapshot();
-    expect(persisted.settings).toEqual(whileActive.settings);
-    expect(persisted.activeSession).toEqual(whileActive.activeSession);
+    expect(await reopened.getTimerSnapshot()).toEqual(afterIdle);
   });
 
-  it('保存计时会话支持运行/暂停与 null 清除，并严格校验字段与科目', async () => {
+  it('保存计时会话支持运行/暂停与 null 清除，并按模式校验字段一致性与最后活跃时间', async () => {
     const store = await openTimerStore({ dataRoot, makeId: sequentialIds('sub'), now: tickingNow() });
     await store.addSubject({ name: '数学' });
 
@@ -351,6 +412,42 @@ describe('计时器与科目数据存储', () => {
     const normalizedPaused = { ...paused, subjectName: '数学' };
     expect(pausedSnapshot.activeSession).toEqual(normalizedPaused);
 
+    const countdownSession = makeSession({
+      mode: 'countdown',
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      lastActiveAtMs: 0
+    });
+    expect((await store.saveTimerSession({ session: countdownSession })).activeSession).toEqual(countdownSession);
+
+    const pomoFocus = makeSession({
+      mode: 'pomodoro',
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      status: 'paused',
+      runAnchorMs: null,
+      phase: 'focus',
+      round: 1
+    });
+    expect((await store.saveTimerSession({ session: pomoFocus })).activeSession).toEqual(pomoFocus);
+
+    const pomoRest = makeSession({
+      mode: 'pomodoro',
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      status: 'running',
+      phase: 'rest',
+      round: 2,
+      phaseStartedAt: '2026-12-22T01:05:00.000Z'
+    });
+    const savedPomoRest = await store.saveTimerSession({ session: pomoRest });
+    expect(savedPomoRest.activeSession).toEqual(pomoRest);
+
+    const beforeInvalid = await store.getTimerSnapshot();
+    const fileBeforeInvalid = await fs.readFile(timerFilePath(dataRoot), 'utf8');
+
+    const countdownBase = makeSession({ mode: 'countdown', subjectId: 'sub_1', subjectName: '数学' });
+    const pomoBase = makeSession({ mode: 'pomodoro', subjectId: 'sub_1', subjectName: '数学', round: 1 });
     const invalidSessions: Array<{ session: unknown; message: string }> = [
       { session: 123, message: '计时会话无效' },
       { session: undefined, message: '计时会话无效' },
@@ -363,7 +460,9 @@ describe('计时器与科目数据存储', () => {
       { session: { ...running, status: 'idle' }, message: '计时会话无效' },
       { session: { ...running, startedAt: 'not-a-date' }, message: '计时会话无效' },
       { session: { ...running, phaseStartedAt: '' }, message: '计时会话无效' },
+      { session: { ...running, phaseStartedAt: '2026-12-21T23:59:59.000Z' }, message: '计时会话无效' },
       { session: { ...running, runAnchorMs: null }, message: '计时会话无效' },
+      { session: { ...running, runAnchorMs: Number.NaN }, message: '计时会话无效' },
       { session: { ...running, status: 'paused', runAnchorMs: 123 }, message: '计时会话无效' },
       { session: { ...running, status: 'paused', runAnchorMs: undefined }, message: '计时会话无效' },
       { session: { ...running, accumulatedMs: -1 }, message: '计时会话无效' },
@@ -375,7 +474,30 @@ describe('计时器与科目数据存储', () => {
       { session: { ...running, phase: 'sleep' }, message: '计时会话无效' },
       { session: { ...running, round: -1 }, message: '计时会话无效' },
       { session: { ...running, round: 1.5 }, message: '计时会话无效' },
-      { session: { ...running, round: Number.NaN }, message: '计时会话无效' }
+      { session: { ...running, round: Number.NaN }, message: '计时会话无效' },
+      // lastActiveAtMs 校验
+      { session: { ...running, lastActiveAtMs: -1 }, message: '计时会话无效' },
+      { session: { ...running, lastActiveAtMs: Number.NaN }, message: '计时会话无效' },
+      { session: { ...running, lastActiveAtMs: Number.POSITIVE_INFINITY }, message: '计时会话无效' },
+      { session: { ...running, lastActiveAtMs: null }, message: '计时会话无效' },
+      { session: { ...running, lastActiveAtMs: '1700000000000' }, message: '计时会话无效' },
+      // 正计时模式字段必须全为零/focus/round 0
+      { session: { ...running, countdownMs: 1000 }, message: '计时会话无效' },
+      { session: { ...running, pomodoroFocusMs: 1000 }, message: '计时会话无效' },
+      { session: { ...running, pomodoroRestMs: 1000 }, message: '计时会话无效' },
+      { session: { ...running, phase: 'rest' }, message: '计时会话无效' },
+      { session: { ...running, round: 1 }, message: '计时会话无效' },
+      // 倒计时一致性
+      { session: { ...countdownBase, countdownMs: 0 }, message: '计时会话无效' },
+      { session: { ...countdownBase, round: 1 }, message: '计时会话无效' },
+      { session: { ...countdownBase, phase: 'rest' }, message: '计时会话无效' },
+      { session: { ...countdownBase, pomodoroFocusMs: 1000 }, message: '计时会话无效' },
+      { session: { ...countdownBase, pomodoroRestMs: 1000 }, message: '计时会话无效' },
+      // 番茄钟一致性
+      { session: { ...pomoBase, pomodoroFocusMs: 0 }, message: '计时会话无效' },
+      { session: { ...pomoBase, pomodoroRestMs: 0 }, message: '计时会话无效' },
+      { session: { ...pomoBase, round: 0 }, message: '计时会话无效' },
+      { session: { ...pomoBase, countdownMs: 1000 }, message: '计时会话无效' }
     ];
 
     for (const { session, message } of invalidSessions) {
@@ -384,8 +506,10 @@ describe('计时器与科目数据存储', () => {
 
     await expect(store.saveTimerSession(null as never)).rejects.toThrow('计时会话无效');
     await expect(store.saveTimerSession({} as never)).rejects.toThrow('计时会话无效');
-    expect((await store.getTimerSnapshot()).activeSession).toEqual(normalizedPaused);
+    expect(await store.getTimerSnapshot()).toEqual(beforeInvalid);
+    expect(await fs.readFile(timerFilePath(dataRoot), 'utf8')).toBe(fileBeforeInvalid);
 
+    await store.saveTimerSession({ session: paused });
     const reopenedWithSession = await openTimerStore({ dataRoot });
     expect((await reopenedWithSession.getTimerSnapshot()).activeSession).toEqual(normalizedPaused);
 
@@ -462,14 +586,14 @@ describe('计时器与科目数据存储', () => {
     expect(fresh.subjects[0]?.name).toBe('数学');
   });
 
-  it('提交计时记录会拒绝非法记录字段且不修改状态或文件', async () => {
+  it('提交计时记录拒绝非法字段、未知科目、日期不一致与超范围有效时长且不改状态或文件', async () => {
     const store = await openTimerStore({ dataRoot, makeId: sequentialIds('sub'), now: tickingNow() });
     await store.addSubject({ name: '数学' });
     const validSession = makeSession({ subjectId: 'sub_1', subjectName: '数学' });
     await store.saveTimerSession({ session: validSession });
 
     const before = await store.getTimerSnapshot();
-    const timerFile = path.join(dataRoot, 'timer.json');
+    const timerFile = timerFilePath(dataRoot);
     const fileBefore = await fs.readFile(timerFile, 'utf8');
 
     const badPayloads: Array<{ payload: unknown; message: string }> = [
@@ -521,6 +645,27 @@ describe('计时器与科目数据存储', () => {
         payload: { records: [makeRecord({ date: '20261222' })], session: null },
         message: '计时记录日期无效'
       },
+      {
+        payload: { records: [makeRecord({ subjectId: 'ghost' })], session: null },
+        message: '计时记录科目不存在'
+      },
+      {
+        payload: { records: [makeRecord({ date: '2000-01-01' })], session: null },
+        message: '计时记录日期必须与开始时间的本地日期一致'
+      },
+      {
+        payload: {
+          records: [
+            makeRecord({
+              startedAt: '2026-12-22T01:00:00.000Z',
+              endedAt: '2026-12-22T01:01:00.000Z',
+              effectiveSeconds: 62
+            })
+          ],
+          session: null
+        },
+        message: '计时记录有效时长超过起止时间范围'
+      },
       { payload: { records: [], session: undefined }, message: '计时会话无效' },
       {
         payload: { records: [], session: { ...validSession, subjectId: 'ghost' } },
@@ -528,6 +673,13 @@ describe('计时器与科目数据存储', () => {
       },
       {
         payload: { records: [makeRecord()], session: { ...validSession, runAnchorMs: null } },
+        message: '计时会话无效'
+      },
+      {
+        payload: {
+          records: [makeRecord()],
+          session: makeSession({ mode: 'countdown', subjectId: 'sub_1', subjectName: '数学', round: 1 })
+        },
         message: '计时会话无效'
       }
     ];
@@ -538,6 +690,22 @@ describe('计时器与科目数据存储', () => {
 
     expect(await store.getTimerSnapshot()).toEqual(before);
     expect(await fs.readFile(timerFile, 'utf8')).toBe(fileBefore);
+
+    // 1 秒容差边界：60 秒区间允许 61 秒有效时长。
+    const accepted = await store.commitTimerRecords({
+      records: [
+        makeRecord({
+          id: 'rec-tolerance-edge',
+          subjectId: 'sub_1',
+          subjectName: '数学',
+          startedAt: '2026-12-22T01:00:00.000Z',
+          endedAt: '2026-12-22T01:01:00.000Z',
+          effectiveSeconds: 61
+        })
+      ],
+      session: null
+    });
+    expect(accepted.records.map((record) => record.id)).toEqual(['rec-tolerance-edge']);
   });
 
   it('提交计时记录拒绝载荷内重复或与已有记录重复的 id，且不产生半写入', async () => {
@@ -567,17 +735,283 @@ describe('计时器与科目数据存储', () => {
     expect(after.activeSession).toBeNull();
   });
 
-  it('提交计时记录接受已删除科目的历史名称快照并保留统计口径', async () => {
+  it('提交计时记录按模式校验配置时长上限，载荷会话匹配模式时使用会话时长', async () => {
     const store = await openTimerStore({ dataRoot, makeId: sequentialIds('sub'), now: tickingNow() });
     await store.addSubject({ name: '数学' });
+    await store.updateTimerSettings({ countdownMinutes: 10, pomodoroFocusMinutes: 15 });
+
+    // 正计时不设配置时长上限。
+    const afterStopwatch = await store.commitTimerRecords({
+      records: [
+        makeRecord({
+          id: 'sw-long',
+          subjectId: 'sub_1',
+          subjectName: '数学',
+          startedAt: '2026-12-22T01:00:00.000Z',
+          endedAt: '2026-12-22T03:00:00.000Z',
+          effectiveSeconds: 7200
+        })
+      ],
+      session: null
+    });
+    expect(afterStopwatch.records.map((record) => record.id)).toEqual(['sw-long']);
+
+    const beforeCapReject = await store.getTimerSnapshot();
+    const fileBeforeCapReject = await fs.readFile(timerFilePath(dataRoot), 'utf8');
+    await expect(
+      store.commitTimerRecords({
+        records: [
+          makeRecord({
+            id: 'cd-over-settings',
+            subjectId: 'sub_1',
+            subjectName: '数学',
+            mode: 'countdown',
+            startedAt: '2026-12-22T03:00:00.000Z',
+            endedAt: '2026-12-22T04:00:00.000Z',
+            effectiveSeconds: 601
+          })
+        ],
+        session: null
+      })
+    ).rejects.toThrow('计时记录有效时长超过配置时长');
+    expect(await store.getTimerSnapshot()).toEqual(beforeCapReject);
+    expect(await fs.readFile(timerFilePath(dataRoot), 'utf8')).toBe(fileBeforeCapReject);
+
+    await store.commitTimerRecords({
+      records: [
+        makeRecord({
+          id: 'cd-settings-edge',
+          subjectId: 'sub_1',
+          subjectName: '数学',
+          mode: 'countdown',
+          startedAt: '2026-12-22T03:00:00.000Z',
+          endedAt: '2026-12-22T04:00:00.000Z',
+          effectiveSeconds: 600
+        })
+      ],
+      session: null
+    });
+
+    const countdownSession = makeSession({
+      mode: 'countdown',
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      countdownMs: 5 * 60 * 1000
+    });
+    await expect(
+      store.commitTimerRecords({
+        records: [
+          makeRecord({
+            id: 'cd-over-session',
+            subjectId: 'sub_1',
+            subjectName: '数学',
+            mode: 'countdown',
+            startedAt: '2026-12-22T04:00:00.000Z',
+            endedAt: '2026-12-22T05:00:00.000Z',
+            effectiveSeconds: 301
+          })
+        ],
+        session: countdownSession
+      })
+    ).rejects.toThrow('计时记录有效时长超过配置时长');
+
+    await store.commitTimerRecords({
+      records: [
+        makeRecord({
+          id: 'cd-session-edge',
+          subjectId: 'sub_1',
+          subjectName: '数学',
+          mode: 'countdown',
+          startedAt: '2026-12-22T04:00:00.000Z',
+          endedAt: '2026-12-22T05:00:00.000Z',
+          effectiveSeconds: 300
+        })
+      ],
+      session: countdownSession
+    });
+
+    await expect(
+      store.commitTimerRecords({
+        records: [
+          makeRecord({
+            id: 'pomo-over-settings',
+            subjectId: 'sub_1',
+            subjectName: '数学',
+            mode: 'pomodoro',
+            startedAt: '2026-12-22T05:00:00.000Z',
+            endedAt: '2026-12-22T06:00:00.000Z',
+            effectiveSeconds: 901
+          })
+        ],
+        session: null
+      })
+    ).rejects.toThrow('计时记录有效时长超过配置时长');
+
+    await store.commitTimerRecords({
+      records: [
+        makeRecord({
+          id: 'pomo-settings-edge',
+          subjectId: 'sub_1',
+          subjectName: '数学',
+          mode: 'pomodoro',
+          startedAt: '2026-12-22T05:00:00.000Z',
+          endedAt: '2026-12-22T06:00:00.000Z',
+          effectiveSeconds: 900
+        })
+      ],
+      session: null
+    });
+
+    const pomodoroSession = makeSession({
+      mode: 'pomodoro',
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      pomodoroFocusMs: 10 * 60 * 1000,
+      round: 1
+    });
+    await expect(
+      store.commitTimerRecords({
+        records: [
+          makeRecord({
+            id: 'pomo-over-session',
+            subjectId: 'sub_1',
+            subjectName: '数学',
+            mode: 'pomodoro',
+            startedAt: '2026-12-22T06:00:00.000Z',
+            endedAt: '2026-12-22T07:00:00.000Z',
+            effectiveSeconds: 601
+          })
+        ],
+        session: pomodoroSession
+      })
+    ).rejects.toThrow('计时记录有效时长超过配置时长');
+
+    await store.commitTimerRecords({
+      records: [
+        makeRecord({
+          id: 'pomo-session-edge',
+          subjectId: 'sub_1',
+          subjectName: '数学',
+          mode: 'pomodoro',
+          startedAt: '2026-12-22T06:00:00.000Z',
+          endedAt: '2026-12-22T07:00:00.000Z',
+          effectiveSeconds: 600
+        })
+      ],
+      session: pomodoroSession
+    });
+
+    // 载荷会话模式与记录模式不匹配时回落当前设置上限。
+    await expect(
+      store.commitTimerRecords({
+        records: [
+          makeRecord({
+            id: 'cd-session-mismatch',
+            subjectId: 'sub_1',
+            subjectName: '数学',
+            mode: 'countdown',
+            startedAt: '2026-12-22T07:00:00.000Z',
+            endedAt: '2026-12-22T08:00:00.000Z',
+            effectiveSeconds: 601
+          })
+        ],
+        session: makeSession({ subjectId: 'sub_1', subjectName: '数学' })
+      })
+    ).rejects.toThrow('计时记录有效时长超过配置时长');
+
+    const final = await store.getTimerSnapshot();
+    expect(final.records.map((record) => record.id)).toEqual([
+      'pomo-session-edge',
+      'pomo-settings-edge',
+      'cd-session-edge',
+      'cd-settings-edge',
+      'sw-long'
+    ]);
+    expect(final.activeSession).toEqual(pomodoroSession);
+  });
+
+  it('提交记录一条有效一条非法整体拒绝不改状态或文件，载荷会话也不生效', async () => {
+    const store = await openTimerStore({ dataRoot, makeId: sequentialIds('sub'), now: tickingNow() });
+    await store.addSubject({ name: '数学' });
+    await store.commitTimerRecords({ records: [makeRecord({ id: 'r-existing' })], session: null });
+
+    const paused = makeSession({
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 5000,
+      lastActiveAtMs: 1000
+    });
+    await store.saveTimerSession({ session: paused });
+
+    const before = await store.getTimerSnapshot();
+    const fileBefore = await fs.readFile(timerFilePath(dataRoot), 'utf8');
+    const newSession = makeSession({
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 9999
+    });
+    const validNew = makeRecord({
+      id: 'new-1',
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      startedAt: '2026-12-22T02:00:00.000Z',
+      endedAt: '2026-12-22T02:10:00.000Z',
+      effectiveSeconds: 300
+    });
+    const invalid = makeRecord({
+      id: 'bad-1',
+      subjectId: 'sub_1',
+      subjectName: '数学',
+      startedAt: '2026-12-22T02:20:00.000Z',
+      endedAt: '2026-12-22T02:30:00.000Z',
+      effectiveSeconds: 600,
+      date: '2000-01-01'
+    });
+
+    await expect(
+      store.commitTimerRecords({ records: [validNew, invalid], session: newSession })
+    ).rejects.toThrow('计时记录日期必须与开始时间的本地日期一致');
+    expect(await store.getTimerSnapshot()).toEqual(before);
+    expect(await fs.readFile(timerFilePath(dataRoot), 'utf8')).toBe(fileBefore);
+
+    const after = await store.commitTimerRecords({ records: [validNew], session: newSession });
+    expect(after.records.map((record) => record.id)).toEqual(['new-1', 'r-existing']);
+    expect(after.activeSession).toEqual(newSession);
+  });
+
+  it('提交计时记录拒绝已删除科目的新记录，同时保留其历史记录与统计口径', async () => {
+    const store = await openTimerStore({ dataRoot, makeId: sequentialIds('sub'), now: tickingNow() });
+    await store.addSubject({ name: '数学' });
+    await store.commitTimerRecords({ records: [makeRecord({ id: 'r1' })], session: null });
     const deleted = await store.deleteSubject({ id: 'sub_1' });
     expect(deleted.subjects).toEqual([]);
+    expect(deleted.records).toHaveLength(1);
 
-    const record = makeRecord({ subjectId: 'sub_1', subjectName: '数学' });
-    const committed = await store.commitTimerRecords({ records: [record], session: null });
-    expect(committed.records).toEqual([record]);
+    const before = await store.getTimerSnapshot();
+    const fileBefore = await fs.readFile(timerFilePath(dataRoot), 'utf8');
+    await expect(
+      store.commitTimerRecords({
+        records: [
+          makeRecord({
+            id: 'r2',
+            subjectId: 'sub_1',
+            subjectName: '数学',
+            startedAt: '2026-12-22T02:00:00.000Z',
+            endedAt: '2026-12-22T02:10:00.000Z',
+            effectiveSeconds: 300
+          })
+        ],
+        session: null
+      })
+    ).rejects.toThrow('计时记录科目不存在');
+    expect(await store.getTimerSnapshot()).toEqual(before);
+    expect(await fs.readFile(timerFilePath(dataRoot), 'utf8')).toBe(fileBefore);
 
-    const summaries = summarizeBySubject(committed.records, committed.subjects);
+    const summaries = summarizeBySubject(deleted.records, deleted.subjects);
     expect(summaries).toEqual([
       {
         subjectId: 'sub_1',
@@ -587,6 +1021,51 @@ describe('计时器与科目数据存储', () => {
         recordCount: 1
       }
     ]);
+
+    const reopened = await openTimerStore({ dataRoot });
+    expect(await reopened.getTimerSnapshot()).toEqual(deleted);
+    expect(await listBackupNames(dataRoot)).toEqual([]);
+  });
+
+  it('载入历史记录不校验科目存在性，也不按当前配置时长上限裁剪', async () => {
+    const subject = {
+      id: 's1',
+      name: '数学',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z'
+    };
+    const orphanRecord = makeRecord({
+      id: 'orphan',
+      subjectId: 'deleted-sub',
+      subjectName: '旧科目',
+      startedAt: '2026-12-22T00:00:00.000Z',
+      endedAt: '2026-12-22T00:10:00.000Z',
+      effectiveSeconds: 600
+    });
+    const longCountdown = makeRecord({
+      id: 'long-countdown',
+      subjectId: 's1',
+      subjectName: '数学',
+      mode: 'countdown',
+      startedAt: '2026-12-22T01:00:00.000Z',
+      endedAt: '2026-12-22T02:00:00.000Z',
+      effectiveSeconds: 3600
+    });
+    const raw = await writeTimerData(dataRoot, {
+      version: 1,
+      subjects: [subject],
+      records: [orphanRecord, longCountdown],
+      settings: fullSettings(),
+      activeSession: null
+    });
+
+    const store = await openTimerStore({ dataRoot });
+    const snapshot = await store.getTimerSnapshot();
+    expect(snapshot.records.map((record) => record.id)).toEqual(['long-countdown', 'orphan']);
+    expect(snapshot.records).toContainEqual(orphanRecord);
+    expect(snapshot.records).toContainEqual(longCountdown);
+    expect(await listBackupNames(dataRoot)).toEqual([]);
+    expect(await fs.readFile(timerFilePath(dataRoot), 'utf8')).toBe(raw);
   });
 
   it('并发写入按队列串行执行，不丢失数据', async () => {
@@ -623,27 +1102,150 @@ describe('计时器与科目数据存储', () => {
     expect(persisted.records).toHaveLength(10);
   });
 
-  it('timer.json 缺失或损坏时回退为默认快照，恢复后可正常写入', async () => {
-    const missing = await openTimerStore({ dataRoot });
-    expect(await missing.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
+  it('载入损坏 JSON、非法顶层结构、未知或缺失版本时先备份原文件再写入默认快照', async () => {
+    const cases: Array<{ name: string; raw: string }> = [
+      { name: 'corrupt-json', raw: '{ not valid json \n' },
+      { name: 'top-array', raw: JSON.stringify(['not', 'an', 'object']) },
+      { name: 'top-string', raw: JSON.stringify('hello') },
+      { name: 'top-null', raw: 'null' },
+      {
+        name: 'unknown-version',
+        raw: JSON.stringify({
+          version: 2,
+          subjects: [],
+          records: [],
+          settings: createDefaultTimerSettings(),
+          activeSession: null
+        })
+      },
+      {
+        name: 'missing-version',
+        raw: JSON.stringify({
+          subjects: [],
+          records: [],
+          settings: createDefaultTimerSettings(),
+          activeSession: null
+        })
+      },
+      {
+        name: 'string-version',
+        raw: JSON.stringify({
+          version: '1',
+          subjects: [],
+          records: [],
+          settings: createDefaultTimerSettings(),
+          activeSession: null
+        })
+      },
+      {
+        name: 'subjects-not-array',
+        raw: JSON.stringify({
+          version: 1,
+          subjects: {},
+          records: [],
+          settings: createDefaultTimerSettings(),
+          activeSession: null
+        })
+      },
+      {
+        name: 'records-not-array',
+        raw: JSON.stringify({
+          version: 1,
+          subjects: [],
+          records: 'x',
+          settings: createDefaultTimerSettings(),
+          activeSession: null
+        })
+      },
+      {
+        name: 'settings-not-object',
+        raw: JSON.stringify({
+          version: 1,
+          subjects: [],
+          records: [],
+          settings: [],
+          activeSession: null
+        })
+      }
+    ];
 
-    const timerFile = path.join(dataRoot, 'timer.json');
-    await fs.writeFile(timerFile, '{ not valid json', 'utf8');
-    const corrupt = await openTimerStore({ dataRoot });
-    expect(await corrupt.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
+    for (const { name, raw } of cases) {
+      const root = path.join(dataRoot, name);
+      await writeRawTimerFile(root, raw);
+      const store = await openTimerStore({
+        dataRoot: root,
+        now: fixedNow('2026-12-22T01:02:03.000Z')
+      });
+      expect(await store.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
 
-    const recovered = await corrupt.addSubject({ name: '数学' });
-    expect(recovered.subjects).toHaveLength(1);
-    const persisted = JSON.parse(await fs.readFile(timerFile, 'utf8'));
-    expect(persisted.version).toBe(1);
-    expect(persisted.subjects).toHaveLength(1);
+      const backups = await listBackupNames(root);
+      expect(backups).toEqual(['timer.json.bak-20261222-010203']);
+      expect(await fs.readFile(path.join(root, backups[0]!), 'utf8')).toBe(raw);
 
-    await fs.writeFile(timerFile, JSON.stringify(['not', 'an', 'object']), 'utf8');
-    const wrongShape = await openTimerStore({ dataRoot });
-    expect(await wrongShape.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
+      const normalized = JSON.parse(await fs.readFile(timerFilePath(root), 'utf8'));
+      expect(normalized).toEqual({
+        version: 1,
+        subjects: [],
+        records: [],
+        settings: createDefaultTimerSettings(),
+        activeSession: null
+      });
+
+      const reopened = await openTimerStore({
+        dataRoot: root,
+        now: fixedNow('2026-12-22T01:02:04.000Z')
+      });
+      expect(await reopened.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
+      expect(await listBackupNames(root)).toEqual(['timer.json.bak-20261222-010203']);
+    }
   });
 
-  it('加载时清洗非法科目/记录与设置，并清空失效的选中项与进行中会话', async () => {
+  it('加载时清洗部分非法科目/记录/设置并保留有效项，备份后重写规范化文件', async () => {
+    const subjectS1 = {
+      id: 's1',
+      name: '数学',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z'
+    };
+    const subjectS2 = {
+      id: 's2',
+      name: '英语',
+      createdAt: '2026-12-02T00:00:00.000Z',
+      updatedAt: '2026-12-02T00:00:00.000Z'
+    };
+    const recOld = makeRecord({
+      id: 'rec-old',
+      subjectId: 's1',
+      subjectName: '数学',
+      startedAt: '2026-12-22T00:50:00.000Z',
+      endedAt: '2026-12-22T01:00:00.000Z',
+      effectiveSeconds: 300
+    });
+    const recA = makeRecord({
+      id: 'rec-a',
+      subjectId: 's1',
+      subjectName: '数学',
+      startedAt: '2026-12-22T02:50:00.000Z',
+      endedAt: '2026-12-22T03:00:00.000Z',
+      effectiveSeconds: 600
+    });
+    const recB = makeRecord({
+      id: 'rec-b',
+      subjectId: 's1',
+      subjectName: '数学',
+      startedAt: '2026-12-22T02:55:00.000Z',
+      endedAt: '2026-12-22T03:00:00.000Z',
+      effectiveSeconds: 300
+    });
+    const recOrphan = makeRecord({
+      id: 'rec-orphan',
+      subjectId: 'ghost',
+      subjectName: '已删科目',
+      startedAt: '2026-12-22T02:00:00.000Z',
+      endedAt: '2026-12-22T02:10:00.000Z',
+      effectiveSeconds: 600
+    });
+
     const payload = {
       version: 1,
       subjects: [
@@ -653,9 +1255,24 @@ describe('计时器与科目数据存储', () => {
           createdAt: '2026-12-01T00:00:00.000Z',
           updatedAt: '2026-12-01T00:00:00.000Z'
         },
-        { id: 'bad-name', name: '', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
-        { id: '', name: '无标识', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
-        { id: 's1', name: '重复标识', createdAt: '2026-12-01T00:00:00.000Z', updatedAt: '2026-12-01T00:00:00.000Z' },
+        {
+          id: 'bad-name',
+          name: '',
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z'
+        },
+        {
+          id: '',
+          name: '无标识',
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z'
+        },
+        {
+          id: 's1',
+          name: '重复标识',
+          createdAt: '2026-12-01T00:00:00.000Z',
+          updatedAt: '2026-12-01T00:00:00.000Z'
+        },
         { id: 'bad-ts', name: '坏时间', createdAt: '', updatedAt: '' },
         {
           id: 's2',
@@ -663,31 +1280,43 @@ describe('计时器与科目数据存储', () => {
           createdAt: '2026-12-02T00:00:00.000Z',
           updatedAt: '2026-12-02T00:00:00.000Z'
         },
+        {
+          id: 's3',
+          name: '数学',
+          createdAt: '2026-12-03T00:00:00.000Z',
+          updatedAt: '2026-12-03T00:00:00.000Z'
+        },
+        {
+          id: 's4',
+          name: ' 数学 ',
+          createdAt: '2026-12-04T00:00:00.000Z',
+          updatedAt: '2026-12-04T00:00:00.000Z'
+        },
         'not-an-object'
       ],
       records: [
-        makeRecord({
-          id: 'rec-old',
-          startedAt: '2026-12-22T00:50:00.000Z',
-          endedAt: '2026-12-22T01:00:00.000Z'
-        }),
+        recOld,
+        recA,
+        recB,
         makeRecord({
           id: 'rec-a',
-          startedAt: '2026-12-22T02:50:00.000Z',
-          endedAt: '2026-12-22T03:00:00.000Z'
-        }),
-        makeRecord({
-          id: 'rec-b',
-          startedAt: '2026-12-22T02:55:00.000Z',
-          endedAt: '2026-12-22T03:00:00.000Z'
-        }),
-        makeRecord({
-          id: 'rec-a',
+          subjectId: 's1',
+          subjectName: '数学',
           startedAt: '2026-12-22T01:50:00.000Z',
-          endedAt: '2026-12-22T02:00:00.000Z'
+          endedAt: '2026-12-22T02:00:00.000Z',
+          effectiveSeconds: 300
         }),
-        makeRecord({ id: 'rec-bad-mode', mode: 'bad' as never }),
-        makeRecord({ id: 'rec-bad-date', date: '2026/12/22' }),
+        makeRecord({ id: 'rec-bad-mode', subjectId: 's1', subjectName: '数学', mode: 'bad' as never }),
+        makeRecord({ id: 'rec-bad-date', subjectId: 's1', subjectName: '数学', date: '2000-01-01' }),
+        makeRecord({
+          id: 'rec-bad-effective',
+          subjectId: 's1',
+          subjectName: '数学',
+          startedAt: '2026-12-22T01:00:00.000Z',
+          endedAt: '2026-12-22T01:01:00.000Z',
+          effectiveSeconds: 120
+        }),
+        recOrphan,
         null
       ],
       settings: {
@@ -696,79 +1325,456 @@ describe('计时器与科目数据存储', () => {
         pomodoroFocusMinutes: 45,
         pomodoroRestMinutes: 'ten',
         selectedSubjectId: 'ghost'
-      },
-      activeSession: makeSession({ subjectId: 'ghost', subjectName: '不存在' })
-    };
-
-    await fs.writeFile(path.join(dataRoot, 'timer.json'), JSON.stringify(payload), 'utf8');
-    const store = await openTimerStore({ dataRoot });
-    const snapshot = await store.getTimerSnapshot();
-
-    expect(snapshot.subjects).toEqual([
-      {
-        id: 's1',
-        name: '数学',
-        createdAt: '2026-12-01T00:00:00.000Z',
-        updatedAt: '2026-12-01T00:00:00.000Z'
-      },
-      {
-        id: 's2',
-        name: '英语',
-        createdAt: '2026-12-02T00:00:00.000Z',
-        updatedAt: '2026-12-02T00:00:00.000Z'
       }
-    ]);
-    expect(snapshot.records.map((record) => record.id)).toEqual(['rec-b', 'rec-a', 'rec-old']);
-    expect(snapshot.settings).toEqual({
+    };
+    const raw = await writeTimerData(dataRoot, payload);
+
+    const store = await openTimerStore({ dataRoot, now: fixedNow('2026-12-22T01:02:03.000Z') });
+    const snapshot = await store.getTimerSnapshot();
+    const expectedSettings: TimerSettings = {
       mode: 'stopwatch',
       countdownMinutes: 25,
       pomodoroFocusMinutes: 45,
       pomodoroRestMinutes: 5,
       selectedSubjectId: null
-    });
+    };
+
+    expect(snapshot.subjects).toEqual([subjectS1, subjectS2]);
+    expect(snapshot.records.map((record) => record.id)).toEqual(['rec-b', 'rec-a', 'rec-orphan', 'rec-old']);
+    expect(snapshot.records).toEqual([recB, recA, recOrphan, recOld]);
+    expect(snapshot.settings).toEqual(expectedSettings);
     expect(snapshot.activeSession).toBeNull();
+
+    const backups = await listBackupNames(dataRoot);
+    expect(backups).toEqual(['timer.json.bak-20261222-010203']);
+    expect(await fs.readFile(path.join(dataRoot, backups[0]!), 'utf8')).toBe(raw);
+
+    const rewritten = JSON.parse(await fs.readFile(timerFilePath(dataRoot), 'utf8'));
+    expect(rewritten).toEqual({
+      version: 1,
+      subjects: [subjectS1, subjectS2],
+      records: [recB, recA, recOrphan, recOld],
+      settings: expectedSettings,
+      activeSession: null
+    });
+
+    const reopened = await openTimerStore({ dataRoot, now: fixedNow('2026-12-22T01:02:04.000Z') });
+    expect(await reopened.getTimerSnapshot()).toEqual(snapshot);
+    expect(await listBackupNames(dataRoot)).toEqual(['timer.json.bak-20261222-010203']);
   });
 
-  it('加载时规范化有效的进行中会话并丢弃字段损坏的会话', async () => {
+  it('载入时缺失顶层或设置字段会补全、备份并重写规范化文件', async () => {
     const subject = {
       id: 's1',
       name: '数学',
       createdAt: '2026-12-01T00:00:00.000Z',
       updatedAt: '2026-12-01T00:00:00.000Z'
     };
-    const timerFile = path.join(dataRoot, 'timer.json');
+    const raw = await writeTimerData(dataRoot, {
+      version: 1,
+      subjects: [subject],
+      records: [],
+      settings: { mode: 'countdown', countdownMinutes: 30 }
+    });
 
-    await fs.writeFile(
-      timerFile,
-      JSON.stringify({
+    const store = await openTimerStore({ dataRoot, now: fixedNow('2026-12-22T01:02:03.000Z') });
+    const snapshot = await store.getTimerSnapshot();
+    const expectedSettings: TimerSettings = {
+      mode: 'countdown',
+      countdownMinutes: 30,
+      pomodoroFocusMinutes: 25,
+      pomodoroRestMinutes: 5,
+      selectedSubjectId: null
+    };
+    expect(snapshot).toEqual({
+      subjects: [subject],
+      records: [],
+      settings: expectedSettings,
+      activeSession: null
+    });
+
+    const backups = await listBackupNames(dataRoot);
+    expect(backups).toEqual(['timer.json.bak-20261222-010203']);
+    expect(await fs.readFile(path.join(dataRoot, backups[0]!), 'utf8')).toBe(raw);
+    expect(JSON.parse(await fs.readFile(timerFilePath(dataRoot), 'utf8'))).toEqual({
+      version: 1,
+      subjects: [subject],
+      records: [],
+      settings: expectedSettings,
+      activeSession: null
+    });
+
+    const reopened = await openTimerStore({ dataRoot, now: fixedNow('2026-12-22T01:02:04.000Z') });
+    expect(await reopened.getTimerSnapshot()).toEqual(snapshot);
+    expect(await listBackupNames(dataRoot)).toEqual(['timer.json.bak-20261222-010203']);
+  });
+
+  it('备份文件名唯一且绝不覆盖已有备份', async () => {
+    const now = fixedNow('2026-12-22T01:02:03.000Z');
+    const baseBackup = path.join(dataRoot, 'timer.json.bak-20261222-010203');
+    await fs.writeFile(baseBackup, 'preexisting-backup', 'utf8');
+
+    const raw1 = '{ broken-1';
+    await writeRawTimerFile(dataRoot, raw1);
+    const first = await openTimerStore({ dataRoot, now });
+    expect(await first.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
+    expect(await fs.readFile(baseBackup, 'utf8')).toBe('preexisting-backup');
+    expect(await fs.readFile(path.join(dataRoot, 'timer.json.bak-20261222-010203-1'), 'utf8')).toBe(raw1);
+
+    const raw2 = '{ broken-2';
+    await writeRawTimerFile(dataRoot, raw2);
+    const second = await openTimerStore({ dataRoot, now });
+    expect(await second.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
+    expect(await fs.readFile(baseBackup, 'utf8')).toBe('preexisting-backup');
+    expect(await fs.readFile(path.join(dataRoot, 'timer.json.bak-20261222-010203-1'), 'utf8')).toBe(raw1);
+    expect(await fs.readFile(path.join(dataRoot, 'timer.json.bak-20261222-010203-2'), 'utf8')).toBe(raw2);
+    expect((await listBackupNames(dataRoot)).length).toBe(3);
+  });
+
+  it('备份失败时拒绝打开且不改写原文件、不触发写盘', async () => {
+    const raw = '{ broken backup';
+    await writeRawTimerFile(dataRoot, raw);
+    let backupArgs: [string, string] | null = null;
+    const writeCalls: string[] = [];
+
+    await expect(
+      openTimerStore({
+        dataRoot,
+        now: fixedNow('2026-12-22T01:02:03.000Z'),
+        hooks: {
+          beforeBackup: (source, target) => {
+            backupArgs = [source, target];
+            throw new Error('备份不可写');
+          },
+          beforeWrite: (file) => {
+            writeCalls.push(file);
+          }
+        }
+      })
+    ).rejects.toThrow('计时数据备份失败');
+
+    expect(backupArgs).toEqual([
+      timerFilePath(dataRoot),
+      path.join(dataRoot, 'timer.json.bak-20261222-010203')
+    ]);
+    expect(writeCalls).toEqual([]);
+    expect(await fs.readFile(timerFilePath(dataRoot), 'utf8')).toBe(raw);
+    expect(await listBackupNames(dataRoot)).toEqual([]);
+  });
+
+  it('规范化写盘失败时拒绝打开、保留原文件与已生成备份', async () => {
+    const raw = '{ broken init';
+    await writeRawTimerFile(dataRoot, raw);
+    const writeCalls: string[] = [];
+
+    await expect(
+      openTimerStore({
+        dataRoot,
+        now: fixedNow('2026-12-22T01:02:03.000Z'),
+        hooks: {
+          beforeWrite: (file) => {
+            writeCalls.push(file);
+            throw new Error('模拟写盘失败');
+          }
+        }
+      })
+    ).rejects.toThrow('模拟写盘失败');
+
+    expect(writeCalls).toEqual([timerFilePath(dataRoot)]);
+    expect(await fs.readFile(timerFilePath(dataRoot), 'utf8')).toBe(raw);
+    const backups = await listBackupNames(dataRoot);
+    expect(backups).toEqual(['timer.json.bak-20261222-010203']);
+    expect(await fs.readFile(path.join(dataRoot, backups[0]!), 'utf8')).toBe(raw);
+    expect((await fs.readdir(dataRoot)).sort()).toEqual(['timer.json', 'timer.json.bak-20261222-010203']);
+  });
+
+  it('载入 running 会话按最后活跃时间暂停恢复且不补写记录、不备份；缺 lastActiveAtMs 时回退到锚点', async () => {
+    const subject = {
+      id: 's1',
+      name: '数学',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z'
+    };
+    const startedAt = '2026-12-22T01:00:00.000Z';
+    const runAnchorMs = Date.parse('2026-12-22T01:01:00.000Z');
+    const lastActiveAtMs = Date.parse('2026-12-22T01:03:00.000Z');
+    const running = makeSession({
+      subjectId: 's1',
+      subjectName: '数学',
+      startedAt,
+      phaseStartedAt: startedAt,
+      accumulatedMs: 60_000,
+      runAnchorMs,
+      lastActiveAtMs
+    });
+    await writeTimerData(dataRoot, {
+      version: 1,
+      subjects: [subject],
+      records: [],
+      settings: fullSettings(),
+      activeSession: running
+    });
+
+    const store = await openTimerStore({ dataRoot, now: fixedNow('2026-12-22T05:00:00.000Z') });
+    const snapshot = await store.getTimerSnapshot();
+    const expectedRecovered: ActiveTimerSession = {
+      ...running,
+      status: 'paused',
+      accumulatedMs: 180_000,
+      runAnchorMs: null,
+      lastActiveAtMs
+    };
+    expect(snapshot.activeSession).toEqual(expectedRecovered);
+    expect(snapshot.records).toEqual([]);
+    expect(await listBackupNames(dataRoot)).toEqual([]);
+    expect(JSON.parse(await fs.readFile(timerFilePath(dataRoot), 'utf8')).activeSession).toEqual(expectedRecovered);
+
+    const reopened = await openTimerStore({ dataRoot, now: fixedNow('2026-12-22T06:00:00.000Z') });
+    expect(await reopened.getTimerSnapshot()).toEqual(snapshot);
+    expect(await listBackupNames(dataRoot)).toEqual([]);
+
+    // 没有 lastActiveAtMs 时退回 runAnchorMs，不按当前时间补算。
+    const fallbackRoot = path.join(dataRoot, 'fallback');
+    const runningNoHeartbeat = makeSession({
+      subjectId: 's1',
+      subjectName: '数学',
+      startedAt,
+      phaseStartedAt: startedAt,
+      accumulatedMs: 60_000,
+      runAnchorMs
+    });
+    await writeTimerData(fallbackRoot, {
+      version: 1,
+      subjects: [subject],
+      records: [],
+      settings: fullSettings(),
+      activeSession: runningNoHeartbeat
+    });
+    const fallbackStore = await openTimerStore({
+      dataRoot: fallbackRoot,
+      now: fixedNow('2026-12-22T05:00:00.000Z')
+    });
+    const fallbackSnapshot = await fallbackStore.getTimerSnapshot();
+    const expectedFallback: ActiveTimerSession = {
+      ...runningNoHeartbeat,
+      status: 'paused',
+      accumulatedMs: 60_000,
+      runAnchorMs: null,
+      lastActiveAtMs: runAnchorMs
+    };
+    expect(fallbackSnapshot.activeSession).toEqual(expectedFallback);
+    expect(fallbackSnapshot.records).toEqual([]);
+    expect(await listBackupNames(fallbackRoot)).toEqual([]);
+    expect(JSON.parse(await fs.readFile(timerFilePath(fallbackRoot), 'utf8')).activeSession).toEqual(
+      expectedFallback
+    );
+
+    // 番茄钟 running 会话恢复为 paused，不推进阶段、不生成记录。
+    const pomodoroRoot = path.join(dataRoot, 'pomodoro');
+    const pomodoroFocusMs = 25 * 60 * 1000;
+    const pomodoroRestMs = 5 * 60 * 1000;
+    const pomoPhaseStartMs = Date.parse('2026-12-22T01:02:00.000Z');
+    const pomoRunning = makeSession({
+      mode: 'pomodoro',
+      subjectId: 's1',
+      subjectName: '数学',
+      startedAt,
+      phaseStartedAt: '2026-12-22T01:02:00.000Z',
+      phase: 'focus',
+      round: 2,
+      accumulatedMs: 1000,
+      runAnchorMs: pomoPhaseStartMs,
+      lastActiveAtMs: pomoPhaseStartMs + 30_000,
+      pomodoroFocusMs,
+      pomodoroRestMs
+    });
+    await writeTimerData(pomodoroRoot, {
+      version: 1,
+      subjects: [subject],
+      records: [],
+      settings: fullSettings(),
+      activeSession: pomoRunning
+    });
+    const pomoStore = await openTimerStore({ dataRoot: pomodoroRoot, now: fixedNow('2026-12-22T05:00:00.000Z') });
+    const pomoSnapshot = await pomoStore.getTimerSnapshot();
+    expect(pomoSnapshot.activeSession).toEqual({
+      ...pomoRunning,
+      status: 'paused',
+      accumulatedMs: 31_000,
+      runAnchorMs: null,
+      lastActiveAtMs: pomoPhaseStartMs + 30_000
+    });
+    expect(pomoSnapshot.records).toEqual([]);
+    expect(await listBackupNames(pomodoroRoot)).toEqual([]);
+  });
+
+  it('载入完整的已暂停会话保持原样且不触发备份或重写', async () => {
+    const subject = {
+      id: 's1',
+      name: '数学',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z'
+    };
+    const paused = makeSession({
+      subjectId: 's1',
+      subjectName: '数学',
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 5000,
+      lastActiveAtMs: Date.parse('2026-12-22T01:00:05.000Z')
+    });
+    const raw = JSON.stringify(
+      {
         version: 1,
         subjects: [subject],
         records: [],
-        settings: { selectedSubjectId: 's1' },
-        activeSession: makeSession({ subjectId: 's1', subjectName: '旧名称' })
-      }),
-      'utf8'
+        settings: fullSettings(),
+        activeSession: paused
+      },
+      null,
+      4
     );
+    await writeRawTimerFile(dataRoot, raw);
+
     const store = await openTimerStore({ dataRoot });
     const snapshot = await store.getTimerSnapshot();
-    expect(snapshot.settings.selectedSubjectId).toBe('s1');
-    expect(snapshot.settings.mode).toBe('stopwatch');
-    expect(snapshot.activeSession).toEqual(makeSession({ subjectId: 's1', subjectName: '数学' }));
+    expect(snapshot).toEqual({
+      subjects: [subject],
+      records: [],
+      settings: fullSettings(),
+      activeSession: paused
+    });
+    expect(await listBackupNames(dataRoot)).toEqual([]);
+    expect(await fs.readFile(timerFilePath(dataRoot), 'utf8')).toBe(raw);
+  });
 
-    await fs.writeFile(
-      timerFile,
-      JSON.stringify({
+  it('载入非法进行中会话时丢弃为 null 并备份重写', async () => {
+    const subject = {
+      id: 's1',
+      name: '数学',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      updatedAt: '2026-12-01T00:00:00.000Z'
+    };
+    const base = makeSession({ subjectId: 's1', subjectName: '数学' });
+    const cases: Array<{ name: string; session: unknown }> = [
+      { name: 'stopwatch-with-countdown', session: { ...base, countdownMs: 1000 } },
+      {
+        name: 'countdown-with-round',
+        session: { ...makeSession({ mode: 'countdown', subjectId: 's1', subjectName: '数学' }), round: 1 }
+      },
+      {
+        name: 'pomodoro-missing-rest',
+        session: {
+          ...makeSession({ mode: 'pomodoro', subjectId: 's1', subjectName: '数学' }),
+          pomodoroRestMs: 0
+        }
+      },
+      { name: 'phase-before-start', session: { ...base, phaseStartedAt: '2026-12-21T23:00:00.000Z' } },
+      { name: 'unknown-subject', session: { ...base, subjectId: 'ghost' } },
+      { name: 'bad-last-active', session: { ...base, lastActiveAtMs: -1 } }
+    ];
+
+    for (const { name, session } of cases) {
+      const root = path.join(dataRoot, name);
+      const raw = await writeTimerData(root, {
         version: 1,
         subjects: [subject],
         records: [],
-        settings: { selectedSubjectId: 's1' },
-        activeSession: { ...makeSession({ subjectId: 's1', subjectName: '数学' }), runAnchorMs: null }
-      }),
-      'utf8'
-    );
-    const storeWithBadSession = await openTimerStore({ dataRoot });
-    const snapshotWithBadSession = await storeWithBadSession.getTimerSnapshot();
-    expect(snapshotWithBadSession.activeSession).toBeNull();
-    expect(snapshotWithBadSession.settings.selectedSubjectId).toBe('s1');
+        settings: fullSettings(),
+        activeSession: session
+      });
+      const store = await openTimerStore({
+        dataRoot: root,
+        now: fixedNow('2026-12-22T01:02:03.000Z')
+      });
+      const snapshot = await store.getTimerSnapshot();
+      expect(snapshot).toEqual({
+        subjects: [subject],
+        records: [],
+        settings: fullSettings(),
+        activeSession: null
+      });
+
+      const backups = await listBackupNames(root);
+      expect(backups).toEqual(['timer.json.bak-20261222-010203']);
+      expect(await fs.readFile(path.join(root, backups[0]!), 'utf8')).toBe(raw);
+      expect(JSON.parse(await fs.readFile(timerFilePath(root), 'utf8'))).toEqual({
+        version: 1,
+        subjects: [subject],
+        records: [],
+        settings: fullSettings(),
+        activeSession: null
+      });
+    }
+  });
+
+  it('写盘失败注入：拒绝操作且内存与文件不变，后续队列操作仍可成功', async () => {
+    let failWrites = 1;
+    const writeTargets: string[] = [];
+    const hooks: TimerStoreHooks = {
+      beforeWrite: (file) => {
+        writeTargets.push(file);
+        if (failWrites > 0) {
+          failWrites -= 1;
+          throw new Error('模拟写盘失败');
+        }
+      }
+    };
+    const store = await openTimerStore({ dataRoot, makeId: sequentialIds('sub'), now: tickingNow(), hooks });
+
+    await expect(store.addSubject({ name: '数学' })).rejects.toThrow('模拟写盘失败');
+    expect(await store.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
+    expect(await pathExists(timerFilePath(dataRoot))).toBe(false);
+    expect((await fs.readdir(dataRoot)).sort()).toEqual([]);
+
+    const withMath = await store.addSubject({ name: '数学' });
+    expect(withMath.subjects.map((subject) => subject.name)).toEqual(['数学']);
+    const fileAfterMath = await fs.readFile(timerFilePath(dataRoot), 'utf8');
+
+    failWrites = 1;
+    await expect(store.addSubject({ name: '英语' })).rejects.toThrow('模拟写盘失败');
+    expect(await store.getTimerSnapshot()).toEqual(withMath);
+    expect(await fs.readFile(timerFilePath(dataRoot), 'utf8')).toBe(fileAfterMath);
+
+    const withEnglish = await store.addSubject({ name: '英语' });
+    expect(withEnglish.subjects.map((subject) => subject.name)).toEqual(['数学', '英语']);
+    const mathId = withEnglish.subjects[0]!.id;
+    const fileAfterEnglish = await fs.readFile(timerFilePath(dataRoot), 'utf8');
+
+    const session = makeSession({ subjectId: mathId, subjectName: '数学' });
+    failWrites = 1;
+    await expect(
+      store.commitTimerRecords({
+        records: [makeRecord({ id: 'r-fail', subjectId: mathId, subjectName: '数学' })],
+        session
+      })
+    ).rejects.toThrow('模拟写盘失败');
+    expect(await store.getTimerSnapshot()).toEqual(withEnglish);
+    expect(await fs.readFile(timerFilePath(dataRoot), 'utf8')).toBe(fileAfterEnglish);
+
+    failWrites = 1;
+    const failedQueued = store.commitTimerRecords({
+      records: [makeRecord({ id: 'r-first', subjectId: mathId, subjectName: '数学' })],
+      session
+    });
+    const successfulQueued = store.commitTimerRecords({
+      records: [
+        makeRecord({
+          id: 'r-second',
+          subjectId: mathId,
+          subjectName: '数学',
+          startedAt: '2026-12-22T02:00:00.000Z',
+          endedAt: '2026-12-22T02:10:00.000Z',
+          effectiveSeconds: 300
+        })
+      ],
+      session: null
+    });
+    await expect(failedQueued).rejects.toThrow('模拟写盘失败');
+    const afterSecond = await successfulQueued;
+    expect(afterSecond.records.map((record) => record.id)).toEqual(['r-second']);
+    expect(afterSecond.activeSession).toBeNull();
+    expect(writeTargets.length).toBeGreaterThan(0);
+    expect(writeTargets.every((target) => target === timerFilePath(dataRoot))).toBe(true);
   });
 });

@@ -2,8 +2,9 @@
 import { StrictMode, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TimerProvider, useTimerController } from '../../src/renderer/timer/TimerContext';
+import { TimerProvider, TIMER_HEARTBEAT_INTERVAL_MS, useTimerController } from '../../src/renderer/timer/TimerContext';
 import type { WorkbenchApi } from '../../src/shared/contract';
+import { createTimerSession } from '../../src/shared/timer-engine';
 import { createDefaultTimerSettings, toLocalDateKey, type TimerMode } from '../../src/shared/timer';
 import { createWorkbenchHarness, type WorkbenchHarness } from '../helpers/workbench-harness';
 
@@ -143,6 +144,38 @@ async function advanceTick(times = 1): Promise<void> {
       await flushRounds(TICK_FLUSH_ROUNDS);
     });
   }
+}
+
+/** 包裹真实 harness API：捕获关窗事件监听器并记录 confirmAppClose 调用。 */
+function createCloseAwareApi(base: WorkbenchApi = harness.api, overrides: Partial<WorkbenchApi> = {}) {
+  const listeners = new Set<() => void>();
+  let unsubscribeCalls = 0;
+  const onAppCloseRequest = vi.fn((listener: () => void) => {
+    listeners.add(listener);
+    return () => {
+      unsubscribeCalls += 1;
+      listeners.delete(listener);
+    };
+  });
+  const confirmAppClose = vi.fn((): Promise<void> => Promise.resolve());
+  const api: WorkbenchApi = {
+    ...base,
+    ...overrides,
+    onAppCloseRequest,
+    confirmAppClose
+  };
+  return {
+    api,
+    onAppCloseRequest,
+    confirmAppClose,
+    listeners,
+    getUnsubscribeCalls: () => unsubscribeCalls,
+    requestClose: (): void => {
+      for (const listener of [...listeners]) {
+        listener();
+      }
+    }
+  };
 }
 
 beforeEach(async () => {
@@ -856,8 +889,8 @@ describe('计时控制器：设置与并发队列', () => {
   });
 });
 
-describe('计时控制器：重载恢复与提示', () => {
-  it('重载后恢复运行中的倒计时会话，越过边界后由 tick 写入记录并提示', async () => {
+describe('计时控制器：重载恢复（不自动补写）', () => {
+  it('重载时运行中的倒计时恢复为暂停在最后保存时刻，不自动继续、不补写', async () => {
     const first = await mountReady();
     await runAction(() => first.result.current.addSubject('数学'));
     await runAction(() => first.result.current.setMode('countdown'));
@@ -875,38 +908,46 @@ describe('计时控制器：重载恢复与提示', () => {
     chimeCalls = 0;
     nowMs = t0 + 20 * SECOND;
     const second = await mountReady();
-    expect(second.result.current.status).toBe('running');
-    expect(second.result.current.mode).toBe('countdown');
-    expect(second.result.current.activeSession?.startedAt).toBe(iso(t0));
-    expect(second.result.current.displaySeconds).toBe(40);
-    expect(second.result.current.displayClock).toBe('00:40');
-    expect(second.result.current.records).toEqual([]);
-    expect(second.result.current.notice).toBeNull();
+    const controller = second.result.current;
+    expect(controller.ready).toBe(true);
+    expect(controller.status).toBe('paused');
+    expect(controller.mode).toBe('countdown');
+    expect(controller.activeSession).toMatchObject({
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 0,
+      startedAt: iso(t0)
+    });
+    expect(controller.displaySeconds).toBe(60);
+    expect(controller.displayClock).toBe('01:00');
+    expect(controller.records).toEqual([]);
+    expect(controller.notice).toBeNull();
     expect(chimeCalls).toBe(0);
-    expect(vi.getTimerCount()).toBe(1);
+    expect(vi.getTimerCount()).toBe(0);
 
-    nowMs = t0 + 65 * SECOND;
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toMatchObject({ status: 'paused', runAnchorMs: null, accumulatedMs: 0 });
+    expect(persisted.records).toEqual([]);
+
+    // 只有用户手动继续后才重新开始计时（剩余完整 60s）
+    await runAction(() => controller.resume());
+    expect(second.result.current.status).toBe('running');
+    expect(second.result.current.activeSession?.runAnchorMs).toBe(t0 + 20 * SECOND);
+    nowMs = t0 + 80 * SECOND;
     await advanceTick();
     expect(second.result.current.status).toBe('idle');
-    expect(second.result.current.notice).toMatchObject({
-      kind: 'countdown-finished',
-      title: '倒计时结束',
-      message: '本次倒计时结束，已记录学习时长。'
-    });
-    expect(chimeCalls).toBe(1);
-    const persisted = await harness.api.getTimerSnapshot();
-    expect(persisted.activeSession).toBeNull();
-    expect(persisted.records).toHaveLength(1);
-    expect(persisted.records[0]).toMatchObject({
+    expect(second.result.current.records).toHaveLength(1);
+    expect(second.result.current.records[0]).toMatchObject({
       mode: 'countdown',
       startedAt: iso(t0),
-      endedAt: iso(t0 + 60 * SECOND),
-      effectiveSeconds: 60,
-      date: toLocalDateKey(t0)
+      endedAt: iso(t0 + 80 * SECOND),
+      effectiveSeconds: 60
     });
+    expect(chimeCalls).toBe(1);
+    expect(second.result.current.notice?.kind).toBe('countdown-finished');
   });
 
-  it('重载时倒计时已过期：加载阶段自动补写记录并发出提示', async () => {
+  it('重载时倒计时已在关闭期间过期：不补写/不提示/不响铃，暂停保留最后进度的剩余时长', async () => {
     const first = await mountReady();
     await runAction(() => first.result.current.addSubject('数学'));
     await runAction(() => first.result.current.setMode('countdown'));
@@ -914,32 +955,46 @@ describe('计时控制器：重载恢复与提示', () => {
     const t0 = BASE;
     nowMs = t0;
     await runAction(() => first.result.current.start());
+
+    // 运行到 20s 时心跳把最后活跃时间落盘（此时剩余 40s，尚未到点）
+    nowMs = t0 + 20 * SECOND;
+    await advanceTick();
+    const beforeUnmount = await harness.api.getTimerSnapshot();
+    expect(beforeUnmount.activeSession).toMatchObject({
+      status: 'running',
+      lastActiveAtMs: t0 + 20 * SECOND
+    });
+    expect(beforeUnmount.records).toEqual([]);
     await settle();
     unmountView(first);
     await settle();
 
     chimeCalls = 0;
-    nowMs = t0 + 90 * SECOND;
+    nowMs = t0 + 90 * SECOND; // 已远超 1 分钟截止时刻
     const second = await mountReady();
-    expect(second.result.current.status).toBe('idle');
-    expect(second.result.current.activeSession).toBeNull();
-    expect(second.result.current.notice).toEqual({
-      id: 'notice_1',
-      kind: 'countdown-finished',
-      title: '倒计时结束',
-      message: '本次倒计时结束，已记录学习时长。'
+    const controller = second.result.current;
+    expect(controller.status).toBe('paused');
+    expect(controller.activeSession).toMatchObject({
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 20_000
     });
-    expect(chimeCalls).toBe(1);
-    expect(second.result.current.records).toHaveLength(1);
-    expect(second.result.current.records[0]).toMatchObject({
-      startedAt: iso(t0),
-      endedAt: iso(t0 + 60 * SECOND),
-      effectiveSeconds: 60
+    expect(controller.displaySeconds).toBe(40);
+    expect(controller.displayClock).toBe('00:40');
+    expect(controller.records).toEqual([]);
+    expect(controller.notice).toBeNull();
+    expect(chimeCalls).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toMatchObject({
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 20_000
     });
-    expect((await harness.api.getTimerSnapshot()).records).toHaveLength(1);
+    expect(persisted.records).toEqual([]);
   });
 
-  it('重载时番茄钟多阶段过期：一次补齐记录并逐条响铃，提示取最后一条', async () => {
+  it('重载时番茄钟已跨过多阶段：不轮转/不补写，暂停在原阶段与最后进度', async () => {
     const first = await mountReady();
     await runAction(() => first.result.current.addSubject('数学'));
     await runAction(() => first.result.current.setPomodoroConfig(1, 1));
@@ -947,47 +1002,48 @@ describe('计时控制器：重载恢复与提示', () => {
     const t0 = BASE;
     nowMs = t0;
     await runAction(() => first.result.current.start());
+    expect(first.result.current.phase).toBe('focus');
+    expect(first.result.current.round).toBe(1);
+
+    // 专注 20s 时心跳落盘
+    nowMs = t0 + 20 * SECOND;
+    await advanceTick();
     await settle();
     unmountView(first);
     await settle();
 
     chimeCalls = 0;
-    // 专注1(0-60s) 休息1(60-120s) 专注2(120-180s)，当前 150s 处于第 2 轮专注中段
+    // 150s 时本应完成 专注1(60s)、休息1(120s) 并处于第 2 轮专注中段
     nowMs = t0 + 150 * SECOND;
     const second = await mountReady();
     const controller = second.result.current;
-    expect(controller.status).toBe('running');
+    expect(controller.status).toBe('paused');
     expect(controller.phase).toBe('focus');
-    expect(controller.round).toBe(2);
-    expect(controller.activeSession?.runAnchorMs).toBe(t0 + 120 * SECOND);
-    expect(controller.activeSession?.accumulatedMs).toBe(0);
-    expect(controller.displaySeconds).toBe(30);
-    expect(controller.records).toHaveLength(1);
-    expect(controller.records[0]).toMatchObject({
-      id: 'rec_1',
-      mode: 'pomodoro',
-      startedAt: iso(t0),
-      endedAt: iso(t0 + 60 * SECOND),
-      effectiveSeconds: 60
-    });
-    expect(controller.notice).toEqual({
-      id: 'notice_2',
-      kind: 'pomodoro-rest-finished',
-      title: '休息结束',
-      message: '休息结束，开始第 2 轮专注。'
-    });
-    expect(chimeCalls).toBe(2);
-    const persisted = await harness.api.getTimerSnapshot();
-    expect(persisted.records).toHaveLength(1);
-    expect(persisted.activeSession).toMatchObject({
+    expect(controller.round).toBe(1);
+    expect(controller.activeSession).toMatchObject({
+      status: 'paused',
       phase: 'focus',
-      round: 2,
-      runAnchorMs: t0 + 120 * SECOND,
-      status: 'running'
+      round: 1,
+      runAnchorMs: null,
+      accumulatedMs: 20_000,
+      phaseStartedAt: iso(t0)
     });
+    expect(controller.displaySeconds).toBe(40);
+    expect(controller.records).toEqual([]);
+    expect(controller.notice).toBeNull();
+    expect(chimeCalls).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toMatchObject({
+      status: 'paused',
+      phase: 'focus',
+      round: 1,
+      accumulatedMs: 20_000
+    });
+    expect(persisted.records).toEqual([]);
   });
 
-  it('StrictMode 双调用挂载效果下，过期补写只提交一次、只响铃一次', async () => {
+  it('StrictMode 双调用挂载效果下，恢复暂停会话只持久化一次且不补写/不响铃', async () => {
     const first = await mountReady();
     await runAction(() => first.result.current.addSubject('数学'));
     await runAction(() => first.result.current.setMode('countdown'));
@@ -1001,18 +1057,169 @@ describe('计时控制器：重载恢复与提示', () => {
 
     chimeCalls = 0;
     nowMs = t0 + 120 * SECOND;
-    const strict = await mountReady(harness.api, { strict: true });
-    expect(strict.result.current.status).toBe('idle');
-    expect(strict.result.current.records).toHaveLength(1);
-    expect(strict.result.current.notice).toEqual({
-      id: 'notice_1',
-      kind: 'countdown-finished',
-      title: '倒计时结束',
-      message: '本次倒计时结束，已记录学习时长。'
+    const saveTimerSession = vi.fn((input: Parameters<WorkbenchApi['saveTimerSession']>[0]) =>
+      harness.api.saveTimerSession(input)
+    );
+    const strictApi: WorkbenchApi = { ...harness.api, saveTimerSession };
+    const strict = await mountReady(strictApi, { strict: true });
+    const controller = strict.result.current;
+    expect(controller.status).toBe('paused');
+    expect(controller.activeSession).toMatchObject({ status: 'paused', runAnchorMs: null, accumulatedMs: 0 });
+    expect(controller.records).toEqual([]);
+    expect(controller.notice).toBeNull();
+    expect(chimeCalls).toBe(0);
+    expect(noticeSequence).toBe(0);
+    expect(saveTimerSession).toHaveBeenCalledTimes(1);
+    expect((await harness.api.getTimerSnapshot()).activeSession).toMatchObject({ status: 'paused' });
+    expect((await harness.api.getTimerSnapshot()).records).toEqual([]);
+  });
+
+  it('加载到后端返回的原始 running 会话：按 lastActiveAtMs 恢复为 paused 并持久化', async () => {
+    const added = await harness.api.addSubject({ name: '数学' });
+    const subject = added.subjects[0]!;
+    const settingsSnapshot = await harness.api.updateTimerSettings({
+      mode: 'countdown',
+      countdownMinutes: 1,
+      selectedSubjectId: subject.id
     });
-    expect(chimeCalls).toBe(1);
-    expect(noticeSequence).toBe(1);
-    expect((await harness.api.getTimerSnapshot()).records).toHaveLength(1);
+    const t0 = BASE;
+    const baseSession = createTimerSession({
+      mode: 'countdown',
+      subject,
+      settings: settingsSnapshot.settings,
+      nowMs: t0
+    });
+    const running = { ...baseSession, lastActiveAtMs: t0 + 12 * SECOND };
+    const getTimerSnapshot = vi.fn(async () => ({
+      ...(await harness.api.getTimerSnapshot()),
+      activeSession: running
+    }));
+    const api: WorkbenchApi = { ...harness.api, getTimerSnapshot };
+
+    chimeCalls = 0;
+    nowMs = t0 + 90 * SECOND;
+    const { result } = await mountReady(api);
+    expect(result.current.ready).toBe(true);
+    expect(result.current.status).toBe('paused');
+    expect(result.current.activeSession).toMatchObject({
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 12_000,
+      lastActiveAtMs: t0 + 12 * SECOND
+    });
+    expect(result.current.displaySeconds).toBe(48);
+    expect(result.current.displayClock).toBe('00:48');
+    expect(result.current.records).toEqual([]);
+    expect(result.current.notice).toBeNull();
+    expect(chimeCalls).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(getTimerSnapshot).toHaveBeenCalled();
+
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toMatchObject({
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 12_000
+    });
+    expect(persisted.records).toEqual([]);
+  });
+
+  it('加载恢复为 paused 后落盘失败：仍以暂停态展示并提示保存失败，不自动补写', async () => {
+    const added = await harness.api.addSubject({ name: '数学' });
+    const subject = added.subjects[0]!;
+    const settingsSnapshot = await harness.api.updateTimerSettings({
+      mode: 'countdown',
+      countdownMinutes: 1,
+      selectedSubjectId: subject.id
+    });
+    const t0 = BASE;
+    const baseSession = createTimerSession({
+      mode: 'countdown',
+      subject,
+      settings: settingsSnapshot.settings,
+      nowMs: t0
+    });
+    const running = { ...baseSession, lastActiveAtMs: t0 + 12 * SECOND };
+    const getTimerSnapshot = vi.fn(async () => ({
+      ...(await harness.api.getTimerSnapshot()),
+      activeSession: running
+    }));
+    const saveTimerSession = vi.fn(async () => {
+      throw new Error('磁盘写入失败');
+    });
+    const api: WorkbenchApi = { ...harness.api, getTimerSnapshot, saveTimerSession };
+
+    chimeCalls = 0;
+    nowMs = t0 + 90 * SECOND;
+    const { result } = await mountReady(api);
+    expect(result.current.ready).toBe(true);
+    expect(result.current.actionError).toBe('磁盘写入失败');
+    expect(result.current.status).toBe('paused');
+    expect(result.current.activeSession).toMatchObject({
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 12_000,
+      lastActiveAtMs: t0 + 12 * SECOND
+    });
+    expect(result.current.displaySeconds).toBe(48);
+    expect(result.current.records).toEqual([]);
+    expect(result.current.notice).toBeNull();
+    expect(chimeCalls).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(saveTimerSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('运行中心跳定期持久化最后活跃时间；异常退出重开后恢复为暂停且只计到心跳时刻、不补写', async () => {
+    const first = await mountReady();
+    await runAction(() => first.result.current.addSubject('数学'));
+    const t0 = BASE;
+    nowMs = t0;
+    await runAction(() => first.result.current.start());
+    expect(first.result.current.status).toBe('running');
+    expect(TIMER_HEARTBEAT_INTERVAL_MS).toBe(15_000);
+
+    // 16s 时 tick：超过心跳间隔，持久化 lastActiveAtMs；不产生记录/提示/响铃
+    nowMs = t0 + TIMER_HEARTBEAT_INTERVAL_MS + SECOND;
+    await advanceTick();
+    const afterHeartbeat = await harness.api.getTimerSnapshot();
+    expect(afterHeartbeat.activeSession).toMatchObject({
+      status: 'running',
+      runAnchorMs: t0,
+      accumulatedMs: 0,
+      lastActiveAtMs: t0 + 16 * SECOND
+    });
+    expect(afterHeartbeat.records).toEqual([]);
+    expect(first.result.current.notice).toBeNull();
+    expect(chimeCalls).toBe(0);
+
+    await settle();
+    unmountView(first);
+    await settle();
+
+    // 模拟异常退出后的重开：磁盘存储重新载入（不触发任何补写）
+    await harness.restart();
+    nowMs = t0 + 10 * MINUTE;
+    const second = await mountReady();
+    const controller = second.result.current;
+    expect(controller.status).toBe('paused');
+    expect(controller.activeSession).toMatchObject({
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 16_000
+    });
+    expect(controller.displaySeconds).toBe(16);
+    expect(controller.displayClock).toBe('00:16');
+    expect(controller.records).toEqual([]);
+    expect(controller.notice).toBeNull();
+    expect(chimeCalls).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toMatchObject({
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 16_000
+    });
+    expect(persisted.records).toEqual([]);
   });
 
   it('默认 id 生成器（rec_/notice_ 前缀）与默认响铃在 jsdom 下不抛错', async () => {
@@ -1049,6 +1256,477 @@ describe('计时控制器：重载恢复与提示', () => {
     expect(result.current.notice?.kind).toBe('countdown-finished');
     expect(result.current.status).toBe('idle');
     expect((await harness.api.getTimerSnapshot()).records).toHaveLength(1);
+  });
+});
+
+describe('计时控制器：暂停与到点边界竞态', () => {
+  it('倒计时刚到点（未 tick）时点暂停：按自然完成提交记录、提示并响铃，不留 00:00 暂停会话', async () => {
+    const { result } = await mountReady();
+    await runAction(() => result.current.addSubject('数学'));
+    const subjectId = result.current.selectedSubjectId!;
+    await runAction(() => result.current.setMode('countdown'));
+    await runAction(() => result.current.setCountdownMinutes(1));
+    const t0 = BASE;
+    nowMs = t0;
+    await runAction(() => result.current.start());
+
+    // 不触发 tick，直接把时钟拨到精确边界并点暂停
+    nowMs = t0 + 60 * SECOND;
+    await runAction(() => result.current.pause());
+
+    expect(result.current.status).toBe('idle');
+    expect(result.current.activeSession).toBeNull();
+    expect(result.current.actionError).toBeNull();
+    expect(result.current.displayClock).toBe('01:00');
+    expect(result.current.notice).toEqual({
+      id: 'notice_1',
+      kind: 'countdown-finished',
+      title: '倒计时结束',
+      message: '本次倒计时结束，已记录学习时长。'
+    });
+    expect(chimeCalls).toBe(1);
+    expect(result.current.records).toHaveLength(1);
+    expect(result.current.records[0]).toEqual({
+      id: 'rec_1',
+      subjectId,
+      subjectName: '数学',
+      mode: 'countdown',
+      startedAt: iso(t0),
+      endedAt: iso(t0 + 60 * SECOND),
+      effectiveSeconds: 60,
+      date: toLocalDateKey(t0)
+    });
+    expect(vi.getTimerCount()).toBe(0);
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toBeNull();
+    expect(persisted.records).toHaveLength(1);
+    expect(persisted.records[0]).toMatchObject({
+      mode: 'countdown',
+      effectiveSeconds: 60,
+      endedAt: iso(t0 + 60 * SECOND)
+    });
+  });
+
+  it('倒计时超过边界 50ms 后点暂停：同样按完成处理，结束时刻取精确边界', async () => {
+    const { result } = await mountReady();
+    await runAction(() => result.current.addSubject('数学'));
+    await runAction(() => result.current.setMode('countdown'));
+    await runAction(() => result.current.setCountdownMinutes(1));
+    const t0 = BASE;
+    nowMs = t0;
+    await runAction(() => result.current.start());
+
+    nowMs = t0 + 60_050;
+    await runAction(() => result.current.pause());
+
+    expect(result.current.status).toBe('idle');
+    expect(result.current.activeSession).toBeNull();
+    expect(result.current.actionError).toBeNull();
+    expect(result.current.notice).toEqual({
+      id: 'notice_1',
+      kind: 'countdown-finished',
+      title: '倒计时结束',
+      message: '本次倒计时结束，已记录学习时长。'
+    });
+    expect(chimeCalls).toBe(1);
+    expect(result.current.records).toHaveLength(1);
+    expect(result.current.records[0]).toMatchObject({
+      mode: 'countdown',
+      startedAt: iso(t0),
+      endedAt: iso(t0 + 60 * SECOND),
+      effectiveSeconds: 60
+    });
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toBeNull();
+    expect(persisted.records).toHaveLength(1);
+  });
+
+  it('番茄钟专注刚到点（未 tick）时点暂停：提交专注记录、暂停在休息阶段并提示响铃', async () => {
+    const { result } = await mountReady();
+    await runAction(() => result.current.addSubject('数学'));
+    const subjectId = result.current.selectedSubjectId!;
+    await runAction(() => result.current.setPomodoroConfig(1, 1));
+    await runAction(() => result.current.setMode('pomodoro'));
+    const t0 = BASE;
+    nowMs = t0;
+    await runAction(() => result.current.start());
+
+    nowMs = t0 + 60 * SECOND;
+    await runAction(() => result.current.pause());
+
+    expect(result.current.status).toBe('paused');
+    expect(result.current.phase).toBe('rest');
+    expect(result.current.round).toBe(1);
+    expect(result.current.activeSession).toMatchObject({
+      status: 'paused',
+      phase: 'rest',
+      round: 1,
+      runAnchorMs: null,
+      accumulatedMs: 0,
+      phaseStartedAt: iso(t0 + 60 * SECOND),
+      lastActiveAtMs: t0 + 60 * SECOND
+    });
+    expect(result.current.displaySeconds).toBe(60);
+    expect(result.current.notice).toEqual({
+      id: 'notice_1',
+      kind: 'pomodoro-focus-finished',
+      title: '专注结束',
+      message: '专注完成，休息 1 分钟。'
+    });
+    expect(chimeCalls).toBe(1);
+    expect(result.current.records).toHaveLength(1);
+    expect(result.current.records[0]).toEqual({
+      id: 'rec_1',
+      subjectId,
+      subjectName: '数学',
+      mode: 'pomodoro',
+      startedAt: iso(t0),
+      endedAt: iso(t0 + 60 * SECOND),
+      effectiveSeconds: 60,
+      date: toLocalDateKey(t0)
+    });
+    expect(vi.getTimerCount()).toBe(0);
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toMatchObject({
+      status: 'paused',
+      phase: 'rest',
+      round: 1,
+      accumulatedMs: 0,
+      runAnchorMs: null
+    });
+    expect(persisted.records).toHaveLength(1);
+  });
+
+  it('番茄钟休息到点（未 tick）时点暂停：不写休息记录、暂停在第 2 轮专注并提示休息结束', async () => {
+    const { result } = await mountReady();
+    await runAction(() => result.current.addSubject('数学'));
+    await runAction(() => result.current.setPomodoroConfig(1, 1));
+    await runAction(() => result.current.setMode('pomodoro'));
+    const t0 = BASE;
+    nowMs = t0;
+    await runAction(() => result.current.start());
+
+    // 先正常让专注到点进入休息
+    nowMs = t0 + 60 * SECOND;
+    await advanceTick();
+    expect(result.current.phase).toBe('rest');
+    expect(result.current.status).toBe('running');
+    expect(result.current.records).toHaveLength(1);
+    act(() => {
+      result.current.dismissNotice();
+    });
+    chimeCalls = 0;
+
+    // 休息已在 t0+120s 到点但尚未 tick：点暂停应按推进后的专注第 2 轮暂停并提示
+    nowMs = t0 + 120 * SECOND;
+    await runAction(() => result.current.pause());
+
+    expect(result.current.status).toBe('paused');
+    expect(result.current.phase).toBe('focus');
+    expect(result.current.round).toBe(2);
+    expect(result.current.activeSession).toMatchObject({
+      status: 'paused',
+      phase: 'focus',
+      round: 2,
+      runAnchorMs: null,
+      accumulatedMs: 0,
+      phaseStartedAt: iso(t0 + 120 * SECOND),
+      lastActiveAtMs: t0 + 120 * SECOND
+    });
+    expect(result.current.displaySeconds).toBe(60);
+    expect(result.current.notice).toEqual({
+      id: 'notice_2',
+      kind: 'pomodoro-rest-finished',
+      title: '休息结束',
+      message: '休息结束，开始第 2 轮专注。'
+    });
+    expect(chimeCalls).toBe(1);
+    expect(result.current.records).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toMatchObject({
+      status: 'paused',
+      phase: 'focus',
+      round: 2,
+      accumulatedMs: 0,
+      runAnchorMs: null
+    });
+    expect(persisted.records).toHaveLength(1);
+  });
+});
+
+describe('计时控制器：关闭握手', () => {
+  it('收到关窗请求：运行中的正计时按退出时刻暂停落盘并确认；重开不补算关闭期间', async () => {
+    const close = createCloseAwareApi();
+    const first = await mountReady(close.api);
+    await runAction(() => first.result.current.addSubject('数学'));
+    const subjectId = first.result.current.selectedSubjectId!;
+    const t0 = BASE;
+    nowMs = t0;
+    await runAction(() => first.result.current.start());
+    expect(first.result.current.status).toBe('running');
+
+    nowMs = t0 + 5 * SECOND;
+    await advanceTick();
+    expect(first.result.current.displaySeconds).toBe(5);
+    expect(close.confirmAppClose).not.toHaveBeenCalled();
+
+    nowMs = t0 + 7 * SECOND;
+    await act(async () => {
+      close.requestClose();
+      await flushRounds(TICK_FLUSH_ROUNDS);
+    });
+    await waitForState(() => close.confirmAppClose.mock.calls.length === 1, '关窗握手未确认');
+    await settle();
+    expect(close.confirmAppClose).toHaveBeenCalledTimes(1);
+    expect(first.result.current.status).toBe('paused');
+    expect(first.result.current.activeSession).toMatchObject({
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 7_000,
+      lastActiveAtMs: t0 + 7 * SECOND
+    });
+    expect(first.result.current.displaySeconds).toBe(7);
+    expect(first.result.current.displayClock).toBe('00:07');
+    expect(first.result.current.records).toEqual([]);
+    expect(first.result.current.notice).toBeNull();
+    expect(chimeCalls).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toMatchObject({
+      subjectId,
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 7_000
+    });
+    expect(persisted.records).toEqual([]);
+
+    unmountView(first);
+    await settle();
+    chimeCalls = 0;
+    nowMs = t0 + 7 * SECOND + 10 * MINUTE;
+    const second = await mountReady(close.api);
+    const controller = second.result.current;
+    expect(controller.status).toBe('paused');
+    expect(controller.activeSession).toMatchObject({
+      status: 'paused',
+      runAnchorMs: null,
+      accumulatedMs: 7_000
+    });
+    expect(controller.displaySeconds).toBe(7);
+    expect(controller.records).toEqual([]);
+    expect(controller.notice).toBeNull();
+    expect(chimeCalls).toBe(0);
+    expect(close.confirmAppClose).toHaveBeenCalledTimes(1);
+    const persistedAfterReopen = await harness.api.getTimerSnapshot();
+    expect(persistedAfterReopen.activeSession).toMatchObject({ status: 'paused', accumulatedMs: 7_000 });
+    expect(persistedAfterReopen.records).toEqual([]);
+  });
+
+  it('空闲时收到关窗请求：不写盘并立即确认关闭', async () => {
+    const saveTimerSession = vi.fn((input: Parameters<WorkbenchApi['saveTimerSession']>[0]) =>
+      harness.api.saveTimerSession(input)
+    );
+    const commitTimerRecords = vi.fn((input: Parameters<WorkbenchApi['commitTimerRecords']>[0]) =>
+      harness.api.commitTimerRecords(input)
+    );
+    const close = createCloseAwareApi(harness.api, { saveTimerSession, commitTimerRecords });
+    const view = await mountReady(close.api);
+    await act(async () => {
+      close.requestClose();
+      await flushRounds();
+    });
+    await waitForState(() => close.confirmAppClose.mock.calls.length === 1, '空闲关窗未确认');
+    expect(close.confirmAppClose).toHaveBeenCalledTimes(1);
+    expect(saveTimerSession).not.toHaveBeenCalled();
+    expect(commitTimerRecords).not.toHaveBeenCalled();
+    expect(view.result.current.status).toBe('idle');
+    expect((await harness.api.getTimerSnapshot()).activeSession).toBeNull();
+  });
+
+  it('已暂停时收到关窗请求：不重复写盘，仍确认关闭', async () => {
+    const saveTimerSession = vi.fn((input: Parameters<WorkbenchApi['saveTimerSession']>[0]) =>
+      harness.api.saveTimerSession(input)
+    );
+    const commitTimerRecords = vi.fn((input: Parameters<WorkbenchApi['commitTimerRecords']>[0]) =>
+      harness.api.commitTimerRecords(input)
+    );
+    const close = createCloseAwareApi(harness.api, { saveTimerSession, commitTimerRecords });
+    const view = await mountReady(close.api);
+    await runAction(() => view.result.current.addSubject('数学'));
+    const t0 = BASE;
+    nowMs = t0;
+    await runAction(() => view.result.current.start());
+    nowMs = t0 + 5 * SECOND;
+    await runAction(() => view.result.current.pause());
+    expect(view.result.current.status).toBe('paused');
+    saveTimerSession.mockClear();
+    commitTimerRecords.mockClear();
+
+    await act(async () => {
+      close.requestClose();
+      await flushRounds();
+    });
+    await waitForState(() => close.confirmAppClose.mock.calls.length === 1, '暂停状态关窗未确认');
+    expect(close.confirmAppClose).toHaveBeenCalledTimes(1);
+    expect(saveTimerSession).not.toHaveBeenCalled();
+    expect(commitTimerRecords).not.toHaveBeenCalled();
+    expect(view.result.current.status).toBe('paused');
+    expect(view.result.current.activeSession?.accumulatedMs).toBe(5_000);
+    expect((await harness.api.getTimerSnapshot()).activeSession).toMatchObject({
+      status: 'paused',
+      accumulatedMs: 5_000
+    });
+  });
+
+  it('倒计时已过截止时刻时收到关窗请求：按完成处理（记录、提示、响铃）并确认关闭', async () => {
+    const close = createCloseAwareApi();
+    const view = await mountReady(close.api);
+    await runAction(() => view.result.current.addSubject('数学'));
+    const subjectId = view.result.current.selectedSubjectId!;
+    await runAction(() => view.result.current.setMode('countdown'));
+    await runAction(() => view.result.current.setCountdownMinutes(1));
+    const t0 = BASE;
+    nowMs = t0;
+    await runAction(() => view.result.current.start());
+    expect(view.result.current.status).toBe('running');
+
+    nowMs = t0 + 90 * SECOND;
+    await act(async () => {
+      close.requestClose();
+      await flushRounds(TICK_FLUSH_ROUNDS);
+    });
+    await waitForState(() => close.confirmAppClose.mock.calls.length === 1, '倒计时关窗未确认');
+    await settle();
+    const controller = view.result.current;
+    expect(controller.status).toBe('idle');
+    expect(controller.activeSession).toBeNull();
+    expect(controller.notice).toEqual({
+      id: 'notice_1',
+      kind: 'countdown-finished',
+      title: '倒计时结束',
+      message: '本次倒计时结束，已记录学习时长。'
+    });
+    expect(chimeCalls).toBe(1);
+    expect(controller.records).toHaveLength(1);
+    expect(controller.records[0]).toEqual({
+      id: 'rec_1',
+      subjectId,
+      subjectName: '数学',
+      mode: 'countdown',
+      startedAt: iso(t0),
+      endedAt: iso(t0 + 60 * SECOND),
+      effectiveSeconds: 60,
+      date: toLocalDateKey(t0)
+    });
+    expect(controller.actionError).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toBeNull();
+    expect(persisted.records).toHaveLength(1);
+  });
+
+  it('番茄钟专注阶段在退出前已到点：提交专注记录、暂停在休息阶段并提示响铃后确认关闭', async () => {
+    const close = createCloseAwareApi();
+    const view = await mountReady(close.api);
+    await runAction(() => view.result.current.addSubject('数学'));
+    await runAction(() => view.result.current.setPomodoroConfig(1, 1));
+    await runAction(() => view.result.current.setMode('pomodoro'));
+    const t0 = BASE;
+    nowMs = t0;
+    await runAction(() => view.result.current.start());
+    expect(view.result.current.status).toBe('running');
+
+    nowMs = t0 + 70 * SECOND;
+    await act(async () => {
+      close.requestClose();
+      await flushRounds(TICK_FLUSH_ROUNDS);
+    });
+    await waitForState(() => close.confirmAppClose.mock.calls.length === 1, '番茄钟关窗未确认');
+    await settle();
+    const controller = view.result.current;
+    expect(controller.status).toBe('paused');
+    expect(controller.phase).toBe('rest');
+    expect(controller.round).toBe(1);
+    expect(controller.activeSession).toMatchObject({
+      status: 'paused',
+      phase: 'rest',
+      round: 1,
+      runAnchorMs: null,
+      accumulatedMs: 10_000,
+      phaseStartedAt: iso(t0 + 60 * SECOND),
+      lastActiveAtMs: t0 + 70 * SECOND
+    });
+    expect(controller.displaySeconds).toBe(50);
+    expect(controller.notice).toEqual({
+      id: 'notice_1',
+      kind: 'pomodoro-focus-finished',
+      title: '专注结束',
+      message: '专注完成，休息 1 分钟。'
+    });
+    expect(chimeCalls).toBe(1);
+    expect(controller.records).toHaveLength(1);
+    expect(controller.records[0]).toMatchObject({
+      mode: 'pomodoro',
+      startedAt: iso(t0),
+      endedAt: iso(t0 + 60 * SECOND),
+      effectiveSeconds: 60
+    });
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toMatchObject({
+      status: 'paused',
+      phase: 'rest',
+      accumulatedMs: 10_000
+    });
+    expect(persisted.records).toHaveLength(1);
+  });
+
+  it('关窗暂停落盘失败：仍确认关闭并设置 actionError，后续 tick 不再写盘', async () => {
+    let shouldFail = false;
+    const saveTimerSession = vi.fn(async (input: Parameters<WorkbenchApi['saveTimerSession']>[0]) => {
+      if (shouldFail) {
+        throw new Error('磁盘写入失败');
+      }
+      return harness.api.saveTimerSession(input);
+    });
+    const close = createCloseAwareApi(harness.api, { saveTimerSession });
+    const view = await mountReady(close.api);
+    await runAction(() => view.result.current.addSubject('数学'));
+    const t0 = BASE;
+    nowMs = t0;
+    await runAction(() => view.result.current.start());
+    saveTimerSession.mockClear();
+    shouldFail = true;
+
+    nowMs = t0 + 7 * SECOND;
+    await act(async () => {
+      close.requestClose();
+      await flushRounds();
+    });
+    await waitForState(() => close.confirmAppClose.mock.calls.length === 1, '落盘失败后仍未确认关闭');
+    await settle(2);
+    expect(close.confirmAppClose).toHaveBeenCalledTimes(1);
+    expect(view.result.current.actionError).toBe('磁盘写入失败');
+    expect(saveTimerSession).toHaveBeenCalledTimes(1);
+    // 关窗流程已置 closing：后续 tick 不再推进/写盘
+    await advanceTick(2);
+    expect(saveTimerSession).toHaveBeenCalledTimes(1);
+    const persisted = await harness.api.getTimerSnapshot();
+    expect(persisted.activeSession).toMatchObject({ status: 'running' });
+  });
+
+  it('卸载时取消关窗事件订阅', async () => {
+    const close = createCloseAwareApi();
+    const view = await mountReady(close.api);
+    expect(close.onAppCloseRequest).toHaveBeenCalledTimes(1);
+    expect(close.listeners.size).toBe(1);
+    expect(close.getUnsubscribeCalls()).toBe(0);
+
+    unmountView(view);
+    await settle(2);
+    expect(close.getUnsubscribeCalls()).toBe(1);
+    expect(close.listeners.size).toBe(0);
+    expect(close.confirmAppClose).not.toHaveBeenCalled();
   });
 });
 
