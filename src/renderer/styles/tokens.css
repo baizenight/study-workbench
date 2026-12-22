@@ -2,14 +2,23 @@
   --font-sans:
     'Segoe UI Variable Text', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei',
     system-ui, sans-serif;
+  --font-display:
+    'Segoe UI Variable Display', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', 'Microsoft YaHei',
+    system-ui, sans-serif;
   --font-mono: 'Cascadia Code', 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 
+  --text-2xs: 11px;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-md: 14px;
+  --text-card: 17px;
   --text-lg: 16px;
   --text-xl: 20px;
   --text-2xl: 28px;
+  --text-3xl: 32px;
+  --text-hero: 38px;
+  --text-timer: 46px;
+  --text-timer-compact: 38px;
 
   --space-0-5: 2px;
   --space-1: 4px;
@@ -23,220 +32,453 @@
   --space-6: 24px;
   --space-7: 28px;
   --space-8: 32px;
+  --space-9: 36px;
   --space-10: 40px;
   --space-11: 44px;
   --space-12: 48px;
   --space-16: 64px;
 
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
   --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-cta: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-card: 20px;
+  --radius-panel: 20px;
   --radius-full: 999px;
 
-  --sidebar-width: 272px;
-  --transition-fast: 140ms ease;
+  --sidebar-width: 236px;
+  --titlebar-height: 48px;
+  --window-gap: 12px;
+  --ring-size-compact: 200px;
 
-  /* 计时页（ticket 07 界面返工）圆角语义令牌 */
-  --timer-radius-card: 24px;
-  --timer-radius-panel: 18px;
-  --timer-radius-pill: 999px;
+  --transition-fast: 140ms ease;
+  --transition-panel: 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  --focus-ring: var(--color-accent);
+
+  /* 计时页（ticket 07 界面返工）圆角语义令牌，映射到 01 圆角体系 */
+  --timer-radius-card: var(--radius-2xl);
+  --timer-radius-panel: var(--radius-xl);
+  --timer-radius-pill: var(--radius-full);
 }
 
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
 
-  --color-bg: #111318;
-  --color-sidebar: #0d0f14;
-  --color-surface: #171a21;
-  --color-surface-raised: #1d212b;
-  --color-surface-hover: #202531;
-  --color-border: #262b37;
-  --color-border-strong: #363d4e;
-  --color-text: #eef1f7;
-  --color-text-muted: #9ba4b5;
-  --color-text-faint: #6e778a;
-  --color-accent: #b09bff;
-  --color-accent-hover: #c1b0ff;
-  --color-accent-warm: #ffb8c8;
+  --color-bg: #17151f;
+  --color-main: #23232f;
+  --color-sidebar: #252835;
+  --color-surface: #2f2f3b;
+  --color-surface-raised: #383849;
+  --color-surface-hover: #3b3c4e;
+  --color-surface-glass: rgba(48, 48, 62, 0.76);
+  --color-border: rgba(255, 255, 255, 0.11);
+  --color-border-strong: rgba(255, 255, 255, 0.22);
+  --color-border-subtle: rgba(255, 255, 255, 0.07);
+  --color-text: #f7f5fc;
+  --color-text-muted: #c4c0d9;
+  --color-text-faint: #aeaac4;
+  --color-text-inverse: #1a1822;
+  --color-text-completed: #aeaac4;
+  --color-accent: #b9a6ff;
+  --color-accent-hover: #cbbdff;
+  --color-accent-contrast: #1b152e;
+  --color-accent-soft: rgba(185, 166, 255, 0.16);
+  --color-accent-soft-strong: rgba(185, 166, 255, 0.26);
+  --color-accent-pink: #f0a3c4;
+  --color-accent-peach: #ffc39c;
+  --color-accent-warm: var(--color-accent-pink);
   --color-accent-gradient: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-warm) 100%);
-  --color-accent-contrast: #17112b;
-  --color-accent-soft: rgba(176, 155, 255, 0.14);
-  --color-danger: #ff7d88;
-  --color-danger-hover: #ff929b;
+  --color-success: #86e8c6;
+  --color-success-soft: rgba(134, 232, 198, 0.14);
+  --color-warning: #f6cb86;
+  --color-warning-soft: rgba(246, 203, 134, 0.14);
+  --color-danger: #ffa0aa;
+  --color-danger-hover: #ffb3bb;
   --color-danger-contrast: #2b0a0e;
-  --color-danger-soft: rgba(255, 125, 136, 0.12);
-  --color-overlay: rgba(4, 5, 9, 0.64);
+  --color-danger-soft: rgba(255, 160, 170, 0.14);
+  --color-overlay: rgba(7, 6, 12, 0.64);
+  --color-on-brand: #ffffff;
+  --color-on-gradient: #241c36;
+  --color-on-gradient-muted: #3b3055;
+  --color-nav-active-bg: rgba(185, 166, 255, 0.16);
+  --color-nav-active-text: #d8ccff;
+  --color-badge-bg: rgba(185, 166, 255, 0.16);
+  --color-badge-text: #d4c8ff;
+  --color-segmented-bg: rgba(255, 255, 255, 0.05);
+  --color-segmented-active-bg: #343049;
+  --color-segmented-active-text: #e7ddff;
+  --color-progress-track: rgba(255, 255, 255, 0.1);
+  --color-ring-track: rgba(255, 255, 255, 0.11);
+  --color-ring-start: #b9a6ff;
+  --color-ring-mid: #e3a3d8;
+  --color-ring-end: #f7c59c;
+  --color-chart-line-start: #b9a6ff;
+  --color-chart-line-end: #f1a8cb;
+  --color-chart-fill-start: rgba(185, 166, 255, 0.28);
+  --color-chart-fill-end: rgba(185, 166, 255, 0.02);
+  --color-chart-grid: rgba(255, 255, 255, 0.08);
+  --color-tile-purple: #3a335f;
+  --color-tile-purple-fg: #d2c3ff;
+  --color-tile-warm: #4d3426;
+  --color-tile-warm-fg: #ffbd8a;
+  --color-tile-mint: #204840;
+  --color-tile-mint-fg: #8ff0d0;
+  --color-window-btn: rgba(255, 255, 255, 0.12);
+  --color-window-btn-border: rgba(255, 255, 255, 0.16);
+  --color-window-btn-hover: rgba(255, 255, 255, 0.2);
+  --color-window-btn-fg: #e4e0f2;
+  --color-window-close-bg: #d9627d;
+  --color-window-close-border: rgba(255, 176, 190, 0.72);
+  --color-window-close-fg: #fff7f8;
+  --color-window-close-hover: #f08398;
+  --color-window-close-hover-fg: #2b0a0e;
+  --color-cta-icon-bg: rgba(40, 30, 62, 0.12);
+  --color-cta-icon-fg: #32264c;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.24);
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.34);
-  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.5);
+  --gradient-brand: linear-gradient(135deg, #8b6df5 0%, #f08cb4 55%, #ffbf8a 100%);
+  --gradient-primary: linear-gradient(115deg, #ddd0ff 0%, #f4c4df 52%, #ffd5b5 100%);
+  --gradient-primary-hover: linear-gradient(115deg, #e7ddff 0%, #f9d0e7 52%, #ffddc2 100%);
+  --gradient-title: linear-gradient(100deg, #faf8ff 0%, #d5c7ff 34%, #f6b5d1 70%, #ffcea9 100%);
+  --gradient-main:
+    radial-gradient(120% 80% at 100% 0%, rgba(160, 132, 255, 0.09) 0%, rgba(160, 132, 255, 0) 56%),
+    radial-gradient(90% 70% at 0% 100%, rgba(240, 140, 180, 0.06) 0%, rgba(240, 140, 180, 0) 60%),
+    linear-gradient(180deg, #252532 0%, #23232f 50%, #20202b 100%);
+  --gradient-card: linear-gradient(160deg, #31313e 0%, #2f2f3b 55%, #2b2b37 100%);
+  --gradient-card-border: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(185, 166, 255, 0.16) 48%,
+    rgba(240, 140, 180, 0.12) 100%
+  );
+  --gradient-hero:
+    radial-gradient(90% 140% at 100% 0%, rgba(240, 140, 180, 0.2) 0%, rgba(240, 140, 180, 0) 58%),
+    radial-gradient(80% 130% at 0% 100%, rgba(143, 115, 255, 0.24) 0%, rgba(143, 115, 255, 0) 62%),
+    linear-gradient(140deg, #2a2539 0%, #252232 55%, #2c2438 100%);
+  --gradient-hero-border: linear-gradient(
+    135deg,
+    rgba(185, 166, 255, 0.38) 0%,
+    rgba(240, 140, 180, 0.24) 48%,
+    rgba(255, 192, 138, 0.24) 100%
+  );
+  --gradient-aurora:
+    radial-gradient(58% 64% at 0% 0%, #5b43a8 0%, rgba(91, 67, 168, 0) 62%),
+    radial-gradient(52% 60% at 100% 0%, #70402f 0%, rgba(112, 64, 47, 0) 62%),
+    radial-gradient(50% 58% at 0% 100%, #243c6d 0%, rgba(36, 60, 109, 0) 64%),
+    radial-gradient(56% 62% at 100% 100%, #1d4a3e 0%, rgba(29, 74, 62, 0) 64%),
+    linear-gradient(135deg, #1c1728 0%, #17151f 52%, #16141d 100%);
+  --gradient-window-bg: linear-gradient(160deg, #272338 0%, #211e2e 42%, #1c1a27 100%);
+  --gradient-titlebar: linear-gradient(
+    90deg,
+    rgba(143, 115, 255, 0.14) 0%,
+    rgba(33, 30, 46, 0) 40%,
+    rgba(240, 140, 180, 0.09) 100%
+  );
+  --gradient-sidebar:
+    radial-gradient(120% 60% at 0% 0%, rgba(170, 146, 255, 0.12) 0%, rgba(170, 146, 255, 0) 58%),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.045) 0%,
+      rgba(255, 255, 255, 0) 34%,
+      rgba(0, 0, 0, 0.16) 100%
+    );
+  --gradient-ring-halo: radial-gradient(
+    circle at 50% 50%,
+    rgba(185, 166, 255, 0.16) 0%,
+    rgba(240, 140, 180, 0.07) 45%,
+    rgba(185, 166, 255, 0) 72%
+  );
+  --glow-ring:
+    drop-shadow(0 0 10px rgba(185, 166, 255, 0.35))
+    drop-shadow(0 0 22px rgba(240, 140, 180, 0.2));
 
-  /* 计时页语义令牌（暗色）：深紫黑玻璃表面 + 紫/粉/暖橙渐变与氛围光晕 */
+  --shadow-sm: 0 1px 2px rgba(4, 3, 10, 0.32);
+  --shadow-md: 0 14px 32px rgba(4, 3, 10, 0.38);
+  --shadow-lg: 0 30px 74px rgba(4, 3, 10, 0.56);
+  --shadow-card:
+    inset 0 1px 0 rgba(255, 255, 255, 0.075),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.02),
+    0 14px 34px rgba(3, 2, 10, 0.3),
+    0 2px 6px rgba(3, 2, 10, 0.2);
+  --shadow-primary:
+    0 10px 26px rgba(240, 160, 196, 0.26),
+    0 4px 12px rgba(185, 166, 255, 0.2);
+  --shadow-focus: 0 0 0 3px rgba(185, 166, 255, 0.2);
+  --shadow-status-dot: 0 0 0 4px rgba(127, 224, 189, 0.16);
+  --shadow-brand:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+    0 4px 14px rgba(196, 122, 255, 0.42);
+  --shadow-window-close:
+    inset 0 0 0 1px rgba(255, 170, 185, 0.14),
+    0 3px 10px rgba(217, 98, 125, 0.35);
+
+  /* 计时页（ticket 07）语义令牌：全部映射到 01 品牌令牌，随主题自动适配 */
   --timer-page-glow:
-    radial-gradient(58% 44% at 12% 0%, rgba(176, 155, 255, 0.22) 0%, transparent 72%),
-    radial-gradient(46% 38% at 92% 4%, rgba(255, 184, 200, 0.14) 0%, transparent 74%),
-    radial-gradient(52% 40% at 78% 100%, rgba(255, 170, 122, 0.1) 0%, transparent 76%);
-  --timer-card-bg: linear-gradient(158deg, rgba(36, 32, 58, 0.94) 0%, rgba(24, 22, 39, 0.92) 100%);
-  --timer-card-border: rgba(188, 174, 255, 0.14);
-  --timer-card-border-strong: rgba(198, 184, 255, 0.24);
-  --timer-card-shadow:
-    0 22px 52px rgba(4, 3, 14, 0.46),
-    0 2px 8px rgba(4, 3, 14, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --timer-dialog-bg: linear-gradient(160deg, rgba(38, 33, 62, 0.98) 0%, rgba(26, 23, 43, 0.98) 100%);
-  --timer-surface-soft: rgba(255, 255, 255, 0.035);
-  --timer-surface-soft-hover: rgba(255, 255, 255, 0.065);
-  --timer-surface-border: rgba(255, 255, 255, 0.08);
-  --timer-divider: rgba(255, 255, 255, 0.075);
-  --timer-input-bg: rgba(10, 8, 20, 0.55);
-  --timer-mode-track-bg: rgba(11, 9, 22, 0.55);
-  --timer-mode-track-border: rgba(255, 255, 255, 0.08);
-  --timer-mode-track-shadow: inset 0 1px 3px rgba(3, 2, 10, 0.5);
+    radial-gradient(58% 44% at 12% 0%, color-mix(in srgb, var(--color-accent) 22%, transparent) 0%, transparent 72%),
+    radial-gradient(46% 38% at 92% 4%, color-mix(in srgb, var(--color-accent-pink) 14%, transparent) 0%, transparent 74%),
+    radial-gradient(52% 40% at 78% 100%, color-mix(in srgb, var(--color-accent-peach) 12%, transparent) 0%, transparent 76%);
+  --timer-card-bg: var(--gradient-card);
+  --timer-card-border: var(--color-border);
+  --timer-card-border-strong: var(--color-border-strong);
+  --timer-card-shadow: var(--shadow-card);
+  --timer-dialog-bg: linear-gradient(160deg, var(--color-surface-raised) 0%, var(--color-surface) 100%);
+  --timer-surface-soft: color-mix(in srgb, var(--color-accent) 5%, transparent);
+  --timer-surface-soft-hover: color-mix(in srgb, var(--color-accent) 9%, transparent);
+  --timer-surface-border: var(--color-border);
+  --timer-divider: var(--color-border-subtle);
+  --timer-input-bg: var(--color-surface);
+  --timer-mode-track-bg: var(--color-segmented-bg);
+  --timer-mode-track-border: var(--color-border-subtle);
+  --timer-mode-track-shadow: var(--shadow-sm);
   --timer-mode-pill-bg: linear-gradient(
     135deg,
-    rgba(176, 155, 255, 0.32) 0%,
-    rgba(255, 184, 200, 0.2) 100%
+    color-mix(in srgb, var(--color-accent) 28%, transparent) 0%,
+    color-mix(in srgb, var(--color-accent-pink) 18%, transparent) 100%
   );
-  --timer-mode-pill-border: rgba(196, 178, 255, 0.4);
-  --timer-mode-pill-text: #f4eeff;
-  --timer-mode-pill-shadow:
-    0 6px 16px rgba(8, 6, 22, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --timer-mode-pill-border: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  --timer-mode-pill-text: var(--color-text);
+  --timer-mode-pill-shadow: var(--shadow-sm);
   --timer-dial-glow: radial-gradient(
     circle at 50% 46%,
-    rgba(176, 155, 255, 0.22) 0%,
-    rgba(255, 184, 200, 0.08) 38%,
+    color-mix(in srgb, var(--color-accent) 20%, transparent) 0%,
+    color-mix(in srgb, var(--color-accent-pink) 8%, transparent) 38%,
     transparent 68%
   );
-  --timer-ring-track: rgba(255, 255, 255, 0.085);
-  --timer-ring-halo: rgba(198, 184, 255, 0.32);
-  --timer-ring-mid: #f2a6da;
-  --timer-ring-glow: drop-shadow(0 0 10px rgba(176, 155, 255, 0.45));
-  --timer-status-bg: rgba(12, 10, 24, 0.55);
-  --timer-status-border: rgba(255, 255, 255, 0.09);
-  --timer-status-text: #c4bdd9;
-  --timer-status-success: #5fe0a8;
-  --timer-pill-bg: rgba(255, 255, 255, 0.045);
-  --timer-pill-border: rgba(255, 255, 255, 0.09);
-  --timer-pill-text: #b9b2cf;
-  --timer-pill-muted-text: #8d86a6;
-  --timer-pill-accent-bg: rgba(176, 155, 255, 0.14);
-  --timer-pill-accent-border: rgba(176, 155, 255, 0.34);
-  --timer-pill-accent-text: #d6caff;
-  --timer-primary-bg: linear-gradient(135deg, #b7a2ff 0%, #f0a6d6 52%, #ffc1a4 100%);
-  --timer-primary-bg-hover: linear-gradient(135deg, #c5b4ff 0%, #f7b5e0 52%, #ffceb5 100%);
-  --timer-primary-text: #1b1233;
-  --timer-primary-shadow: 0 12px 26px rgba(176, 155, 255, 0.3);
-  --timer-primary-shadow-hover: 0 14px 32px rgba(232, 160, 216, 0.36);
-  --timer-end-bg: rgba(255, 255, 255, 0.025);
-  --timer-end-bg-hover: rgba(255, 255, 255, 0.075);
-  --timer-end-border: rgba(206, 194, 255, 0.24);
-  --timer-end-text: #e9e3fa;
-  --timer-record-bg: rgba(255, 255, 255, 0.03);
-  --timer-record-bg-hover: rgba(255, 255, 255, 0.055);
-  --timer-notice-bg: linear-gradient(152deg, rgba(39, 33, 63, 0.97) 0%, rgba(25, 22, 41, 0.97) 100%);
-  --timer-notice-shadow:
-    0 24px 60px rgba(3, 2, 12, 0.58),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --timer-ring-track: var(--color-ring-track);
+  --timer-ring-halo: color-mix(in srgb, var(--color-accent) 32%, transparent);
+  --timer-ring-mid: var(--color-ring-mid);
+  --timer-ring-glow: var(--glow-ring);
+  --timer-status-bg: var(--color-surface-glass);
+  --timer-status-border: var(--color-border);
+  --timer-status-text: var(--color-text-muted);
+  --timer-status-success: var(--color-success);
+  --timer-pill-bg: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  --timer-pill-border: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --timer-pill-text: var(--color-text-muted);
+  --timer-pill-muted-text: var(--color-text-faint);
+  --timer-pill-accent-bg: var(--color-accent-soft);
+  --timer-pill-accent-border: var(--color-accent-soft-strong);
+  --timer-pill-accent-text: var(--color-nav-active-text);
+  --timer-primary-bg: var(--gradient-primary);
+  --timer-primary-bg-hover: var(--gradient-primary-hover);
+  --timer-primary-text: var(--color-on-gradient);
+  --timer-primary-shadow: var(--shadow-primary);
+  --timer-primary-shadow-hover: var(--shadow-primary);
+  --timer-end-bg: var(--color-surface-raised);
+  --timer-end-bg-hover: var(--color-surface-hover);
+  --timer-end-border: var(--color-border-strong);
+  --timer-end-text: var(--color-text);
+  --timer-record-bg: var(--color-surface-raised);
+  --timer-record-bg-hover: var(--color-surface-hover);
+  --timer-notice-bg: var(--gradient-card);
+  --timer-notice-shadow: var(--shadow-lg);
 }
 
 [data-theme='light'] {
   color-scheme: light;
 
-  --color-bg: #f6f5f2;
-  --color-sidebar: #efede8;
+  --color-bg: #f3f0e8;
+  --color-main: #fbf9f5;
+  --color-sidebar: #f2eee6;
   --color-surface: #ffffff;
-  --color-surface-raised: #ffffff;
-  --color-surface-hover: #f2f0eb;
-  --color-border: #dfdcd4;
-  --color-border-strong: #c8c4ba;
-  --color-text: #24242a;
-  --color-text-muted: #676771;
-  --color-text-faint: #92929c;
-  --color-accent: #674fc4;
-  --color-accent-hover: #5a43b3;
-  --color-accent-warm: #bd4468;
-  --color-accent-gradient: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-warm) 100%);
+  --color-surface-raised: #faf7f1;
+  --color-surface-hover: #f1ede5;
+  --color-surface-glass: rgba(255, 253, 249, 0.78);
+  --color-border: rgba(60, 48, 32, 0.12);
+  --color-border-strong: rgba(60, 48, 32, 0.22);
+  --color-border-subtle: rgba(60, 48, 32, 0.08);
+  --color-text: #24212b;
+  --color-text-muted: #5c5866;
+  --color-text-faint: #676371;
+  --color-text-inverse: #ffffff;
+  --color-text-completed: #676371;
+  --color-accent: #5f44d8;
+  --color-accent-hover: #5237c8;
   --color-accent-contrast: #ffffff;
-  --color-accent-soft: rgba(103, 79, 196, 0.1);
-  --color-danger: #c23d4c;
-  --color-danger-hover: #ad3341;
+  --color-accent-soft: rgba(95, 68, 216, 0.1);
+  --color-accent-soft-strong: rgba(95, 68, 216, 0.18);
+  --color-accent-pink: #d95f96;
+  --color-accent-peach: #e98a55;
+  --color-accent-warm: var(--color-accent-pink);
+  --color-accent-gradient: linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-warm) 100%);
+  --color-success: #0a6b4f;
+  --color-success-soft: rgba(10, 107, 79, 0.12);
+  --color-warning: #7d4e07;
+  --color-warning-soft: rgba(125, 78, 7, 0.13);
+  --color-danger: #aa2939;
+  --color-danger-hover: #962130;
   --color-danger-contrast: #ffffff;
-  --color-danger-soft: rgba(194, 61, 76, 0.09);
+  --color-danger-soft: rgba(170, 41, 57, 0.1);
   --color-overlay: rgba(34, 31, 25, 0.36);
+  --color-on-brand: #ffffff;
+  --color-on-gradient: #ffffff;
+  --color-on-gradient-muted: #fff6fb;
+  --color-nav-active-bg: rgba(95, 68, 216, 0.12);
+  --color-nav-active-text: #4f33c9;
+  --color-badge-bg: rgba(95, 68, 216, 0.1);
+  --color-badge-text: #4f33c9;
+  --color-segmented-bg: rgba(36, 33, 43, 0.05);
+  --color-segmented-active-bg: #e9e2fc;
+  --color-segmented-active-text: #4f33c9;
+  --color-progress-track: rgba(36, 33, 43, 0.08);
+  --color-ring-track: rgba(36, 33, 43, 0.09);
+  --color-ring-start: #6d53ea;
+  --color-ring-mid: #c257c9;
+  --color-ring-end: #f08a6a;
+  --color-chart-line-start: #5f44d8;
+  --color-chart-line-end: #b95fd0;
+  --color-chart-fill-start: rgba(95, 68, 216, 0.22);
+  --color-chart-fill-end: rgba(95, 68, 216, 0.02);
+  --color-chart-grid: rgba(36, 33, 43, 0.08);
+  --color-tile-purple: #ebe4ff;
+  --color-tile-purple-fg: #5b3bd6;
+  --color-tile-warm: #ffeedf;
+  --color-tile-warm-fg: #b45c1d;
+  --color-tile-mint: #e1f5ee;
+  --color-tile-mint-fg: #157a5f;
+  --color-window-btn: rgba(255, 255, 255, 0.78);
+  --color-window-btn-border: rgba(60, 48, 32, 0.16);
+  --color-window-btn-hover: #ffffff;
+  --color-window-btn-fg: #4f4a5c;
+  --color-window-close-bg: #d9627d;
+  --color-window-close-border: rgba(180, 56, 82, 0.42);
+  --color-window-close-fg: #ffffff;
+  --color-window-close-hover: #b83244;
+  --color-window-close-hover-fg: #ffffff;
+  --color-cta-icon-bg: rgba(255, 255, 255, 0.22);
+  --color-cta-icon-fg: #ffffff;
 
-  --shadow-sm: 0 1px 2px rgba(46, 40, 28, 0.07);
-  --shadow-md: 0 10px 28px rgba(46, 40, 28, 0.1);
-  --shadow-lg: 0 24px 64px rgba(46, 40, 28, 0.18);
+  --gradient-brand: linear-gradient(135deg, #7a5cf5 0%, #ec6fa4 55%, #ffa36e 100%);
+  --gradient-primary: linear-gradient(115deg, #5f42d9 0%, #9a3595 52%, #b34628 100%);
+  --gradient-primary-hover: linear-gradient(115deg, #684ce0 0%, #a3379f 52%, #bf4e2a 100%);
+  --gradient-title: linear-gradient(100deg, #2a2433 0%, #5f42d9 32%, #8f3daa 56%, #bf3f70 80%, #c45c2e 100%);
+  --gradient-main:
+    radial-gradient(120% 80% at 100% 0%, rgba(95, 68, 216, 0.05) 0%, rgba(95, 68, 216, 0) 56%),
+    radial-gradient(90% 70% at 0% 100%, rgba(240, 138, 106, 0.05) 0%, rgba(240, 138, 106, 0) 60%),
+    linear-gradient(180deg, #fcfaf6 0%, #fbf9f5 50%, #f8f4ed 100%);
+  --gradient-card: linear-gradient(160deg, #ffffff 0%, #fffefc 55%, #fbf8f2 100%);
+  --gradient-card-border: linear-gradient(
+    135deg,
+    rgba(95, 68, 216, 0.16) 0%,
+    rgba(217, 95, 150, 0.12) 48%,
+    rgba(233, 138, 85, 0.14) 100%
+  );
+  --gradient-hero:
+    radial-gradient(90% 140% at 100% 0%, rgba(240, 138, 106, 0.13) 0%, rgba(240, 138, 106, 0) 58%),
+    radial-gradient(80% 130% at 0% 100%, rgba(95, 68, 216, 0.09) 0%, rgba(95, 68, 216, 0) 62%),
+    linear-gradient(140deg, #fffefb 0%, #fbf8f3 55%, #f6f1e9 100%);
+  --gradient-hero-border: linear-gradient(
+    135deg,
+    rgba(95, 68, 216, 0.28) 0%,
+    rgba(217, 95, 150, 0.18) 48%,
+    rgba(233, 138, 85, 0.22) 100%
+  );
+  --gradient-aurora:
+    radial-gradient(58% 64% at 0% 0%, #dcd6f0 0%, rgba(220, 214, 240, 0) 62%),
+    radial-gradient(52% 60% at 100% 0%, #f0dfcd 0%, rgba(240, 223, 205, 0) 62%),
+    radial-gradient(50% 58% at 0% 100%, #e2e0d2 0%, rgba(226, 224, 210, 0) 64%),
+    radial-gradient(56% 62% at 100% 100%, #d9e4d6 0%, rgba(217, 228, 214, 0) 64%),
+    linear-gradient(135deg, #f3f0e8 0%, #f0ece2 100%);
+  --gradient-window-bg: linear-gradient(160deg, #fcfaf6 0%, #f8f5ef 55%, #f4f0e8 100%);
+  --gradient-titlebar: linear-gradient(
+    90deg,
+    rgba(95, 68, 216, 0.06) 0%,
+    rgba(255, 255, 255, 0.24) 50%,
+    rgba(240, 138, 106, 0.07) 100%
+  );
+  --gradient-sidebar:
+    radial-gradient(120% 60% at 0% 0%, rgba(95, 68, 216, 0.06) 0%, rgba(95, 68, 216, 0) 58%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.16) 100%);
+  --gradient-ring-halo: radial-gradient(
+    circle at 50% 50%,
+    rgba(109, 83, 234, 0.1) 0%,
+    rgba(240, 140, 180, 0.06) 45%,
+    rgba(109, 83, 234, 0) 72%
+  );
+  --glow-ring:
+    drop-shadow(0 0 9px rgba(109, 83, 234, 0.26))
+    drop-shadow(0 0 20px rgba(240, 140, 180, 0.18));
 
-  /* 计时页语义令牌（亮色）：奶油白玻璃表面 + 淡紫/粉/暖橙渐变与氛围光晕 */
+  --shadow-sm: 0 1px 2px rgba(70, 55, 35, 0.06);
+  --shadow-md: 0 12px 30px rgba(70, 55, 35, 0.1);
+  --shadow-lg: 0 28px 70px rgba(70, 55, 35, 0.18);
+  --shadow-card:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 12px 30px rgba(70, 55, 35, 0.08),
+    0 2px 6px rgba(70, 55, 35, 0.04);
+  --shadow-primary:
+    0 10px 26px rgba(95, 68, 216, 0.26),
+    0 4px 12px rgba(236, 111, 164, 0.2);
+  --shadow-focus: 0 0 0 3px rgba(95, 68, 216, 0.16);
+  --shadow-status-dot: 0 0 0 4px rgba(10, 107, 79, 0.14);
+  --shadow-brand:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.22),
+    0 4px 14px rgba(236, 111, 164, 0.36);
+  --shadow-window-close:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 3px 10px rgba(217, 98, 125, 0.3);
+
+  /* 计时页（ticket 07）语义令牌：全部映射到 01 品牌令牌，随主题自动适配 */
   --timer-page-glow:
-    radial-gradient(58% 44% at 10% 0%, rgba(171, 148, 255, 0.16) 0%, transparent 72%),
-    radial-gradient(46% 38% at 92% 4%, rgba(255, 170, 196, 0.15) 0%, transparent 74%),
-    radial-gradient(52% 40% at 78% 100%, rgba(255, 190, 140, 0.14) 0%, transparent 76%);
-  --timer-card-bg: linear-gradient(158deg, rgba(255, 255, 255, 0.96) 0%, rgba(252, 250, 255, 0.9) 100%);
-  --timer-card-border: rgba(103, 79, 196, 0.12);
-  --timer-card-border-strong: rgba(103, 79, 196, 0.22);
-  --timer-card-shadow:
-    0 20px 44px rgba(74, 58, 120, 0.11),
-    0 2px 8px rgba(74, 58, 120, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.92);
-  --timer-dialog-bg: linear-gradient(160deg, #ffffff 0%, #fbf8ff 100%);
-  --timer-surface-soft: rgba(103, 79, 196, 0.045);
-  --timer-surface-soft-hover: rgba(103, 79, 196, 0.08);
-  --timer-surface-border: rgba(103, 79, 196, 0.12);
-  --timer-divider: rgba(103, 79, 196, 0.1);
-  --timer-input-bg: rgba(246, 243, 252, 0.85);
-  --timer-mode-track-bg: rgba(103, 79, 196, 0.06);
-  --timer-mode-track-border: rgba(103, 79, 196, 0.1);
-  --timer-mode-track-shadow: inset 0 1px 3px rgba(74, 58, 120, 0.06);
+    radial-gradient(58% 44% at 12% 0%, color-mix(in srgb, var(--color-accent) 22%, transparent) 0%, transparent 72%),
+    radial-gradient(46% 38% at 92% 4%, color-mix(in srgb, var(--color-accent-pink) 14%, transparent) 0%, transparent 74%),
+    radial-gradient(52% 40% at 78% 100%, color-mix(in srgb, var(--color-accent-peach) 12%, transparent) 0%, transparent 76%);
+  --timer-card-bg: var(--gradient-card);
+  --timer-card-border: var(--color-border);
+  --timer-card-border-strong: var(--color-border-strong);
+  --timer-card-shadow: var(--shadow-card);
+  --timer-dialog-bg: linear-gradient(160deg, var(--color-surface-raised) 0%, var(--color-surface) 100%);
+  --timer-surface-soft: color-mix(in srgb, var(--color-accent) 5%, transparent);
+  --timer-surface-soft-hover: color-mix(in srgb, var(--color-accent) 9%, transparent);
+  --timer-surface-border: var(--color-border);
+  --timer-divider: var(--color-border-subtle);
+  --timer-input-bg: var(--color-surface);
+  --timer-mode-track-bg: var(--color-segmented-bg);
+  --timer-mode-track-border: var(--color-border-subtle);
+  --timer-mode-track-shadow: var(--shadow-sm);
   --timer-mode-pill-bg: linear-gradient(
     135deg,
-    rgba(103, 79, 196, 0.18) 0%,
-    rgba(189, 68, 104, 0.12) 100%
+    color-mix(in srgb, var(--color-accent) 28%, transparent) 0%,
+    color-mix(in srgb, var(--color-accent-pink) 18%, transparent) 100%
   );
-  --timer-mode-pill-border: rgba(103, 79, 196, 0.3);
-  --timer-mode-pill-text: #4f3ba5;
-  --timer-mode-pill-shadow:
-    0 4px 12px rgba(103, 79, 196, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --timer-mode-pill-border: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  --timer-mode-pill-text: var(--color-text);
+  --timer-mode-pill-shadow: var(--shadow-sm);
   --timer-dial-glow: radial-gradient(
     circle at 50% 46%,
-    rgba(103, 79, 196, 0.13) 0%,
-    rgba(189, 68, 104, 0.07) 38%,
+    color-mix(in srgb, var(--color-accent) 20%, transparent) 0%,
+    color-mix(in srgb, var(--color-accent-pink) 8%, transparent) 38%,
     transparent 68%
   );
-  --timer-ring-track: #eae5f3;
-  --timer-ring-halo: rgba(103, 79, 196, 0.24);
-  --timer-ring-mid: #a952b8;
-  --timer-ring-glow: drop-shadow(0 0 8px rgba(189, 68, 104, 0.2));
-  --timer-status-bg: rgba(255, 255, 255, 0.78);
-  --timer-status-border: rgba(103, 79, 196, 0.14);
-  --timer-status-text: #5f5a73;
-  --timer-status-success: #159c6a;
-  --timer-pill-bg: rgba(103, 79, 196, 0.05);
-  --timer-pill-border: rgba(103, 79, 196, 0.12);
-  --timer-pill-text: #655f7a;
-  --timer-pill-muted-text: #6f6884;
-  --timer-pill-accent-bg: rgba(103, 79, 196, 0.1);
-  --timer-pill-accent-border: rgba(103, 79, 196, 0.26);
-  --timer-pill-accent-text: #553fa9;
-  --timer-primary-bg: linear-gradient(135deg, #6d54d8 0%, #a94bb0 52%, #cf5670 100%);
-  --timer-primary-bg-hover: linear-gradient(135deg, #6047cc 0%, #9c40a4 52%, #c24a64 100%);
-  --timer-primary-text: #ffffff;
-  --timer-primary-shadow: 0 12px 24px rgba(140, 80, 200, 0.26);
-  --timer-primary-shadow-hover: 0 14px 30px rgba(176, 84, 160, 0.32);
-  --timer-end-bg: rgba(255, 255, 255, 0.65);
-  --timer-end-bg-hover: rgba(103, 79, 196, 0.07);
-  --timer-end-border: rgba(103, 79, 196, 0.2);
-  --timer-end-text: #3f3858;
-  --timer-record-bg: rgba(103, 79, 196, 0.035);
-  --timer-record-bg-hover: rgba(103, 79, 196, 0.065);
-  --timer-notice-bg: linear-gradient(152deg, rgba(255, 255, 255, 0.98) 0%, rgba(250, 246, 255, 0.97) 100%);
-  --timer-notice-shadow:
-    0 22px 54px rgba(74, 58, 120, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --timer-ring-track: var(--color-ring-track);
+  --timer-ring-halo: color-mix(in srgb, var(--color-accent) 32%, transparent);
+  --timer-ring-mid: var(--color-ring-mid);
+  --timer-ring-glow: var(--glow-ring);
+  --timer-status-bg: var(--color-surface-glass);
+  --timer-status-border: var(--color-border);
+  --timer-status-text: var(--color-text-muted);
+  --timer-status-success: var(--color-success);
+  --timer-pill-bg: color-mix(in srgb, var(--color-accent) 6%, transparent);
+  --timer-pill-border: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  --timer-pill-text: var(--color-text-muted);
+  --timer-pill-muted-text: var(--color-text-faint);
+  --timer-pill-accent-bg: var(--color-accent-soft);
+  --timer-pill-accent-border: var(--color-accent-soft-strong);
+  --timer-pill-accent-text: var(--color-nav-active-text);
+  --timer-primary-bg: var(--gradient-primary);
+  --timer-primary-bg-hover: var(--gradient-primary-hover);
+  --timer-primary-text: var(--color-on-gradient);
+  --timer-primary-shadow: var(--shadow-primary);
+  --timer-primary-shadow-hover: var(--shadow-primary);
+  --timer-end-bg: var(--color-surface-raised);
+  --timer-end-bg-hover: var(--color-surface-hover);
+  --timer-end-border: var(--color-border-strong);
+  --timer-end-text: var(--color-text);
+  --timer-record-bg: var(--color-surface-raised);
+  --timer-record-bg-hover: var(--color-surface-hover);
+  --timer-notice-bg: var(--gradient-card);
+  --timer-notice-shadow: var(--shadow-lg);
 }

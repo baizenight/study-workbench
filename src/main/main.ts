@@ -1,8 +1,14 @@
 import { app, BrowserWindow, ipcMain, Menu } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { APP_CLOSE_REQUEST_EVENT } from '../shared/contract';
-import { createIpcSenderGuard, registerWorkbenchIpc } from './backend/ipc';
+import { APP_CLOSE_REQUEST_EVENT, WINDOW_CONTROL_CHANNELS, type WindowState } from '../shared/contract';
+import type { Theme } from '../shared/domain';
+import {
+  createIpcSenderGuard,
+  createWindowBackgroundSync,
+  registerBootThemeIpc,
+  registerWorkbenchIpc
+} from './backend/ipc';
 import { registerTimerIpc } from './backend/timer-ipc';
 import { openTimerStore, type TimerStore } from './backend/timer-store';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
@@ -11,13 +17,20 @@ import {
   pauseRunningTimerForClose,
   type CloseHandshake
 } from './timer-close';
+import {
+  bindWindowStateEvents,
+  readWindowState,
+  registerWindowControlIpc
+} from './window-controls';
 import { createWindowOptions, isAllowedNavigation } from './window-options';
+import { waitForSmokeStartGate } from './startup-gate';
 
 let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
 let timerStore: TimerStore | null = null;
 let ipcRegistered = false;
 let activeCloseHandshake: CloseHandshake | null = null;
+let currentTheme: Theme = 'dark';
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL;
 const isDev = Boolean(devServerUrl);
@@ -48,23 +61,56 @@ async function ensureBackend(): Promise<WorkbenchStore> {
   }
   if (!ipcRegistered) {
     const isTrustedSender = createIpcSenderGuard(navigationPolicy);
-    registerWorkbenchIpc(ipcMain, workbenchStore, { isTrustedSender });
+    const syncWindowBackground = createWindowBackgroundSync(() => mainWindow);
+    registerWorkbenchIpc(ipcMain, workbenchStore, {
+      isTrustedSender,
+      onSnapshot: (snapshot) => {
+        currentTheme = snapshot.settings.theme;
+        syncWindowBackground(snapshot);
+      }
+    });
     registerTimerIpc(ipcMain, activeTimerStore, {
       isTrustedSender,
       onAppCloseConfirmed: () => {
         activeCloseHandshake?.confirm();
       }
     });
+    registerBootThemeIpc(ipcMain, () => currentTheme, { isTrustedSender });
+    registerWindowControlIpc(ipcMain, () => mainWindow, { isTrustedSender });
     ipcRegistered = true;
   }
   return workbenchStore;
 }
 
+function sendWindowState(window: BrowserWindow, state: WindowState): void {
+  if (window.isDestroyed() || window.webContents.isDestroyed()) return;
+  window.webContents.send(WINDOW_CONTROL_CHANNELS.stateChanged, state);
+}
+
+const SMOKE_START_GATE_ENV = 'STUDY_WORKBENCH_SMOKE_START_GATE';
+
+function hasSmokeStartGate(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env[SMOKE_START_GATE_ENV]?.trim());
+}
+
 async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
   const snapshot = await workbenchStore.getSnapshot();
+  currentTheme = snapshot.settings.theme;
   const window = new BrowserWindow(createWindowOptions(preloadPath, isDev, snapshot.settings.theme));
   mainWindow = window;
   const activeTimerStore = timerStore;
+
+  let shown = false;
+  let showFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+  const showOnce = (): void => {
+    if (shown || window.isDestroyed()) return;
+    shown = true;
+    if (showFallbackTimer) {
+      clearTimeout(showFallbackTimer);
+      showFallbackTimer = null;
+    }
+    window.show();
+  };
 
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, url) => {
@@ -100,6 +146,10 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
   });
 
   window.on('closed', () => {
+    if (showFallbackTimer) {
+      clearTimeout(showFallbackTimer);
+      showFallbackTimer = null;
+    }
     if (mainWindow === window) {
       mainWindow = null;
     }
@@ -108,10 +158,38 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
     }
   });
 
-  if (devServerUrl) {
-    await window.loadURL(devServerUrl);
-  } else {
-    await window.loadFile(productionIndexPath);
+  bindWindowStateEvents(window, (state) => {
+    if (mainWindow !== window) return;
+    sendWindowState(window, state);
+  });
+  sendWindowState(window, readWindowState(window));
+
+  if (hasSmokeStartGate(process.env)) {
+    // 冒烟专用：先让渲染器在 about:blank 就绪（隐藏且不触发 show），等待冒烟侧通过页面级 CDP
+    // 注入首次文档脚本并写入门闩文件；随后才加载真正的业务页面，正常启动（无门闩环境变量）不经过此分支。
+    try {
+      await window.loadURL('about:blank');
+      await waitForSmokeStartGate(process.env);
+    } catch (error) {
+      if (!window.isDestroyed()) window.destroy();
+      throw error;
+    }
+  }
+
+  window.once('ready-to-show', showOnce);
+  window.webContents.once('did-fail-load', showOnce);
+  showFallbackTimer = setTimeout(showOnce, 3000);
+  showFallbackTimer.unref?.();
+
+  try {
+    if (devServerUrl) {
+      await window.loadURL(devServerUrl);
+    } else {
+      await window.loadFile(productionIndexPath);
+    }
+  } catch (error) {
+    showOnce();
+    throw error;
   }
 }
 

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { getUserFacingErrorMessage } from '../error-message';
 
 interface InlineNameFormProps {
@@ -35,8 +35,18 @@ export function InlineNameForm({
     }
   };
 
+  const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>): void => {
+    if (event.key !== 'Escape') return;
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    onCancel();
+  };
+
   return (
-    <form className={`inline-form${row ? ' inline-form-row' : ''}`} onSubmit={(event) => void handleSubmit(event)}>
+    <form
+      className={`inline-form${row ? ' inline-form-row' : ''}`}
+      onSubmit={(event) => void handleSubmit(event)}
+      onKeyDown={handleKeyDown}
+    >
       <input
         className="text-input"
         aria-label={inputLabel}
@@ -45,9 +55,6 @@ export function InlineNameForm({
         autoFocus
         onFocus={selectOnFocus ? (event) => event.target.select() : undefined}
         onChange={(event) => setDraft(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') onCancel();
-        }}
       />
       <div className="inline-form-actions">
         <button type="submit" className="button button-primary button-small">

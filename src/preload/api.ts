@@ -1,11 +1,15 @@
 import type { Snapshot } from '../shared/domain';
 import type { TimerSnapshot } from '../shared/timer';
+import type { TodoSnapshot } from '../shared/todo';
 import {
   IPC_CHANNELS,
+  WINDOW_CONTROL_CHANNELS,
   type AddSubjectRequest,
   type CommitTimerRecordsRequest,
+  type CreateTodoRequest,
   type CreateWorkspaceRequest,
   type DeleteSubjectRequest,
+  type DeleteTodoRequest,
   type DeleteWorkspaceRequest,
   type RenameSubjectRequest,
   type RenameWorkspaceRequest,
@@ -13,7 +17,11 @@ import {
   type SelectWorkspaceRequest,
   type SetActiveModeRequest,
   type SetThemeRequest,
+  type SetTodoCompletedRequest,
   type UpdateTimerSettingsRequest,
+  type UpdateTodoRequest,
+  type WindowControlsApi,
+  type WindowState,
   type WorkbenchApi
 } from '../shared/contract';
 
@@ -22,6 +30,40 @@ export type SubscribeAppCloseRequestFn = (listener: () => void) => () => void;
 
 /** 非 Electron 环境（如测试 harness）下的空订阅实现。 */
 const noopSubscribeAppCloseRequest: SubscribeAppCloseRequestFn = () => () => undefined;
+
+export type OnFn = (
+  channel: string,
+  listener: (event: unknown, ...args: unknown[]) => void
+) => () => void;
+
+export function toWindowState(value: unknown): WindowState {
+  const source =
+    typeof value === 'object' && value !== null
+      ? (value as { maximized?: unknown; fullscreen?: unknown })
+      : {};
+  return {
+    maximized: source.maximized === true,
+    fullscreen: source.fullscreen === true
+  };
+}
+
+export function createWindowControlsApi(invoke: InvokeFn, on: OnFn): WindowControlsApi {
+  return {
+    minimize: async () => {
+      await invoke(WINDOW_CONTROL_CHANNELS.minimize);
+    },
+    toggleMaximize: async () =>
+      toWindowState(await invoke(WINDOW_CONTROL_CHANNELS.toggleMaximize)),
+    close: async () => {
+      await invoke(WINDOW_CONTROL_CHANNELS.close);
+    },
+    getState: async () => toWindowState(await invoke(WINDOW_CONTROL_CHANNELS.getState)),
+    onStateChanged: (listener) =>
+      on(WINDOW_CONTROL_CHANNELS.stateChanged, (_event, state) => {
+        listener(toWindowState(state));
+      })
+  };
+}
 
 /**
  * 构造 preload 暴露的 typed API。测试中注入假的 invoke，即可在不启动 Electron 的情况下
@@ -44,6 +86,12 @@ export function createWorkbenchApi(
     setActiveMode: (input: SetActiveModeRequest) =>
       invoke(IPC_CHANNELS.setActiveMode, input) as Promise<Snapshot>,
     setTheme: (input: SetThemeRequest) => invoke(IPC_CHANNELS.setTheme, input) as Promise<Snapshot>,
+    getTodos: () => invoke(IPC_CHANNELS.getTodos) as Promise<TodoSnapshot>,
+    createTodo: (input: CreateTodoRequest) => invoke(IPC_CHANNELS.createTodo, input) as Promise<TodoSnapshot>,
+    updateTodo: (input: UpdateTodoRequest) => invoke(IPC_CHANNELS.updateTodo, input) as Promise<TodoSnapshot>,
+    setTodoCompleted: (input: SetTodoCompletedRequest) =>
+      invoke(IPC_CHANNELS.setTodoCompleted, input) as Promise<TodoSnapshot>,
+    deleteTodo: (input: DeleteTodoRequest) => invoke(IPC_CHANNELS.deleteTodo, input) as Promise<TodoSnapshot>,
     getTimerSnapshot: () => invoke(IPC_CHANNELS.getTimerSnapshot) as Promise<TimerSnapshot>,
     addSubject: (input: AddSubjectRequest) =>
       invoke(IPC_CHANNELS.addSubject, input) as Promise<TimerSnapshot>,

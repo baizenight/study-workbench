@@ -46,3 +46,23 @@
 - 2026-12-22 代码审查修复：重命名/删除工作区请求增加模式作用域并在后端校验；`workspace.json` 元数据先于布局写入并复用名称校验；补齐单实例锁、IPC 发送方主帧/白名单 URL 校验、preload 仅主帧暴露；主窗口底色跟随持久化主题；渲染层拆出 `InlineNameForm` 与 `DeleteWorkspaceDialog`，统一术语（索引文件）与间距设计令牌，生产 CSP 收紧为 `connect-src 'self'`（开发阶段才放行 Vite 地址）；新增错误消息、IPC 来源校验、主题底色、preload 子帧与跨模式拒绝测试。侧边栏底部保留主题快捷切换按钮以满足本票「可切亮色」，个人页外观设置入口归 ticket 02。
 - 复验：`pnpm typecheck` 通过；`pnpm test` 7 个测试文件 42 个测试全部通过；`pnpm build` 通过；真实 Electron 生产模式冒烟通过（preload 主帧 API、工作区创建与持久化、CSP/无 Node 暴露）。
 - 2026-12-22：甲方提出**美术风格返工**，已按 `docs/ui/home.jpg`（暗）与 `docs/ui/home-light.jpg`（亮）更新本票需求与验收标准（见上），Status 重置为 `ready-for-agent`，请原负责人按新基线返工并保持原功能回归通过。
+- 2026-12-22 PM 复审（工作树提交 `e1c7c8f`）：**需返工**。实测 `pnpm typecheck`、`pnpm test`（13 文件 87 用例）、`pnpm build` 通过，真机冒烟 29/29 通过且截图可复现；但存在下述阻塞项，详见「返工要求（2026-12-22 复审）」。
+- 2026-12-22 复审通过并合并（PM）：基于二次返工提交 `3d7dc1d` 复审通过。`pnpm typecheck` 通过；`pnpm test` 27 文件 223 用例全过；`pnpm build` 通过；真实 Electron 冒烟 1512×982 与 1280×820 均为 39 checks 全过、无 warning，亮色冷启动首帧 `method='page-cdp-before-navigation'`、`firstFrameInjected=true`、timeline `['light']`，1280×820 无裁切；未越权改票文件。外层圆角壳/外部光晕去除为甲方授权调整。验证通过后由 `scripts/ticket-worktree.ps1 finish 01` 合并入 master。
+
+## 返工要求（2026-12-22 复审）
+
+### A. 阻塞缺陷（必须修复后再验收）
+
+- **A1 亮色首帧/加载态闪回暗色（违反「首帧不闪错底色」）**：`src/renderer/App.tsx:80-82` 在 `snapshot === null` 时把 `data-theme` 写成 `dark`，覆盖了 preload 已写入的 boot 主题；真实 Electron 以亮色启动/重载实测主题序列为 `dark(loading) → light → dark(.app-loading 渲染) → light(主页)`。修法：仅在拿到 `snapshot` 后同步 `data-theme`，加载态沿用 `document.documentElement.dataset.theme` 或 boot 主题，绝不默认写 `dark`；同时加强 `theme-bootstrap` 写入时机（`<html>` 一出现即写，减少 `readyState=interactive` 之前的暴露窗口）与运行期切换主题后原生 `BrowserWindow` 底色同步。补渲染层测试：mock `getSnapshot` 挂起时以亮色 boot 挂载 `<App />`，断言加载态期间 `data-theme` 始终保持 `light`；并在真实 Electron 亮色启动/重载下验证无闪回。
+- **A2 越权修改票文件**：分支把 `.scratch/v1-foundation/issues/01-app-shell-and-workspace.md` 的 `Status` 改为 `resolved` 并勾选了全部验收项（含实际未通过的「首帧不闪错底色」「暗色观感一致」）。请把工作树里的票文件恢复为主仓库版本（Status 保持 `ready-for-agent`、验收项保持 `[ ]`，至多保留/追加 `## Comments`）；验收结论与勾选只由 PM/验收方回写。
+- **A3 合并 `master`（含 ticket 06）并保持 06 真实待办能力不被回退**：本分支基线 `ebc52b8` 早于 06 合并，`App.tsx`、`HomePage.tsx`、`SimplePlaceholderPage.tsx`、`contract.ts`、`preload/api.ts`、`README.md` 均与 `master` 冲突。合并时必须：保留 `TodoProvider` 与 `pages/TodoPage.tsx` 及 06 的真实待办测试全部通过；把 06 的 `TodoCard`（快速添加、跨午夜刷新等真实数据）融入新主页视觉，不能用 `home-preview-data.ts` 静态占位把 06 功能/测试覆盖掉；`SimplePlaceholderPage.tsx` 采用 master 的 `TodoPage` 迁移、只套新视觉样式；`contract.ts`/`preload/api.ts`/`ipc.ts` 做增量并集；`sidebar-visual` 等测试与 `home-skeleton` 测试按合并后的真实行为更新。`smoke` 中硬编码的 `WORKBENCH_API_KEYS` 改为从 `IPC_CHANNELS` 派生（合并 06/02 后键数会增加，现写法必挂）。解决 `.todo-card/.todo-list/.todo-item` 与 06 `todo.css` 的类名冲突（重命名主页占位类或限定作用域）。侧栏写死的待办徽标 `6` 与常亮计时状态点改为真实数据或先移除，不能显示假状态。合并后更新 README 与测试/通道计数。
+- **A4 视觉细节按示意图还原**（以 `docs/ui/home.jpg` / `home-light.jpg` 1512×982 对照）：①「更多」三个子项（学习统计/每日灵感/预设与技巧管理）现全用 `chevron-right`，应使用/新增统计条形图、星光、滑杆图标；②暗色表面整体偏暗偏平（实测卡片 `#20202c` vs 基线约 `#2f2f3b`、主区 `#1b1a25` vs `#23232f`、侧栏 `#1c1a27` vs `#252835`），需补回玻璃/紫调层次与描边光晕；③计时环直径/线宽/柔光放大到接近基线（现 200px/10px，基线约 230px 且更厚）；④品牌图标（双星/更粉渐变）、标题栏圆形按钮（暗色下与背景区分、粉色描边）、「更多」主图标（四宫格）等按示意图微调；⑤默认 1280×820 窗口下首屏把计时器按钮/灵感第二条裁到折叠线下，请评估默认窗口尺寸或布局高度自适应，至少不要让主卡片被裁切。重做后重新生成暗/亮两张 1512×982 实机截图并目视对照。
+- **A5 可访问性对比度不达标**：亮色 `--color-text-faint: #9b96a4` 在卡片/主区/侧栏对比度仅约 2.5–2.9:1（11–12px 辅助文字远低于 AA 4.5:1），暗色 `#7d7992` 在卡片上约 3.85:1；亮色 `--color-success #1fa47b` 白底 3.16:1、`--color-warning #b07a20` 警告底约 3.2:1；亮色 `--color-on-gradient` 白字在渐变中段/橙端仅约 3.98:1 / 2.46:1。请压深/提亮对应令牌或调整渐变与文字色，并在 `design-tokens.test.ts` 加入对比度阈值断言（至少覆盖正文/辅助/状态色/渐变按钮）。
+- **A6 测试与清理**：`design-tokens.test.ts` 静态扫描扩展到所有渲染层 CSS（含合并进来的 `todo.css` 及后续 02 的 `profile.css`/`model-settings.css`）并校验 `var(--*)` 均有定义；清理死代码（如 `app.css` 的 `.app-shell` 旧布局、未使用图标令牌）；修正 README 过时数字（如「60+ 项」）；保留 01 真机手势验收记录（最小化、鼠标拖动、双击标题栏最大化若无自动化需写明已人工验证）。
+
+### B. 非阻塞建议（可顺手改，不作为合并阻塞）
+
+- 标题栏写死 `v1.0 · 本地优先`，ticket 02 关于区显示 `package.json` 版本 `0.1.0`，版本口径待甲方拍板统一。
+- `DeleteWorkspaceDialog` 补焦点陷阱/关闭后恢复焦点/背景 `aria-hidden`；`InlineNameForm` Escape 不只在输入框上响应。
+- `title-bar.test.tsx` 的「双击标题栏不会在 JS 中触发最大化」并不能证明原生双击行为，补真机验证；`home-skeleton.test.tsx` 主要点击 `disabled` 按钮，证明力偏弱，可补对真实 DOM 状态/无写入的更强断言。
+- `smoke.mjs`（1231 行）+ `electron-harness.mjs`（1172 行）体量偏大，后续可拆分复用。
