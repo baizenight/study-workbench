@@ -13,3 +13,13 @@
 - [ ] 搜索与按名称/类型筛选可用
 - [ ] `INDEX.md` 自动创建与更新，界面可查看，条目字段齐全、链接有效
 - [ ] 所有文件操作限制在当前工作区资料库目录内，拒绝越界路径
+
+## Comments
+
+### 2026-12-22 施工记录
+
+- 完成资料库页面与源文件操控：当前工作区资料库、无工作区引导、导入文件/文件夹/拖拽（含文件夹递归）/粘贴截图、七类格式校验与跳过原因提示、列表与详情（消化产物 / 源文件预览）、系统默认应用打开、资源管理器定位、重命名校验、删除确认与清理、重新消化、按名称搜索与类型筛选、索引文件查看。
+- 新增 `src/shared/library.ts`、`src/main/backend/digest.ts`、`src/main/backend/fs-utils.ts`、`src/main/backend/library-store.ts`；扩展 `workbench-store.ts` / `contract.ts`（新增 10 个资料库 IPC 通道）/ `ipc.ts` / `preload/api.ts` / `main.ts`（Electron `shell`）；新增资料库渲染组件与 `LibraryPage.tsx`，CSP 增加 `media-src`/`frame-src` 的 `blob:`。
+- 落盘布局：`library/library.json`（元数据）、`library/INDEX.md`（自动生成）、`library/sources/<资料 id>/<原文件名>`（原始字节）、`library/digested/<资料 id>.md`（消化产物）。`FileLibrary` 串行队列 + 代次校验保证消化完成不覆盖删除/重试；`resolveLibraryPath` 拒绝任何越出资料库目录的路径。
+- 消化管线：`DigestProcessorRegistry` 按类型注册处理器；状态机 `digesting → done | failed`（失败可重试，重启时未完成的 `digesting` 恢复为可重试失败）。本票运行时未注册解析器，未接入类型会以「尚未接入 <类型>（<扩展名>）类型的消化器」失败并可重试；ticket 13/14 在 `main.ts` 的 `openWorkbenchStore({ digestProcessors })` 注入实际处理器即可。
+- 验证：`pnpm typecheck` 通过；`pnpm test` 通过（9 个测试文件 / 56 个测试，新增 `tests/backend/library-store.test.ts` 8 个与 `tests/renderer/library-page.test.tsx` 6 个）；`pnpm build` 通过。

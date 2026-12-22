@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createIpcSenderGuard, registerWorkbenchIpc } from './backend/ipc';
@@ -30,7 +30,11 @@ async function ensureBackend(): Promise<WorkbenchStore> {
   store ??= await openWorkbenchStore({ dataRoot: resolveDataRoot() });
   if (!ipcRegistered) {
     registerWorkbenchIpc(ipcMain, store, {
-      isTrustedSender: createIpcSenderGuard(navigationPolicy)
+      isTrustedSender: createIpcSenderGuard(navigationPolicy),
+      shell: {
+        openPath: (filePath) => shell.openPath(filePath),
+        showItemInFolder: (filePath) => shell.showItemInFolder(filePath)
+      }
     });
     ipcRegistered = true;
   }

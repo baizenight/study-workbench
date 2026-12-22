@@ -36,7 +36,17 @@ describe('typed IPC 约定与 preload API', () => {
         'deleteWorkspace',
         'selectWorkspace',
         'setActiveMode',
-        'setTheme'
+        'setTheme',
+        'getLibrary',
+        'importLibraryFiles',
+        'renameLibraryEntry',
+        'deleteLibraryEntry',
+        'retryLibraryDigest',
+        'readLibrarySource',
+        'readLibraryDigest',
+        'readLibraryIndex',
+        'openLibrarySource',
+        'revealLibrarySource'
       ].sort()
     );
 
