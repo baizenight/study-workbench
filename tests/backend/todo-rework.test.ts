@@ -124,8 +124,7 @@ describe('待办返工缺陷（缺陷 2/3/4/5）存储层', () => {
     const baseline = await store.getTodos();
     const baselineText = await fs.readFile(todosPath, 'utf8');
 
-    const blockingPath = `${todosPath}.${process.pid}.tmp`;
-    await fs.mkdir(blockingPath, { recursive: true });
+    const renameSpy = vi.spyOn(fs, 'rename').mockRejectedValue(new Error('注入写盘失败'));
 
     const operations: Array<{ name: string; run: () => Promise<unknown> }> = [
       { name: '新增', run: () => store.createTodo({ title: '失败新增' }) },
@@ -150,7 +149,7 @@ describe('待办返工缺陷（缺陷 2/3/4/5）存储层', () => {
         expect(await reopened.getTodos(), `${operation.name}失败后重开 store 应仍为基线`).toEqual(baseline);
       }
     } finally {
-      await fs.rm(blockingPath, { recursive: true, force: true });
+      renameSpy.mockRestore();
     }
 
     const recovered = await store.createTodo({ title: '恢复新增' });

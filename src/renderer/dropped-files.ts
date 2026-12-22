@@ -104,10 +104,12 @@ export async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<D
   const items = Array.from(dataTransfer.items ?? []);
   const entries: FileSystemEntry[] = [];
   const state: DropCollectionState = { files: [], skipped: [], visited: 0, stopped: false };
+  let sawFileItem = false;
 
   for (const item of items) {
     if (state.stopped) break;
     if (item.kind !== 'file') continue;
+    sawFileItem = true;
     let entry: FileSystemEntry | null = null;
     try {
       entry = typeof item.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null;
@@ -137,6 +139,8 @@ export async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<D
     await visitEntry(entry, 0, state);
   }
 
-  const files = state.files.length > 0 ? state.files : fallbackFiles;
+  // 仅当 items 不可用或没有任何文件条目时才回退 files；
+  // 遍历过文件条目后即使结果为空也保留 skipped，避免重复导入或丢失跳过原因。
+  const files = sawFileItem ? state.files : fallbackFiles;
   return { files, skipped: state.skipped };
 }

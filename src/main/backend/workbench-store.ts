@@ -501,7 +501,7 @@ class FileWorkbenchStore implements WorkbenchStore {
       const libraries = [...this.libraries.values()];
       this.libraries.clear();
       await Promise.allSettled(libraries.map((library) => library.dispose()));
-  });
+    });
   }
 
   getTodos(): Promise<TodoSnapshot> {

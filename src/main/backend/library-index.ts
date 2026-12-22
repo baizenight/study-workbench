@@ -17,7 +17,7 @@ function linkLabel(value: string): string {
 }
 
 function encodeLinkSegment(segment: string): string {
-  return encodeURIComponent(segment);
+  return encodeURIComponent(segment).replace(/\(/g, '%28').replace(/\)/g, '%29');
 }
 
 /**
@@ -41,7 +41,7 @@ export function renderLibraryIndex(entries: readonly LibraryEntry[]): string {
     lines.push('', `## ${index + 1}. ${inlineText(entry.title)}`, '');
     lines.push(`- 标题：${singleLine(entry.title)}`);
     lines.push(`- 类型：${typeLabel}（${entry.extension}）`);
-    lines.push(`- 导入日期：${entry.importedAt}`);
+    lines.push(`- 导入日期：${singleLine(entry.importedAt)}`);
     lines.push(`- 消化状态：${DIGEST_STATUS_LABELS[entry.digest.status]}`);
     lines.push(`- 简短说明：${entry.digest.summary ? inlineText(entry.digest.summary) : '暂无'}`);
     lines.push(

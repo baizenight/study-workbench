@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { LibraryEntry } from '../../shared/library';
 import { getUserFacingErrorMessage } from '../error-message';
+import { useModalFocus } from '../useModalFocus';
 
 interface DeleteLibraryEntryDialogProps {
   entry: LibraryEntry;
@@ -15,6 +16,7 @@ export function DeleteLibraryEntryDialog({
 }: DeleteLibraryEntryDialogProps): React.JSX.Element {
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const dialogRef = useModalFocus<HTMLDivElement>();
 
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent): void => {
@@ -50,11 +52,13 @@ export function DeleteLibraryEntryDialog({
       }}
     >
       <div
+        ref={dialogRef}
         className="modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="delete-library-dialog-title"
         aria-describedby="delete-library-dialog-description"
+        tabIndex={-1}
       >
         <h2 id="delete-library-dialog-title" className="modal-title">
           删除资料

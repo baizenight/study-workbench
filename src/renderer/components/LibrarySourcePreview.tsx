@@ -20,6 +20,7 @@ export function LibrarySourcePreview({
 }: LibrarySourcePreviewProps): React.JSX.Element {
   const tooLarge = entry.size > LIBRARY_MAX_PREVIEW_BYTES;
   const [content, setContent] = useState<LibrarySourceContent | null>(null);
+  const [oversizedBytes, setOversizedBytes] = useState<number | null>(null);
   const [loading, setLoading] = useState(!tooLarge);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -28,6 +29,7 @@ export function LibrarySourcePreview({
   useEffect(() => {
     let cancelled = false;
     setContent(null);
+    setOversizedBytes(null);
     setError(null);
     if (entry.size > LIBRARY_MAX_PREVIEW_BYTES) {
       // 超过预览上限时不读取完整源文件，避免把超大文件载入渲染进程内存。
@@ -39,7 +41,13 @@ export function LibrarySourcePreview({
       .readLibrarySource({ mode, workspaceId, entryId: entry.id })
       .then((next) => {
         if (cancelled) return;
-        setContent(next);
+        if (next.bytes.byteLength > LIBRARY_MAX_PREVIEW_BYTES) {
+          // 源文件可能在导入后被外部改大；实际字节超限时同样不预览、不创建 Blob。
+          setOversizedBytes(next.bytes.byteLength);
+          setContent(null);
+        } else {
+          setContent(next);
+        }
         setLoading(false);
       })
       .catch((readError: unknown) => {
@@ -53,7 +61,7 @@ export function LibrarySourcePreview({
   }, [mode, workspaceId, entry.id, entry.size, attempt]);
 
   useEffect(() => {
-    if (!content) {
+    if (!content || content.bytes.byteLength > LIBRARY_MAX_PREVIEW_BYTES) {
       setBlobUrl(null);
       return;
     }
@@ -76,8 +84,12 @@ export function LibrarySourcePreview({
     };
   }, [content]);
 
-  if (tooLarge) {
-    return <p className="library-preview-hint">{libraryPreviewTooLargeMessage(entry.size)}</p>;
+  if (tooLarge || oversizedBytes !== null) {
+    return (
+      <p className="library-preview-hint">
+        {libraryPreviewTooLargeMessage(oversizedBytes ?? entry.size)}
+      </p>
+    );
   }
 
   if (loading) {

@@ -128,7 +128,10 @@ function LibraryWorkspace({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<LibraryEntry | null>(null);
   const [indexMarkdown, setIndexMarkdown] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const importingRef = useRef(false);
+  const retryingRef = useRef(false);
+  const indexRequestRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const folderInputRef = useRef<HTMLInputElement>(null);
 
@@ -251,6 +254,7 @@ function LibraryWorkspace({
             files: payloads
           });
           setLibrary(result.snapshot);
+          setLoadError(null);
           importedIds = result.importedIds;
           skipped.push(...result.skipped);
         }
@@ -359,17 +363,35 @@ function LibraryWorkspace({
   };
 
   const handleOpenIndex = async (): Promise<void> => {
+    setRenamingId(null);
+    setDeleteTarget(null);
     clearBanners();
+    const requestId = indexRequestRef.current + 1;
+    indexRequestRef.current = requestId;
     try {
       const content = await window.workbench.readLibraryIndex({
         mode,
         workspaceId: workspace.id
       });
+      if (indexRequestRef.current !== requestId) return;
       setActionError(null);
       setIndexMarkdown(content.markdown);
     } catch (error) {
+      if (indexRequestRef.current !== requestId) return;
       showActionError(getUserFacingErrorMessage(error, '无法读取索引文件'));
     }
+  };
+
+  const handleOpenRename = (entryId: string): void => {
+    indexRequestRef.current += 1;
+    setIndexMarkdown(null);
+    setRenamingId(entryId);
+  };
+
+  const handleOpenDelete = (entry: LibraryEntry): void => {
+    indexRequestRef.current += 1;
+    setIndexMarkdown(null);
+    setDeleteTarget(entry);
   };
 
   const handleOpenSource = async (entry: LibraryEntry): Promise<void> => {
@@ -401,6 +423,9 @@ function LibraryWorkspace({
   };
 
   const handleRetry = async (entry: LibraryEntry): Promise<void> => {
+    if (retryingRef.current) return;
+    retryingRef.current = true;
+    setRetrying(true);
     clearBanners();
     try {
       const next = await window.workbench.retryLibraryDigest({
@@ -412,6 +437,9 @@ function LibraryWorkspace({
       showNotice(`已重新开始消化「${entry.title}」`);
     } catch (error) {
       showActionError(getUserFacingErrorMessage(error, '重新消化失败'));
+    } finally {
+      retryingRef.current = false;
+      setRetrying(false);
     }
   };
 
@@ -668,7 +696,7 @@ function LibraryWorkspace({
                     <button
                       type="button"
                       className="button button-small"
-                      onClick={() => setRenamingId(selectedEntry.id)}
+                      onClick={() => handleOpenRename(selectedEntry.id)}
                       disabled={renamingId === selectedEntry.id}
                     >
                       重命名
@@ -677,14 +705,14 @@ function LibraryWorkspace({
                       type="button"
                       className="button button-small"
                       onClick={() => void handleRetry(selectedEntry)}
-                      disabled={selectedEntry.digest.status === 'digesting'}
+                      disabled={selectedEntry.digest.status === 'digesting' || retrying}
                     >
                       重新消化
                     </button>
                     <button
                       type="button"
                       className="button button-danger button-small"
-                      onClick={() => setDeleteTarget(selectedEntry)}
+                      onClick={() => handleOpenDelete(selectedEntry)}
                     >
                       删除
                     </button>

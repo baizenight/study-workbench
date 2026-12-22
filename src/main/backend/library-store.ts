@@ -28,7 +28,6 @@ import { renderLibraryIndex } from './library-index';
 import {
   LIBRARY_MANIFEST_FILE,
   cloneEntry,
-  compareEntries,
   copyBytes,
   describeError,
   loadManifestFile,
@@ -207,17 +206,28 @@ export class FileLibrary {
           skipped.push({ name: fallbackName, reason: describeError(error, '文件名无效') });
           continue;
         }
-        const content = copyBytes(raw.bytes);
-        if (!content) {
+        const rawBytes: unknown = raw.bytes;
+        const rawLength =
+          rawBytes instanceof ArrayBuffer
+            ? rawBytes.byteLength
+            : ArrayBuffer.isView(rawBytes)
+              ? rawBytes.byteLength
+              : undefined;
+        if (rawLength === undefined) {
           skipped.push({ name: fallbackName, reason: '文件内容无效' });
           continue;
         }
-        if (content.byteLength > LIBRARY_MAX_FILE_BYTES) {
+        if (rawLength > LIBRARY_MAX_FILE_BYTES) {
           skipped.push({ name: fallbackName, reason: LIBRARY_IMPORT_SKIP_REASONS.fileTooLarge });
           continue;
         }
-        if (acceptedBytes + content.byteLength > LIBRARY_MAX_BATCH_BYTES) {
+        if (acceptedBytes + rawLength > LIBRARY_MAX_BATCH_BYTES) {
           skipped.push({ name: fallbackName, reason: LIBRARY_IMPORT_SKIP_REASONS.batchTooLarge });
+          continue;
+        }
+        const content = copyBytes(raw.bytes);
+        if (!content) {
+          skipped.push({ name: fallbackName, reason: '文件内容无效' });
           continue;
         }
 
@@ -297,6 +307,9 @@ export class FileLibrary {
   async renameEntry(rawId: unknown, rawTitle: unknown): Promise<LibrarySnapshot> {
     return this.enqueue(async () => {
       const entry = this.findEntry(rawId);
+      if (entry.digest.status === 'digesting') {
+        throw new Error('资料正在消化中，请稍后再重命名');
+      }
       const title = validateLibraryTitle(rawTitle);
       const extension = entry.extension;
       const targetFileName = `${title}${extension}`;
@@ -371,7 +384,8 @@ export class FileLibrary {
     if (typeof rawId === 'string' && SAFE_ENTRY_ID.test(rawId)) {
       await this.scheduler.cancel(rawId);
     }
-    return this.enqueue(async () => {
+    try {
+      return await this.enqueue(async () => {
       const entry = this.findEntry(rawId);
       const sourceDir = await this.safeFs.resolveSafePath(LIBRARY_SOURCES_DIR, entry.id);
       const digestPath = await this.safeFs.resolveSafePath(
@@ -412,14 +426,31 @@ export class FileLibrary {
           )}`
         );
       }
-      return this.snapshot();
-    });
+        return this.snapshot();
+      });
+    } catch (error) {
+      if (typeof rawId === 'string' && SAFE_ENTRY_ID.test(rawId)) {
+        await this.recoverFailedDelete(rawId).catch(() => undefined);
+      }
+      throw error;
+    }
   }
 
+  private async recoverFailedDelete(entryId: string): Promise<void> {
+    await this.enqueue(async () => {
+      if (this.disposed) return;
+      const entry = this.entries.find((candidate) => candidate.id === entryId);
+      if (!entry || entry.digest.status !== 'digesting') return;
+      const generation = this.nextGeneration();
+      this.generations.set(entry.id, generation);
+      this.scheduleDigest(entry.id, generation);
+    });
+  }
   async retryDigest(rawId: unknown): Promise<LibrarySnapshot> {
     return this.enqueue(async () => {
       const entry = this.findEntry(rawId);
       if (entry.digest.status === 'digesting') throw new Error('该资料正在消化中，请稍候');
+      await this.scheduler.cancel(entry.id);
       await this.safeFs.resolveSafePath(LIBRARY_DIGESTED_DIR, `${entry.id}.md`);
 
       const now = this.now();
@@ -612,7 +643,7 @@ export class FileLibrary {
       let existing: string | undefined;
       try {
         const stat = await lstatIfExists(indexPath);
-        if (stat && !stat.isSymbolicLink() && stat.isFile()) {
+        if (stat && !stat.isSymbolicLink() && stat.isFile() && stat.size <= LIBRARY_MAX_INDEX_READ_BYTES) {
           existing = await fs.readFile(indexPath, 'utf8');
         }
       } catch {
@@ -666,17 +697,36 @@ export class FileLibrary {
           if (stat && !stat.isSymbolicLink() && stat.isFile()) candidates.push(name);
         }
         if (candidates.length === 1) {
+          const fromName = candidates[0]!;
           const fromPath = await this.safeFs.resolveSafePath(
             LIBRARY_SOURCES_DIR,
             entry.id,
-            candidates[0]!
+            fromName
           );
           const toPath = await this.safeFs.resolveSafePath(
             LIBRARY_SOURCES_DIR,
             entry.id,
             entry.fileName
           );
-          await this.safeFs.rename(fromPath, toPath, 'reconcile-source');
+          if (
+            fromName !== entry.fileName &&
+            fromName.toLowerCase() === entry.fileName.toLowerCase()
+          ) {
+            const tempPath = await this.safeFs.resolveSafePath(
+              LIBRARY_SOURCES_DIR,
+              entry.id,
+              `.reconcile-${entry.id}-${this.nextGeneration()}.tmp`
+            );
+            await this.safeFs.rename(fromPath, tempPath, 'reconcile-source');
+            try {
+              await this.safeFs.rename(tempPath, toPath, 'reconcile-source');
+            } catch (error) {
+              await this.safeFs.rename(tempPath, fromPath, 'reconcile-source').catch(() => undefined);
+              throw error;
+            }
+          } else {
+            await this.safeFs.rename(fromPath, toPath, 'reconcile-source');
+          }
         } else if (candidates.length === 0) {
           this.emitWarning(`对账：资料「${entry.title}」的源文件缺失。`);
         } else {
@@ -749,10 +799,11 @@ export class FileLibrary {
       for (const name of names) {
         try {
           if (!activeById.has(name)) {
-            const target = await this.safeFs.resolveSafePath(LIBRARY_SOURCES_DIR, name);
+            const target = path.join(sourcesDir, name);
             const stat = await lstatIfExists(target);
             if (!stat) continue;
-            if (stat.isDirectory()) await this.safeFs.removeDir(target, 'purge-orphan');
+            if (stat.isSymbolicLink()) await this.safeFs.removeFile(target, 'purge-orphan');
+            else if (stat.isDirectory()) await this.safeFs.removeDir(target, 'purge-orphan');
             else await this.safeFs.removeFile(target, 'purge-orphan');
             continue;
           }
@@ -770,10 +821,12 @@ export class FileLibrary {
           for (const child of children) {
             if (child === entry.fileName) continue;
             try {
-              const childPath = await this.safeFs.resolveSafePath(LIBRARY_SOURCES_DIR, name, child);
+              const childPath = path.join(sourceDir, child);
               const childStat = await lstatIfExists(childPath);
               if (!childStat) continue;
-              if (childStat.isDirectory()) {
+              if (childStat.isSymbolicLink()) {
+                await this.safeFs.removeFile(childPath, 'purge-orphan');
+              } else if (childStat.isDirectory()) {
                 await this.safeFs.removeDir(childPath, 'purge-orphan');
               } else {
                 await this.safeFs.removeFile(childPath, 'purge-orphan');
@@ -805,11 +858,12 @@ export class FileLibrary {
       const names = await fs.readdir(digestedDir);
       for (const name of names) {
         try {
-          const target = await this.safeFs.resolveSafePath(LIBRARY_DIGESTED_DIR, name);
+          const target = path.join(digestedDir, name);
           const stat = await lstatIfExists(target);
           if (!stat) continue;
           if (allowedDigests.has(name) && !stat.isSymbolicLink() && stat.isFile()) continue;
-          if (stat.isDirectory()) await this.safeFs.removeDir(target, 'purge-orphan');
+          if (stat.isSymbolicLink()) await this.safeFs.removeFile(target, 'purge-orphan');
+          else if (stat.isDirectory()) await this.safeFs.removeDir(target, 'purge-orphan');
           else await this.safeFs.removeFile(target, 'purge-orphan');
         } catch (error) {
           this.emitWarning(`清理消化产物孤儿 ${name} 失败：${describeError(error, '清理失败')}`);
@@ -830,13 +884,12 @@ export class FileLibrary {
     try {
       const stat = await lstatIfExists(legacyTrash);
       if (!stat) return;
-      if (stat.isSymbolicLink()) {
-        this.emitWarning('历史 .trash 路径是符号链接，已跳过清理。');
+      if (stat.isSymbolicLink() || !stat.isDirectory()) {
+        await this.safeFs.removeFile(legacyTrash, 'cleanup-trash');
         return;
       }
       const safePath = await this.safeFs.resolveSafePath('.trash');
-      if (stat.isDirectory()) await this.safeFs.removeDir(safePath, 'cleanup-trash');
-      else await this.safeFs.removeFile(safePath, 'cleanup-trash');
+      await this.safeFs.removeDir(safePath, 'cleanup-trash');
     } catch (error) {
       this.emitWarning(`清理历史 .trash 失败：${describeError(error, '清理失败')}`);
     }
@@ -848,10 +901,12 @@ export class FileLibrary {
       for (const name of names) {
         if (!name.endsWith('.tmp')) continue;
         try {
-          const target = await this.safeFs.resolveSafePath(name);
+          const target = path.join(this.libraryDir, name);
           const stat = await lstatIfExists(target);
-          if (!stat || stat.isSymbolicLink() || !stat.isFile()) continue;
-          await this.safeFs.removeFile(target, 'remove-temp');
+          if (!stat) continue;
+          if (stat.isSymbolicLink() || stat.isFile()) {
+            await this.safeFs.removeFile(target, 'remove-temp');
+          }
         } catch (error) {
           this.emitWarning(`清理临时文件 ${name} 失败：${describeError(error, '清理失败')}`);
         }
@@ -1005,11 +1060,11 @@ export class FileLibrary {
         await this.commitDigestFailure(entryId, generation, '消化器返回了无效的消化产物');
         return;
       }
-      const digestPath = await this.safeFs.resolveSafePath(
-        LIBRARY_DIGESTED_DIR,
-        `${entryId}.md`
-      );
       try {
+        const digestPath = await this.safeFs.resolveSafePath(
+          LIBRARY_DIGESTED_DIR,
+          `${entryId}.md`
+        );
         await this.safeFs.writeText(digestPath, normalized.markdown, 'write-digest');
       } catch (error) {
         await this.commitDigestFailure(

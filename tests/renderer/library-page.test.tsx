@@ -7,7 +7,12 @@ import type { DigestProcessor, DigestProcessorRegistry } from '../../src/main/ba
 import { App } from '../../src/renderer/App';
 import { LibrarySourcePreview } from '../../src/renderer/components/LibrarySourcePreview';
 import { collectDroppedFiles } from '../../src/renderer/dropped-files';
-import { LIBRARY_FILE_TYPES, type LibraryEntry, type LibraryFileType } from '../../src/shared/library';
+import {
+  LIBRARY_FILE_TYPES,
+  type LibraryEntry,
+  type LibraryFileType,
+  type LibrarySnapshot
+} from '../../src/shared/library';
 import {
   LIBRARY_MAX_BATCH_BYTES,
   LIBRARY_MAX_BATCH_FILES,
@@ -225,7 +230,7 @@ describe('资料库页面与源文件操控', () => {
   });
 
   it('支持拖入文件、递归拖入文件夹与粘贴截图', async () => {
-    const { user } = await openLibrary({ digestProcessors: completeProcessors() });
+    await openLibrary({ digestProcessors: completeProcessors() });
     const dropZone = document.querySelector('.library-workbench');
     expect(dropZone).not.toBeNull();
 
@@ -1004,5 +1009,257 @@ describe('资料库页面与源文件操控', () => {
       )
     ).toBeInTheDocument();
     expect(readLibrarySource).not.toHaveBeenCalled();
+  });
+
+  it('items 为空或没有文件条目时才回退 dataTransfer.files', async () => {
+    const fallback = makeFile('回退.txt', 'text/plain', '回退内容');
+    const withoutItems = {
+      types: ['Files'],
+      files: [fallback],
+      items: []
+    } as unknown as DataTransfer;
+    const withStringItem = {
+      types: ['Files', 'text/plain'],
+      files: [fallback],
+      items: [{ kind: 'string', getAsFile: () => null }]
+    } as unknown as DataTransfer;
+
+    expect((await collectDroppedFiles(withoutItems)).files.map((file) => file.name)).toEqual([
+      '回退.txt'
+    ]);
+    expect((await collectDroppedFiles(withStringItem)).files.map((file) => file.name)).toEqual([
+      '回退.txt'
+    ]);
+  });
+
+  it('遍历文件条目后结果为空时不回退 files，并完整保留跳过记录', async () => {
+    const fallback = makeFile('不应回退.txt', 'text/plain', '重复内容');
+    const failedEntry = {
+      isFile: true,
+      isDirectory: false,
+      name: '坏文件.txt',
+      file: (_success: (file: File) => void, failure: (error: unknown) => void) =>
+        failure(new Error('file 读取失败'))
+    };
+    const transfer = {
+      ...droppedTransfer([failedEntry]),
+      files: [fallback]
+    } as unknown as DataTransfer;
+
+    const failedResult = await collectDroppedFiles(transfer);
+    expect(failedResult.files).toEqual([]);
+    expect(failedResult.skipped).toEqual([
+      { name: '坏文件.txt', reason: '无法读取文件或文件夹' }
+    ]);
+
+    const emptyFolderResult = await collectDroppedFiles({
+      ...droppedTransfer([droppedDirectoryEntry('空资料包', [])]),
+      files: [fallback]
+    } as unknown as DataTransfer);
+    expect(emptyFolderResult.files).toEqual([]);
+    expect(emptyFolderResult.skipped).toEqual([]);
+  });
+
+  it('manifest 大小未超限但实际读取字节超限时不创建 Blob 并提示用系统默认应用打开', async () => {
+    const oversizedBytes = new Uint8Array(LIBRARY_MAX_PREVIEW_BYTES + 1);
+    const readLibrarySource = vi.fn().mockResolvedValue({
+      fileName: '变大讲义.pdf',
+      type: 'pdf',
+      mimeType: 'application/pdf',
+      bytes: oversizedBytes
+    });
+    window.workbench = { readLibrarySource } as unknown as typeof window.workbench;
+    const entry: LibraryEntry = {
+      id: 'entry-oversized',
+      title: '变大讲义',
+      fileName: '变大讲义.pdf',
+      extension: '.pdf',
+      type: 'pdf',
+      size: 1024,
+      importedAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      digest: { status: 'done', updatedAt: '2026-01-01T00:00:00.000Z' }
+    };
+
+    render(<LibrarySourcePreview entry={entry} mode="exam" workspaceId="ws-1" />);
+
+    expect(
+      await screen.findByText(
+        '文件较大（10.0 MB），为避免占用内存不提供内嵌预览，请使用「用系统默认应用打开」查看。'
+      )
+    ).toBeInTheDocument();
+    expect(readLibrarySource).toHaveBeenCalledTimes(1);
+    expect(URL.createObjectURL).not.toHaveBeenCalled();
+    expect(screen.queryByTitle('PDF 预览：变大讲义.pdf')).not.toBeInTheDocument();
+  });
+
+  it('重新消化请求进行中禁用按钮并忽略重复点击，失败与成功后都恢复状态', async () => {
+    const processors: DigestProcessorRegistry = {
+      txt: {
+        digest: async () => {
+          throw new Error('首次消化失败');
+        }
+      }
+    };
+    const { harness, user } = await openLibrary({ digestProcessors: processors });
+    await user.upload(screen.getByLabelText('选择文件导入'), [
+      makeFile('重试.txt', 'text/plain', '内容')
+    ]);
+    expect(await screen.findByText('已导入 1 份资料')).toBeInTheDocument();
+    await screen.findByRole('button', { name: '重试（TXT，失败）' });
+
+    const snapshot = await harness.api.getSnapshot();
+    const workspace = snapshot.workspaces.find((item) => item.mode === 'exam')!;
+    const failedLibrary = await harness.api.getLibrary({
+      mode: 'exam',
+      workspaceId: workspace.id
+    });
+    let rejectRetry!: (error: Error) => void;
+    const failingRetry = new Promise<never>((_, reject) => {
+      rejectRetry = reject;
+    });
+    let resolveRetry!: (next: LibrarySnapshot) => void;
+    const succeedingRetry = new Promise<LibrarySnapshot>((resolve) => {
+      resolveRetry = resolve;
+    });
+    const retrySpy = vi
+      .spyOn(harness.api, 'retryLibraryDigest')
+      .mockReturnValueOnce(failingRetry)
+      .mockReturnValueOnce(succeedingRetry);
+
+    fireEvent.click(screen.getByRole('button', { name: '重新消化' }));
+    fireEvent.click(screen.getByRole('button', { name: '重新消化' }));
+    expect(retrySpy).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: '重新消化' })).toBeDisabled();
+
+    await act(async () => {
+      rejectRetry(new Error('重试接口失败'));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('重试接口失败')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '重新消化' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: '重新消化' }));
+    fireEvent.click(screen.getByRole('button', { name: '重新消化' }));
+    expect(retrySpy).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('button', { name: '重新消化' })).toBeDisabled();
+
+    await act(async () => {
+      resolveRetry({
+        ...failedLibrary,
+        entries: failedLibrary.entries.map((entry) => ({
+          ...entry,
+          digest: { status: 'done' as const, updatedAt: '2026-01-01T00:00:00.000Z' }
+        }))
+      });
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('已重新开始消化「重试」')).toBeInTheDocument();
+    expect(screen.queryByText('重试接口失败')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '重新消化' })).toBeEnabled();
+  });
+
+  it('初始加载失败时导入成功后清除加载错误并显示新导入的资料', async () => {
+    const harness = await createWorkbenchHarness(undefined, {
+      digestProcessors: completeProcessors()
+    });
+    window.workbench = harness.api;
+    window.location.hash = '';
+    document.documentElement.dataset.theme = 'dark';
+    const user = userEvent.setup();
+    const actualGetLibrary = harness.api.getLibrary.bind(harness.api);
+    let firstGetLibrary = true;
+    vi.spyOn(harness.api, 'getLibrary').mockImplementation(async (input) => {
+      if (firstGetLibrary) {
+        firstGetLibrary = false;
+        throw new Error('资料库读取失败');
+      }
+      return actualGetLibrary(input);
+    });
+
+    render(<App />);
+    await screen.findByRole('heading', { level: 1, name: '主页' });
+    const sidebar = screen.getByRole('complementary', { name: '侧边栏' });
+    current = { harness, user, sidebar };
+    await user.click(within(sidebar).getByRole('link', { name: '资料库' }));
+    expect(await screen.findByText('资料库读取失败')).toBeInTheDocument();
+    expect(screen.queryByText('资料库还是空的')).not.toBeInTheDocument();
+
+    await user.upload(screen.getByLabelText('选择文件导入'), [
+      makeFile('恢复导入.txt', 'text/plain', '恢复内容')
+    ]);
+
+    expect(await screen.findByText('已导入 1 份资料')).toBeInTheDocument();
+    expect(screen.queryByText('资料库读取失败')).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: '恢复导入（TXT，已完成）' })
+    ).toBeInTheDocument();
+  });
+
+  it('索引弹窗与重命名、删除弹窗互斥，不会叠加打开', async () => {
+    const { user } = await openLibrary({ digestProcessors: completeProcessors() });
+    await user.upload(screen.getByLabelText('选择文件导入'), [
+      makeFile('互斥.txt', 'text/plain', '互斥内容')
+    ]);
+    expect(await screen.findByText('已导入 1 份资料')).toBeInTheDocument();
+    await screen.findByRole('button', { name: '互斥（TXT，已完成）' });
+
+    await user.click(screen.getByRole('button', { name: '重命名' }));
+    expect(screen.getByRole('textbox', { name: '重命名资料' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '索引文件' }));
+    expect(
+      await screen.findByRole('dialog', { name: '索引文件 INDEX.md' })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: '重命名资料' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '重命名' }));
+    expect(
+      screen.queryByRole('dialog', { name: '索引文件 INDEX.md' })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: '重命名资料' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '取消' }));
+
+    await user.click(screen.getByRole('button', { name: '索引文件' }));
+    await screen.findByRole('dialog', { name: '索引文件 INDEX.md' });
+    fireEvent.click(screen.getByRole('button', { name: '删除' }));
+    expect(await screen.findByRole('dialog', { name: '删除资料' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('dialog', { name: '索引文件 INDEX.md' })
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '索引文件' }));
+    expect(
+      await screen.findByRole('dialog', { name: '索引文件 INDEX.md' })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: '删除资料' })).not.toBeInTheDocument();
+  });
+
+  it('读取索引期间打开删除弹窗会忽略迟到的索引结果，避免弹窗叠加', async () => {
+    const { harness, user } = await openLibrary({ digestProcessors: completeProcessors() });
+    await user.upload(screen.getByLabelText('选择文件导入'), [
+      makeFile('竞态.txt', 'text/plain', '竞态内容')
+    ]);
+    expect(await screen.findByText('已导入 1 份资料')).toBeInTheDocument();
+    await screen.findByRole('button', { name: '竞态（TXT，已完成）' });
+
+    let resolveIndex!: (content: { markdown: string }) => void;
+    const pendingIndex = new Promise<{ markdown: string }>((resolve) => {
+      resolveIndex = resolve;
+    });
+    vi.spyOn(harness.api, 'readLibraryIndex').mockReturnValue(pendingIndex);
+
+    fireEvent.click(screen.getByRole('button', { name: '索引文件' }));
+    fireEvent.click(screen.getByRole('button', { name: '删除' }));
+    expect(await screen.findByRole('dialog', { name: '删除资料' })).toBeInTheDocument();
+
+    await act(async () => {
+      resolveIndex({ markdown: '# 迟到的索引' });
+      await pendingIndex;
+    });
+
+    expect(
+      screen.queryByRole('dialog', { name: '索引文件 INDEX.md' })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '删除资料' })).toBeInTheDocument();
   });
 });

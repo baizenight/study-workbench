@@ -4,14 +4,13 @@ import { pathToFileURL } from 'node:url';
 import { createIpcSenderGuard, registerWorkbenchIpc } from './backend/ipc';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
 import { appShutdownCoordinator, registerShutdownTask } from './shutdown';
+import { createQuitCoordinator } from './quit-coordinator';
 import { createWindowOptions, isAllowedNavigation } from './window-options';
 
 let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
 let ipcRegistered = false;
 let libraryDisposeTaskRegistered = false;
-let quitShutdownStarted = false;
-let quitAllowed = false;
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL;
 const isDev = Boolean(devServerUrl);
@@ -35,7 +34,8 @@ function registerLibraryDisposeTask(workbenchStore: WorkbenchStore): void {
   libraryDisposeTaskRegistered = true;
   registerShutdownTask({
     name: 'library-store-dispose',
-    run: () => workbenchStore.dispose()
+    run: () => workbenchStore.dispose(),
+    timeoutMs: 5000
   });
 }
 
@@ -87,24 +87,16 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
 // 启动失败等路径最终都会调用 app.quit() 并触发 before-quit。
 // 首次事件先拦截退出，等待协调器完成所有清理任务（含独立超时与错误兜底），
 // 完成后置位 quitAllowed 再调用 app.quit()，让第二次 before-quit 直接放行。
+const quitCoordinator = createQuitCoordinator({
+  runShutdown: () => appShutdownCoordinator.run(),
+  quit: () => app.quit(),
+  onError: (error: unknown) => {
+    console.error('应用退出清理异常：', error);
+  }
+});
+
 app.on('before-quit', (event) => {
-  if (quitAllowed) {
-    return;
-  }
-  event.preventDefault();
-  if (quitShutdownStarted) {
-    return;
-  }
-  quitShutdownStarted = true;
-  void appShutdownCoordinator
-    .run()
-    .catch((error: unknown) => {
-      console.error('应用退出清理异常：', error);
-    })
-    .finally(() => {
-      quitAllowed = true;
-      app.quit();
-    });
+  quitCoordinator.handleBeforeQuit(event);
 });
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useModalFocus } from '../useModalFocus';
 
 interface LibraryIndexDialogProps {
   markdown: string;
@@ -6,6 +7,8 @@ interface LibraryIndexDialogProps {
 }
 
 export function LibraryIndexDialog({ markdown, onClose }: LibraryIndexDialogProps): React.JSX.Element {
+  const dialogRef = useModalFocus<HTMLDivElement>();
+
   useEffect(() => {
     const handleKeyDown = (event: globalThis.KeyboardEvent): void => {
       if (event.key === 'Escape') onClose();
@@ -22,10 +25,12 @@ export function LibraryIndexDialog({ markdown, onClose }: LibraryIndexDialogProp
       }}
     >
       <div
+        ref={dialogRef}
         className="modal modal-wide"
         role="dialog"
         aria-modal="true"
         aria-labelledby="library-index-dialog-title"
+        tabIndex={-1}
       >
         <h2 id="library-index-dialog-title" className="modal-title">
           索引文件 INDEX.md

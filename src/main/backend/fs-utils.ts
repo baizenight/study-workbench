@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
@@ -46,10 +47,14 @@ export async function writeTextAtomic(
   filePath: string,
   content: string | Uint8Array
 ): Promise<void> {
-  const tempPath = `${filePath}.${process.pid}.tmp`;
+  const tempPath = `${filePath}.${process.pid}.${Date.now()}.${randomBytes(4).toString('hex')}.tmp`;
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   try {
-    await fs.writeFile(tempPath, content, typeof content === 'string' ? 'utf8' : undefined);
+    await fs.writeFile(
+      tempPath,
+      content,
+      typeof content === 'string' ? { encoding: 'utf8', flag: 'wx' } : { flag: 'wx' }
+    );
     await fs.rename(tempPath, filePath);
   } catch (error) {
     await fs.rm(tempPath, { force: true }).catch(() => undefined);
@@ -62,9 +67,12 @@ export async function writeJsonAtomic(filePath: string, value: unknown): Promise
 }
 
 export async function writeTextIfMissing(filePath: string, content: string): Promise<void> {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
   try {
-    await fs.access(filePath);
-  } catch {
-    await writeTextAtomic(filePath, content);
+    await fs.writeFile(filePath, content, { encoding: 'utf8', flag: 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      throw error;
+    }
   }
 }
