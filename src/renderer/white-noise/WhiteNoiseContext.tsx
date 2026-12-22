@@ -1,170 +1,78 @@
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
-  useMemo,
-  useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode
 } from 'react';
+import type { WorkbenchApi } from '../../shared/contract';
+import { WHITE_NOISE_DEFAULT_VOLUME } from '../../shared/white-noise';
 import {
-  DEFAULT_WHITE_NOISE_ID,
-  DEFAULT_WHITE_NOISE_VOLUME,
-  WHITE_NOISE_PRESETS,
-  clampWhiteNoiseVolume,
-  findWhiteNoisePreset,
-  type WhiteNoiseId,
-  type WhiteNoisePreset
-} from './catalog';
-import { createWhiteNoiseEngine, type WhiteNoiseEngine } from './engine';
+  createWhiteNoiseController,
+  type WhiteNoiseControllerStore,
+  type WhiteNoiseControllerValue
+} from './controller';
 
-export interface WhiteNoiseControllerValue {
-  presets: readonly WhiteNoisePreset[];
-  selectedId: WhiteNoiseId;
-  selectedPreset: WhiteNoisePreset;
-  isPlaying: boolean;
-  volume: number;
-  selectPreset(id: WhiteNoiseId): void;
-  toggle(): void;
-  play(): void;
-  pause(): void;
-  setVolume(volume: number): void;
-}
+export type { WhiteNoiseControllerValue } from './controller';
 
 export interface WhiteNoiseProviderProps {
   children: ReactNode;
-  /** 可注入音频引擎，默认在首次需要时懒创建 Web Audio 引擎。 */
-  engine?: WhiteNoiseEngine;
+  api: WorkbenchApi;
+}
+
+const noopSubscribe = (): (() => void) => () => undefined;
+
+const loadingValue: WhiteNoiseControllerValue = {
+  tracks: [],
+  selectedId: null,
+  selectedTrack: null,
+  isPlaying: false,
+  volume: WHITE_NOISE_DEFAULT_VOLUME,
+  loading: true,
+  busy: false,
+  error: null,
+  importNotice: null,
+  dismissError: () => undefined,
+  dismissImportNotice: () => undefined,
+  reload: () => undefined,
+  retry: () => undefined,
+  importFiles: async () => undefined,
+  selectTrack: () => undefined,
+  toggle: () => undefined,
+  play: () => undefined,
+  pause: () => undefined,
+  setVolume: () => undefined,
+  deleteTrack: () => undefined
+};
+
+function getLoadingValue(): WhiteNoiseControllerValue {
+  return loadingValue;
 }
 
 const WhiteNoiseContext = createContext<WhiteNoiseControllerValue | null>(null);
 
+/**
+ * 应用级白噪音 Provider：控制器挂在路由之上，切换页面不会卸载播放器。
+ * 控制器在 effect 中创建并在清理时释放，天然兼容 StrictMode 的双挂载。
+ */
 export function WhiteNoiseProvider({
   children,
-  engine
+  api
 }: WhiteNoiseProviderProps): React.JSX.Element {
-  const [selectedId, setSelectedId] = useState<WhiteNoiseId>(DEFAULT_WHITE_NOISE_ID);
-  const [volume, setVolumeState] = useState<number>(DEFAULT_WHITE_NOISE_VOLUME);
-  const [isPlaying, setIsPlaying] = useState(false);
-
-  // 交互回调需要同步读取最新状态，避免同一事件循环内连续操作读到旧值。
-  const selectedIdRef = useRef<WhiteNoiseId>(DEFAULT_WHITE_NOISE_ID);
-  const volumeRef = useRef<number>(DEFAULT_WHITE_NOISE_VOLUME);
-  const isPlayingRef = useRef(false);
-
-  const injectedEngineRef = useRef<WhiteNoiseEngine | undefined>(engine);
-  injectedEngineRef.current = engine;
-  const engineRef = useRef<WhiteNoiseEngine | null>(null);
-
-  // 引擎懒创建：初始渲染/模块导入时都不创建，只有首次播放或调音量时才创建。
-  const getEngine = useCallback((): WhiteNoiseEngine | null => {
-    if (engineRef.current !== null) return engineRef.current;
-    try {
-      const next = injectedEngineRef.current ?? createWhiteNoiseEngine();
-      engineRef.current = next;
-      return next;
-    } catch {
-      return null;
-    }
-  }, []);
+  const [store, setStore] = useState<WhiteNoiseControllerStore | null>(null);
 
   useEffect(() => {
+    const next = createWhiteNoiseController(api);
+    setStore(next);
     return () => {
-      const current = engineRef.current;
-      engineRef.current = null;
-      if (current === null) return;
-      try {
-        current.stop();
-      } catch {
-        // 引擎停止失败不影响卸载。
-      }
-      try {
-        current.dispose();
-      } catch {
-        // 引擎关闭失败不影响卸载。
-      }
+      next.dispose();
     };
-  }, []);
+  }, [api]);
 
-  const play = useCallback((): void => {
-    if (isPlayingRef.current) return;
-    isPlayingRef.current = true;
-    setIsPlaying(true);
-    const id = selectedIdRef.current;
-    const currentVolume = volumeRef.current;
-    try {
-      getEngine()?.play(id, currentVolume);
-    } catch {
-      // 音频引擎异常不应中断界面。
-    }
-  }, [getEngine]);
-
-  const pause = useCallback((): void => {
-    if (!isPlayingRef.current) return;
-    isPlayingRef.current = false;
-    setIsPlaying(false);
-    try {
-      getEngine()?.stop();
-    } catch {
-      // 音频引擎异常不应中断界面。
-    }
-  }, [getEngine]);
-
-  const toggle = useCallback((): void => {
-    if (isPlayingRef.current) {
-      pause();
-    } else {
-      play();
-    }
-  }, [pause, play]);
-
-  const selectPreset = useCallback(
-    (id: WhiteNoiseId): void => {
-      if (id === selectedIdRef.current) return;
-      selectedIdRef.current = id;
-      setSelectedId(id);
-      if (!isPlayingRef.current) return;
-      try {
-        getEngine()?.play(id, volumeRef.current);
-      } catch {
-        // 音频引擎异常不应中断界面。
-      }
-    },
-    [getEngine]
-  );
-
-  const setVolume = useCallback(
-    (nextVolume: number): void => {
-      const next = clampWhiteNoiseVolume(nextVolume);
-      volumeRef.current = next;
-      setVolumeState(next);
-      try {
-        getEngine()?.setVolume(next);
-      } catch {
-        // 音频引擎异常不应中断界面。
-      }
-    },
-    [getEngine]
-  );
-
-  const selectedPreset = useMemo(() => findWhiteNoisePreset(selectedId), [selectedId]);
-
-  const value = useMemo<WhiteNoiseControllerValue>(
-    () => ({
-      presets: WHITE_NOISE_PRESETS,
-      selectedId,
-      selectedPreset,
-      isPlaying,
-      volume,
-      selectPreset,
-      toggle,
-      play,
-      pause,
-      setVolume
-    }),
-    [selectedId, selectedPreset, isPlaying, volume, selectPreset, toggle, play, pause, setVolume]
-  );
+  const subscribe = store ? store.subscribe : noopSubscribe;
+  const getSnapshot = store ? store.getSnapshot : getLoadingValue;
+  const value = useSyncExternalStore(subscribe, getSnapshot);
 
   return <WhiteNoiseContext.Provider value={value}>{children}</WhiteNoiseContext.Provider>;
 }

@@ -180,7 +180,7 @@ function WorkbenchShell(): React.JSX.Element {
 export function App(): React.JSX.Element {
   return (
     <TimerProvider api={window.workbench}>
-      <WhiteNoiseProvider>
+      <WhiteNoiseProvider api={window.workbench}>
         <WorkbenchShell />
       </WhiteNoiseProvider>
     </TimerProvider>

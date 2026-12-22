@@ -81,7 +81,7 @@ describe('计时页、科目管理与全局提示', () => {
   function renderTimer(api: WorkbenchApi = harness.api): ReturnType<typeof render> {
     return render(
       <TimerProvider api={api}>
-        <WhiteNoiseProvider>
+        <WhiteNoiseProvider api={api}>
           <TimerNoticeBanner />
           <TimerPage />
         </WhiteNoiseProvider>

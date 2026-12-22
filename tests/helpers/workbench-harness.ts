@@ -13,6 +13,8 @@ import { createMockProviderAdapter } from '../../src/main/backend/mock-provider'
 import type { ProviderAdapter } from '../../src/main/backend/provider-adapter';
 import { openTimerStore, type TimerStore } from '../../src/main/backend/timer-store';
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
+import { openWhiteNoiseStore, type WhiteNoiseStore } from '../../src/main/backend/white-noise-store';
+import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import type { WorkbenchApi } from '../../src/shared/contract';
 import { createFakeIpcMain } from './fake-ipc';
@@ -89,11 +91,13 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
 
   let store: WorkbenchStore;
   let timerStore: TimerStore;
+  let whiteNoiseStore: WhiteNoiseStore;
   const ipc = createFakeIpcMain();
 
   const openStores = async (): Promise<void> => {
     store = await openWorkbenchStore(openOptions);
     timerStore = await openTimerStore({ dataRoot });
+    whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
   };
 
   const register = (): void => {
@@ -103,6 +107,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       shell: recordingShell
     });
     registerTimerIpc(ipc.ipcMain, timerStore, { isTrustedSender: () => true });
+    registerWhiteNoiseIpc(ipc.ipcMain, whiteNoiseStore, { isTrustedSender: () => true });
   };
 
   await openStores();
@@ -117,11 +122,13 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     shellCalls,
     restart: async () => {
       await store.dispose();
+      await whiteNoiseStore.dispose();
       await openStores();
       register();
     },
     dispose: async () => {
       await store.dispose();
+      await whiteNoiseStore.dispose();
       await removeTempDir(dataRoot);
     }
   };

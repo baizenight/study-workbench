@@ -12,7 +12,7 @@
 - **主页视觉骨架**：顶部英雄卡（眉题、渐变标题、副标题、三枚置顶预设按钮、渐变「快速开始」CTA）与下方三列卡片：待办卡（已接入第 06 张 ticket 的真实待办数据，支持快速添加、勾选、编辑、删除与跨午夜刷新）、计时器卡（含渐变计时圆环与分段切换，仍为占位示意数据）、右列统计卡（数值 + 趋势折线图）与灵感卡（编号条目）。计时器、统计与灵感卡片仍为**占位示意数据**，真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，其余真实交互归后续票 09/10/11。
 - **其它页面**：学习统计、每日灵感、预设与技巧管理、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实待办页 `TodoPage`；真实计时页 `TimerPage`（ticket 07，已合并 `master`）；真实资料库页 `LibraryPage`（ticket 12，位于标题栏下方新壳内容区，资料库样式在 `app.css` 页面作用域且只消费令牌）；真实个人页 `ProfilePage`（ticket 02，四区：个人资料/外观/模型设置/关于）。
 
-> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）张 ticket 已实现并合入 `master`；后续 ticket（AI 对话、预设、技巧、白噪音、学习统计、每日灵感、实际资料解析与检索、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证等）尚未实现，对应页面目前是占位。资料库的实际解析器由 ticket 13、14 通过消化管线接入；在此之前导入资料以可重试失败状态提示「尚未接入该类型的消化器」。
+> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）张 ticket 已实现并合入 `master`；第 08 张 ticket「白噪音」已改为用户导入本地音频（不内置、不合成任何音频，详见「白噪音（用户导入，ticket 08）」）；后续 ticket（AI 对话、预设、技巧、学习统计、每日灵感、实际资料解析与检索、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证等）尚未实现，对应页面目前是占位。资料库的实际解析器由 ticket 13、14 通过消化管线接入；在此之前导入资料以可重试失败状态提示「尚未接入该类型的消化器」。
 
 ## 环境要求（先看这里）
 
@@ -47,7 +47,7 @@ pnpm install
 | `pnpm build` | 构建主进程/preload（esbuild → `dist-electron/`）与渲染进程（Vite → `dist/renderer/`） |
 | `pnpm start` | 先执行 `npm run build`，再以生产模式启动 Electron |
 | `pnpm typecheck` | TypeScript 严格模式类型检查（`tsc --noEmit`） |
-| `pnpm test` | 运行全部 Vitest 测试（后端持久化、个人资料头像与模型配置/BYOK、凭据存储、提供者适配器、待办与计时存储及领域规则、计时引擎与控制器、资料库存储结构一致性与页面集成、退出协调、IPC 契约与全通道发送方校验、preload 与首帧主题、窗口安全、窗口控制、关窗握手、设计令牌与对比度、标题栏、侧边栏视觉、主页骨架、可访问性、待办页、计时页、资料库页、个人页与跨页集成）。 |
+| `pnpm test` | 运行全部 Vitest 测试（后端持久化、个人资料头像与模型配置/BYOK、凭据存储、提供者适配器、待办与计时存储及领域规则、计时引擎与控制器、资料库存储结构一致性与页面集成、白噪音导入存储/播放器/页面集成、退出协调、IPC 契约与全通道发送方校验、preload 与首帧主题、窗口安全、窗口控制、关窗握手、设计令牌与对比度、标题栏、侧边栏视觉、主页骨架、可访问性、待办页、计时页、资料库页、白噪音面板、个人页与跨页集成）。 |
 | `pnpm verify` | 统一验证入口：依次执行 `typecheck`、`test`、`build`（`finish` 门禁强制运行；也可启用 `.githooks/pre-push`） |
 | `pnpm smoke` | 运行 `node scripts/smoke.mjs` 真机冒烟并输出截图（详见「测试与验收基础」） |
 | `pnpm smoke:keyring` | 运行 `node scripts/smoke-keyring.mjs` Windows 真机凭据管理器冒烟（先 `pnpm build`；真实 Electron 44 + `@napi-rs/keyring`，要求系统 Windows Credential Manager 可用） |
@@ -74,6 +74,8 @@ pnpm install
   profile.json                       # 本机昵称与头像元数据：{ nickname, avatar: null | { fileName, mimeType } }
   profile/avatar.<ext>               # 头像二进制（avatar.png / avatar.jpg / avatar.webp / avatar.gif，≤1 MiB，按魔数校验）
   models.json                        # 模型配置列表与默认模型（仅元数据，绝不保存 API Key）
+  white-noise.json                   # 白噪音清单（用户导入的音频元数据，version: 1）
+  white-noise/<音频 id>.<扩展名>     # 用户导入的白噪音音频原始字节（仅位于此目录）
   workspaces/
     exam/<工作区 id>/                 # 备考模式工作区
       workspace.json                 # id / name / mode / createdAt / updatedAt
@@ -140,6 +142,13 @@ pnpm install
 - **载入备份与规范化**：`timer.json` 不存在时使用默认空状态且不创建文件/备份；首次写入才创建。载入时先校验 `version === 1`；文件不可解析、结构非法、版本不符，或有非法科目/记录/设置/会话被丢弃/规范化时，先把原文件完整复制为同目录唯一备份 `timer.json.bak-<时间戳>`（不覆盖已有备份），再以临时文件 + 重命名原子写入规范化后的 `timer.json`；若备份失败则拒绝覆盖原文件并中止载入。
 - **后端校验**：写通道不接受渲染进程绕过规则——提交记录时校验科目存在、日期等于 `startedAt` 本地日、有效秒数不超过起止时间（+1 秒容差）且倒计时/番茄钟不超过当前设置对应配置时长；活动会话按模式校验字段一致性（正计时/倒计时/番茄钟各自时长字段、`phase`、`round`、`phaseStartedAt >= startedAt`），模式时长必须处于 1–600 分钟合法区间且与当前设置对应配置一致，并校验时间戳边界（运行锚点 `runAnchorMs >= phaseStartedAt` 且不超过当前时间 +5 秒容差，`lastActiveAtMs` 位于 `[startedAt, 当前时间 + 5 秒]`，倒计时/番茄钟阶段 `accumulatedMs` 不超过阶段时长 +1 秒容差），防止超大时长或损坏时间戳绕过上限；任一非法载荷整体拒绝且不改内存/文件。载入时对历史记录豁免科目存在性与配置时长校验，保留已删除科目的历史记录与统计口径。
 
+### 白噪音存储（`white-noise.json`，ticket 08）
+
+- 白噪音列表与音频文件保存在应用数据根目录内：清单 `<数据根>/white-noise.json`（`version: 1`，仅保存 `id`/`name`/`extension`/`mimeType`/`size`/`importedAt` 元数据），音频文件保存为 `<数据根>/white-noise/<音频 id>.<扩展名>`；不读写清单之外的任意用户路径。
+- 支持的扩展名：`.mp3`、`.wav`、`.ogg`、`.m4a`、`.flac`、`.aac`（实际可播放性以 Electron/Chromium 的 `decodeAudioData` 为准）；单文件不超过 `50 MB`，单批不超过 `200 MB` / `50` 个文件。主进程同时校验文件名（去掉路径与控制字符、限制长度）、扩展名、字节大小与魔数签名（WAV RIFF/WAVE、OGG OggS、FLAC fLaC、M4A ftyp、MP3 ID3/frame sync、AAC ID3/ADTS），非法项进入 `skipped` 并返回可读中文原因，不影响已有列表与其它合法文件。
+- 写入复用 `fs-utils.ts` 的 `writeTextAtomic` / `writeJsonAtomic`（临时文件 + 重命名）：先原子写入每个音频文件，再原子提交清单；提交失败清理本批新写入文件。删除先提交移除条目的清单，再尽力删除对应音频文件；只接受清单内已存在的安全 id，路径拼接前校验并确认解析后仍位于 `white-noise/` 目录内。损坏清单会先另存为同目录唯一 `.corrupt-<时间戳>` 备份再规范化，备份失败不覆盖原文件。
+- 音频读取（`readWhiteNoiseAudio`）只按清单 id 定位文件，返回大小/扩展名/MIME 与字节供渲染层用 Web Audio `decodeAudioData` 解码；不提供任意路径打开、定位或写入接口。导入清单与文件跨重启保留，删除后列表同步更新。
+
 ### 资料库存储一致性（ticket 12）
 
 - `library.json` 是唯一事实来源与提交点，`INDEX.md` 是派生文件：索引写入失败只记录警告、不回滚清单，启动或读取索引时按清单比对并重建/补齐。清单结构校验版本 `1`；解析失败、未知版本或含无效/重复条目时，先把原始文件备份为 `library.json.bak-<时间戳>-<序号>`（唯一文件名，`wx` 独占创建，序号从 `-1` 起），备份失败或未知版本时保留原文件不覆盖；`library.json`、`workspace.json`、`settings.json` 的 `EACCES`/`EBUSY` 等读取错误会原样报错而不是当成空库覆盖（仅 `ENOENT`/`JSON` 语法错误按缺失/损坏处理）。
@@ -200,6 +209,15 @@ pnpm install
 - 纯状态机 `src/shared/timer-engine.ts`：`createTimerSession`、`pauseTimerSession`、`resumeTimerSession`、`advanceTimerSession`（阶段轮转、到期提示与响铃事件、`MAX_ADVANCE_PHASES = 128` 与 `MAX_ADVANCE_SPAN_MS = 24h` 上限防护，大跳跃合并为单次提示）、`endTimerSession`（按有效秒数向下取整落记录）；不依赖 Electron/DOM，主进程与渲染层共用同一口径。
 - 渲染层状态 `src/renderer/timer/TimerContext.tsx`：`TimerProvider` 与 `useTimerController()` 暴露 `ready`、`notice`、`dismissNotice` 及计时控制/科目/设置操作与错误态，`TimerControllerValue` 既有字段保持不变，供后续主页计时器卡复用；内置 15 秒周期心跳/落盘与跨页持续运行，`src/renderer/timer/chime.ts` 提供到期响铃。`App.tsx` 在 `TimerProvider` 内全局挂载 `TimerNoticeBanner`，提示跨页面可见（`role="status"`，可点「知道了」关闭）。
 
+## 白噪音（用户导入，ticket 08）
+
+- 软件**不内置、不合成任何白噪音音频**；白噪音来源仅是用户通过计时页白噪音面板导入的本地音频文件。未导入时显示清晰空态「还没有导入白噪音」与格式/导入引导。支持文件选择多选与拖拽导入；导入后音频拷贝到应用数据目录（见「白噪音存储」），重启后列表保留。
+- 导入校验：支持格式与单文件/单批上限由 `src/shared/white-noise.ts` 统一定义；渲染层在读取字节前预检并汇总跳过原因，主进程再做权威校验（扩展名、大小、魔数与安全文件名）。非法格式、空文件、超限、读取失败或主进程拒绝都会给出可读中文原因，不破坏已有列表；部分成功时继续导入合法文件并展示跳过提示。
+- 播放与生命周期：计时页面板列出已导入音频，可选中切换、播放/暂停、调节音量（`0` 时严格静音并显示「已静音」）与删除；计时器可与白噪音同时运行。`WhiteNoiseProvider` 挂载在 `App.tsx` 的路由之上，切页不卸载；窗口 `backgroundThrottling: false` 保证最小化不中断。播放器 `src/renderer/white-noise/player.ts` 返回可判定结果（`{ ok: true } | { ok: false, error }`），解码/恢复失败时界面不会显示「播放中」，而是给出可读错误与「重试」。
+- Web Audio 基础设施：共享模块 `src/renderer/audio/web-audio.ts` 提供 AudioContext 构造器解析、`safeResume`、`safeSuspend`、`safeClose`、吞错与断开辅助，白噪音播放器与到期响铃 `chime.ts` 共用。播放器懒创建 `AudioContext`，按需 `decodeAudioData` 解码并缓存，使用循环 `AudioBufferSourceNode -> GainNode -> destination`；暂停/停止/切换/删除当前音频/卸载时停止并断开节点、移除监听器，暂停后用 `suspend` 避免空 AudioContext 长期空转，恢复播放时 `resume`；系统挂起/设备切换导致 `statechange` 中断时会尝试恢复，失败则停止并上报可读错误。播放完全离线，不使用 object URL 或网络资源。
+- 组件与状态：`src/renderer/white-noise/WhiteNoiseContext.tsx` 的 `WhiteNoiseProvider({ api })` / `useWhiteNoiseController()` 经 `useSyncExternalStore` 订阅 `controller.ts` 的单一状态源，管理列表加载、导入、选择、播放/暂停、音量、删除、错误与重试；`src/renderer/components/timer/WhiteNoisePanel.tsx` 在计时页提供全部操作入口。主页计时卡沿用静态占位（真实接入归 ticket 11），不要求主页重复入口。
+- 已知边界：Electron 内置 Chromium 对 MP3/OGG/M4A/FLAC/AAC 的可解码性取决于内置编解码支持（`decodeAudioData` 实际解码结果为准）；无法解码的合法扩展名文件会返回可读错误并可重试；数据目录存储不构成内核级事务隔离，恶意并发替换本机文件仍属操作系统层 TOCTOU 风险。
+
 ## 个人设置与 BYOK（ticket 02）
 
 - **本地资料与头像**：昵称保存于 `profile.json`（`≤24` 码点，emoji 计 1）；头像限 PNG/JPEG/WebP/GIF、≤1 MiB，以 data URL 提交并由后端按魔数校验内容与声明格式一致（A4：渲染层对空 `File.type` 或 `application/octet-stream` 先读取字节嗅探魔数，再构造正确的 `data:image/...;base64,...`）。读取接口 `getProfileAvatar` 返回 `data:<mime>;base64,...` 或 `null`。
@@ -245,7 +263,7 @@ pnpm install
 
 ## 安全边界与架构
 
-- **本地后端运行在 Electron 主进程**：`src/main/main.ts` 启动时打开 `openWorkbenchStore`（`src/main/backend/workbench-store.ts`，默认接入 `KeyringCredentialStore` 与 `createProviderAdapter`，测试可注入内存凭据存储与 mock 提供者）与 `openTimerStore`（`src/main/backend/timer-store.ts`，均为纯 Node、无 Electron 依赖，便于单测），并分别通过 `registerWorkbenchIpc`（`src/main/backend/ipc.ts`）与 `registerTimerIpc`（`src/main/backend/timer-ipc.ts`）注册固定 IPC 通道；首帧主题由 `registerBootThemeIpc` 单独注册同步读取通道；窗口控制由 `registerWindowControlIpc`（`src/main/window-controls.ts`）单独注册；正常关窗流程由 `src/main/timer-close.ts` 的关窗握手状态机驱动；冒烟启动门闩由 `src/main/startup-gate.ts` 提供（仅在设置 `STUDY_WORKBENCH_SMOKE_START_GATE` 时生效）。
+- **本地后端运行在 Electron 主进程**：`src/main/main.ts` 启动时打开 `openWorkbenchStore`（`src/main/backend/workbench-store.ts`，默认接入 `KeyringCredentialStore` 与 `createProviderAdapter`，测试可注入内存凭据存储与 mock 提供者）、`openTimerStore`（`src/main/backend/timer-store.ts`）与 `openWhiteNoiseStore`（`src/main/backend/white-noise-store.ts`），均为纯 Node、无 Electron 依赖，便于单测；并分别通过 `registerWorkbenchIpc`（`src/main/backend/ipc.ts`）、`registerTimerIpc`（`src/main/backend/timer-ipc.ts`）与 `registerWhiteNoiseIpc`（`src/main/backend/white-noise-ipc.ts`）注册固定 IPC 通道；首帧主题由 `registerBootThemeIpc` 单独注册同步读取通道；窗口控制由 `registerWindowControlIpc`（`src/main/window-controls.ts`）单独注册；正常关窗流程由 `src/main/timer-close.ts` 的关窗握手状态机驱动；冒烟启动门闩由 `src/main/startup-gate.ts` 提供（仅在设置 `STUDY_WORKBENCH_SMOKE_START_GATE` 时生效）。
 - **渲染进程没有 Node 权限**：主窗口 `webPreferences` 设置 `contextIsolation: true`、`sandbox: true`、`nodeIntegration: false`、`nodeIntegrationInSubFrames: false`、`nodeIntegrationInWorker: false`、`webSecurity: true`、`webviewTag: false`、`allowRunningInsecureContent: false`、`backgroundThrottling: false`（最小化窗口时计时不被节流），且仅在开发模式开启 `devTools`（见 `src/main/window-options.ts`）。
 - **Typed preload API（仅主帧）**：`src/preload/preload.ts` 只在 `process.isMainFrame === true` 时通过 `contextBridge.exposeInMainWorld` 暴露两个对象：
   - `window.workbench`（`WorkbenchApi`，方法集合 = 与 `IPC_CHANNELS` 一一对应的白名单 invoke 通道方法 + 固定关窗事件订阅 `onAppCloseRequest`；具体数量由契约动态派生，不在此写死）：
@@ -253,9 +271,10 @@ pnpm install
     - 个人资料与模型配置（8 个）：`getProfileAvatar`、`updateProfile`、`setProfileAvatar`、`createModelConfig`、`updateModelConfig`、`deleteModelConfig`、`setDefaultModel`、`testModelConnection`（对应 `workbench:get-profile-avatar`、`workbench:update-profile`、`workbench:set-profile-avatar`、`workbench:create-model-config`、`workbench:update-model-config`、`workbench:delete-model-config`、`workbench:set-default-model`、`workbench:test-model-connection`）。
     - 待办（5 个）：`getTodos`、`createTodo`、`updateTodo`、`setTodoCompleted`、`deleteTodo`。
     - 计时/科目（8 个）：`getTimerSnapshot`、`addSubject`、`renameSubject`、`deleteSubject`、`updateTimerSettings`、`saveTimerSession`、`commitTimerRecords`、`confirmAppClose`（对应 `timer:get-snapshot`、`timer:add-subject`、`timer:rename-subject`、`timer:delete-subject`、`timer:update-settings`、`timer:save-session`、`timer:commit-records`、`timer:confirm-close`）。
+    - 白噪音（4 个）：`getWhiteNoiseSnapshot`、`importWhiteNoiseFiles`、`deleteWhiteNoiseTrack`、`readWhiteNoiseAudio`（对应 `white-noise:get-snapshot`、`white-noise:import-files`、`white-noise:delete-track`、`white-noise:read-audio`；均只接受清单 id/文件字节载荷，不接受任意路径）。
     - 资料库（10 个）：`getLibrary`、`importLibraryFiles`、`renameLibraryEntry`、`deleteLibraryEntry`、`retryLibraryDigest`、`readLibrarySource`、`readLibraryDigest`、`readLibraryIndex`、`openLibrarySource`、`revealLibrarySource`（对应 `workbench:get-library`、`workbench:import-library-files`、`workbench:rename-library-entry`、`workbench:delete-library-entry`、`workbench:retry-library-digest`、`workbench:read-library-source`、`workbench:read-library-digest`、`workbench:read-library-index`、`workbench:open-library-source`、`workbench:reveal-library-source`）。
     - `onAppCloseRequest(listener)` 仅监听固定主进程 → 渲染进程事件 `APP_CLOSE_REQUEST_EVENT`（`timer:app-close-request`），返回取消订阅函数，不接受任意通道名。
-    - **输入校验与边界**：所有输入由主进程后端运行时校验；重命名/删除/选中必须携带模式并校验工作区归属；昵称/配置名/模型名按码点校验、Base URL 按 A6 约束校验、API Key 只写凭据存储且不进入快照；待办输入由主进程校验并采用临时文件 + 重命名的原子替换；计时相关通道校验科目存在、记录时间/有效秒数与配置上限、活动会话字段一致性与时间戳边界，非法载荷整体拒绝且不改内存/文件；资料库通道不接收任意路径，导入时渲染层读取 `File` 字节随请求传给主进程，条目 id 校验安全格式后仅在当前工作区 `library/` 内定位，主进程所有读写都先经 `resolveSafePath` 做词法、`lstat` 符号链接/重解析点与 `realpath` 包含校验，系统打开/定位由主进程解析绝对路径后调用 Electron `shell`。
+    - **输入校验与边界**：所有输入由主进程后端运行时校验；重命名/删除/选中必须携带模式并校验工作区归属；昵称/配置名/模型名按码点校验、Base URL 按 A6 约束校验、API Key 只写凭据存储且不进入快照；待办输入由主进程校验并采用临时文件 + 重命名的原子替换；计时相关通道校验科目存在、记录时间/有效秒数与配置上限、活动会话字段一致性与时间戳边界，非法载荷整体拒绝且不改内存/文件；白噪音通道只接收文件名字节与清单 id，主进程校验扩展名/大小/魔数，文件仅落在 `<数据根>/white-noise/` 与 `white-noise.json`，读取/删除按清单 id 校验安全格式并检查解析后路径仍位于白噪音目录；资料库通道不接收任意路径，导入时渲染层读取 `File` 字节随请求传给主进程，条目 id 校验安全格式后仅在当前工作区 `library/` 内定位，主进程所有读写都先经 `resolveSafePath` 做词法、`lstat` 符号链接/重解析点与 `realpath` 包含校验，系统打开/定位由主进程解析绝对路径后调用 Electron `shell`。
   - `window.windowControls`（`WindowControlsApi`）：`minimize()`、`toggleMaximize()`、`close()`、`getState()`、`onStateChanged(listener)`，状态形状为 `{ maximized: boolean, fullscreen: boolean }`；`onStateChanged` 返回取消订阅函数，preload 会把收到的状态事件归一化为布尔值。
   - 不暴露 `require`、`process`、`Buffer`、`module`、`ipcRenderer`、`electron`、文件系统或任意 IPC；子帧不暴露任何 API、也不注册监听。
 - **首帧主题同步通道**：`BOOT_THEME_CHANNEL`（`workbench:get-boot-theme`）经 `registerBootThemeIpc` 注册，使用 `createIpcSenderGuard` 校验调用帧必须是主帧且 URL 通过导航白名单；不可信来源不返回主题。preload 只使用校验后的 `Theme` 值，非法/缺失/异常时回退到 `webPreferences.additionalArguments` 注入到 `process.argv` 的 `--workbench-theme` 参数或 `dark`。
@@ -286,6 +305,8 @@ src/
       provider-adapter.ts    # OpenAI 兼容 / Anthropic Messages 连接测试适配器（超时、禁重定向、响应结构校验、安全映射）
       mock-provider.ts       # 确定性测试用 mock 提供者（规则/自定义 handler/delay）
       timer-store.ts         # timer.json 持久化、版本校验、备份规范化、计时/科目领域校验
+      white-noise-store.ts   # 用户导入白噪音的清单/音频副本持久化、格式与大小校验、安全路径边界
+      white-noise-ipc.ts     # 白噪音 IPC 通道注册与发送方校验
       library-store.ts       # 资料库 facade：清单提交点、导入/重命名/删除/读取与编排
       library-manifest.ts    # 资料库清单解析、校验、版本与损坏备份（纯逻辑）
       library-index.ts       # INDEX.md 渲染（纯函数）
@@ -309,11 +330,18 @@ src/
     timer-engine.ts         # 纯函数计时状态机（三模式、暂停/继续、阶段轮转、上限防护）
     library.ts              # 资料类型/扩展名、条目与消化状态类型、搜索与类型筛选
     library-limits.ts       # 导入大小/数量/目录深度与预览/读取上限、跳过原因与摘要格式化
-    contract.ts             # IPC 通道、固定事件名与请求/响应类型契约（含待办、个人资料/模型、计时、资料库、BOOT_THEME_CHANNEL 与 WindowState / WindowControlsApi）
+    white-noise.ts          # 白噪音导入格式/大小上限、魔数校验、清单与 IPC 请求响应类型
+    contract.ts             # IPC 通道、固定事件名与请求/响应类型契约（含待办、个人资料/模型、计时、白噪音、资料库、BOOT_THEME_CHANNEL 与 WindowState / WindowControlsApi）
     theme-bootstrap.ts       # 启动主题参数格式化/解析与首帧 data-theme 写入（MutationObserver + 兜底事件）
     global.d.ts              # window.workbench / window.windowControls 类型声明
   renderer/
-    main.tsx / App.tsx       # React 挂载、TodoProvider/TimerProvider/快照加载、主题同步、路由与全幅窗口布局
+    main.tsx / App.tsx       # React 挂载、TodoProvider/TimerProvider/WhiteNoiseProvider/快照加载、主题同步、路由与全幅窗口布局
+    audio/
+      web-audio.ts           # 共享 Web Audio 辅助（AudioContext 解析、safe resume/suspend/close、静默 swallow、节点断开）
+    white-noise/
+      WhiteNoiseContext.tsx  # 应用级 WhiteNoiseProvider 与 useWhiteNoiseController()，经 useSyncExternalStore 订阅控制器
+      controller.ts          # 白噪音单一状态源：列表加载、导入、选择、播放/暂停、音量、删除、错误与异步竞态
+      player.ts              # 用户音频解码/循环播放、音量增益、挂起恢复与节点/缓存/监听器生命周期
     router.ts / useHashRoute.ts / actions.ts / error-message.ts / useModalFocus.ts / clipboard.ts
     file-bytes.ts / dropped-files.ts  # 导入文件读取、拖拽遍历与限制
     todo/
@@ -350,6 +378,7 @@ src/
         DeleteSubjectDialog.tsx # 删除科目确认对话框
         TimerRecords.tsx     # 最近计时记录（最多展示 30 条）
         TimerNoticeBanner.tsx # 全局计时提示横幅（role="status"）
+        WhiteNoisePanel.tsx  # 白噪音面板：导入/拖拽、列表切换、播放/暂停、音量与删除、空态与错误恢复
     pages/
       HomePage.tsx           # 主页视觉骨架（待办卡为真实数据，其余卡片占位）
       home-preview-data.ts   # 主页占位示意数据（不含待办）
@@ -361,7 +390,7 @@ src/
       tokens.css             # 尺度令牌 + [data-theme='dark'] / [data-theme='light'] 语义令牌（含 --timer-*）
       app.css                # 全幅窗口背景、标题栏、侧边栏、主页卡片、资料库与占位样式（只消费令牌）
       todo.css               # 待办页与主页待办卡片样式（只消费令牌）
-      timer.css              # 计时页/表盘/科目/记录/提示横幅样式（只消费令牌）
+      timer.css              # 计时页/表盘/科目/记录/提示横幅/白噪音面板样式（只消费令牌）
       profile.css            # 个人页卡片/头像/外观/关于样式（只消费令牌）
       model-settings.css     # 模型设置列表/表单/删除对话框样式（只消费令牌）
 scripts/
@@ -380,7 +409,7 @@ tests/
   renderer/                  # 壳层/主页/待办/计时页与控制器、跨页集成、资料库页面/弹窗/剪贴板、个人页、设计令牌、标题栏、侧边栏视觉、可访问性与对话框测试
     profile.test.tsx          # 个人页界面集成（个人资料/外观/模型设置/关于，含 A1/A4/A6/A7）
   smoke/                     # 冒烟辅助库（electron-harness）单测
-  helpers/                   # 临时目录、假 IPC/window、窗口控制 stub、工作台与计时 harness（含内存凭据/mock 提供者）
+  helpers/                   # 临时目录、假 IPC/window、共享 Fake Web Audio、窗口控制 stub、工作台/计时/白噪音 harness（含内存凭据/mock 提供者）
 docs/
   agents/                    # agent 协作约定（并行施工、术语、tracker 等）
   adr/                       # 架构决策记录
@@ -391,12 +420,14 @@ docs/
 ## 测试与验收基础
 
 - 测试框架：Vitest（Node 环境测主进程/preload/后端/设计令牌源文件；jsdom 环境测渲染层）。`pnpm test` 运行全部用例（分 backend / main / renderer / shared / smoke 套件）；测试文件与用例数量以 `pnpm test` 实际输出为准，不在文档中缓存。
-- 渲染层测试不启动 Electron，而是用 `tests/helpers/workbench-harness.ts` 把真实 `openWorkbenchStore` + `openTimerStore` + 真实 `registerWorkbenchIpc` / `registerTimerIpc` + 真实 `createWorkbenchApi` 串起来（默认注入 `InMemoryCredentialStore` 与 `createMockProviderAdapter()`，跨 `restart()` 复用，不触碰真实凭据管理器或网络），经 `window.workbench` 驱动整个界面，覆盖重启后持久化；`tests/helpers/window-controls-stub.ts` 提供可控的 `window.windowControls` 替身。
+- 渲染层测试不启动 Electron，而是用 `tests/helpers/workbench-harness.ts` 把真实 `openWorkbenchStore` + `openTimerStore` + `openWhiteNoiseStore` + 真实 `registerWorkbenchIpc` / `registerTimerIpc` / `registerWhiteNoiseIpc` + 真实 `createWorkbenchApi` 串起来（默认注入 `InMemoryCredentialStore` 与 `createMockProviderAdapter()`，跨 `restart()` 复用，不触碰真实凭据管理器或网络），经 `window.workbench` 驱动整个界面，覆盖重启后持久化；`tests/helpers/window-controls-stub.ts` 提供可控的 `window.windowControls` 替身，`tests/helpers/fake-web-audio.ts` 供响铃与白噪音测试共享最小 Fake Web Audio。真机白噪音音频导入/播放证据见 `docs/ui/screenshots/white-noise-timer-dark-1512x1180.png`、`docs/ui/screenshots/white-noise-timer-light-1512x1180.png` 与真机验证 JSON。
 - 覆盖范围：
   - 工作区存储：默认工作区、目录布局、模式隔离、重命名/删除/选中、重启恢复、非法输入、路径安全、损坏设置回退；
   - 待办：存储持久化与输入校验、领域单测（跨日顺延、连续多天未完成、完成当天顺延标识消失、早于完成日的只读历史视角等）、写盘失败一致性与损坏文件备份/备份失败保护、跨午夜自动刷新与历史完成态界面、待办页与主页待办卡片集成（增删改、勾选/取消、按天查看、重启恢复、跨工作区/跨模式数据一致、无通知弹窗）；
   - `timer.json` 存储：缺失/首次写入、重启恢复、损坏 JSON/未知版本/部分非法条目先备份再规范化、备份失败不覆盖原文件、unique 备份、写盘失败注入不改内存/文件且队列继续、科目增删改与删除科目统计口径、计时中拒绝修改设置、活动会话模式一致性与模式时长/设置一致性校验、未来时间戳 paused 会话拒绝、stopwatch/全模式累计时长墙钟上限（含 1e15 与超墙钟时长拒绝）、记录校验与原子拒绝、历史记录豁免、异常退出 running→paused 恢复；
   - 计时引擎与控制器：三模式、暂停不计时、边界竞态暂停按自然完成处理、大时间跳跃补完上限与单次提示/响铃合并、周期心跳、重载不补写、关窗握手暂停落盘及落盘失败不确认交由超时兜底、提示与响铃、加速时钟测试、异常退出恢复为 paused 且不自动补写、跨页持续计时；
+  - 白噪音存储与 IPC（ticket 08）：清单/音频副本布局与重启恢复、多文件导入与非法格式/魔数/空文件/单文件与批量大小/数量上限跳过、写音频或清单失败回滚且不影响已有列表、损坏清单隔离、删除当前/非当前与缺失文件、读取边界与缺失/空/超限错误、dispose 幂等、IPC 通道动态契约与发送方信任边界；
+  - 白噪音播放器与控制器：无内置/合成音源、懒创建 AudioContext、按曲目解码缓存、播放/暂停与切曲释放旧节点、音量 0 严格静音及 35/100 增益、暂停 suspend 后恢复与 suspend/resume 竞态串行、解码/读取/resume 失败可读可重试且不假播放、系统挂起自动恢复与中断回调、当前曲目删除、卸载关闭上下文并移除监听器、Provider 导入/预检/跳过汇总/错误恢复/删除回退、跨页与失焦/隐藏保持、假时钟下与计时器并发、重启持久化及离线零网络调用；共享 `tests/helpers/fake-web-audio.ts` 覆盖提示音与白噪音；
   - 资料库存储与结构收敛：全部支持类型的导入与原始字节保留、索引字段与相对链接、消化管线完成/失败/重试/重启恢复、重命名与重名校验、删除清理、工作区与模式隔离、越界路径拒绝；manifest 提交点与派生 `INDEX.md`、提交前/后中断的崩溃重启收敛、启动对账与 GC/历史 `.trash` 清理、单条目清理失败隔离与下次启动收敛、损坏清单/未知版本/无效条目备份与 `-1` 起后缀、备份失败保留原文件、EACCES/EBUSY 读写错误、Windows junction/符号链接越界拒绝、主进程导入数量/单文件/整批上限与读取上限、消化并发上限/超时槽位释放/取消/dispose 等待/旧产物清理、重命名 manifest 先提交与物理改名失败后的启动对账收敛/共享大小写-only 临时名 helper、写盘失败回滚与一致性；
   - 个人设置与 BYOK：昵称/头像持久化与重启恢复、头像魔数/大小/格式/移除/损坏回退、空 `File.type` 嗅探（A4）、损坏或非对象 `profile.json` 安全回退；模型配置 CRUD/默认模型与策略校验、`models.json` 损坏/丢弃字段/孤儿凭据清理与 `hasApiKey` 对齐、`KeyringCredentialStore`（默认 service/账号映射、惰性导入、not-found 幂等删除、错误不泄漏 secret）、API Key 不落任何数据文件/错误信息/DOM；A1（改模板/端点留空 Key 拒绝且不迁移旧凭据；切免 Key 模板自动移除旧 Key）、A3（61 个 emoji 模型名可保存且可测试）、A5（仅 ENOENT/SyntaxError 回退，其余 I/O 失败使初始化失败）、A6（远程 http 拒绝、回环/局域网 http 允许、链路本地/元数据地址拒绝）、A7（`clearApiKey` 清除、不能与新 Key 同提交、孤儿凭据与状态校正）；提供者适配器（OpenAI 兼容/Anthropic 成功、参数与码点校验、状态码 400/401/403/404/408/429/5xx/3xx 映射、请求头不泄漏、超时/网络错误、`redirect:'manual'`、64 KiB 响应体上限、2xx HTML/纯文本/非法 JSON 判非预期响应、响应体/Key 不回显）与 mock 提供者确定性规则；测试连接网络等待不占后端串行写队列、已保存 Key 只发往绑定端点、缺失/读取失败凭据可读错误；模型配置/头像写盘失败回滚凭据；
   - IPC 契约与安全边界：`IPC_CHANNELS` 各领域 invoke 通道注册与 preload 方法（含 `onAppCloseRequest`）一一对应（测试由契约动态派生，不写死数量）；`BOOT_THEME_CHANNEL` 独立同步通道；`WINDOW_CONTROL_CHANNELS` 4 个 invoke + 1 个 `window:state-changed` 事件；`APP_CLOSE_REQUEST_EVENT` 固定事件；preload 固定事件订阅不暴露 Node 能力；工作台/计时/资料库/主题/窗口控制通道的发送方信任边界（遍历契约全部通道及对应 API 方法验证不受信任来源被拒绝且不触发存储/回调）；窗口安全选项（含 `backgroundThrottling: false`）与导航白名单；关窗握手状态机（含兜底 `pauseStore()` 永不 resolve 时独立短超时仍销毁窗口）；窗口控制（发送方、窗口归属、拒绝多余参数、最大化切换与关闭调度）；首帧主题（启动参数解析、MutationObserver/兜底写入、加载态保持 boot 主题不闪回、preload 经同步 IPC 读取与回退、boot theme IPC 来源校验）；原生窗口底色同步；preload 暴露面（仅主帧、API 键与子帧隔离）；启动门闩与冒烟辅助库单测；
@@ -463,6 +494,7 @@ node scripts/smoke-keyring.mjs
 - **CRUD 与数据布局（完整模式，非 `--screenshots-only`）**：备考/探索两模式创建工作区、重命名并落盘 `workspace.json`，核对 `settings.json`、`todos.json`、`workspaces/<mode>/<id>/workspace.json`、`学习档案.md`、`library/INDEX.md`、`artifacts/`、`threads/threads.json` 布局完整；跨模式重命名与空名称被拒绝；删除后目录清理且列表恢复仅剩「默认工作区」。
 - **待办与侧栏**：主页待办卡与待办页共用 `TodoProvider` 数据；初始真实数据为空时主页待办卡与待办页显示空态，不造示例数据；真实新增/勾选/取消/编辑/删除后侧栏真实未完成徽标同步变化（仅加载成功且今日未完成数 > 0 时显示，无待办或加载失败时不显示假数字）；计时项不再显示常亮状态点；「更多」子项默认展开，可点击收起/展开。
 - **计时页（ticket 07，已按 01 新外壳对齐）**：路由 `#/timer` 可完成科目新增/重命名/删除、三模式切换与计时开始/暂停/继续/结束、记录展示与设置修改；暗/亮实机截图资产为 `docs/ui/timer-page-dark.png` / `docs/ui/timer-page-light.png`（合并后的 01 新外壳、1512×982 视口，含暗/亮主题与最近记录卡）。
+- **白噪音（ticket 08，用户导入）**：计时页 `#/timer` 的白噪音卡片无内置或合成音源；无导入时显示空态与导入引导，支持多选文件与拖拽导入、列表选择/播放暂停/音量/删除；真实 Electron 验证覆盖导入本地 WAV、非法格式跳过不影响现有列表、音量 0 严格静音、暂停挂起上下文与恢复、播放中切换曲目、与计时器同时运行、切页与最小化不中断、损坏音频解码失败不假播放且可重试、删除当前/非当前音频、重启后列表保留与离线零外部请求；暗/亮实机截图资产为 `docs/ui/screenshots/white-noise-timer-dark-1512x1180.png` / `white-noise-timer-light-1512x1180.png`。
 - **个人页与 BYOK（ticket 02，A8 新外壳）**：路由 `#/profile` 在新外壳内展示四区（个人资料 / 外观 / 模型设置 / 关于）；昵称保存与头像上传/移除跨重启保留；外观深/浅切换即时生效、`aria-pressed` 同步并持久化；模型设置展示 11 个模板（10 预置 + 自定义），可新增/编辑/删除/设为默认/测试连接，Key 仅显示「API Key 已保存（不回显）」或「未设置 API Key」，编辑时留空保留、填写替换、勾选「清除已保存的 API Key」清除，改模板/端点且留空 Key 时给出可读提示（A1），测试连接成功/失败原因可读且不回显 Key；关于区显示产品名与和 `package.json` 一致的版本及 12 项开源许可；暗/亮实机截图 `docs/ui/profile-dark-1512x982.png` / `docs/ui/profile-light-1512x982.png`（Electron 44、01 新外壳、1512×982），并已检查 960px 最小宽度响应式布局；真实凭据管理器证据使用 `node scripts/smoke-keyring.mjs`（要求 Windows Credential Manager 可用）。
 - **环境**：Node 22 在 PATH 中（`node -v` 为 v22.24.0）、`pnpm -v` 为 11.22.0、Electron 锁定 `44.10.2`。
 
