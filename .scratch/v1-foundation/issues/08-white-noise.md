@@ -4,7 +4,7 @@
 
 **Blocked by:** 07：计时器与科目
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] 至少 4 种白噪音可选，离线可播放
 - [ ] 播放/暂停、音量调节可用，音量为 0 静音
