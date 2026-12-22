@@ -1,5 +1,13 @@
 import { openWorkbenchStore, type WorkbenchStore } from '../../src/main/backend/workbench-store';
-import { registerWorkbenchIpc } from '../../src/main/backend/ipc';
+import type {
+  DigestPipelineOptions,
+  DigestProcessorRegistry
+} from '../../src/main/backend/digest';
+import type { LibraryFileHooks } from '../../src/main/backend/library-store';
+import {
+  registerWorkbenchIpc,
+  type WorkbenchShellLike
+} from '../../src/main/backend/ipc';
 import { InMemoryCredentialStore, type CredentialStore } from '../../src/main/backend/credentials';
 import { createMockProviderAdapter } from '../../src/main/backend/mock-provider';
 import type { ProviderAdapter } from '../../src/main/backend/provider-adapter';
@@ -10,24 +18,35 @@ import type { WorkbenchApi } from '../../src/shared/contract';
 import { createFakeIpcMain } from './fake-ipc';
 import { createTempDir, removeTempDir } from './temp-dir';
 
+export interface WorkbenchShellCall {
+  action: 'open' | 'reveal';
+  path: string;
+}
+
+export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
+  credentialStore?: TCredentialStore;
+  providerAdapter?: ProviderAdapter;
+  makeId?: () => string;
+  now?: () => string;
+  digestProcessors?: DigestProcessorRegistry;
+  shell?: WorkbenchShellLike;
+  libraryHooks?: LibraryFileHooks;
+  digestOptions?: DigestPipelineOptions;
+  onWarning?: (warning: string) => void;
+}
+
 export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
   dataRoot: string;
   api: WorkbenchApi;
   credentialStore: TCredentialStore;
   providerAdapter: ProviderAdapter;
+  shellCalls: WorkbenchShellCall[];
   restart(): Promise<void>;
   dispose(): Promise<void>;
 }
 
-export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStore = CredentialStore> {
-  credentialStore?: TCredentialStore;
-  providerAdapter?: ProviderAdapter;
-  makeId?: () => string;
-  now?: () => string;
-}
-
 /**
- * 把真实文件存储 + IPC 注册 + preload API 串起来，作为渲染层测试的后端替身：
+ * 把真实文件存储（工作台/资料库 + 计时）+ IPC 注册 + preload API 串起来，作为渲染层测试的后端替身。
  * 不 mock 领域逻辑，只绕开 Electron 进程本身。
  *
  * 默认注入内存凭据存储与 mock 提供者，且跨 restart() 复用，测试不会触碰真实
@@ -40,10 +59,30 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   const dataRoot = existingDataRoot ?? (await createTempDir());
   const credentialStore = (options.credentialStore ?? new InMemoryCredentialStore()) as TCredentialStore;
   const providerAdapter = options.providerAdapter ?? createMockProviderAdapter();
+  const shellCalls: WorkbenchShellCall[] = [];
+  const shell: WorkbenchShellLike = options.shell ?? {
+    openPath: async () => '',
+    showItemInFolder: () => undefined
+  };
+  const recordingShell: WorkbenchShellLike = {
+    openPath: async (filePath) => {
+      shellCalls.push({ action: 'open', path: filePath });
+      return shell.openPath(filePath);
+    },
+    showItemInFolder: (filePath) => {
+      shellCalls.push({ action: 'reveal', path: filePath });
+      shell.showItemInFolder(filePath);
+    }
+  };
+
   const openOptions = {
     dataRoot,
     credentialStore,
     providerAdapter,
+    digestProcessors: options.digestProcessors,
+    libraryHooks: options.libraryHooks,
+    digestOptions: options.digestOptions,
+    onWarning: options.onWarning,
     ...(options.makeId ? { makeId: options.makeId } : {}),
     ...(options.now ? { now: options.now } : {})
   };
@@ -59,7 +98,10 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
 
   const register = (): void => {
     ipc.clear();
-    registerWorkbenchIpc(ipc.ipcMain, store, { isTrustedSender: () => true });
+    registerWorkbenchIpc(ipc.ipcMain, store, {
+      isTrustedSender: () => true,
+      shell: recordingShell
+    });
     registerTimerIpc(ipc.ipcMain, timerStore, { isTrustedSender: () => true });
   };
 
@@ -72,11 +114,14 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     api,
     credentialStore,
     providerAdapter,
+    shellCalls,
     restart: async () => {
+      await store.dispose();
       await openStores();
       register();
     },
     dispose: async () => {
+      await store.dispose();
       await removeTempDir(dataRoot);
     }
   };

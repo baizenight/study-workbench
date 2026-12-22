@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { APP_CLOSE_REQUEST_EVENT, WINDOW_CONTROL_CHANNELS, type WindowState } from '../shared/contract';
@@ -12,6 +12,8 @@ import {
 import { registerTimerIpc } from './backend/timer-ipc';
 import { openTimerStore, type TimerStore } from './backend/timer-store';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
+import { appShutdownCoordinator, registerShutdownTask } from './shutdown';
+import { createQuitCoordinator } from './quit-coordinator';
 import {
   createCloseHandshake,
   pauseRunningTimerForClose,
@@ -29,6 +31,7 @@ let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
 let timerStore: TimerStore | null = null;
 let ipcRegistered = false;
+let libraryDisposeTaskRegistered = false;
 let activeCloseHandshake: CloseHandshake | null = null;
 let currentTheme: Theme = 'dark';
 
@@ -49,14 +52,27 @@ function resolveDataRoot(): string {
   return path.join(app.getPath('userData'), 'workbench-data');
 }
 
+function registerLibraryDisposeTask(workbenchStore: WorkbenchStore): void {
+  if (libraryDisposeTaskRegistered) return;
+  libraryDisposeTaskRegistered = true;
+  registerShutdownTask({
+    name: 'library-store-dispose',
+    run: () => workbenchStore.dispose(),
+    timeoutMs: 5000
+  });
+}
+
 async function ensureBackend(): Promise<WorkbenchStore> {
   let workbenchStore = store;
   let activeTimerStore = timerStore;
-  if (!workbenchStore || !activeTimerStore) {
-    const dataRoot = resolveDataRoot();
-    workbenchStore ??= await openWorkbenchStore({ dataRoot });
-    activeTimerStore ??= await openTimerStore({ dataRoot });
+  if (!workbenchStore) {
+    workbenchStore = await openWorkbenchStore({ dataRoot: resolveDataRoot() });
     store = workbenchStore;
+    // 资料库存储一打开就登记退出清理，避免随后打开计时存储失败/退出时漏释放。
+    registerLibraryDisposeTask(workbenchStore);
+  }
+  if (!activeTimerStore) {
+    activeTimerStore = await openTimerStore({ dataRoot: resolveDataRoot() });
     timerStore = activeTimerStore;
   }
   if (!ipcRegistered) {
@@ -64,6 +80,10 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     const syncWindowBackground = createWindowBackgroundSync(() => mainWindow);
     registerWorkbenchIpc(ipcMain, workbenchStore, {
       isTrustedSender,
+      shell: {
+        openPath: (filePath) => shell.openPath(filePath),
+        showItemInFolder: (filePath) => shell.showItemInFolder(filePath)
+      },
       onSnapshot: (snapshot) => {
         currentTheme = snapshot.settings.theme;
         syncWindowBackground(snapshot);
@@ -193,6 +213,22 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
   }
 }
 
+// 唯一退出入口：自定义标题栏关闭窗口经 window-all-closed、系统退出/Alt+F4、
+// 启动失败等路径最终都会调用 app.quit() 并触发 before-quit。
+// 首次事件先拦截退出，等待协调器完成所有清理任务（含独立超时与错误兜底），
+// 完成后置位 quitAllowed 再调用 app.quit()，让第二次 before-quit 直接放行。
+const quitCoordinator = createQuitCoordinator({
+  runShutdown: () => appShutdownCoordinator.run(),
+  quit: () => app.quit(),
+  onError: (error: unknown) => {
+    console.error('应用退出清理异常：', error);
+  }
+});
+
+app.on('before-quit', (event) => {
+  quitCoordinator.handleBeforeQuit(event);
+});
+
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!hasSingleInstanceLock) {
@@ -228,7 +264,8 @@ if (!hasSingleInstanceLock) {
     });
 
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
+    // macOS 普通关窗只隐藏应用；但退出协调器已放行（Cmd+Q/显式退出）时必须继续退出。
+    if (process.platform !== 'darwin' || quitCoordinator.isQuitAllowed()) {
       app.quit();
     }
   });

@@ -1,4 +1,12 @@
 import type { ConnectionTestResult, Mode, Snapshot, Theme } from './domain';
+import type {
+  LibraryDigestContent,
+  LibraryImportFile,
+  LibraryImportResult,
+  LibraryIndexContent,
+  LibrarySnapshot,
+  LibrarySourceContent
+} from './library';
 import type { ProviderTemplateId } from './providers';
 import type { ActiveTimerSession, TimerMode, TimerRecord, TimerSnapshot } from './timer';
 import type { DateKey, TodoSnapshot } from './todo';
@@ -24,6 +32,16 @@ export const IPC_CHANNELS = {
   updateTodo: 'workbench:update-todo',
   setTodoCompleted: 'workbench:set-todo-completed',
   deleteTodo: 'workbench:delete-todo',
+  getLibrary: 'workbench:get-library',
+  importLibraryFiles: 'workbench:import-library-files',
+  renameLibraryEntry: 'workbench:rename-library-entry',
+  deleteLibraryEntry: 'workbench:delete-library-entry',
+  retryLibraryDigest: 'workbench:retry-library-digest',
+  readLibrarySource: 'workbench:read-library-source',
+  readLibraryDigest: 'workbench:read-library-digest',
+  readLibraryIndex: 'workbench:read-library-index',
+  openLibrarySource: 'workbench:open-library-source',
+  revealLibrarySource: 'workbench:reveal-library-source',
   getTimerSnapshot: 'timer:get-snapshot',
   addSubject: 'timer:add-subject',
   renameSubject: 'timer:rename-subject',
@@ -138,6 +156,24 @@ export interface DeleteTodoRequest {
   id: string;
 }
 
+/** 资料库操作始终显式携带模式与工作区标识，后端校验工作区归属，避免跨工作区/跨模式误操作。 */
+export interface LibraryScopeRequest {
+  mode: Mode;
+  workspaceId: string;
+}
+
+export interface LibraryEntryRequest extends LibraryScopeRequest {
+  entryId: string;
+}
+
+export interface ImportLibraryFilesRequest extends LibraryScopeRequest {
+  files: LibraryImportFile[];
+}
+
+export interface RenameLibraryEntryRequest extends LibraryEntryRequest {
+  title: string;
+}
+
 export interface AddSubjectRequest {
   name: string;
 }
@@ -193,6 +229,16 @@ export interface WorkbenchApi {
   updateTodo(input: UpdateTodoRequest): Promise<TodoSnapshot>;
   setTodoCompleted(input: SetTodoCompletedRequest): Promise<TodoSnapshot>;
   deleteTodo(input: DeleteTodoRequest): Promise<TodoSnapshot>;
+  getLibrary(input: LibraryScopeRequest): Promise<LibrarySnapshot>;
+  importLibraryFiles(input: ImportLibraryFilesRequest): Promise<LibraryImportResult>;
+  renameLibraryEntry(input: RenameLibraryEntryRequest): Promise<LibrarySnapshot>;
+  deleteLibraryEntry(input: LibraryEntryRequest): Promise<LibrarySnapshot>;
+  retryLibraryDigest(input: LibraryEntryRequest): Promise<LibrarySnapshot>;
+  readLibrarySource(input: LibraryEntryRequest): Promise<LibrarySourceContent>;
+  readLibraryDigest(input: LibraryEntryRequest): Promise<LibraryDigestContent>;
+  readLibraryIndex(input: LibraryScopeRequest): Promise<LibraryIndexContent>;
+  openLibrarySource(input: LibraryEntryRequest): Promise<void>;
+  revealLibrarySource(input: LibraryEntryRequest): Promise<void>;
   getTimerSnapshot(): Promise<TimerSnapshot>;
   addSubject(input: AddSubjectRequest): Promise<TimerSnapshot>;
   renameSubject(input: RenameSubjectRequest): Promise<TimerSnapshot>;

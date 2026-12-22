@@ -7,6 +7,11 @@ export interface IpcMainLike {
   handle(channel: string, listener: (event: unknown, ...args: unknown[]) => unknown): void;
 }
 
+export interface WorkbenchShellLike {
+  openPath(filePath: string): Promise<string>;
+  showItemInFolder(filePath: string): void;
+}
+
 export interface IpcMainEventLike {
   on(channel: string, listener: (event: { returnValue?: unknown }) => void): void;
 }
@@ -37,6 +42,8 @@ export function registerBootThemeIpc(
 export interface RegisterWorkbenchIpcOptions {
   /** 只接受来自可信主帧的调用；渲染进程内的子帧（如后续的 HTML 预览）无权访问工作台通道。 */
   isTrustedSender: (event: unknown) => boolean;
+  /** 系统文件操作（用默认应用打开 / 在资源管理器中定位）；路径始终由后端从资料库解析。 */
+  shell?: WorkbenchShellLike;
   /** 每个成功返回 Snapshot 的通道完成后调用（失败与待办通道不调用）。 */
   onSnapshot?: (snapshot: Snapshot) => void;
 }
@@ -71,6 +78,11 @@ export function createIpcSenderGuard(policy: NavigationPolicy): (event: unknown)
     if (!frame || typeof frame.url !== 'string' || frame.parent) return false;
     return isAllowedNavigation(frame.url, policy);
   };
+}
+
+function requireShell(options: RegisterWorkbenchIpcOptions): WorkbenchShellLike {
+  if (!options.shell) throw new Error('系统文件操作不可用');
+  return options.shell;
 }
 
 /**
@@ -122,4 +134,23 @@ export function registerWorkbenchIpc(
   handle(IPC_CHANNELS.updateTodo, (_event, input) => store.updateTodo(input));
   handle(IPC_CHANNELS.setTodoCompleted, (_event, input) => store.setTodoCompleted(input));
   handle(IPC_CHANNELS.deleteTodo, (_event, input) => store.deleteTodo(input));
+  handle(IPC_CHANNELS.getLibrary, (_event, input) => store.getLibrary(input));
+  handle(IPC_CHANNELS.importLibraryFiles, (_event, input) => store.importLibraryFiles(input));
+  handle(IPC_CHANNELS.renameLibraryEntry, (_event, input) => store.renameLibraryEntry(input));
+  handle(IPC_CHANNELS.deleteLibraryEntry, (_event, input) => store.deleteLibraryEntry(input));
+  handle(IPC_CHANNELS.retryLibraryDigest, (_event, input) => store.retryLibraryDigest(input));
+  handle(IPC_CHANNELS.readLibrarySource, (_event, input) => store.readLibrarySource(input));
+  handle(IPC_CHANNELS.readLibraryDigest, (_event, input) => store.readLibraryDigest(input));
+  handle(IPC_CHANNELS.readLibraryIndex, (_event, input) => store.readLibraryIndex(input));
+  handle(IPC_CHANNELS.openLibrarySource, async (_event, input) => {
+    const shell = requireShell(options);
+    const sourcePath = await store.resolveLibrarySourcePath(input);
+    const failure = await shell.openPath(sourcePath);
+    if (failure) throw new Error(`无法用系统默认应用打开该文件：${failure}`);
+  });
+  handle(IPC_CHANNELS.revealLibrarySource, async (_event, input) => {
+    const shell = requireShell(options);
+    const sourcePath = await store.resolveLibrarySourcePath(input);
+    shell.showItemInFolder(sourcePath);
+  });
 }

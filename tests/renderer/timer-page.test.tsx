@@ -215,6 +215,10 @@ describe('计时页、科目管理与全局提示', () => {
     expect(screen.getByRole('combobox', { name: '学习科目' })).toHaveValue('');
 
     await addSubjectAndWait(user, '高等数学');
+    await waitUntil(
+      () => (screen.getByRole('textbox', { name: '新科目名称' }) as HTMLInputElement).value === '',
+      '新增科目后输入框未清空'
+    );
     expect(screen.getByRole('textbox', { name: '新科目名称' })).toHaveValue('');
 
     const select = screen.getByRole('combobox', { name: '学习科目' }) as HTMLSelectElement;

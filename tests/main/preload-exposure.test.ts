@@ -67,8 +67,11 @@ describe('preload 暴露边界', () => {
     expect(Object.keys(workbench)).toHaveLength(Object.keys(IPC_CHANNELS).length + 1);
 
     const windowControls = exposed.windowControls as unknown as WindowControlsApi;
+    // 窗口控制 API 键由 WINDOW_CONTROL_CHANNELS 动态派生，stateChanged 事件映射为 onStateChanged。
     expect(Object.keys(windowControls).sort()).toEqual(
-      ['minimize', 'toggleMaximize', 'close', 'getState', 'onStateChanged'].sort()
+      Object.keys(WINDOW_CONTROL_CHANNELS)
+        .map((key) => (key === 'stateChanged' ? 'onStateChanged' : key))
+        .sort()
     );
     for (const channel of Object.values(WINDOW_CONTROL_CHANNELS)) {
       expect(Object.values(IPC_CHANNELS)).not.toContain(channel);

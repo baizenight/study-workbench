@@ -13,6 +13,10 @@ import {
   type DeleteSubjectRequest,
   type DeleteTodoRequest,
   type DeleteWorkspaceRequest,
+  type ImportLibraryFilesRequest,
+  type LibraryEntryRequest,
+  type LibraryScopeRequest,
+  type RenameLibraryEntryRequest,
   type RenameSubjectRequest,
   type RenameWorkspaceRequest,
   type SaveTimerSessionRequest,
@@ -31,6 +35,13 @@ import {
   type WindowState,
   type WorkbenchApi
 } from '../shared/contract';
+import type {
+  LibraryDigestContent,
+  LibraryImportResult,
+  LibraryIndexContent,
+  LibrarySnapshot,
+  LibrarySourceContent
+} from '../shared/library';
 
 export type InvokeFn = (channel: string, payload?: unknown) => Promise<unknown>;
 export type SubscribeAppCloseRequestFn = (listener: () => void) => () => void;
@@ -117,6 +128,26 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.setTodoCompleted, input) as Promise<TodoSnapshot>,
     deleteTodo: (input: DeleteTodoRequest) =>
       invoke(IPC_CHANNELS.deleteTodo, input) as Promise<TodoSnapshot>,
+    getLibrary: (input: LibraryScopeRequest) =>
+      invoke(IPC_CHANNELS.getLibrary, input) as Promise<LibrarySnapshot>,
+    importLibraryFiles: (input: ImportLibraryFilesRequest) =>
+      invoke(IPC_CHANNELS.importLibraryFiles, input) as Promise<LibraryImportResult>,
+    renameLibraryEntry: (input: RenameLibraryEntryRequest) =>
+      invoke(IPC_CHANNELS.renameLibraryEntry, input) as Promise<LibrarySnapshot>,
+    deleteLibraryEntry: (input: LibraryEntryRequest) =>
+      invoke(IPC_CHANNELS.deleteLibraryEntry, input) as Promise<LibrarySnapshot>,
+    retryLibraryDigest: (input: LibraryEntryRequest) =>
+      invoke(IPC_CHANNELS.retryLibraryDigest, input) as Promise<LibrarySnapshot>,
+    readLibrarySource: (input: LibraryEntryRequest) =>
+      invoke(IPC_CHANNELS.readLibrarySource, input) as Promise<LibrarySourceContent>,
+    readLibraryDigest: (input: LibraryEntryRequest) =>
+      invoke(IPC_CHANNELS.readLibraryDigest, input) as Promise<LibraryDigestContent>,
+    readLibraryIndex: (input: LibraryScopeRequest) =>
+      invoke(IPC_CHANNELS.readLibraryIndex, input) as Promise<LibraryIndexContent>,
+    openLibrarySource: (input: LibraryEntryRequest) =>
+      invoke(IPC_CHANNELS.openLibrarySource, input) as Promise<void>,
+    revealLibrarySource: (input: LibraryEntryRequest) =>
+      invoke(IPC_CHANNELS.revealLibrarySource, input) as Promise<void>,
     getTimerSnapshot: () => invoke(IPC_CHANNELS.getTimerSnapshot) as Promise<TimerSnapshot>,
     addSubject: (input: AddSubjectRequest) =>
       invoke(IPC_CHANNELS.addSubject, input) as Promise<TimerSnapshot>,

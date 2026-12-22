@@ -18,6 +18,13 @@ import {
   type Snapshot,
   type Workspace
 } from '../../shared/domain';
+import type {
+  LibraryDigestContent,
+  LibraryImportResult,
+  LibraryIndexContent,
+  LibrarySnapshot,
+  LibrarySourceContent
+} from '../../shared/library';
 import {
   MAX_API_KEY_LENGTH,
   normalizeBaseUrl,
@@ -49,6 +56,15 @@ import {
   type TodoItem,
   type TodoSnapshot
 } from '../../shared/todo';
+import type { DigestPipelineOptions, DigestProcessorRegistry } from './digest';
+import {
+  isRecord,
+  readJsonIfPossible,
+  writeJsonAtomic,
+  writeTextAtomic,
+  writeTextIfMissing
+} from './fs-utils';
+import { FileLibrary, type LibraryFileHooks } from './library-store';
 
 const SETTINGS_FILE = 'settings.json';
 const TODOS_FILE = 'todos.json';
@@ -56,7 +72,6 @@ const WORKSPACES_DIR = 'workspaces';
 const WORKSPACE_META_FILE = 'workspace.json';
 const DOSSIER_FILE = '学习档案.md';
 const LIBRARY_DIR = 'library';
-const LIBRARY_INDEX_FILE = 'INDEX.md';
 const ARTIFACTS_DIR = 'artifacts';
 const THREADS_DIR = 'threads';
 const THREADS_FILE = 'threads.json';
@@ -65,7 +80,6 @@ const PROFILE_DIR = 'profile';
 const MODELS_FILE = 'models.json';
 
 const INITIAL_DOSSIER = '# 学习档案\n\n在这里记录你「学到哪了」。\n';
-const INITIAL_LIBRARY_INDEX = '# 索引文件\n\n暂无资料。\n';
 const INITIAL_THREADS = `${JSON.stringify({ threads: [] }, null, 2)}\n`;
 
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
@@ -138,6 +152,18 @@ export interface WorkbenchStore {
   updateTodo(input: unknown): Promise<TodoSnapshot>;
   setTodoCompleted(input: unknown): Promise<TodoSnapshot>;
   deleteTodo(input: unknown): Promise<TodoSnapshot>;
+  getLibrary(input: unknown): Promise<LibrarySnapshot>;
+  importLibraryFiles(input: unknown): Promise<LibraryImportResult>;
+  renameLibraryEntry(input: unknown): Promise<LibrarySnapshot>;
+  deleteLibraryEntry(input: unknown): Promise<LibrarySnapshot>;
+  retryLibraryDigest(input: unknown): Promise<LibrarySnapshot>;
+  readLibrarySource(input: unknown): Promise<LibrarySourceContent>;
+  readLibraryDigest(input: unknown): Promise<LibraryDigestContent>;
+  readLibraryIndex(input: unknown): Promise<LibraryIndexContent>;
+  /** 仅主进程系统集成使用：返回通过校验的资料库内绝对路径。 */
+  resolveLibrarySourcePath(input: unknown): Promise<string>;
+  /** 关闭存储并中止/等待在途消化任务，供应用退出与测试清理使用。 */
+  dispose(): Promise<void>;
 }
 
 export interface OpenWorkbenchStoreOptions {
@@ -146,11 +172,16 @@ export interface OpenWorkbenchStoreOptions {
   now?: () => string;
   credentialStore?: CredentialStore;
   providerAdapter?: ProviderAdapter;
+  /** 消化器按源文件类型注册；未注册的类型会被标记为失败，可重新消化。 */
+  digestProcessors?: DigestProcessorRegistry;
+  /** 资料库系统文件操作前钩子（测试故障注入用，生产不传）。 */
+  libraryHooks?: LibraryFileHooks;
+  /** 资料库消化管线并发/超时设置。 */
+  digestOptions?: DigestPipelineOptions;
+  /** 资料库数据修复/重置时的可读警告回调。 */
+  onWarning?: (warning: string) => void;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** 返回 null 表示未提供（undefined/null/空白）。 */
 function normalizeApiKey(value: unknown): string | null {
@@ -450,39 +481,6 @@ function normalizeTodoData(raw: unknown): { items: TodoItem[]; needsWrite: boole
   };
 }
 
-async function readJsonIfPossible(file: string): Promise<unknown | undefined> {
-  try {
-    const raw = await fs.readFile(file, 'utf8');
-    return JSON.parse(raw) as unknown;
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT' || error instanceof SyntaxError) {
-      return undefined;
-    }
-    throw error;
-  }
-}
-
-async function writeFileAtomic(file: string, content: string | Buffer): Promise<void> {
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tempFile = `${file}.${process.pid}.tmp`;
-  try {
-    await fs.writeFile(tempFile, content);
-    await fs.rename(tempFile, file);
-  } catch (error) {
-    await fs.rm(tempFile, { force: true }).catch(() => undefined);
-    throw error;
-  }
-}
-
-async function writeTextAtomic(file: string, content: string): Promise<void> {
-  await writeFileAtomic(file, content);
-}
-
-async function writeJsonAtomic(file: string, value: unknown): Promise<void> {
-  await writeTextAtomic(file, `${JSON.stringify(value, null, 2)}\n`);
-}
-
 function sanitizeBackupTimestamp(timestamp: string): string {
   const sanitized = timestamp.replace(/[^0-9A-Za-z]+/g, '-').replace(/^-+|-+$/g, '');
   return sanitized.length > 0 ? sanitized : 'unknown';
@@ -503,24 +501,17 @@ async function writeUniqueTodoBackup(todosPath: string, content: Buffer, timesta
   throw new Error('无法生成唯一的待办备份文件');
 }
 
-async function writeTextIfMissing(file: string, content: string): Promise<void> {
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  try {
-    await fs.writeFile(file, content, { encoding: 'utf8', flag: 'wx' });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-      throw error;
-    }
-  }
-}
 
 async function ensureWorkspaceLayout(workspaceDir: string): Promise<void> {
   await fs.mkdir(path.join(workspaceDir, LIBRARY_DIR), { recursive: true });
   await fs.mkdir(path.join(workspaceDir, ARTIFACTS_DIR), { recursive: true });
   await fs.mkdir(path.join(workspaceDir, THREADS_DIR), { recursive: true });
   await writeTextIfMissing(path.join(workspaceDir, DOSSIER_FILE), INITIAL_DOSSIER);
-  await writeTextIfMissing(path.join(workspaceDir, LIBRARY_DIR, LIBRARY_INDEX_FILE), INITIAL_LIBRARY_INDEX);
   await writeTextIfMissing(path.join(workspaceDir, THREADS_DIR, THREADS_FILE), INITIAL_THREADS);
+}
+
+function libraryKey(mode: Mode, workspaceId: string): string {
+  return `${mode}:${workspaceId}`;
 }
 
 class FileWorkbenchStore implements WorkbenchStore {
@@ -532,13 +523,19 @@ class FileWorkbenchStore implements WorkbenchStore {
   private defaultModelConfigId: string | null = null;
   private todos: TodoItem[] = [];
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly libraries = new Map<string, FileLibrary>();
+  private disposed = false;
 
   constructor(
     private readonly dataRoot: string,
     private readonly makeId: () => string,
     private readonly now: () => string,
     private readonly credentialStore: CredentialStore,
-    private readonly providerAdapter: ProviderAdapter
+    private readonly providerAdapter: ProviderAdapter,
+    private readonly digestProcessors: DigestProcessorRegistry,
+    private readonly libraryHooks?: LibraryFileHooks,
+    private readonly digestOptions?: DigestPipelineOptions,
+    private readonly onWarning?: (warning: string) => void
   ) {}
 
   async init(): Promise<void> {
@@ -601,6 +598,12 @@ class FileWorkbenchStore implements WorkbenchStore {
       if (!isMode(input.mode)) throw new Error('工作区模式无效');
       const workspace = this.findWorkspace(input.id, input.mode);
       const workspaceDir = this.workspaceDir(workspace.mode, workspace.id);
+      const key = libraryKey(workspace.mode, workspace.id);
+      const library = this.libraries.get(key);
+      if (library) {
+        await library.dispose();
+        this.libraries.delete(key);
+      }
       await fs.rm(workspaceDir, { recursive: true, force: true });
       this.workspaces = this.workspaces.filter(
         (candidate) => candidate.mode !== workspace.mode || candidate.id !== workspace.id
@@ -644,6 +647,118 @@ class FileWorkbenchStore implements WorkbenchStore {
       this.settings.theme = input.theme;
       await this.persistSettings();
       return this.snapshot();
+    });
+  }
+
+  getLibrary(input: unknown): Promise<LibrarySnapshot> {
+    return this.enqueue(async () => {
+      const { library } = await this.resolveLibraryScope(input);
+      return library.getSnapshot();
+    });
+  }
+
+  importLibraryFiles(input: unknown): Promise<LibraryImportResult> {
+    return this.enqueue(async () => {
+      if (!isRecord(input)) throw new Error('参数无效');
+      const { library } = await this.resolveLibraryScope(input);
+      if (!Array.isArray(input.files)) throw new Error('导入文件参数无效');
+      return library.importFiles(input.files);
+    });
+  }
+
+  renameLibraryEntry(input: unknown): Promise<LibrarySnapshot> {
+    return this.enqueue(async () => {
+      if (!isRecord(input)) throw new Error('参数无效');
+      const { library } = await this.resolveLibraryScope(input);
+      return library.renameEntry(input.entryId, input.title);
+    });
+  }
+
+  deleteLibraryEntry(input: unknown): Promise<LibrarySnapshot> {
+    return this.enqueue(async () => {
+      if (!isRecord(input)) throw new Error('参数无效');
+      const { library } = await this.resolveLibraryScope(input);
+      return library.deleteEntry(input.entryId);
+    });
+  }
+
+  retryLibraryDigest(input: unknown): Promise<LibrarySnapshot> {
+    return this.enqueue(async () => {
+      if (!isRecord(input)) throw new Error('参数无效');
+      const { library } = await this.resolveLibraryScope(input);
+      return library.retryDigest(input.entryId);
+    });
+  }
+
+  readLibrarySource(input: unknown): Promise<LibrarySourceContent> {
+    return this.enqueue(async () => {
+      if (!isRecord(input)) throw new Error('参数无效');
+      const { library } = await this.resolveLibraryScope(input);
+      return library.readSource(input.entryId);
+    });
+  }
+
+  readLibraryDigest(input: unknown): Promise<LibraryDigestContent> {
+    return this.enqueue(async () => {
+      if (!isRecord(input)) throw new Error('参数无效');
+      const { library } = await this.resolveLibraryScope(input);
+      return library.readDigest(input.entryId);
+    });
+  }
+
+  readLibraryIndex(input: unknown): Promise<LibraryIndexContent> {
+    return this.enqueue(async () => {
+      const { library } = await this.resolveLibraryScope(input);
+      return library.readIndex();
+    });
+  }
+
+  resolveLibrarySourcePath(input: unknown): Promise<string> {
+    return this.enqueue(async () => {
+      if (!isRecord(input)) throw new Error('参数无效');
+      const { library } = await this.resolveLibraryScope(input);
+      return library.getSourcePath(input.entryId);
+    });
+  }
+
+  private async resolveLibraryScope(input: unknown): Promise<{
+    mode: Mode;
+    workspace: Workspace;
+    library: FileLibrary;
+  }> {
+    if (!isRecord(input)) throw new Error('参数无效');
+    if (!isMode(input.mode)) throw new Error('工作区模式无效');
+    const workspace = this.findWorkspace(input.workspaceId, input.mode);
+    const library = await this.libraryFor(workspace);
+    return { mode: input.mode, workspace, library };
+  }
+
+  private async libraryFor(workspace: Workspace): Promise<FileLibrary> {
+    if (this.disposed) throw new Error('工作区存储已关闭，无法访问资料库');
+    const key = libraryKey(workspace.mode, workspace.id);
+    const existing = this.libraries.get(key);
+    if (existing) return existing;
+    const library = new FileLibrary({
+      libraryDir: path.join(this.workspaceDir(workspace.mode, workspace.id), LIBRARY_DIR),
+      workspaceId: workspace.id,
+      makeId: this.makeId,
+      now: this.now,
+      processors: this.digestProcessors,
+      hooks: this.libraryHooks,
+      digestOptions: this.digestOptions,
+      onWarning: this.onWarning
+    });
+    await library.init();
+    this.libraries.set(key, library);
+    return library;
+  }
+
+  dispose(): Promise<void> {
+    this.disposed = true;
+    return this.enqueue(async () => {
+      const libraries = [...this.libraries.values()];
+      this.libraries.clear();
+      await Promise.allSettled(libraries.map((library) => library.dispose()));
     });
   }
 
@@ -706,13 +821,13 @@ class FileWorkbenchStore implements WorkbenchStore {
         }
       }
 
-      await writeFileAtomic(targetPath, parsed.bytes);
+      await writeTextAtomic(targetPath, parsed.bytes);
       try {
         await writeJsonAtomic(this.profilePath(), nextRecord);
       } catch (error) {
         try {
           if (backup !== null) {
-            await writeFileAtomic(targetPath, backup);
+            await writeTextAtomic(targetPath, backup);
           } else {
             await fs.rm(targetPath, { force: true });
           }
@@ -1384,6 +1499,7 @@ class FileWorkbenchStore implements WorkbenchStore {
         const workspace = parseWorkspaceMeta(raw, entry.name, mode, timestamp);
         if (!workspace) continue;
         await ensureWorkspaceLayout(workspaceDir);
+        await this.libraryFor(workspace);
         loaded.push(workspace);
       }
     }
@@ -1426,6 +1542,7 @@ class FileWorkbenchStore implements WorkbenchStore {
     await fs.mkdir(workspaceDir, { recursive: true });
     await writeJsonAtomic(path.join(workspaceDir, WORKSPACE_META_FILE), workspace);
     await ensureWorkspaceLayout(workspaceDir);
+    await this.libraryFor(workspace);
 
     this.workspaces.push(workspace);
     this.workspaces.sort(compareWorkspaces);
@@ -1579,7 +1696,11 @@ export async function openWorkbenchStore(options: OpenWorkbenchStoreOptions): Pr
     options.makeId ?? randomUUID,
     options.now ?? (() => new Date().toISOString()),
     options.credentialStore ?? new KeyringCredentialStore(),
-    options.providerAdapter ?? createProviderAdapter()
+    options.providerAdapter ?? createProviderAdapter(),
+    options.digestProcessors ?? {},
+    options.libraryHooks,
+    options.digestOptions,
+    options.onWarning
   );
   await store.init();
   return store;
