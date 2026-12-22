@@ -56,4 +56,9 @@ export function registerWorkbenchIpc(
   handle(IPC_CHANNELS.deleteModelConfig, (_event, input) => store.deleteModelConfig(input));
   handle(IPC_CHANNELS.setDefaultModel, (_event, input) => store.setDefaultModel(input));
   handle(IPC_CHANNELS.testModelConnection, (_event, input) => store.testModelConnection(input));
+  handle(IPC_CHANNELS.getTodos, () => store.getTodos());
+  handle(IPC_CHANNELS.createTodo, (_event, input) => store.createTodo(input));
+  handle(IPC_CHANNELS.updateTodo, (_event, input) => store.updateTodo(input));
+  handle(IPC_CHANNELS.setTodoCompleted, (_event, input) => store.setTodoCompleted(input));
+  handle(IPC_CHANNELS.deleteTodo, (_event, input) => store.deleteTodo(input));
 }

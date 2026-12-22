@@ -1,9 +1,12 @@
 import type { ConnectionTestResult, Snapshot } from '../shared/domain';
+import type { TodoSnapshot } from '../shared/todo';
 import {
   IPC_CHANNELS,
   type CreateModelConfigRequest,
+  type CreateTodoRequest,
   type CreateWorkspaceRequest,
   type DeleteModelConfigRequest,
+  type DeleteTodoRequest,
   type DeleteWorkspaceRequest,
   type RenameWorkspaceRequest,
   type SelectWorkspaceRequest,
@@ -11,9 +14,11 @@ import {
   type SetDefaultModelRequest,
   type SetProfileAvatarRequest,
   type SetThemeRequest,
+  type SetTodoCompletedRequest,
   type TestModelConnectionRequest,
   type UpdateModelConfigRequest,
   type UpdateProfileRequest,
+  type UpdateTodoRequest,
   type WorkbenchApi
 } from '../shared/contract';
 
@@ -51,6 +56,15 @@ export function createWorkbenchApi(invoke: InvokeFn): WorkbenchApi {
     setDefaultModel: (input: SetDefaultModelRequest) =>
       invoke(IPC_CHANNELS.setDefaultModel, input) as Promise<Snapshot>,
     testModelConnection: (input: TestModelConnectionRequest) =>
-      invoke(IPC_CHANNELS.testModelConnection, input) as Promise<ConnectionTestResult>
+      invoke(IPC_CHANNELS.testModelConnection, input) as Promise<ConnectionTestResult>,
+    getTodos: () => invoke(IPC_CHANNELS.getTodos) as Promise<TodoSnapshot>,
+    createTodo: (input: CreateTodoRequest) =>
+      invoke(IPC_CHANNELS.createTodo, input) as Promise<TodoSnapshot>,
+    updateTodo: (input: UpdateTodoRequest) =>
+      invoke(IPC_CHANNELS.updateTodo, input) as Promise<TodoSnapshot>,
+    setTodoCompleted: (input: SetTodoCompletedRequest) =>
+      invoke(IPC_CHANNELS.setTodoCompleted, input) as Promise<TodoSnapshot>,
+    deleteTodo: (input: DeleteTodoRequest) =>
+      invoke(IPC_CHANNELS.deleteTodo, input) as Promise<TodoSnapshot>
   };
 }

@@ -55,18 +55,15 @@ try {
     }
     'finish' {
       $t = Resolve-Ticket $Ticket
-      $list = & git worktree list --porcelain
-      $registeredPath = $null
-      $currentPath = $null
-      foreach ($line in $list) {
-        if ($line -like 'worktree *') { $currentPath = $line.Substring(9) }
-        elseif ($line -eq "branch refs/heads/$($t.Branch)") { $registeredPath = $currentPath }
-      }
-      if (-not $registeredPath) { throw "No worktree found for branch $($t.Branch). Check: powershell -File scripts\ticket-worktree.ps1 list" }
+      $existing = & git branch --list $t.Branch
+      if (-not $existing) { throw "Branch $($t.Branch) not found. Inspect with: powershell -File scripts\ticket-worktree.ps1 list" }
+      $wtExists = Test-Path $t.Dir
       $dirtyMain = & git status --porcelain
       if ($dirtyMain) { throw 'Main repository has uncommitted changes. Commit or clean them on master first.' }
-      $dirtyWt = & git -C $registeredPath status --porcelain
-      if ($dirtyWt) { throw "Worktree $registeredPath has uncommitted changes. Commit them on $($t.Branch) first." }
+      if ($wtExists) {
+        $dirtyWt = & git -C $t.Dir status --porcelain
+        if ($dirtyWt) { throw "Worktree $($t.Dir) has uncommitted changes. Commit them on $($t.Branch) first." }
+      }
       & git checkout master
       if ($LASTEXITCODE -ne 0) { throw 'git checkout master failed' }
       $before = ((& git rev-parse HEAD) | Out-String).Trim()
@@ -75,8 +72,10 @@ try {
         & git merge --abort 2>$null
         throw "Merge conflict while merging $($t.Branch) into master. Merge aborted; master is unchanged. Ask the PM session to resolve, then run finish again."
       }
-      & git worktree remove $registeredPath --force
-      if ($LASTEXITCODE -ne 0) { Write-Output "Warning: could not remove worktree $registeredPath; remove it manually." }
+      if ($wtExists) {
+        & git worktree remove $t.Dir --force
+        if ($LASTEXITCODE -ne 0) { Write-Output "Warning: could not remove worktree $($t.Dir); remove it manually." }
+      }
       & git branch -d $t.Branch
       if ($LASTEXITCODE -ne 0) { Write-Output "Warning: branch $($t.Branch) not deleted." }
       $after = ((& git rev-parse HEAD) | Out-String).Trim()

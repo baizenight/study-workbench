@@ -2,11 +2,6 @@ import { ComingSoonPanel } from '../components/ComingSoonPanel';
 import { PageShell } from '../components/PageShell';
 
 const PAGES = {
-  todo: {
-    title: '待办',
-    panelTitle: '今日待办',
-    description: '待办清单、跨日顺延与主页待办卡片将在后续版本呈现。'
-  },
   timer: {
     title: '计时',
     panelTitle: '计时器',
@@ -38,10 +33,6 @@ export function SimplePlaceholderPage({ page }: { page: SimplePageKey }): React.
       <ComingSoonPanel title={content.panelTitle} description={content.description} />
     </PageShell>
   );
-}
-
-export function TodoPage(): React.JSX.Element {
-  return <SimplePlaceholderPage page="todo" />;
 }
 
 export function TimerPage(): React.JSX.Element {
