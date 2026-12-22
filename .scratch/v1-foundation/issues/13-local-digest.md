@@ -4,7 +4,7 @@
 
 **Blocked by:** 12：资料库基础与源文件操控
 
-**Status:** ready-to-merge
+**Status:** done
 
 - [x] 导入 TXT/MD/PDF（文字版）/PPTX 后自动进入消化并最终完成
 - [x] 消化产物为结构化 Markdown，保留标题层级、表格、公式、图片位置与页码/幻灯片定位
