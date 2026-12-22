@@ -5,7 +5,8 @@ import { openTimerStore } from '../../src/main/backend/timer-store';
 import {
   APP_CLOSE_FALLBACK_TIMEOUT_MS,
   createCloseHandshake,
-  pauseRunningTimerForClose
+  pauseRunningTimerForClose,
+  PAUSE_STORE_FALLBACK_TIMEOUT_MS
 } from '../../src/main/timer-close';
 import { createTimerSession } from '../../src/shared/timer-engine';
 import { createDefaultTimerSettings } from '../../src/shared/timer';
@@ -132,6 +133,29 @@ describe('关窗暂停落盘与主进程关窗握手', () => {
 
     await vi.advanceTimersByTimeAsync(1);
     expect(pauseStore).toHaveBeenCalledTimes(1);
+    expect(destroyWindow).toHaveBeenCalledTimes(1);
+
+    handshake.confirm();
+    expect(destroyWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it('关窗握手：兜底 pauseStore 永不 resolve 时仍会在独立短超时后销毁窗口', async () => {
+    vi.useFakeTimers();
+    const pauseStore = vi.fn(() => new Promise<void>(() => undefined));
+    const destroyWindow = vi.fn();
+    const handshake = createCloseHandshake({
+      sendCloseRequest: vi.fn(),
+      pauseStore,
+      destroyWindow,
+      timeoutMs: 500
+    });
+
+    handshake.begin();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(pauseStore).toHaveBeenCalledTimes(1);
+    expect(destroyWindow).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(PAUSE_STORE_FALLBACK_TIMEOUT_MS);
     expect(destroyWindow).toHaveBeenCalledTimes(1);
 
     handshake.confirm();

@@ -4,6 +4,9 @@ import type { TimerStore } from './backend/timer-store';
 /** 主进程关窗握手等待渲染层确认的最长时间；超时后主进程直接兜底暂停落盘并关窗。 */
 export const APP_CLOSE_FALLBACK_TIMEOUT_MS = 1500;
 
+/** 超时兜底中 `pauseStore()` 的独立短超时；即使它永不 resolve（串行队列被坏写盘阻塞）也必须关窗。 */
+export const PAUSE_STORE_FALLBACK_TIMEOUT_MS = 500;
+
 type CloseTimerStore = Pick<TimerStore, 'getTimerSnapshot' | 'saveTimerSession'>;
 
 /**
@@ -32,6 +35,8 @@ export interface CloseHandshakeDeps {
   /** 真正销毁主窗口（不再触发二次关闭握手）。 */
   destroyWindow(): void;
   timeoutMs?: number;
+  /** 覆盖兜底中 pauseStore 的独立短超时（默认 PAUSE_STORE_FALLBACK_TIMEOUT_MS）。 */
+  pauseStoreTimeoutMs?: number;
 }
 
 export interface CloseHandshake {
@@ -50,6 +55,7 @@ export interface CloseHandshake {
  */
 export function createCloseHandshake(deps: CloseHandshakeDeps): CloseHandshake {
   const timeoutMs = deps.timeoutMs ?? APP_CLOSE_FALLBACK_TIMEOUT_MS;
+  const pauseStoreTimeoutMs = deps.pauseStoreTimeoutMs ?? PAUSE_STORE_FALLBACK_TIMEOUT_MS;
   let closing = false;
   let finished = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -67,12 +73,23 @@ export function createCloseHandshake(deps: CloseHandshakeDeps): CloseHandshake {
   const fallback = async (): Promise<void> => {
     timer = null;
     if (finished) return;
+    let pauseTimer: ReturnType<typeof setTimeout> | null = null;
     try {
-      await deps.pauseStore();
-    } catch {
-      // 兜底失败仍要关闭窗口；异常退出恢复会按最后一次心跳/落盘状态折算为暂停。
+      // 兜底暂停本身再加独立短超时：pauseStore 既不 resolve 也不 reject 时也必须销毁窗口。
+      await Promise.race([
+        Promise.resolve()
+          .then(() => deps.pauseStore())
+          .catch(() => undefined),
+        new Promise<void>((resolve) => {
+          pauseTimer = setTimeout(resolve, pauseStoreTimeoutMs);
+        })
+      ]);
+    } finally {
+      if (pauseTimer !== null) {
+        clearTimeout(pauseTimer);
+      }
+      finish();
     }
-    finish();
   };
 
   return {

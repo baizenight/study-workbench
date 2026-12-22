@@ -214,6 +214,13 @@ function validateActiveSession(
   if (phaseStartedAtMs < startedAtMs) {
     throw new Error('计时会话无效');
   }
+  // 对所有状态（含 paused 且省略 runAnchorMs/lastActiveAtMs）统一校验起始时间不上界于未来。
+  if (
+    startedAtMs > nowMs + CLOCK_FUTURE_TOLERANCE_MS ||
+    phaseStartedAtMs > nowMs + CLOCK_FUTURE_TOLERANCE_MS
+  ) {
+    throw new Error('计时会话无效');
+  }
   if (!isNonNegativeFiniteNumber(accumulatedMs)) throw new Error('计时会话无效');
 
   let normalizedAnchor: number | null;
@@ -287,6 +294,12 @@ function validateActiveSession(
 
   // 倒计时/番茄钟当前阶段已累积时长不得超过阶段时长（留少量容差）。
   if (phaseLimitMs !== null && accumulatedMs > phaseLimitMs + DURATION_TOLERANCE_MS) {
+    throw new Error('计时会话无效');
+  }
+
+  // 通用墙钟上限：任何模式（含正计时）的累计有效时长都不能超过开始到当前实际经过的时间 + 容差。
+  const wallElapsedMs = Math.max(0, nowMs - startedAtMs);
+  if (accumulatedMs > wallElapsedMs + DURATION_TOLERANCE_MS) {
     throw new Error('计时会话无效');
   }
 

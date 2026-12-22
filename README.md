@@ -1,8 +1,8 @@
 # 香香软软小南梁专属可爱学习大集吧
 
-面向个人长期学习的独立桌面学习工作台（Electron 桌面应用，Windows 优先）。当前完成 v1 的「应用骨架与工作区」（ticket 01）与「计时器与科目」（ticket 07）：可启动的应用外壳、固定左侧边栏、全部页面路由与占位、亮/暗设计令牌、本地 JSON 持久化后端与 typed IPC、两种模式隔离的工作区 CRUD，以及完整的计时页（正计时 / 倒计时 / 番茄钟）、全局科目表、计时记录与统计口径。
+面向个人长期学习的独立桌面学习工作台（Electron 桌面应用，Windows 优先）。当前工作树为 `ticket/07-timer-and-subjects` 分支的返工提交（基于早期骨架提交 `ebc52b8`，尚未合并 master）：主仓库已合并「待办」（ticket 06），「应用骨架与工作区」（ticket 01）正在视觉返工中，ticket 07（计时器与科目）处于复审返工阶段；本分支内目前可运行的是旧壳层 + 本地 JSON 持久化后端与 typed IPC（工作区 CRUD + 计时页、正计时/倒计时/番茄钟、全局科目表、计时记录与统计口径）。合并 06/01 后的最终界面、通道并集与完成状态以合并结果为准。
 
-> 后续 ticket（AI 对话、预设、技巧、待办、白噪音、学习统计图表、每日灵感、资料库、消化与检索、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证等）尚未实现，对应页面目前是占位（计时页已实现）。
+> 后续 ticket（AI 对话、预设、技巧、待办、白噪音、学习统计图表、每日灵感、资料库、消化与检索、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证等）在本分支内尚未全部实现（待办 ticket 06 已在主仓库合并、尚未合入本分支；计时页在本分支已实现），其余对应页面目前是旧占位。
 
 ## 环境要求（先看这里）
 
@@ -115,10 +115,11 @@ pnpm install
 
 - **本地后端运行在 Electron 主进程**：`src/main/main.ts` 启动时打开 `openWorkbenchStore`（`src/main/backend/workbench-store.ts`）与 `openTimerStore`（`src/main/backend/timer-store.ts`，均为纯 Node、无 Electron 依赖，便于单测），并分别通过 `registerWorkbenchIpc`（`src/main/backend/ipc.ts`）与 `registerTimerIpc`（`src/main/backend/timer-ipc.ts`）注册固定 IPC 通道。主进程窗口关闭流程由 `src/main/timer-close.ts` 的关窗握手（确认或超时兜底）驱动。
 - **渲染进程没有 Node 权限**：主窗口 `webPreferences` 设置 `contextIsolation: true`、`sandbox: true`、`nodeIntegration: false`、`webSecurity: true`、`webviewTag: false`、`allowRunningInsecureContent: false`、`backgroundThrottling: false`（最小化窗口时计时器不被节流），且仅在开发模式开启 `devTools`（见 `src/main/window-options.ts`）。
-- **Typed preload API**：`src/preload/preload.ts` 只在 `process.isMainFrame === true` 时通过 `contextBridge.exposeInMainWorld('workbench', api)` 暴露 `window.workbench` 一个对象；`src/preload/api.ts` 基于 `src/shared/contract.ts` 的类型映射 **15 个白名单 invoke 通道**与 **1 个固定事件订阅器**（共 16 个方法）：
+- **Typed preload API**：`src/preload/preload.ts` 只在 `process.isMainFrame === true` 时通过 `contextBridge.exposeInMainWorld('workbench', api)` 暴露 `window.workbench` 一个对象；`src/preload/api.ts` 基于 `src/shared/contract.ts` 的类型映射本分支当前的 **15 个白名单 invoke 通道**与 **1 个固定事件订阅器**（共 16 个方法）：
   - 工作区/主题（7 个）：`workbench:get-snapshot`、`workbench:create-workspace`、`workbench:rename-workspace`、`workbench:delete-workspace`、`workbench:select-workspace`、`workbench:set-active-mode`、`workbench:set-theme`。
   - 计时/科目（8 个）：`timer:get-snapshot`、`timer:add-subject`、`timer:rename-subject`、`timer:delete-subject`、`timer:update-settings`、`timer:save-session`、`timer:commit-records`、`timer:confirm-close`。
   - 固定主进程 → 渲染进程事件 `timer:app-close-request`，仅用于请求关窗前暂停计时；preload 的 `onAppCloseRequest(listener)` 只监听该固定通道并返回取消订阅函数，不接受任意通道名。
+  - **计数口径（重要）**：本分支尚未合并 master，以上 15 + 1 = 16 个方法仅为当前分支实际数量。主仓库已合并 ticket 06（待办，新增 5 个 invoke 通道）；合入 06 后应为 **20 个 invoke 通道 + 1 个固定事件订阅 = 21 个方法**；最终计数以合并后 `src/shared/contract.ts` 中 `IPC_CHANNELS` 的实际并集为准（与 01 合并后的第二轮统一更新测试与文档）。
   - 不暴露 `require`、`process`、`Buffer`、文件系统、任意 `ipcRenderer` 或 `ipcRenderer.on`。所有通道都没有路径参数，输入由主进程后端做运行时校验；重命名与删除必须携带模式并校验工作区属于该模式，计时相关通道同样逐项校验领域规则。
 - **IPC 发送方校验与单实例**：`registerWorkbenchIpc` / `registerTimerIpc` 的每个通道（含关窗确认）都经 `createIpcSenderGuard` 检查调用帧必须是主帧且地址通过导航白名单，隔绝后续隔离 HTML 预览等子帧；主进程使用 `app.requestSingleInstanceLock()` 防止双开覆盖同一数据根。主进程向后发送关窗请求仅发往主窗口 `webContents`。
 - **导航与加载限制**：主进程拒绝 `window.open`；`will-navigate` 只允许当前本地页面（生产为 `dist/renderer/index.html`，开发为 Vite 地址同源）；移除应用菜单。
@@ -128,7 +129,7 @@ pnpm install
 
 - 视觉基线为 `docs/ui/home.jpg`（暗色，默认）与 `docs/ui/home-light.jpg`（亮色）：大圆角卡片、细描边、柔和阴影/玻璃质感；强调色紫 → 粉/暖橙渐变（主按钮、进度环、标题高亮）。暗/亮两套配色均经 `src/renderer/styles/tokens.css` 的 CSS 变量定义，`timer.css` 与计时组件不硬编码颜色（允许在 `tokens.css` 以加法方式增补 `--timer-*` 语义令牌，现有令牌不删不改）。
 - 计时页已按该视觉语言实现：分段药丸模式切换、渐变进度环表盘（外圈点状/光晕装饰）、绿点状态胶囊、大号时间、番茄钟阶段副标题、科目药丸、渐变主按钮（开始/暂停/继续）与描边结束按钮；全局应用内提示横幅跨页面可见（`role="status"`，可 `知道了` 关闭）。`TimerProvider` / `useTimerController` 暴露状态接口供后续主页计时器卡复用，`TimerControllerValue` 既有字段保持不变。
-- 实机截图对照示意图（真实 Electron 启动计时后的计时页，含最近记录）：暗色 `docs/ui/timer-page-dark.png`、亮色 `docs/ui/timer-page-light.png`。
+- **旧壳层临时截图（待重拍）**：以下为当前分支旧壳层（未合并 ticket 01 视觉返工）下真实 Electron 启动计时后的临时实机截图，仅记录本轮计时页实现，**不是最终视觉验收截图**；待 ticket 01 合入后需按品牌令牌重拍暗/亮最终截图：暗色 `docs/ui/timer-page-dark.png`、亮色 `docs/ui/timer-page-light.png`。
 - 左侧边栏固定结构：主页；快速工具（待办、计时、更多 → 学习统计、每日灵感、预设与技巧管理）；工作区（模式切换、新建、当前模式工作区列表、可展开的对话线程占位与新建对话入口）；底部资料库、个人与主题切换。
 - 路由为 hash 路由（`#/home`、`#/todo`、`#/timer`、`#/stats`、`#/inspiration`、`#/management`、`#/library`、`#/profile`、`#/workspace`），未知地址显示「页面不存在」。
 
@@ -147,7 +148,7 @@ src/
       timer-ipc.ts           # 计时/科目 IPC 通道注册与关窗确认
   preload/
     preload.ts               # contextBridge 入口与固定关窗事件转发
-    api.ts                   # typed WorkbenchApi 工厂（15 个 invoke 方法 + onAppCloseRequest）
+    api.ts                   # typed WorkbenchApi 工厂（本分支当前 15 个 invoke 方法 + onAppCloseRequest；合入 06 后并集见安全边界说明）
   shared/
     domain.ts                # 工作区领域类型、常量与快照辅助函数
     timer.ts                 # 计时/科目类型、格式化与统计口径、异常会话恢复辅助
@@ -178,9 +179,9 @@ docs/                        # 领域文档、ADR、agent 约定、视觉基线�
 
 - 测试框架：Vitest（Node 环境测主进程/preload/后端；jsdom 环境测渲染层）。
 - 渲染层测试不启动 Electron，而是用 `tests/helpers/workbench-harness.ts` 把真实 `openWorkbenchStore` + `openTimerStore` + 真实 IPC 注册 + 真实 `createWorkbenchApi` 串起来，经 `window.workbench` 驱动整个界面，覆盖重启后持久化。
-- `pnpm test` 覆盖：
+- 本分支当前共 16 个测试文件、190 项测试（合并 ticket 06/01 后的并集数量以实际合并结果为准）。`pnpm test` 覆盖：
   - 工作区存储（默认工作区、目录布局、模式隔离、重命名/删除/选中、重启恢复、非法输入、路径安全、损坏设置回退）；
-  - `timer.json` 存储（缺失/首次写入、重启恢复、损坏 JSON/未知版本/部分非法条目先备份再规范化、备份失败不覆盖原文件、unique 备份、写盘失败注入不改内存/文件且队列继续、科目增删改与删除科目统计口径、计时中拒绝修改设置、活动会话模式一致性校验、记录校验与原子拒绝、历史记录豁免、异常退出 running→paused 恢复）；
+  - `timer.json` 存储（缺失/首次写入、重启恢复、损坏 JSON/未知版本/部分非法条目先备份再规范化、备份失败不覆盖原文件、unique 备份、写盘失败注入不改内存/文件且队列继续、科目增删改与删除科目统计口径、计时中拒绝修改设置、活动会话模式一致性与模式时长/设置一致性校验、未来时间戳 paused 会话拒绝、stopwatch/全模式累计时长墙钟上限（含 1e15 与超墙钟时长拒绝）、记录校验与原子拒绝、历史记录豁免、异常退出 running→paused 恢复）；
   - 计时引擎与控制器（三模式、暂停不计时、边界竞态暂停按自然完成处理、大时间跳跃补完上限与单次提示/响铃合并、周期心跳、重载不补写、关窗握手暂停落盘及落盘失败不确认交由超时兜底、提示与响铃、加速时钟测试）；
-  - IPC 契约（15 个通道注册、preload API 16 个方法与 `IPC_CHANNELS` 对应、信任边界拒绝不受信任来源、preload 固定事件订阅不暴露 Node 能力）、窗口安全（`backgroundThrottling: false`）、关窗握手状态机；
+  - IPC 契约（本分支当前 15 个通道注册、preload API 16 个方法与 `IPC_CHANNELS` 对应；合入 06 后预期为 20 invoke + 1 事件 = 21 方法，以合并后并集为准）、信任边界拒绝不受信任来源、preload 固定事件订阅不暴露 Node 能力、窗口安全（`backgroundThrottling: false`）、关窗握手状态机（含兜底 `pauseStore()` 永不 resolve 时独立短超时仍销毁窗口）；
   - 计时页 UI（视觉结构/分段模式药丸/表盘/状态胶囊/科目管理/记录/设置/提示横幅）、页面路由与占位壳、跨页面计时连续性集成（切页不中断、倒计时结束在其它页面弹出提示、暂停跨页不丢且不计时）。
