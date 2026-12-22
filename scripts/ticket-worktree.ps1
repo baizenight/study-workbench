@@ -51,7 +51,7 @@ function Get-BlockedBy([string]$path) {
   $line = $m.Groups[1].Value.Trim()
   if ($line -match '^(?i)none') { return @() }
   # Ignore explanatory parentheticals so notes like "（用户确认在 03a 后插入）" are not treated as blockers.
-  $line = [regex]::Replace($line, '（[^）]*）|\([^)]*\)', '')
+  $line = [regex]::Replace($line, '\uFF08[^\uFF09]*\uFF09|\([^)]*\)', '')
   $found = [regex]::Matches($line, '(?<![0-9A-Za-z])([0-9]{2}[a-zA-Z]?)(?![0-9A-Za-z])') |
     ForEach-Object { $_.Groups[1].Value } |
     Select-Object -Unique
