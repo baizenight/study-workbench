@@ -90,36 +90,36 @@ export function TrendLineChart({ series, rangeDays }: TrendLineChartProps): Reac
 
   return (
     <svg
-      className="stats-line-chart"
+      className="study-stats-line-chart"
       viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
       role="img"
       aria-label={label}
     >
       <defs>
-        <linearGradient id="stats-trend-line-gradient" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" className="stats-line-stop-start" />
-          <stop offset="100%" className="stats-line-stop-end" />
+        <linearGradient id="study-stats-trend-line-gradient" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" className="study-stats-line-stop-start" />
+          <stop offset="100%" className="study-stats-line-stop-end" />
         </linearGradient>
-        <linearGradient id="stats-trend-fill-gradient" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" className="stats-line-fill-stop-start" />
-          <stop offset="100%" className="stats-line-fill-stop-end" />
+        <linearGradient id="study-stats-trend-fill-gradient" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" className="study-stats-line-fill-stop-start" />
+          <stop offset="100%" className="study-stats-line-fill-stop-end" />
         </linearGradient>
       </defs>
 
-      <g className="stats-line-grid-group" aria-hidden="true">
+      <g aria-hidden="true">
         {ticks.map((value) => {
           const y = roundCoordinate(BASELINE_Y - (value / axisMax) * PLOT_HEIGHT);
           return (
             <g key={value}>
               <line
-                className="stats-line-grid"
+                className="study-stats-line-grid"
                 x1={PADDING_LEFT}
                 y1={y}
                 x2={CHART_WIDTH - PADDING_RIGHT}
                 y2={y}
               />
               <text
-                className="stats-line-axis-label"
+                className="study-stats-line-axis-label"
                 x={PADDING_LEFT - 10}
                 y={y + 4}
                 textAnchor="end"
@@ -131,14 +131,16 @@ export function TrendLineChart({ series, rangeDays }: TrendLineChartProps): Reac
         })}
       </g>
 
-      <path className="stats-line-area" d={areaPath} />
-      <path className="stats-line-path" d={linePath} />
+      <path className="study-stats-line-area" d={areaPath} />
+      <path className="study-stats-line-path" d={linePath} />
 
       {points.map(({ entry, x, y }) => (
         <circle
           key={entry.date}
           className={
-            entry.totalSeconds > 0 ? 'stats-line-point' : 'stats-line-point stats-line-point-zero'
+            entry.totalSeconds > 0
+              ? 'study-stats-line-point'
+              : 'study-stats-line-point study-stats-line-point-zero'
           }
           cx={x}
           cy={y}
@@ -152,12 +154,12 @@ export function TrendLineChart({ series, rangeDays }: TrendLineChartProps): Reac
         </circle>
       ))}
 
-      <g className="stats-line-x-axis" aria-hidden="true">
+      <g aria-hidden="true">
         {points.map(({ entry, x }, index) =>
           shouldShowDateLabel(index, points.length) ? (
             <text
               key={entry.date}
-              className="stats-line-axis-label"
+              className="study-stats-line-axis-label"
               x={x}
               y={CHART_HEIGHT - 10}
               textAnchor="middle"

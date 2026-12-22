@@ -29,7 +29,7 @@ function handleGoTimerClick(event: MouseEvent<HTMLAnchorElement>): void {
 
 function GoTimerLink(): React.JSX.Element {
   return (
-    <a className="stats-cta" href="#/timer" onClick={handleGoTimerClick}>
+    <a className="study-stats-cta" href="#/timer" onClick={handleGoTimerClick}>
       去计时
       <Icon name="arrow-right" size={14} />
     </a>
@@ -38,11 +38,11 @@ function GoTimerLink(): React.JSX.Element {
 
 function StatsEmptyState({ message }: { message: string }): React.JSX.Element {
   return (
-    <div className="stats-empty">
-      <span className="stats-empty-icon" aria-hidden="true">
+    <div className="study-stats-empty">
+      <span className="study-stats-empty-icon" aria-hidden="true">
         <Icon name="sparkle" size={20} />
       </span>
-      <p className="stats-empty-message">{message}</p>
+      <p className="study-stats-empty-message">{message}</p>
       <GoTimerLink />
     </div>
   );
@@ -81,8 +81,8 @@ export function StatsPage(): React.JSX.Element {
   if (controller.loadError) {
     return (
       <PageShell title="学习统计">
-        <div className="stats-load-error" role="alert">
-          <p className="stats-load-error-message">{controller.loadError}</p>
+        <div className="study-stats-load-error" role="alert">
+          <p className="study-stats-load-error-message">{controller.loadError}</p>
           <button
             type="button"
             className="button button-primary"
@@ -100,7 +100,7 @@ export function StatsPage(): React.JSX.Element {
   if (!controller.ready) {
     return (
       <PageShell title="学习统计">
-        <p className="stats-loading" role="status">
+        <p className="study-stats-loading" role="status">
           正在载入学习统计…
         </p>
       </PageShell>
@@ -126,30 +126,30 @@ export function StatsPage(): React.JSX.Element {
   return (
     <PageShell
       title="学习统计"
-      className="stats-page"
+      className="study-stats-page"
       meta={
-        <span className="context-line stats-page-meta">
+        <span className="context-line study-stats-page-meta">
           <Icon name="clock" size={13} />
           仅基于计时记录 · 共 {records.length} 条
         </span>
       }
     >
-      <div className="stats-layout">
-        <section className="stats-card stats-trend-card" aria-labelledby="stats-trend-heading">
-          <div className="stats-card-head">
-            <div className="stats-card-title-group">
-              <span className="stats-card-icon" aria-hidden="true">
+      <div className="study-stats-layout">
+        <section className="study-stats-card" aria-labelledby="study-stats-trend-heading">
+          <div className="study-stats-card-head">
+            <div className="study-stats-card-title-group">
+              <span className="study-stats-card-icon" aria-hidden="true">
                 <Icon name="trend-up" size={18} />
               </span>
               <div>
-                <h2 id="stats-trend-heading" className="stats-card-title">
+                <h2 id="study-stats-trend-heading" className="study-stats-card-title">
                   学习趋势
                 </h2>
-                <p className="stats-card-subtitle">按天汇总有效学习时长</p>
+                <p className="study-stats-card-subtitle">按天汇总有效学习时长</p>
               </div>
             </div>
 
-            <div className="stats-range-group" role="group" aria-label="趋势时间范围">
+            <div className="study-stats-range-group" role="group" aria-label="趋势时间范围">
               {STATS_RANGE_DAYS.map((days) => {
                 const active = days === rangeDays;
                 return (
@@ -158,8 +158,8 @@ export function StatsPage(): React.JSX.Element {
                     type="button"
                     className={
                       active
-                        ? 'stats-range-button stats-range-button-active'
-                        : 'stats-range-button'
+                        ? 'study-stats-range-button study-stats-range-button-active'
+                        : 'study-stats-range-button'
                     }
                     aria-pressed={active}
                     onClick={() => setRangeDays(days)}
@@ -171,21 +171,21 @@ export function StatsPage(): React.JSX.Element {
             </div>
           </div>
 
-          <dl className="stats-summary">
-            <div className="stats-summary-item">
-              <dt className="stats-summary-label">区间累计</dt>
-              <dd className="stats-summary-value">
+          <dl className="study-stats-summary">
+            <div className="study-stats-summary-item">
+              <dt className="study-stats-summary-label">区间累计</dt>
+              <dd className="study-stats-summary-value">
                 {formatEffectiveDuration(trendTotalSeconds)}
               </dd>
             </div>
-            <div className="stats-summary-item">
-              <dt className="stats-summary-label">学习天数</dt>
-              <dd className="stats-summary-value">{trendStudyDays} 天</dd>
+            <div className="study-stats-summary-item">
+              <dt className="study-stats-summary-label">学习天数</dt>
+              <dd className="study-stats-summary-value">{trendStudyDays} 天</dd>
             </div>
           </dl>
 
           {trendTotalSeconds > 0 ? (
-            <div className="stats-chart-frame">
+            <div className="study-stats-chart-frame">
               <TrendLineChart series={trendSeries} rangeDays={rangeDays} />
             </div>
           ) : (
@@ -195,27 +195,27 @@ export function StatsPage(): React.JSX.Element {
           )}
         </section>
 
-        <section className="stats-card stats-pie-card" aria-labelledby="stats-pie-heading">
-          <div className="stats-card-head">
-            <div className="stats-card-title-group">
-              <span className="stats-card-icon stats-card-icon-warm" aria-hidden="true">
+        <section className="study-stats-card" aria-labelledby="study-stats-pie-heading">
+          <div className="study-stats-card-head">
+            <div className="study-stats-card-title-group">
+              <span className="study-stats-card-icon study-stats-card-icon-warm" aria-hidden="true">
                 <Icon name="bar-chart" size={18} />
               </span>
               <div>
-                <h2 id="stats-pie-heading" className="stats-card-title">
+                <h2 id="study-stats-pie-heading" className="study-stats-card-title">
                   科目占比
                 </h2>
-                <p className="stats-card-subtitle">
-                  <span className="stats-selected-date">{selectedDateLabel}</span>
-                  {isToday ? <span className="stats-today-tag">今天</span> : null}
+                <p className="study-stats-card-subtitle">
+                  <span className="study-stats-selected-date">{selectedDateLabel}</span>
+                  {isToday ? <span className="study-stats-today-tag">今天</span> : null}
                 </p>
               </div>
             </div>
 
-            <div className="stats-date-controls" role="group" aria-label="选择统计日期">
+            <div className="study-stats-date-controls" role="group" aria-label="选择统计日期">
               <button
                 type="button"
-                className="stats-date-nav"
+                className="study-stats-date-nav"
                 aria-label="前一天"
                 onClick={goPreviousDay}
               >
@@ -223,7 +223,7 @@ export function StatsPage(): React.JSX.Element {
               </button>
               <input
                 type="date"
-                className="stats-date-input"
+                className="study-stats-date-input"
                 aria-label="选择日期"
                 value={selectedDate}
                 max={todayKey}
@@ -231,7 +231,7 @@ export function StatsPage(): React.JSX.Element {
               />
               <button
                 type="button"
-                className="stats-date-nav"
+                className="study-stats-date-nav"
                 aria-label="后一天"
                 disabled={selectedDate >= todayKey}
                 onClick={goNextDay}
@@ -241,17 +241,17 @@ export function StatsPage(): React.JSX.Element {
             </div>
           </div>
 
-          <dl className="stats-summary">
-            <div className="stats-summary-item">
-              <dt className="stats-summary-label">当日累计</dt>
-              <dd className="stats-summary-value">
+          <dl className="study-stats-summary">
+            <div className="study-stats-summary-item">
+              <dt className="study-stats-summary-label">当日累计</dt>
+              <dd className="study-stats-summary-value">
                 {formatEffectiveDuration(shareTotalSeconds)}
               </dd>
             </div>
           </dl>
 
           {shareTotalSeconds > 0 ? (
-            <div className="stats-pie-body">
+            <div className="study-stats-pie-body">
               <SubjectShareChart shares={shares} selectedDate={selectedDate} />
             </div>
           ) : (

@@ -84,14 +84,14 @@ export function SubjectShareChart({
   return (
     <>
       <svg
-        className="stats-pie-chart"
+        className="study-stats-pie-chart"
         viewBox={`0 0 ${PIE_SIZE} ${PIE_SIZE}`}
         role="img"
         aria-label={pieLabel}
       >
         {singleShare ? (
           <circle
-            className={`stats-pie-slice stats-pie-slice-${sliceClassFor(0)}`}
+            className={`study-stats-pie-slice study-stats-pie-slice-${sliceClassFor(0)}`}
             cx={PIE_CENTER}
             cy={PIE_CENTER}
             r={PIE_RADIUS}
@@ -102,7 +102,7 @@ export function SubjectShareChart({
           slices.map((slice) => (
             <path
               key={slice.share.subjectId}
-              className={`stats-pie-slice stats-pie-slice-${slice.sliceClass}`}
+              className={`study-stats-pie-slice study-stats-pie-slice-${slice.sliceClass}`}
               d={slice.path}
             >
               <SliceTitle share={slice.share} />
@@ -111,18 +111,18 @@ export function SubjectShareChart({
         )}
       </svg>
 
-      <ul className="stats-pie-legend" aria-label="科目占比图例">
+      <ul className="study-stats-pie-legend" aria-label="科目占比图例">
         {shares.map((share, index) => (
-          <li key={share.subjectId} className="stats-pie-legend-item">
+          <li key={share.subjectId} className="study-stats-pie-legend-item">
             <span
-              className={`stats-pie-swatch stats-pie-slice-${sliceClassFor(index)}`}
+              className={`study-stats-pie-swatch study-stats-pie-slice-${sliceClassFor(index)}`}
               aria-hidden="true"
             />
-            <span className="stats-pie-legend-label">{share.label}</span>
-            <span className="stats-pie-legend-duration">
+            <span className="study-stats-pie-legend-label">{share.label}</span>
+            <span className="study-stats-pie-legend-duration">
               {formatEffectiveDuration(share.effectiveSeconds)}
             </span>
-            <span className="stats-pie-legend-percentage">
+            <span className="study-stats-pie-legend-percentage">
               {formatSharePercentage(share.percentage)}
             </span>
           </li>
