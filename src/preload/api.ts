@@ -1,7 +1,10 @@
 import type { Snapshot } from '../shared/domain';
+import type { TodoSnapshot } from '../shared/todo';
 import {
   IPC_CHANNELS,
+  type CreateTodoRequest,
   type CreateWorkspaceRequest,
+  type DeleteTodoRequest,
   type DeleteWorkspaceRequest,
   type ImportLibraryFilesRequest,
   type LibraryEntryRequest,
@@ -11,6 +14,8 @@ import {
   type SelectWorkspaceRequest,
   type SetActiveModeRequest,
   type SetThemeRequest,
+  type SetTodoCompletedRequest,
+  type UpdateTodoRequest,
   type WorkbenchApi
 } from '../shared/contract';
 import type {
@@ -41,6 +46,12 @@ export function createWorkbenchApi(invoke: InvokeFn): WorkbenchApi {
     setActiveMode: (input: SetActiveModeRequest) =>
       invoke(IPC_CHANNELS.setActiveMode, input) as Promise<Snapshot>,
     setTheme: (input: SetThemeRequest) => invoke(IPC_CHANNELS.setTheme, input) as Promise<Snapshot>,
+    getTodos: () => invoke(IPC_CHANNELS.getTodos) as Promise<TodoSnapshot>,
+    createTodo: (input: CreateTodoRequest) => invoke(IPC_CHANNELS.createTodo, input) as Promise<TodoSnapshot>,
+    updateTodo: (input: UpdateTodoRequest) => invoke(IPC_CHANNELS.updateTodo, input) as Promise<TodoSnapshot>,
+    setTodoCompleted: (input: SetTodoCompletedRequest) =>
+      invoke(IPC_CHANNELS.setTodoCompleted, input) as Promise<TodoSnapshot>,
+    deleteTodo: (input: DeleteTodoRequest) => invoke(IPC_CHANNELS.deleteTodo, input) as Promise<TodoSnapshot>,
     getLibrary: (input: LibraryScopeRequest) =>
       invoke(IPC_CHANNELS.getLibrary, input) as Promise<LibrarySnapshot>,
     importLibraryFiles: (input: ImportLibraryFilesRequest) =>

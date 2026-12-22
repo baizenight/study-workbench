@@ -7,6 +7,7 @@ import type {
   LibrarySnapshot,
   LibrarySourceContent
 } from './library';
+import type { DateKey, TodoSnapshot } from './todo';
 
 export const IPC_CHANNELS = {
   getSnapshot: 'workbench:get-snapshot',
@@ -16,6 +17,11 @@ export const IPC_CHANNELS = {
   selectWorkspace: 'workbench:select-workspace',
   setActiveMode: 'workbench:set-active-mode',
   setTheme: 'workbench:set-theme',
+  getTodos: 'workbench:get-todos',
+  createTodo: 'workbench:create-todo',
+  updateTodo: 'workbench:update-todo',
+  setTodoCompleted: 'workbench:set-todo-completed',
+  deleteTodo: 'workbench:delete-todo',
   getLibrary: 'workbench:get-library',
   importLibraryFiles: 'workbench:import-library-files',
   renameLibraryEntry: 'workbench:rename-library-entry',
@@ -57,6 +63,28 @@ export interface SetThemeRequest {
   theme: Theme;
 }
 
+export interface CreateTodoRequest {
+  title: string;
+  /** 指定待办归属日期（YYYY-MM-DD，本地日历）；缺省为今天。 */
+  date?: DateKey;
+}
+
+export interface UpdateTodoRequest {
+  id: string;
+  title: string;
+}
+
+export interface SetTodoCompletedRequest {
+  id: string;
+  completed: boolean;
+  /** 在查看哪一天时勾选/取消；完成日按该日期记录，缺省为今天。 */
+  date?: DateKey;
+}
+
+export interface DeleteTodoRequest {
+  id: string;
+}
+
 /** 资料库操作始终显式携带模式与工作区标识，后端校验工作区归属，避免跨工作区/跨模式误操作。 */
 export interface LibraryScopeRequest {
   mode: Mode;
@@ -87,6 +115,11 @@ export interface WorkbenchApi {
   selectWorkspace(input: SelectWorkspaceRequest): Promise<Snapshot>;
   setActiveMode(input: SetActiveModeRequest): Promise<Snapshot>;
   setTheme(input: SetThemeRequest): Promise<Snapshot>;
+  getTodos(): Promise<TodoSnapshot>;
+  createTodo(input: CreateTodoRequest): Promise<TodoSnapshot>;
+  updateTodo(input: UpdateTodoRequest): Promise<TodoSnapshot>;
+  setTodoCompleted(input: SetTodoCompletedRequest): Promise<TodoSnapshot>;
+  deleteTodo(input: DeleteTodoRequest): Promise<TodoSnapshot>;
   getLibrary(input: LibraryScopeRequest): Promise<LibrarySnapshot>;
   importLibraryFiles(input: ImportLibraryFilesRequest): Promise<LibraryImportResult>;
   renameLibraryEntry(input: RenameLibraryEntryRequest): Promise<LibrarySnapshot>;

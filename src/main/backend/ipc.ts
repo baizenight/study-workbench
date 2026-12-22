@@ -60,6 +60,11 @@ export function registerWorkbenchIpc(
   handle(IPC_CHANNELS.selectWorkspace, (_event, input) => store.selectWorkspace(input));
   handle(IPC_CHANNELS.setActiveMode, (_event, input) => store.setActiveMode(input));
   handle(IPC_CHANNELS.setTheme, (_event, input) => store.setTheme(input));
+  handle(IPC_CHANNELS.getTodos, () => store.getTodos());
+  handle(IPC_CHANNELS.createTodo, (_event, input) => store.createTodo(input));
+  handle(IPC_CHANNELS.updateTodo, (_event, input) => store.updateTodo(input));
+  handle(IPC_CHANNELS.setTodoCompleted, (_event, input) => store.setTodoCompleted(input));
+  handle(IPC_CHANNELS.deleteTodo, (_event, input) => store.deleteTodo(input));
   handle(IPC_CHANNELS.getLibrary, (_event, input) => store.getLibrary(input));
   handle(IPC_CHANNELS.importLibraryFiles, (_event, input) => store.importLibraryFiles(input));
   handle(IPC_CHANNELS.renameLibraryEntry, (_event, input) => store.renameLibraryEntry(input));

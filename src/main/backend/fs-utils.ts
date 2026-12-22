@@ -46,9 +46,7 @@ export async function writeTextAtomic(
   filePath: string,
   content: string | Uint8Array
 ): Promise<void> {
-  const tempPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random()
-    .toString(36)
-    .slice(2)}.tmp`;
+  const tempPath = `${filePath}.${process.pid}.tmp`;
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   try {
     await fs.writeFile(tempPath, content, typeof content === 'string' ? 'utf8' : undefined);
