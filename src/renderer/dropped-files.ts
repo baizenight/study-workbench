@@ -1,48 +1,112 @@
-async function collectEntryFiles(entry: FileSystemEntry): Promise<File[]> {
-  if (entry.isFile) {
-    const fileEntry = entry as FileSystemFileEntry;
-    const file = await new Promise<File>((resolve, reject) => {
-      fileEntry.file(
-        (resolved) => resolve(resolved),
-        (error) => reject(error)
-      );
+import type { LibrarySkippedFile } from '../shared/library';
+import {
+  LIBRARY_DROP_SKIP_REASONS,
+  LIBRARY_MAX_DROPPED_DEPTH,
+  LIBRARY_MAX_DROPPED_ENTRIES,
+  LIBRARY_MAX_FOLDER_FILES
+} from '../shared/library-limits';
+
+export interface DroppedFilesResult {
+  files: File[];
+  skipped: LibrarySkippedFile[];
+}
+
+interface DropCollectionState {
+  files: File[];
+  skipped: LibrarySkippedFile[];
+  visited: number;
+  stopped: boolean;
+}
+
+const UNNAMED_ENTRY = '未命名条目';
+
+function entryName(entry: FileSystemEntry): string {
+  return entry.name && entry.name.trim() ? entry.name : UNNAMED_ENTRY;
+}
+
+function reachFileLimit(name: string, state: DropCollectionState): boolean {
+  if (state.files.length < LIBRARY_MAX_FOLDER_FILES) return false;
+  state.skipped.push({ name, reason: LIBRARY_DROP_SKIP_REASONS.folderFileLimit });
+  state.stopped = true;
+  return true;
+}
+
+async function visitEntry(
+  entry: FileSystemEntry,
+  depth: number,
+  state: DropCollectionState
+): Promise<void> {
+  if (state.stopped) return;
+  if (state.visited >= LIBRARY_MAX_DROPPED_ENTRIES) {
+    state.skipped.push({
+      name: entryName(entry),
+      reason: LIBRARY_DROP_SKIP_REASONS.droppedEntryLimit
     });
-    return [file];
+    state.stopped = true;
+    return;
   }
-  if (entry.isDirectory) {
-    const directory = entry as FileSystemDirectoryEntry;
-    const reader = directory.createReader();
-    const children: FileSystemEntry[] = [];
-    for (;;) {
-      const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
-        reader.readEntries(
-          (entries) => resolve(entries),
+  state.visited += 1;
+
+  if (entry.isFile) {
+    const name = entryName(entry);
+    if (reachFileLimit(name, state)) return;
+    const fileEntry = entry as FileSystemFileEntry;
+    try {
+      const file = await new Promise<File>((resolve, reject) => {
+        fileEntry.file(
+          (resolved) => resolve(resolved),
           (error) => reject(error)
         );
       });
-      if (batch.length === 0) break;
-      children.push(...batch);
+      state.files.push(file);
+    } catch {
+      state.skipped.push({ name, reason: LIBRARY_DROP_SKIP_REASONS.unreadableEntry });
     }
-    const files: File[] = [];
-    for (const child of children) {
-      files.push(...(await collectEntryFiles(child)));
-    }
-    return files;
+    return;
   }
-  return [];
+
+  if (entry.isDirectory) {
+    const name = entryName(entry);
+    if (depth >= LIBRARY_MAX_DROPPED_DEPTH) {
+      state.skipped.push({ name, reason: LIBRARY_DROP_SKIP_REASONS.folderTooDeep });
+      return;
+    }
+    const directory = entry as FileSystemDirectoryEntry;
+    try {
+      const reader = directory.createReader();
+      for (;;) {
+        if (state.stopped) return;
+        const batch = await new Promise<FileSystemEntry[]>((resolve, reject) => {
+          reader.readEntries(
+            (entries) => resolve(entries),
+            (error) => reject(error)
+          );
+        });
+        if (batch.length === 0) break;
+        for (const child of batch) {
+          if (state.stopped) return;
+          await visitEntry(child, depth + 1, state);
+        }
+      }
+    } catch {
+      state.skipped.push({ name, reason: LIBRARY_DROP_SKIP_REASONS.unreadableEntry });
+    }
+  }
 }
 
 /**
  * 从拖拽事件中收集文件：支持普通文件、文件夹（递归）与一次拖入多个项目。
  * 所有条目在第一次 await 前同步快照，避免 DataTransfer 在事件结束后失效。
+ * 文件夹遍历受文件数、访问条目数与嵌套深度上限约束，单个条目读取失败不会中断整批导入。
  */
-export async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<File[]> {
+export async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<DroppedFilesResult> {
   const fallbackFiles = Array.from(dataTransfer.files ?? []);
   const items = Array.from(dataTransfer.items ?? []);
   const entries: FileSystemEntry[] = [];
-  const directFiles: File[] = [];
+  const state: DropCollectionState = { files: [], skipped: [], visited: 0, stopped: false };
 
   for (const item of items) {
+    if (state.stopped) break;
     if (item.kind !== 'file') continue;
     let entry: FileSystemEntry | null = null;
     try {
@@ -56,20 +120,23 @@ export async function collectDroppedFiles(dataTransfer: DataTransfer): Promise<F
     }
     try {
       const file = item.getAsFile();
-      if (file) directFiles.push(file);
+      if (!file) continue;
+      if (state.files.length >= LIBRARY_MAX_FOLDER_FILES) {
+        state.skipped.push({ name: file.name, reason: LIBRARY_DROP_SKIP_REASONS.folderFileLimit });
+        state.stopped = true;
+        continue;
+      }
+      state.files.push(file);
     } catch {
-      // Ignore unreadable item; other items may still be importable.
+      state.skipped.push({ name: UNNAMED_ENTRY, reason: LIBRARY_DROP_SKIP_REASONS.unreadableEntry });
     }
   }
 
-  const collected: File[] = [...directFiles];
   for (const entry of entries) {
-    try {
-      collected.push(...(await collectEntryFiles(entry)));
-    } catch {
-      // Skip unreadable entry instead of aborting the whole drop.
-    }
+    if (state.stopped) break;
+    await visitEntry(entry, 0, state);
   }
 
-  return collected.length > 0 ? collected : fallbackFiles;
+  const files = state.files.length > 0 ? state.files : fallbackFiles;
+  return { files, skipped: state.skipped };
 }

@@ -1,5 +1,9 @@
 import { openWorkbenchStore, type WorkbenchStore } from '../../src/main/backend/workbench-store';
-import type { DigestProcessorRegistry } from '../../src/main/backend/digest';
+import type {
+  DigestPipelineOptions,
+  DigestProcessorRegistry
+} from '../../src/main/backend/digest';
+import type { LibraryFileHooks } from '../../src/main/backend/library-store';
 import {
   registerWorkbenchIpc,
   type WorkbenchShellLike
@@ -17,6 +21,9 @@ export interface WorkbenchShellCall {
 export interface WorkbenchHarnessOptions {
   digestProcessors?: DigestProcessorRegistry;
   shell?: WorkbenchShellLike;
+  libraryHooks?: LibraryFileHooks;
+  digestOptions?: DigestPipelineOptions;
+  onWarning?: (warning: string) => void;
 }
 
 export interface WorkbenchHarness {
@@ -53,7 +60,13 @@ export async function createWorkbenchHarness(
   };
 
   const openStore = (): Promise<WorkbenchStore> =>
-    openWorkbenchStore({ dataRoot, digestProcessors: options.digestProcessors });
+    openWorkbenchStore({
+      dataRoot,
+      digestProcessors: options.digestProcessors,
+      libraryHooks: options.libraryHooks,
+      digestOptions: options.digestOptions,
+      onWarning: options.onWarning
+    });
   let store = await openStore();
   const ipc = createFakeIpcMain();
 
@@ -73,10 +86,12 @@ export async function createWorkbenchHarness(
     api,
     shellCalls,
     restart: async () => {
+      await store.dispose();
       store = await openStore();
       register();
     },
     dispose: async () => {
+      await store.dispose();
       await removeTempDir(dataRoot);
     }
   };

@@ -23,9 +23,16 @@ import {
   type LibraryEntry,
   type LibraryFileType,
   type LibraryImportFile,
+  type LibrarySkippedFile,
   type LibrarySnapshot,
   type LibraryTypeFilter
 } from '../../shared/library';
+import {
+  formatFileSize,
+  formatLibrarySkippedSummary,
+  LIBRARY_IMPORT_SKIP_REASONS,
+  precheckLibraryImportFiles
+} from '../../shared/library-limits';
 import { ComingSoonPanel } from '../components/ComingSoonPanel';
 import { DeleteLibraryEntryDialog } from '../components/DeleteLibraryEntryDialog';
 import { InlineNameForm } from '../components/InlineNameForm';
@@ -61,12 +68,6 @@ function screenshotFileName(stamp: string, mimeType: string, index: number): str
   const extension = SCREENSHOT_EXT_BY_MIME[mimeType.toLowerCase()] ?? '.png';
   const suffix = index > 0 ? `-${index + 1}` : '';
   return `粘贴截图-${stamp}${suffix}${extension}`;
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function LibraryPage({ snapshot }: { snapshot: Snapshot }): React.JSX.Element {
@@ -185,37 +186,50 @@ function LibraryWorkspace({
   }, [hasDigesting, mode, workspace.id]);
 
   const importFiles = useCallback(
-    async (files: File[]): Promise<void> => {
+    async (
+      files: File[],
+      droppedSkipped: LibrarySkippedFile[] = []
+    ): Promise<void> => {
       if (files.length === 0 || importing) return;
       setImporting(true);
       setActionError(null);
       setNotice(null);
       try {
+        // 先按数量、单文件大小与整批总大小做预检，超限文件不读取字节。
+        const precheck = precheckLibraryImportFiles(files);
         const payloads: LibraryImportFile[] = [];
-        for (const file of files) {
-          payloads.push({ name: file.name, bytes: await readFileBytes(file) });
+        const skipped: LibrarySkippedFile[] = [...droppedSkipped, ...precheck.skipped];
+        for (const file of precheck.accepted) {
+          try {
+            payloads.push({ name: file.name, bytes: await readFileBytes(file) });
+          } catch {
+            // 单个文件读取失败只跳过该文件，其余文件继续导入。
+            skipped.push({ name: file.name, reason: LIBRARY_IMPORT_SKIP_REASONS.unreadableFile });
+          }
         }
-        const result = await window.workbench.importLibraryFiles({
-          mode,
-          workspaceId: workspace.id,
-          files: payloads
-        });
-        setLibrary(result.snapshot);
+
+        let importedIds: string[] = [];
+        if (payloads.length > 0) {
+          const result = await window.workbench.importLibraryFiles({
+            mode,
+            workspaceId: workspace.id,
+            files: payloads
+          });
+          setLibrary(result.snapshot);
+          importedIds = result.importedIds;
+          skipped.push(...result.skipped);
+        }
+
         const parts: string[] = [];
-        if (result.importedIds.length > 0) {
-          parts.push(`已导入 ${result.importedIds.length} 份资料`);
+        if (importedIds.length > 0) {
+          parts.push(`已导入 ${importedIds.length} 份资料`);
         }
-        if (result.skipped.length > 0) {
-          const detail = result.skipped
-            .slice(0, 3)
-            .map((item) => `${item.name}（${item.reason}）`)
-            .join('；');
-          const suffix = result.skipped.length > 3 ? ' 等' : '';
-          parts.push(`跳过 ${result.skipped.length} 份：${detail}${suffix}`);
+        if (skipped.length > 0) {
+          parts.push(formatLibrarySkippedSummary(skipped));
         }
         if (parts.length > 0) setNotice(parts.join('；'));
-        if (result.importedIds.length > 0) {
-          setSelectedId(result.importedIds[0]!);
+        if (importedIds.length > 0) {
+          setSelectedId(importedIds[0]!);
           setDetailTab('digest');
         }
       } catch (error) {
@@ -291,12 +305,12 @@ function LibraryWorkspace({
     const transfer = event.dataTransfer;
     if (!transfer) return;
     void (async () => {
-      const files = await collectDroppedFiles(transfer);
+      const { files, skipped } = await collectDroppedFiles(transfer);
       if (files.length === 0) {
-        setNotice('没有可导入的文件');
+        setNotice(skipped.length > 0 ? formatLibrarySkippedSummary(skipped) : '没有可导入的文件');
         return;
       }
-      await importFiles(files);
+      await importFiles(files, skipped);
     })();
   };
 

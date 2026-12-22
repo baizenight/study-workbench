@@ -5,7 +5,18 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DigestProcessor, DigestProcessorRegistry } from '../../src/main/backend/digest';
 import { App } from '../../src/renderer/App';
-import { LIBRARY_FILE_TYPES, type LibraryFileType } from '../../src/shared/library';
+import { LibrarySourcePreview } from '../../src/renderer/components/LibrarySourcePreview';
+import { collectDroppedFiles } from '../../src/renderer/dropped-files';
+import { LIBRARY_FILE_TYPES, type LibraryEntry, type LibraryFileType } from '../../src/shared/library';
+import {
+  LIBRARY_MAX_BATCH_BYTES,
+  LIBRARY_MAX_BATCH_FILES,
+  LIBRARY_MAX_DROPPED_DEPTH,
+  LIBRARY_MAX_DROPPED_ENTRIES,
+  LIBRARY_MAX_FILE_BYTES,
+  LIBRARY_MAX_FOLDER_FILES,
+  LIBRARY_MAX_PREVIEW_BYTES
+} from '../../src/shared/library-limits';
 import {
   createWorkbenchHarness,
   type WorkbenchHarness,
@@ -16,6 +27,60 @@ import { pathExists } from '../helpers/temp-dir';
 function makeFile(name: string, type: string, content: string | Uint8Array = '示例内容'): File {
   const part: BlobPart = typeof content === 'string' ? content : Uint8Array.from(content).buffer;
   return new File([part], name, { type });
+}
+
+function withFakeSize(file: File, size: number): File {
+  Object.defineProperty(file, 'size', { configurable: true, value: size });
+  return file;
+}
+
+function spyUnreadableFile(file: File): ReturnType<typeof vi.fn> {
+  const reader = vi.fn(() => Promise.reject(new Error('不应读取该文件')));
+  Object.defineProperty(file, 'arrayBuffer', { configurable: true, value: reader });
+  return reader;
+}
+
+function droppedFileEntry(file: File): unknown {
+  return {
+    isFile: true,
+    isDirectory: false,
+    name: file.name,
+    file: (success: (file: File) => void) => success(file)
+  };
+}
+
+function droppedDirectoryEntry(name: string, children: unknown[], error?: Error): unknown {
+  let delivered = false;
+  return {
+    isFile: false,
+    isDirectory: true,
+    name,
+    createReader: () => ({
+      readEntries: (success: (entries: unknown[]) => void, failure?: (error: unknown) => void) => {
+        if (error) {
+          failure?.(error);
+          return;
+        }
+        if (delivered) success([]);
+        else {
+          delivered = true;
+          success(children);
+        }
+      }
+    })
+  };
+}
+
+function droppedTransfer(entries: unknown[]): DataTransfer {
+  return {
+    types: ['Files'],
+    files: [],
+    items: entries.map((entry) => ({
+      kind: 'file',
+      webkitGetAsEntry: () => entry,
+      getAsFile: () => null
+    }))
+  } as unknown as DataTransfer;
 }
 
 function completeProcessors(): DigestProcessorRegistry {
@@ -311,7 +376,7 @@ describe('资料库页面与源文件操控', () => {
     const processors: DigestProcessorRegistry = {
       txt: {
         digest: async (input) => {
-          if (failNext) {
+          if (failNext && input.title === '会失败') {
             failNext = false;
             throw new Error('解析失败');
           }
@@ -329,9 +394,13 @@ describe('资料库页面与源文件操控', () => {
       makeFile('第二份.txt', 'text/plain', '第二份原文')
     ]);
     expect(await screen.findByText('已导入 2 份资料')).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: '会失败（TXT，失败）' })).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: '第二份（TXT，已完成）' })).toBeInTheDocument();
-    expect(await screen.findByText(/消化失败：解析失败/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: '会失败（TXT，失败）' }, { timeout: 3000 })
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: '第二份（TXT，已完成）' }, { timeout: 3000 })
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/消化失败：解析失败/, {}, { timeout: 3000 })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '重新消化' }));
     expect(await screen.findByText('已重新开始消化「会失败」')).toBeInTheDocument();
@@ -494,5 +563,276 @@ describe('资料库页面与源文件操控', () => {
     await screen.findByRole('button', { name: /^备考一（TXT，/ });
     expect(screen.queryByRole('button', { name: /第二资料/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /探索一/ })).not.toBeInTheDocument();
+  });
+
+  it('单文件超过大小上限时跳过且不读取，其余文件继续导入', async () => {
+    const { harness, user } = await openLibrary({ digestProcessors: completeProcessors() });
+    const huge = withFakeSize(
+      makeFile('超大.pdf', 'application/pdf', '%PDF-1.4'),
+      LIBRARY_MAX_FILE_BYTES + 1
+    );
+    const hugeRead = spyUnreadableFile(huge);
+    const normal = makeFile('正常.txt', 'text/plain', '正常内容');
+
+    await user.upload(screen.getByLabelText('选择文件导入'), [huge, normal]);
+
+    expect(
+      await screen.findByText('已导入 1 份资料；跳过 1 份：超大.pdf（文件超过 50 MB 上限）')
+    ).toBeInTheDocument();
+    expect(hugeRead).not.toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: '正常（TXT，已完成）' })).toBeInTheDocument();
+    const snapshot = await harness.api.getSnapshot();
+    const workspace = snapshot.workspaces.find((item) => item.mode === 'exam')!;
+    const library = await harness.api.getLibrary({ mode: 'exam', workspaceId: workspace.id });
+    expect(library.entries.map((entry) => entry.fileName)).toEqual(['正常.txt']);
+  });
+
+  it('整批导入总大小超过上限时跳过超限文件且不读取', async () => {
+    const { harness, user } = await openLibrary();
+    expect(LIBRARY_MAX_BATCH_BYTES).toBe(LIBRARY_MAX_FILE_BYTES * 4);
+    const files = Array.from({ length: 5 }, (_, index) =>
+      withFakeSize(
+        makeFile(`批次-${index + 1}.txt`, 'text/plain', `内容${index + 1}`),
+        LIBRARY_MAX_FILE_BYTES
+      )
+    );
+    const skippedRead = spyUnreadableFile(files[4]!);
+
+    await user.upload(screen.getByLabelText('选择文件导入'), files);
+
+    expect(
+      await screen.findByText(
+        '已导入 4 份资料；跳过 1 份：批次-5.txt（本批导入总大小超过 200 MB 上限）'
+      )
+    ).toBeInTheDocument();
+    expect(skippedRead).not.toHaveBeenCalled();
+    const snapshot = await harness.api.getSnapshot();
+    const workspace = snapshot.workspaces.find((item) => item.mode === 'exam')!;
+    const library = await harness.api.getLibrary({ mode: 'exam', workspaceId: workspace.id });
+    expect(library.entries.map((entry) => entry.fileName).sort()).toEqual([
+      '批次-1.txt',
+      '批次-2.txt',
+      '批次-3.txt',
+      '批次-4.txt'
+    ]);
+  });
+
+  it('单批文件数量超过上限时只处理前 500 个并报告其余跳过', async () => {
+    const { harness } = await openLibrary();
+    expect(await screen.findByText('资料库还是空的')).toBeInTheDocument();
+    const files = Array.from({ length: LIBRARY_MAX_BATCH_FILES + 1 }, (_, index) =>
+      makeFile(`文件-${String(index + 1).padStart(3, '0')}.txt`, 'text/plain', 'x')
+    );
+    const extraRead = spyUnreadableFile(files[LIBRARY_MAX_BATCH_FILES]!);
+    const importSpy = vi
+      .spyOn(harness.api, 'importLibraryFiles')
+      .mockImplementation(async (input) => ({
+        snapshot: { workspaceId: input.workspaceId, entries: [] },
+        importedIds: input.files.map((_, index) => `imported-${index + 1}`),
+        skipped: []
+      }));
+
+    fireEvent.change(screen.getByLabelText('选择文件导入'), { target: { files } });
+
+    expect(
+      await screen.findByText('已导入 500 份资料；跳过 1 份：文件-501.txt（单批最多导入 500 个文件）')
+    ).toBeInTheDocument();
+    expect(importSpy).toHaveBeenCalledTimes(1);
+    const sent = importSpy.mock.calls[0]![0].files;
+    expect(sent).toHaveLength(LIBRARY_MAX_BATCH_FILES);
+    expect(sent[0]!.name).toBe('文件-001.txt');
+    expect(sent[sent.length - 1]!.name).toBe('文件-500.txt');
+    expect(extraRead).not.toHaveBeenCalled();
+  });
+
+  it('单个文件读取失败时跳过该文件并继续导入其余文件', async () => {
+    const { user } = await openLibrary({ digestProcessors: completeProcessors() });
+    const broken = makeFile('损坏.txt', 'text/plain', '坏文件');
+    Object.defineProperty(broken, 'arrayBuffer', {
+      configurable: true,
+      value: () => Promise.reject(new Error('读取失败'))
+    });
+    const good = makeFile('可用.txt', 'text/plain', '好文件');
+
+    await user.upload(screen.getByLabelText('选择文件导入'), [broken, good]);
+
+    expect(
+      await screen.findByText('已导入 1 份资料；跳过 1 份：损坏.txt（无法读取文件内容）')
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '可用（TXT，已完成）' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /损坏/ })).not.toBeInTheDocument();
+  });
+
+  it('全部文件都超限时不调用导入接口并显示跳过原因', async () => {
+    const { harness, user } = await openLibrary();
+    expect(await screen.findByText('资料库还是空的')).toBeInTheDocument();
+    const importSpy = vi.spyOn(harness.api, 'importLibraryFiles');
+    const huge = withFakeSize(
+      makeFile('超大.pdf', 'application/pdf', '%PDF-1.4'),
+      LIBRARY_MAX_FILE_BYTES + 1
+    );
+    const hugeRead = spyUnreadableFile(huge);
+
+    await user.upload(screen.getByLabelText('选择文件导入'), [huge]);
+
+    expect(
+      await screen.findByText('跳过 1 份：超大.pdf（文件超过 50 MB 上限）')
+    ).toBeInTheDocument();
+    expect(importSpy).not.toHaveBeenCalled();
+    expect(hugeRead).not.toHaveBeenCalled();
+  });
+
+  it('拖入时遍历失败的条目会计入导入结果的跳过摘要', async () => {
+    await openLibrary({ digestProcessors: completeProcessors() });
+    const dropZone = document.querySelector('.library-workbench');
+    expect(dropZone).not.toBeNull();
+    const folder = {
+      isFile: false,
+      isDirectory: true,
+      name: '资料包',
+      createReader: () => {
+        let delivered = false;
+        return {
+          readEntries: (success: (entries: unknown[]) => void) => {
+            if (delivered) success([]);
+            else {
+              delivered = true;
+              success([
+                {
+                  isFile: true,
+                  isDirectory: false,
+                  name: '坏文件.txt',
+                  file: (_success: (file: File) => void, failure: (error: unknown) => void) =>
+                    failure(new Error('file 读取失败'))
+                },
+                droppedFileEntry(makeFile('正常.txt', 'text/plain', '正常'))
+              ]);
+            }
+          }
+        };
+      }
+    };
+
+    fireEvent.drop(dropZone!, {
+      dataTransfer: {
+        types: ['Files'],
+        items: [{ kind: 'file', webkitGetAsEntry: () => folder, getAsFile: () => null }],
+        files: []
+      }
+    });
+
+    expect(
+      await screen.findByText('已导入 1 份资料；跳过 1 份：坏文件.txt（无法读取文件或文件夹）')
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '正常（TXT，已完成）' })).toBeInTheDocument();
+  });
+
+  it('拖入文件夹时单个条目读取失败记录跳过并继续收集其余条目', async () => {
+    const good = makeFile('正常.txt', 'text/plain', '好');
+    const nested = makeFile('嵌套.md', 'text/markdown', '# 嵌套');
+    const folder = droppedDirectoryEntry('资料包', [
+      {
+        isFile: true,
+        isDirectory: false,
+        name: '坏文件.txt',
+        file: (_success: (file: File) => void, failure: (error: unknown) => void) =>
+          failure(new Error('file 读取失败'))
+      },
+      droppedFileEntry(good),
+      droppedDirectoryEntry('读取失败的目录', [], new Error('readEntries 失败')),
+      {
+        isFile: false,
+        isDirectory: true,
+        name: '无法打开的目录',
+        createReader: () => {
+          throw new Error('createReader 失败');
+        }
+      },
+      droppedDirectoryEntry('子目录', [droppedFileEntry(nested)])
+    ]);
+
+    const result = await collectDroppedFiles(droppedTransfer([folder]));
+
+    expect(result.files.map((file) => file.name)).toEqual(['正常.txt', '嵌套.md']);
+    expect(result.skipped).toEqual([
+      { name: '坏文件.txt', reason: '无法读取文件或文件夹' },
+      { name: '读取失败的目录', reason: '无法读取文件或文件夹' },
+      { name: '无法打开的目录', reason: '无法读取文件或文件夹' }
+    ]);
+  });
+
+  it('拖入文件夹的文件数量超过上限时停止收集并记录跳过原因', async () => {
+    const files = Array.from({ length: LIBRARY_MAX_FOLDER_FILES + 5 }, (_, index) =>
+      makeFile(`文件-${index + 1}.txt`, 'text/plain', 'x')
+    );
+    const folder = droppedDirectoryEntry('大文件夹', files.map((file) => droppedFileEntry(file)));
+
+    const result = await collectDroppedFiles(droppedTransfer([folder]));
+
+    expect(result.files).toHaveLength(LIBRARY_MAX_FOLDER_FILES);
+    expect(result.files[0]!.name).toBe('文件-1.txt');
+    expect(result.files[LIBRARY_MAX_FOLDER_FILES - 1]!.name).toBe('文件-500.txt');
+    expect(result.skipped).toEqual([
+      {
+        name: `文件-${LIBRARY_MAX_FOLDER_FILES + 1}.txt`,
+        reason: '文件数量超过 500 个上限，其余文件未处理'
+      }
+    ]);
+  });
+
+  it('拖入条目的访问次数超过上限时停止遍历并记录跳过原因', async () => {
+    const children = Array.from({ length: LIBRARY_MAX_DROPPED_ENTRIES + 1 }, (_, index) =>
+      droppedDirectoryEntry(`空目录-${index + 1}`, [])
+    );
+    const root = droppedDirectoryEntry('超大目录', children);
+
+    const result = await collectDroppedFiles(droppedTransfer([root]));
+
+    expect(result.files).toEqual([]);
+    expect(result.skipped).toHaveLength(1);
+    expect(result.skipped[0]!.name).toMatch(/^空目录-\d+$/);
+    expect(result.skipped[0]!.reason).toBe('拖入的条目数量超过 2000 个上限，其余未处理');
+  });
+
+  it('拖入文件夹嵌套过深时跳过该分支并记录原因', async () => {
+    let deepest: unknown = droppedFileEntry(makeFile('深处.txt', 'text/plain', '深'));
+    for (let depth = LIBRARY_MAX_DROPPED_DEPTH + 3; depth >= 1; depth -= 1) {
+      deepest = droppedDirectoryEntry(`层级-${depth}`, [deepest]);
+    }
+
+    const result = await collectDroppedFiles(droppedTransfer([deepest]));
+
+    expect(result.files).toEqual([]);
+    expect(result.skipped).toEqual([
+      {
+        name: `层级-${LIBRARY_MAX_DROPPED_DEPTH + 1}`,
+        reason: '文件夹嵌套过深'
+      }
+    ]);
+  });
+
+  it('源文件超过预览上限时不调用读取接口并提示用系统默认应用打开', async () => {
+    const readLibrarySource = vi.fn();
+    window.workbench = { readLibrarySource } as unknown as typeof window.workbench;
+    const entry: LibraryEntry = {
+      id: 'entry-1',
+      title: '超大讲义',
+      fileName: '超大讲义.pdf',
+      extension: '.pdf',
+      type: 'pdf',
+      size: LIBRARY_MAX_PREVIEW_BYTES + 1,
+      importedAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      digest: { status: 'done', updatedAt: '2026-01-01T00:00:00.000Z' }
+    };
+
+    render(<LibrarySourcePreview entry={entry} mode="exam" workspaceId="ws-1" />);
+
+    expect(
+      await screen.findByText(
+        '文件较大（10.0 MB），为避免占用内存不提供内嵌预览，请使用「用系统默认应用打开」查看。'
+      )
+    ).toBeInTheDocument();
+    expect(readLibrarySource).not.toHaveBeenCalled();
   });
 });

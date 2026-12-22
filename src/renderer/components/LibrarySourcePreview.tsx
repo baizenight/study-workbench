@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { Mode } from '../../shared/domain';
 import type { LibraryEntry, LibrarySourceContent } from '../../shared/library';
+import {
+  LIBRARY_MAX_PREVIEW_BYTES,
+  libraryPreviewTooLargeMessage
+} from '../../shared/library-limits';
 import { getUserFacingErrorMessage } from '../error-message';
 
 interface LibrarySourcePreviewProps {
@@ -14,8 +18,9 @@ export function LibrarySourcePreview({
   mode,
   workspaceId
 }: LibrarySourcePreviewProps): React.JSX.Element {
+  const tooLarge = entry.size > LIBRARY_MAX_PREVIEW_BYTES;
   const [content, setContent] = useState<LibrarySourceContent | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!tooLarge);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
@@ -24,6 +29,11 @@ export function LibrarySourcePreview({
     let cancelled = false;
     setContent(null);
     setError(null);
+    if (entry.size > LIBRARY_MAX_PREVIEW_BYTES) {
+      // 超过预览上限时不读取完整源文件，避免把超大文件载入渲染进程内存。
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     window.workbench
       .readLibrarySource({ mode, workspaceId, entryId: entry.id })
@@ -40,7 +50,7 @@ export function LibrarySourcePreview({
     return () => {
       cancelled = true;
     };
-  }, [mode, workspaceId, entry.id, attempt]);
+  }, [mode, workspaceId, entry.id, entry.size, attempt]);
 
   useEffect(() => {
     if (!content) {
@@ -65,6 +75,10 @@ export function LibrarySourcePreview({
       if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
     };
   }, [content]);
+
+  if (tooLarge) {
+    return <p className="library-preview-hint">{libraryPreviewTooLargeMessage(entry.size)}</p>;
+  }
 
   if (loading) {
     return <p className="library-preview-hint">正在载入源文件预览…</p>;

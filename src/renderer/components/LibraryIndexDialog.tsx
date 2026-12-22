@@ -31,7 +31,7 @@ export function LibraryIndexDialog({ markdown, onClose }: LibraryIndexDialogProp
           索引文件 INDEX.md
         </h2>
         <p className="modal-description">由学习工作台自动维护，随导入、消化、重命名与删除更新。</p>
-        <pre className="library-index-content" aria-label="索引文件内容">
+        <pre className="modal-index-markdown" aria-label="索引文件内容">
           {markdown}
         </pre>
         <div className="modal-actions">

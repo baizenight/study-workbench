@@ -20,14 +20,14 @@ import type {
   LibrarySnapshot,
   LibrarySourceContent
 } from '../../shared/library';
-import type { DigestProcessorRegistry } from './digest';
+import type { DigestPipelineOptions, DigestProcessorRegistry } from './digest';
 import {
   isRecord,
   readJsonIfPossible,
   writeJsonAtomic,
   writeTextIfMissing
 } from './fs-utils';
-import { FileLibrary } from './library-store';
+import { FileLibrary, type LibraryFileHooks } from './library-store';
 
 const SETTINGS_FILE = 'settings.json';
 const WORKSPACES_DIR = 'workspaces';
@@ -62,6 +62,8 @@ export interface WorkbenchStore {
   readLibraryIndex(input: unknown): Promise<LibraryIndexContent>;
   /** 仅主进程系统集成使用：返回通过校验的资料库内绝对路径。 */
   resolveLibrarySourcePath(input: unknown): Promise<string>;
+  /** 关闭存储并中止/等待在途消化任务，供应用退出与测试清理使用。 */
+  dispose(): Promise<void>;
 }
 
 export interface OpenWorkbenchStoreOptions {
@@ -70,6 +72,12 @@ export interface OpenWorkbenchStoreOptions {
   now?: () => string;
   /** 消化器按源文件类型注册；未注册的类型会被标记为失败，可重新消化。 */
   digestProcessors?: DigestProcessorRegistry;
+  /** 资料库系统文件操作前钩子（测试故障注入用，生产不传）。 */
+  libraryHooks?: LibraryFileHooks;
+  /** 资料库消化管线并发/超时设置。 */
+  digestOptions?: DigestPipelineOptions;
+  /** 资料库数据修复/重置时的可读警告回调。 */
+  onWarning?: (warning: string) => void;
 }
 
 
@@ -171,7 +179,10 @@ class FileWorkbenchStore implements WorkbenchStore {
     private readonly dataRoot: string,
     private readonly makeId: () => string,
     private readonly now: () => string,
-    private readonly digestProcessors: DigestProcessorRegistry
+    private readonly digestProcessors: DigestProcessorRegistry,
+    private readonly libraryHooks?: LibraryFileHooks,
+    private readonly digestOptions?: DigestPipelineOptions,
+    private readonly onWarning?: (warning: string) => void
   ) {}
 
   async init(): Promise<void> {
@@ -375,11 +386,22 @@ class FileWorkbenchStore implements WorkbenchStore {
       workspaceId: workspace.id,
       makeId: this.makeId,
       now: this.now,
-      processors: this.digestProcessors
+      processors: this.digestProcessors,
+      hooks: this.libraryHooks,
+      digestOptions: this.digestOptions,
+      onWarning: this.onWarning
     });
     await library.init();
     this.libraries.set(key, library);
     return library;
+  }
+
+  dispose(): Promise<void> {
+    return this.enqueue(async () => {
+      const libraries = [...this.libraries.values()];
+      this.libraries.clear();
+      await Promise.allSettled(libraries.map((library) => library.dispose()));
+    });
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
@@ -536,7 +558,10 @@ export async function openWorkbenchStore(options: OpenWorkbenchStoreOptions): Pr
     path.resolve(options.dataRoot),
     options.makeId ?? randomUUID,
     options.now ?? (() => new Date().toISOString()),
-    options.digestProcessors ?? {}
+    options.digestProcessors ?? {},
+    options.libraryHooks,
+    options.digestOptions,
+    options.onWarning
   );
   await store.init();
   return store;

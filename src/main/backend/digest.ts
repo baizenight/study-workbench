@@ -22,9 +22,27 @@ export interface DigestResult {
   readonly keywords?: readonly string[];
 }
 
-export interface DigestProcessor {
-  digest(input: DigestInput): Promise<DigestResult>;
+/** 单次消化运行的取消信号与超时配置；处理器应监听 signal，在取消/超时时尽快收手。 */
+export interface DigestRunOptions {
+  readonly signal: AbortSignal;
+  readonly timeoutMs: number;
 }
+
+export interface DigestProcessor {
+  digest(input: DigestInput, options?: DigestRunOptions): Promise<DigestResult>;
+}
+
+/** 消化调度配置：同时运行的处理器上限与单次超时（毫秒）。 */
+export interface DigestPipelineOptions {
+  readonly maxConcurrent?: number;
+  readonly timeoutMs?: number;
+}
+
+export const DEFAULT_DIGEST_MAX_CONCURRENT = 2;
+export const DEFAULT_DIGEST_TIMEOUT_MS = 120_000;
+export const MAX_DIGEST_MAX_CONCURRENT = 32;
+export const MIN_DIGEST_TIMEOUT_MS = 1;
+export const MAX_DIGEST_TIMEOUT_MS = 30 * 60_000;
 
 /**
  * 按源文件类型注册消化器。未注册的类型会进入「失败」状态并保留可读原因，可重新消化。
