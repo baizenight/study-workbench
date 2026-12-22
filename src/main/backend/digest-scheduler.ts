@@ -7,6 +7,7 @@ import {
   type DigestPipelineOptions,
   type DigestResult
 } from './digest';
+import { DigestCancelledError, DigestTimeoutError } from './digest/errors';
 import { describeError } from './library-manifest';
 
 /** 超时/取消后，等待忽略 signal 的处理器收尾的最长宽限时间。 */
@@ -114,7 +115,7 @@ export class DigestScheduler {
     const matches = [...this.active].filter((job) => job.task.entryId === entryId);
     for (const job of matches) {
       job.cancelled = true;
-      job.controller.abort(new Error('消化已取消'));
+      job.controller.abort(new DigestCancelledError());
     }
     await Promise.allSettled(matches.map((job) => job.done ?? Promise.resolve()));
   }
@@ -131,7 +132,7 @@ export class DigestScheduler {
     const activeJobs = [...this.active];
     for (const job of activeJobs) {
       job.cancelled = true;
-      job.controller.abort(new Error('消化已取消'));
+      job.controller.abort(new DigestCancelledError());
     }
     await Promise.allSettled(activeJobs.map((job) => job.done ?? Promise.resolve()));
   }
@@ -155,7 +156,7 @@ export class DigestScheduler {
     const { controller } = job;
     const timeoutMessage = `消化超时（超过 ${this.timeoutMs} 毫秒）`;
     const timer = setTimeout(() => {
-      controller.abort(new Error(timeoutMessage));
+      controller.abort(new DigestTimeoutError(this.timeoutMs, timeoutMessage));
     }, this.timeoutMs);
 
     let rawPromise: Promise<DigestResult>;
@@ -172,7 +173,13 @@ export class DigestScheduler {
     const abortPromise = new Promise<never>((_, reject) => {
       const onAbort = (): void => {
         const reason = controller.signal.reason as unknown;
-        reject(reason instanceof Error ? reason : new Error(job.cancelled ? '消化已取消' : timeoutMessage));
+        reject(
+          reason instanceof Error
+            ? reason
+            : job.cancelled
+              ? new DigestCancelledError()
+              : new DigestTimeoutError(this.timeoutMs)
+        );
       };
       if (controller.signal.aborted) onAbort();
       else controller.signal.addEventListener('abort', onAbort, { once: true });

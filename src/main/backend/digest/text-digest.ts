@@ -5,6 +5,11 @@
  * 解析器只做格式归一化与结构化，不执行、不摘要、不改写正文语义。
  */
 
+import { throwIfAborted } from './errors';
+import { renderMarkdownTable } from './table';
+import { decodeText, hasBinaryBytes, hasBinaryText, hasUtf16Bom } from './text/encoding';
+import { isListLine, normalizeListBlock } from './text/lists';
+
 export interface DigestTextOptions {
   readonly title: string;
   readonly type: 'txt' | 'md';
@@ -13,7 +18,6 @@ export interface DigestTextOptions {
 
 const EMPTY_CONTENT_ERROR = '文件内容为空，无法生成消化产物';
 const BINARY_CONTENT_ERROR = '文件不是可读的文本';
-const ABORTED_ERROR = '消化已取消';
 
 const ATX_HEADING = /^#{1,6}[ \t]+\S/u;
 const CJK_CHAR = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/u;
@@ -24,75 +28,14 @@ const SINGLE_NUMBERED_HEADING = /^(\d+)\.\s+\S/u;
 const MULTI_NUMBERED_HEADING = /^(\d+(?:\.\d+)+)\.?\s+\S/u;
 const CHAPTER_HEADING = /^第[0-9一二三四五六七八九十百千万零〇两]+(?:部分|章|篇|部)/u;
 const SECTION_HEADING = /^第[0-9一二三四五六七八九十百千万零〇两]+节/u;
-const UNORDERED_LIST = /^[-*+]\s+\S/u;
-const ORDERED_LIST = /^\d+\.\s+\S/u;
 
 export function digestTextDocument(bytes: Uint8Array, options: DigestTextOptions): string {
   throwIfAborted(options.signal);
-  if (hasBinaryContent(bytes)) throw new Error(BINARY_CONTENT_ERROR);
-  return options.type === 'md'
-    ? digestMarkdown(bytes, options)
-    : digestPlainText(bytes, options);
-}
-
-function throwIfAborted(signal: AbortSignal | undefined): void {
-  if (signal?.aborted) throw new Error(ABORTED_ERROR);
-}
-
-/** 含 NUL 或明显控制字节比例过高的内容按二进制处理。 */
-function hasBinaryContent(bytes: Uint8Array): boolean {
-  let controlCount = 0;
-  for (let index = 0; index < bytes.length; index += 1) {
-    const byte = bytes[index]!;
-    if (byte === 0) return true;
-    const isAllowedWhitespace = byte === 0x09 || byte === 0x0a || byte === 0x0d || byte === 0x0c;
-    if (byte === 0x7f || (byte < 0x20 && !isAllowedWhitespace)) controlCount += 1;
-  }
-  if (controlCount === 0) return false;
-  return controlCount > 4 || controlCount / bytes.length > 0.02;
-}
-
-function decodeUtf8(bytes: Uint8Array): string {
-  try {
-    return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-  } catch {
-    return Buffer.from(bytes).toString('utf8');
-  }
-}
-
-function countReplacementChars(text: string): number {
-  let count = 0;
-  for (const char of text) {
-    if (char === '\uFFFD') count += 1;
-  }
-  return count;
-}
-
-/**
- * UTF-8 解码并去除 BOM。
- * TXT 允许在替换字符较多时回退 GB18030；回退失败时保留 UTF-8 结果，保证不崩溃。
- */
-function decodeText(bytes: Uint8Array, allowGb18030Fallback: boolean): string {
-  let text = decodeUtf8(bytes);
-  if (allowGb18030Fallback) {
-    const replacements = countReplacementChars(text);
-    if (replacements > 0 && replacements / Math.max(text.length, 1) >= 0.05) {
-      try {
-        const fallback = new TextDecoder('gb18030', { fatal: false }).decode(bytes);
-        if (countReplacementChars(fallback) < replacements) text = fallback;
-      } catch {
-        // 环境不支持 GB18030 时保留 UTF-8 解码结果
-      }
-    }
-  }
-  return text.startsWith('\uFEFF') ? text.slice(1) : text;
-}
-
-function normalizeLines(text: string): string[] {
-  return text
-    .replace(/\r\n?/g, '\n')
-    .split('\n')
-    .map((line) => line.replace(/[\t \u3000]+$/u, ''));
+  const utf16Bom = hasUtf16Bom(bytes);
+  if (!utf16Bom && hasBinaryBytes(bytes)) throw new Error(BINARY_CONTENT_ERROR);
+  const text = decodeText(bytes, options.type === 'txt');
+  if (utf16Bom && hasBinaryText(text)) throw new Error(BINARY_CONTENT_ERROR);
+  return options.type === 'md' ? digestMarkdown(text, options) : digestPlainText(text, options);
 }
 
 function trimEdgeBlankLines(lines: readonly string[]): string[] {
@@ -103,8 +46,30 @@ function trimEdgeBlankLines(lines: readonly string[]): string[] {
   return lines.slice(start, end);
 }
 
-function digestMarkdown(bytes: Uint8Array, options: DigestTextOptions): string {
-  const lines = trimEdgeBlankLines(normalizeLines(decodeText(bytes, false)));
+function normalizeNewlines(text: string): string {
+  return text.replace(/\r\n?/g, '\n');
+}
+
+function normalizeLines(text: string): string[] {
+  return normalizeNewlines(text)
+    .split('\n')
+    .map((line) => line.replace(/[\t \u3000]+$/u, ''));
+}
+
+/** Markdown 保留段内两个及以上行尾空格形成的硬换行，其余行尾空白归一化清理。 */
+function normalizeMarkdownLines(text: string): string[] {
+  const lines = trimEdgeBlankLines(normalizeNewlines(text).split('\n'));
+  return lines.map((line, index) => {
+    if (line.trim() === '') return '';
+    const withoutTrailing = line.replace(/[\t \u3000]+$/u, '');
+    const next = lines[index + 1];
+    const preservesHardBreak = next !== undefined && next.trim() !== '' && / {2,}$/u.test(line);
+    return preservesHardBreak ? `${withoutTrailing}  ` : withoutTrailing;
+  });
+}
+
+function digestMarkdown(text: string, options: DigestTextOptions): string {
+  const lines = normalizeMarkdownLines(text);
   if (lines.length === 0) throw new Error(EMPTY_CONTENT_ERROR);
   const firstNonEmpty = lines.find((line) => line.trim() !== '') ?? '';
   const body = lines.join('\n').replace(/\n+$/u, '');
@@ -112,8 +77,8 @@ function digestMarkdown(bytes: Uint8Array, options: DigestTextOptions): string {
   return `# ${options.title}\n\n${body}\n`;
 }
 
-function digestPlainText(bytes: Uint8Array, options: DigestTextOptions): string {
-  const lines = normalizeLines(decodeText(bytes, true));
+function digestPlainText(text: string, options: DigestTextOptions): string {
+  const lines = normalizeLines(text);
   if (lines.every((line) => line.trim() === '')) throw new Error(EMPTY_CONTENT_ERROR);
 
   const blocks: string[] = [];
@@ -174,7 +139,7 @@ function digestPlainText(bytes: Uint8Array, options: DigestTextOptions): string 
       }
       if (rows.length > 0) {
         flushParagraph();
-        blocks.push(formatTable(rows));
+        blocks.push(renderMarkdownTable(rows));
         index = cursor;
         continue;
       }
@@ -210,23 +175,23 @@ function digestPlainText(bytes: Uint8Array, options: DigestTextOptions): string 
       continue;
     }
 
-    // 列表保留，连续列表项合并为同一块
+    // 列表保留，连续列表项合并为同一块，嵌套缩进归一化为两空格层级
     if (isListLine(trimmed)) {
       flushParagraph();
-      const listLines: string[] = [];
+      const rawListLines: string[] = [];
       let cursor = index;
       while (cursor < lines.length) {
         const rawCandidate = lines[cursor]!;
         const candidate = rawCandidate.trim();
         if (candidate === '') break;
-        if (isListLine(candidate) || (/^\s+\S/u.test(rawCandidate) && listLines.length > 0)) {
-          listLines.push(candidate);
+        if (isListLine(candidate) || (/^\s+\S/u.test(rawCandidate) && rawListLines.length > 0)) {
+          rawListLines.push(rawCandidate);
           cursor += 1;
           continue;
         }
         break;
       }
-      blocks.push(listLines.join('\n'));
+      blocks.push(normalizeListBlock(rawListLines).join('\n'));
       index = cursor;
       continue;
     }
@@ -291,42 +256,8 @@ function isSingleNumberedHeading(lines: readonly string[], index: number, line: 
   if (!isShortHeadingLine(line)) return false;
   const prev = index > 0 ? lines[index - 1]!.trim() : '';
   const next = index + 1 < lines.length ? lines[index + 1]!.trim() : '';
-  if (isOrderedListLine(prev) || isOrderedListLine(next)) return false;
-  if (UNORDERED_LIST.test(prev) || UNORDERED_LIST.test(next)) return false;
+  if (isListLine(prev) || isListLine(next)) return false;
   return true;
-}
-
-function isOrderedListLine(line: string): boolean {
-  return ORDERED_LIST.test(line);
-}
-
-function isListLine(line: string): boolean {
-  return UNORDERED_LIST.test(line) || ORDERED_LIST.test(line);
-}
-
-function escapeTableCell(cell: string): string {
-  return cell.replace(/\|/gu, '\\|');
-}
-
-function formatTable(rows: readonly string[][]): string {
-  const columnCount = rows.reduce((max, row) => Math.max(max, row.length), 2);
-  const normalized = rows.map((row) => {
-    const cells: string[] = [];
-    for (let column = 0; column < columnCount; column += 1) {
-      cells.push(escapeTableCell(row[column] ?? ''));
-    }
-    return cells;
-  });
-  const header = normalized[0] ?? [];
-  const separator = Array.from({ length: columnCount }, () => '---');
-  const tableLines = [
-    `| ${header.join(' | ')} |`,
-    `| ${separator.join(' | ')} |`
-  ];
-  for (let index = 1; index < normalized.length; index += 1) {
-    tableLines.push(`| ${normalized[index]!.join(' | ')} |`);
-  }
-  return tableLines.join('\n');
 }
 
 function formatDisplayFormula(content: string): string {

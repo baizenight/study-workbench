@@ -12,7 +12,7 @@
 - **主页视觉骨架**：顶部英雄卡（眉题、渐变标题、副标题、三枚置顶预设按钮、渐变「快速开始」CTA）与下方三列卡片：待办卡（已接入第 06 张 ticket 的真实待办数据，支持快速添加、勾选、编辑、删除与跨午夜刷新）、计时器卡（含渐变计时圆环与分段切换，仍为占位示意数据）、右列统计卡（数值 + 趋势折线图）与灵感卡（编号条目）。计时器、统计与灵感卡片仍为**占位示意数据**，真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，其余真实交互归后续票 09/10/11。
 - **其它页面**：学习统计、每日灵感、预设与技巧管理、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实待办页 `TodoPage`；真实计时页 `TimerPage`（ticket 07，已合并 `master`）；真实资料库页 `LibraryPage`（ticket 12，位于标题栏下方新壳内容区，资料库样式在 `app.css` 页面作用域且只消费令牌）；真实个人页 `ProfilePage`（ticket 02，四区：个人资料/外观/模型设置/关于）。
 
-> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）张 ticket 已实现并合入 `master`；后续 ticket（AI 对话、预设、技巧、白噪音、学习统计、每日灵感、实际资料解析与检索、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证等）尚未实现，对应页面目前是占位。资料库的实际解析器由 ticket 13、14 通过消化管线接入；在此之前导入资料以可重试失败状态提示「尚未接入该类型的消化器」。
+> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）张 ticket 已实现并合入 `master`；本分支（`ticket/13-local-digest`，待合并）实现了 ticket 13 本地消化（TXT/MD、PDF 文字层、PPTX）与资料详情安全渲染。其余后续 ticket（AI 对话、预设、技巧、白噪音、学习统计、每日灵感、检索与出处、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证，以及扫描 PDF OCR/图片理解/音视频转写等模型能力）尚未实现，对应页面目前是占位；未接入消化器的类型（图片、音频、视频等）导入后以可重试失败状态提示「尚未接入该类型的消化器」。
 
 ## 环境要求（先看这里）
 
@@ -47,7 +47,7 @@ pnpm install
 | `pnpm build` | 构建主进程/preload（esbuild → `dist-electron/`）与渲染进程（Vite → `dist/renderer/`） |
 | `pnpm start` | 先执行 `npm run build`，再以生产模式启动 Electron |
 | `pnpm typecheck` | TypeScript 严格模式类型检查（`tsc --noEmit`） |
-| `pnpm test` | 运行全部 Vitest 测试（后端持久化、个人资料头像与模型配置/BYOK、凭据存储、提供者适配器、待办与计时存储及领域规则、计时引擎与控制器、资料库存储结构一致性与页面集成、退出协调、IPC 契约与全通道发送方校验、preload 与首帧主题、窗口安全、窗口控制、关窗握手、设计令牌与对比度、标题栏、侧边栏视觉、主页骨架、可访问性、待办页、计时页、资料库页、个人页与跨页集成）。 |
+| `pnpm test` | 运行全部 Vitest 测试（后端持久化、个人资料头像与模型配置/BYOK、凭据存储、提供者适配器、待办与计时存储及领域规则、计时引擎与控制器、资料库存储结构一致性与页面集成、本地消化 TXT/MD/PDF/PPTX 解析与 worker 资源/取消边界、OMML 结构化转换、SafeMarkdown 限制与缓存、退出协调、IPC 契约与全通道发送方校验、preload 与首帧主题、窗口安全、窗口控制、关窗握手、设计令牌与对比度、标题栏、侧边栏视觉、主页骨架、可访问性、待办页、计时页、资料库页、个人页与跨页集成）。 |
 | `pnpm verify` | 统一验证入口：依次执行 `typecheck`、`test`、`build`（`finish` 门禁强制运行；也可启用 `.githooks/pre-push`） |
 | `pnpm smoke` | 运行 `node scripts/smoke.mjs` 真机冒烟并输出截图（详见「测试与验收基础」） |
 | `pnpm smoke:keyring` | 运行 `node scripts/smoke-keyring.mjs` Windows 真机凭据管理器冒烟（先 `pnpm build`；真实 Electron 44 + `@napi-rs/keyring`，要求系统 Windows Credential Manager 可用） |
@@ -162,11 +162,13 @@ pnpm install
 
 ### 本地消化（ticket 13）
 
-- 入口：`src/main/backend/digest/local-processors.ts` 导出 `createLocalDigestProcessors()`，在 `src/main/main.ts` 接入 `openWorkbenchStore` 的 `digestProcessors`；仅注册 TXT/MD、PDF（文字层）、PPTX，不新增依赖、不绕过 `SafeStoreFs` 安全边界；处理器只读取经后端校验的源文件路径，产物写入/清单提交/索引更新仍由 `FileLibrary` 原子完成。
-- TXT/MD：保留/识别标题层级、表格与公式，Markdown 原样保留标题、表格、`$...$`/`$$...$$`、图片引用位置；TXT 支持 UTF-8（回退 GB18030）、制表符表格转 GFM、纯数学行/LaTeX 定界符规范化。
-- PDF 文字层：本地解析对象流/Flate 等压缩与页面资源，保留多页结构与页码定位（`> 第 N 页`）、按字号识别标题、对齐文本识别表格、独立公式行转 `$$` 块，图片 XObject 记录位置（`> 图片位置：第 N 页 · 第 K 张（宽×高）`）；加密或缺少文字层的扫描 PDF 失败并给出可读原因（暂不支持 OCR）。
-- PPTX：本地解析 ZIP/XML，按演示文稿顺序输出幻灯片（`## 第 N 页幻灯片`）、标题层级、多级项目符号、表格、OMML 公式以及图片位置（`> 图片位置：第 N 页幻灯片 · 第 K 张（名称/媒体）`）。
-- 消化成功后由 `buildDigestMetadata` 生成简短说明与关键词并更新 `INDEX.md` 条目；失败/取消/超时遵循既有 `DigestScheduler` 契约，重新消化会重新生成产物。测试夹具位于 `tests/fixtures/digest/`（`scripts/generate-digest-fixtures.mjs` 可确定性重建），真机 Electron 验证脚本为 `scripts/verify-digest-ui.mjs`（说明与结果见 `docs/evidence/ticket-13/fixtures-and-ui-verification.md`）。
+- 入口与执行模型：`src/main/backend/digest/local-processors.ts` 导出 `createLocalDigestProcessors()`，在 `src/main/main.ts` 接入 `openWorkbenchStore` 的 `digestProcessors`；仅注册 TXT/MD、PDF（文字层）、PPTX。主进程通过 `SafeStoreFs.readFileBytes` 经 `DigestInput.readSource` 安全读取源文件（仍受 `resolveSafePath` 符号链接/重解析点/大小上限约束），随后把字节转移给独立 `worker_threads`（`src/main/backend/digest/worker/`，构建产物 `dist-electron/main/digest-worker.mjs`；vitest 由 `tests/global-setup.ts` 预构建缓存）解析，worker 不持有任何文件系统入口；`AbortSignal`、超时、删除、重新消化与 `dispose()` 会立即终止 worker；worker 设堆/栈资源上限，解析器自身还设置页数、条目数、流解压与输出规模上限。产物写入/清单提交/索引更新仍由 `FileLibrary` 经 `SafeStoreFs` 原子完成。
+- 依赖与决策：新增精确锁定版本 `pdfjs-dist@6.5.438`（legacy build + 内置 worker/字体与 cmap 资源）、`fflate@0.8.4`、`fast-xml-parser@5.12.1`；未升级 Electron 或其它核心依赖。PDF 采用 `pdfjs-dist` 的取舍、安全边界、已知限制与真实语料验证记录在 `docs/adr/0002-pdf-local-parsing.md`。
+- TXT/MD：识别/保留标题层级、表格与公式；Markdown 保留标题、表格、`$...$`/`$$...$$`、图片引用位置与行尾硬换行（两个空格/反斜杠）；TXT 支持 UTF-8（含 BOM，回退 GB18030）与 UTF-16 LE/BE BOM，嵌套列表缩进保留为规范层级，制表符表格转 GFM，纯数学行/LaTeX 定界符规范化。
+- PDF 文字层：对文字层做版面分析（非自研 PDF 对象/流解析器），保留多页结构与页码定位（`> 第 N 页`）、按字号识别标题、对齐文本识别表格、独立公式行转 `$$` 块，并记录图片位置（`> 图片位置：第 N 页 · 第 K 张（宽×高）`）；非法/加密/缺少文字层的扫描 PDF 失败并给出可读原因（扫描 PDF 暂不支持 OCR）；真实语料中内置 CJK 字体 `china-s` 的个别表格表头解码限制已如实记录在 ADR。
+- PPTX：使用 `fflate` 按需解压（只解压所需 XML/rels，不解压/校验媒体条目，仅取关系目标名）与 `fast-xml-parser` 严格校验 XML 良构/根标签/闭合栈并拒绝 `DOCTYPE`/`ENTITY`；损坏的 `presentation.xml`/slide XML 会失败并给出包含部件名的可读原因。按演示文稿顺序输出幻灯片（`## 第 N 页幻灯片`）、标题层级、多级项目符号、表格、结构化 OMML 到 LaTeX 转换（至少 `sSup/sSub/sSubSup/f/rad/nary/d/func/limLow` 等，如 `E = mc^2`、`\frac{a}{b}`）以及图片位置（`> 图片位置：第 N 页幻灯片 · 第 K 张（名称/媒体）`）。
+- 渲染与复用：`src/renderer/markdown/` 是共享的安全 Markdown 解析与渲染模块（`SafeMarkdown` 通过 `src/renderer/components/SafeMarkdown.tsx` 暴露，供后续 ticket 03b/18 复用；约束见 `src/renderer/markdown/README.md`），零依赖 React、不使用 `dangerouslySetInnerHTML`、原始 HTML 按文本显示、图片仅占位、链接不生成可导航 `href`、公式以 `role="math"` 安全文本展示；带输入长度/行数/节点数/块级与行内深度/链接深度限制及安全降级，`LibraryDigestView` 用 `useMemo` 缓存解析并用 `ErrorBoundary` 兜底，保留原始 Markdown 与「复制 Markdown 原文」，无编辑入口。
+- 消化成功后由 `buildDigestMetadata` 生成简短说明与关键词并更新 `INDEX.md` 条目；失败/取消/超时遵循既有 `DigestScheduler` 契约，重新消化会重新生成产物。测试夹具位于 `tests/fixtures/digest/`（`scripts/generate-digest-fixtures.mjs` 薄入口 + `scripts/lib/digest-fixtures/` 确定性生成与校验），真机 Electron 验证脚本为 `scripts/verify-digest-ui.mjs`（薄入口 + `scripts/lib/digest-verify/`，集中选择器与严格 OMML 断言；说明、真实运行结果与截图见 `docs/evidence/ticket-13/fixtures-and-ui-verification.md`）。
 
 ### 资料库已知限制（Electron 44.10.2 实机冒烟记录）
 
@@ -176,7 +178,7 @@ pnpm install
 - AVI / MOV 在 Electron 44 Chromium 中 `video.canPlayType(...)` 返回空字符串，内嵌预览不可用；请用系统默认应用打开。
 - MKV / FLAC / OGG / MP4 等格式的可播放性取决于 Electron 内置 Chromium 的编解码支持（`canPlayType` 探测为 `maybe`/`probably`）；本次冒烟实际播放验证覆盖 WAV 与 WebM(VP8)，其余格式未逐一用实际文件验证，无法解码时界面会给出带「重试」的预览错误提示，可改用系统默认应用打开。
 - 大于 `10 MB` 的源文件不做内嵌预览（避免整份字节回传渲染层与 Blob 占用），提示用系统默认应用打开；PDF 依赖 Electron 内置 PDF 查看器版本行为。
-- 消化产物渲染视图以安全文本排版公式（`role="math"`，不加载外部数学渲染资源）；扫描版 PDF 暂不支持 OCR（失败原因可读、可重试），图片/音频/视频消化留待后续票接入模型能力；v1 不支持直接编辑消化产物（可重新消化）。
+- 消化产物渲染视图以安全文本排版公式（`role="math"`，不加载外部数学渲染资源，公式节点模型留待后续 ticket 03b/18 共享渲染方案统一升级）；扫描版 PDF 暂不支持 OCR（失败原因可读、可重试），图片/音频/视频消化留待后续票接入模型能力；v1 不支持直接编辑消化产物（可重新消化）。
 
 ### 个人资料与模型配置存储（ticket 02）
 
@@ -298,9 +300,10 @@ src/
       library-manifest.ts    # 资料库清单解析、校验、版本与损坏备份（纯逻辑）
       library-index.ts       # INDEX.md 渲染（纯函数）
       library-recovery.ts    # 启动恢复：源文件对账（共享大小写-only 临时名 helper）、孤儿/临时文件/历史 .trash 清理
-      safe-fs.ts             # 资料库安全路径解析（lstat/realpath）、原子写、备份与串行队列
+      safe-fs.ts             # 资料库安全路径解析（lstat/realpath）、原子写、备份、安全读取与串行队列
       digest-scheduler.ts    # 消化并发队列、超时/AbortSignal、取消等待与槽位释放
-      digest.ts              # 消化管线接口（DigestProcessor 支持 AbortSignal/超时、并发配置）
+      digest.ts              # 消化管线接口（DigestProcessor 支持 AbortSignal/超时/readSource、并发配置）
+      digest/                # 本地消化：错误类型/表格 helper、元数据、TXT/MD/PDF/PPTX 解析模块与 worker_threads 客户端/入口
       fs-utils.ts            # 原子写文件、严格 JSON 读取（区分缺失/损坏/IO 错误）
       ipc.ts                 # 工作台 IPC 通道（含资料库）、首帧主题同步通道、发送方守卫、系统 shell 与原生窗口底色同步
       timer-ipc.ts           # 计时/科目 IPC 通道注册与关窗确认

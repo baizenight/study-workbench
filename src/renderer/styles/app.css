@@ -2997,6 +2997,26 @@ html[data-window-maximized='true'] .app-main {
   word-break: break-all;
 }
 
+.library-digest-rendered .library-md-limit-notice {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+}
+
+.library-digest-render-error {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-soft);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
 .library-digest-content,
 .library-preview-text {
   margin: 0;

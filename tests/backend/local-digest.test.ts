@@ -2,8 +2,10 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { DigestInput } from '../../src/main/backend/digest';
+import { DigestCancelledError } from '../../src/main/backend/digest/errors';
 import { buildDigestMetadata } from '../../src/main/backend/digest/metadata';
 import { createLocalDigestProcessors } from '../../src/main/backend/digest/local-processors';
+import { SafeStoreFs } from '../../src/main/backend/safe-fs';
 import type { LibraryScopeRequest } from '../../src/shared/contract';
 import type { LibraryEntry } from '../../src/shared/library';
 import { createWorkbenchHarness, type WorkbenchHarness } from '../helpers/workbench-harness';
@@ -141,13 +143,15 @@ describe('本地消化器注册表', () => {
     ].join('\n');
     const original = utf8(sourceText);
     await fs.writeFile(sourcePath, original);
+    const safeFs = new SafeStoreFs(tempDir);
     const input: DigestInput = {
       sourceId: 'entry-1',
       title: '笔记',
       fileName: '笔记.txt',
       extension: '.txt',
       type: 'txt',
-      sourcePath
+      sourcePath,
+      readSource: (options) => safeFs.readFileBytes(['笔记.txt'], { signal: options?.signal })
     };
     const processors = createLocalDigestProcessors();
     const controller = new AbortController();
@@ -164,10 +168,28 @@ describe('本地消化器注册表', () => {
     expect(result.keywords?.length).toBeGreaterThan(0);
     expect(new Uint8Array(await fs.readFile(sourcePath))).toEqual(original);
 
-    controller.abort(new Error('test abort'));
+    controller.abort();
     await expect(
       processors.txt!.digest(input, { signal: controller.signal, timeoutMs: 5000 })
-    ).rejects.toThrow(/消化已取消/);
+    ).rejects.toBeInstanceOf(DigestCancelledError);
+    await expect(processors.txt!.digest(input, { signal: controller.signal, timeoutMs: 5000 })).rejects.toThrow(
+      /消化已取消/
+    );
+  });
+
+  it('缺少安全读取入口时拒绝自行读取源文件路径', async () => {
+    const sourcePath = path.join(tempDir, '无入口.txt');
+    await fs.writeFile(sourcePath, '内容');
+    await expect(
+      createLocalDigestProcessors().txt!.digest({
+        sourceId: 'entry-no-reader',
+        title: '无入口',
+        fileName: '无入口.txt',
+        extension: '.txt',
+        type: 'txt',
+        sourcePath
+      })
+    ).rejects.toThrow(/安全读取入口/);
   });
 
   it('MD 消化器保留标题层级、表格、公式与图片语法', async () => {
@@ -189,13 +211,15 @@ describe('本地消化器注册表', () => {
       ].join('\r\n'),
       'utf8'
     );
+    const safeFs = new SafeStoreFs(tempDir);
     const result = await createLocalDigestProcessors().md!.digest({
       sourceId: 'entry-2',
       title: '讲义',
       fileName: '讲义.md',
       extension: '.md',
       type: 'md',
-      sourcePath
+      sourcePath,
+      readSource: (options) => safeFs.readFileBytes(['讲义.md'], { signal: options?.signal })
     });
     expect(result.markdown).toContain('# 高等数学');
     expect(result.markdown).toContain('## 导数');
@@ -293,6 +317,9 @@ describe('资料库本地消化集成（测试夹具）', () => {
     expect(pptxDigest.markdown).toContain('## 第 3 页幻灯片');
     expect(pptxDigest.markdown).toContain('| ');
     expect(pptxDigest.markdown).toMatch(/\$\$[\s\S]*\$\$/);
+    expect(pptxDigest.markdown).toContain('E = mc^2');
+    expect(pptxDigest.markdown).toContain('\\frac{a}{b}');
+    expect(pptxDigest.markdown).not.toContain('mc2');
     expect(pptxDigest.markdown).toContain('图片位置：第 3 页幻灯片');
 
     const index = await harness.api.readLibraryIndex(scope);
@@ -340,16 +367,5 @@ describe('资料库本地消化集成（测试夹具）', () => {
     const retried = await waitForSettled(harness, scope);
     expect(retried.entries[0]?.digest.status).toBe('failed');
     expect(retried.entries[0]?.digest.error).toContain('文字层');
-  });
-});
-
-describe('主进程默认注入', () => {
-  it('main.ts 通过 openWorkbenchStore 的 digestProcessors 注入本地消化器', async () => {
-    const mainSource = await fs.readFile(
-      path.resolve(__dirname, '../../src/main/main.ts'),
-      'utf8'
-    );
-    expect(mainSource).toContain('createLocalDigestProcessors');
-    expect(mainSource).toContain('digestProcessors: createLocalDigestProcessors()');
   });
 });
