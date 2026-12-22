@@ -16,6 +16,7 @@ import {
   registerWindowControlIpc
 } from './window-controls';
 import { createWindowOptions, isAllowedNavigation } from './window-options';
+import { waitForSmokeStartGate } from './startup-gate';
 
 let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
@@ -63,6 +64,12 @@ function sendWindowState(window: BrowserWindow, state: WindowState): void {
   window.webContents.send(WINDOW_CONTROL_CHANNELS.stateChanged, state);
 }
 
+const SMOKE_START_GATE_ENV = 'STUDY_WORKBENCH_SMOKE_START_GATE';
+
+function hasSmokeStartGate(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env[SMOKE_START_GATE_ENV]?.trim());
+}
+
 async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
   const snapshot = await workbenchStore.getSnapshot();
   currentTheme = snapshot.settings.theme;
@@ -80,10 +87,6 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
     }
     window.show();
   };
-  window.once('ready-to-show', showOnce);
-  window.webContents.once('did-fail-load', showOnce);
-  showFallbackTimer = setTimeout(showOnce, 3000);
-  showFallbackTimer.unref?.();
 
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.on('will-navigate', (event, url) => {
@@ -107,6 +110,23 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
     sendWindowState(window, state);
   });
   sendWindowState(window, readWindowState(window));
+
+  if (hasSmokeStartGate(process.env)) {
+    // 冒烟专用：先让渲染器在 about:blank 就绪（隐藏且不触发 show），等待冒烟侧通过页面级 CDP
+    // 注入首次文档脚本并写入门闩文件；随后才加载真正的业务页面，正常启动（无门闩环境变量）不经过此分支。
+    try {
+      await window.loadURL('about:blank');
+      await waitForSmokeStartGate(process.env);
+    } catch (error) {
+      if (!window.isDestroyed()) window.destroy();
+      throw error;
+    }
+  }
+
+  window.once('ready-to-show', showOnce);
+  window.webContents.once('did-fail-load', showOnce);
+  showFallbackTimer = setTimeout(showOnce, 3000);
+  showFallbackTimer.unref?.();
 
   try {
     if (devServerUrl) {

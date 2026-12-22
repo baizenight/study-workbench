@@ -5,7 +5,7 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, stat } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import electronPath from 'electron';
@@ -31,17 +31,18 @@ import {
   formatHelp,
   formatSummary,
   getFreePort,
-  injectThemeTimelineBeforeFirstDocument,
+  injectThemeTimelineBeforeNavigation,
   isMainModule,
   killProcessTree,
   loadIpcChannels,
   parseArgs,
+  pickAboutBlankPageTarget,
+  releaseGateFile,
   removeDirectory,
   resolveRootFromMetaUrl,
   runBuild,
   sleep,
   verifyBuildOutputs,
-  waitForBrowserEndpoint,
   waitForChildExit,
   waitForEval,
   waitForPageTarget
@@ -67,7 +68,6 @@ function createState() {
   return {
     child: null,
     client: null,
-    browserClient: null,
     tempRoot: null,
     dataRoot: null,
     profileDir: null,
@@ -172,10 +172,10 @@ function createAliveChecker({ launchState, getClient }) {
   };
 }
 
-async function spawnElectronInstance({ root, dataRoot, profileDir, log, state }) {
+async function spawnElectronInstance({ root, dataRoot, profileDir, log, state, extraEnv = null }) {
   const port = await getFreePort();
   const args = buildElectronArgs({ port, profileDir });
-  const env = buildElectronEnv(process.env, { dataDir: dataRoot });
+  const env = buildElectronEnv(process.env, { dataDir: dataRoot, extraEnv });
   log(`[smoke] 启动 Electron（调试端口 ${port}）：${electronPath} ${args.join(' ')}`);
   let child;
   try {
@@ -195,11 +195,24 @@ async function spawnElectronInstance({ root, dataRoot, profileDir, log, state })
 }
 
 async function connectPageSession({ port, timeoutMs, assertAlive, state, diagnostics, log }) {
+  const deadline = Date.now() + timeoutMs;
+  const remainingMs = (label) => {
+    if (typeof assertAlive === 'function') assertAlive();
+    const left = deadline - Date.now();
+    if (left <= 0) {
+      throw new Error(`${label}超时（${timeoutMs}ms）`);
+    }
+    return Math.max(1, left);
+  };
   let target;
   try {
-    target = await waitForPageTarget({ port, timeoutMs, onPoll: assertAlive });
+    target = await waitForPageTarget({
+      port,
+      timeoutMs: remainingMs('等待 Electron 调试页面'),
+      onPoll: assertAlive
+    });
   } catch (error) {
-    assertAlive();
+    if (typeof assertAlive === 'function') assertAlive();
     throw error;
   }
   log(`[smoke] 已发现调试页面：${target.url ?? '(无 URL)'}（${target.id ?? '无 id'}）`);
@@ -214,7 +227,7 @@ async function connectPageSession({ port, timeoutMs, assertAlive, state, diagnos
     client.onEvent((method, params) => diagnostics.handleEvent(method, params));
   }
   for (const method of ['Page.enable', 'Runtime.enable', 'Log.enable', 'Network.enable']) {
-    await client.send(method, {}, { timeoutMs });
+    await client.send(method, {}, { timeoutMs: remainingMs(`启用 CDP ${method} `) });
   }
   return { client, target };
 }
@@ -676,14 +689,26 @@ async function runLightRestartChecks({
   const restartProfileDir = path.join(state.tempRoot, 'profile-restart');
   await mkdir(restartProfileDir, { recursive: true });
   state.restartProfileDir = restartProfileDir;
-  log(`[smoke] 亮色重启：使用同一数据目录 ${dataRoot} 与新的 Chromium profile ${restartProfileDir}`);
+
+  // 亮色重启启动门闩：主进程创建隐藏窗口并先加载 about:blank（不显示）后等待该文件出现；
+  // 冒烟侧在门闩释放前直连约 about:blank 页面 target 的页面级 CDP，在业务导航前注入首次文档时间线脚本，
+  // 随后写门闩放行主进程加载真正的业务页面。
+  const gatePath = path.join(state.tempRoot, 'light-restart-start.gate');
+  await mkdir(path.dirname(gatePath), { recursive: true });
+  await rm(gatePath, { force: true });
+  const gateState = { released: false };
+  const releaseStartGate = (reason) => releaseGateFile(gatePath, gateState, { log, reason });
+  log(
+    `[smoke] 亮色重启：使用同一数据目录 ${dataRoot} 与新的 Chromium profile ${restartProfileDir}（启动门闩 ${gatePath}）`
+  );
 
   const { port, launchState } = await spawnElectronInstance({
     root,
     dataRoot,
     profileDir: restartProfileDir,
     log,
-    state
+    state,
+    extraEnv: { STUDY_WORKBENCH_SMOKE_START_GATE: gatePath }
   });
   const assertAliveRestart = createAliveChecker({
     launchState,
@@ -691,71 +716,76 @@ async function runLightRestartChecks({
   });
   const restartDiagnostics = createDiagnostics();
   const firstToken = `restart-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  const preNavigationBudgetMs = Math.min(timeoutMs, 6000);
 
-  // 1) 先在浏览器级 CDP 上自动附加并暂停首个 page target，在首次文档脚本执行前注入时间线脚本。
+  // 1) 门闩内主进程只加载了 about:blank：找到该页面 target，直连页面级 ws 注入首次文档脚本，
+  //    注入成功后才释放门闩让主进程 loadFile/loadURL 业务页面。失败路径在 finally 中无条件放行门闩。
   let fallbackReason = null;
-  let browserAttach = null;
+  let injectionInfo = null;
+  let targetInfo = null;
+  let client = null;
   try {
-    const endpoint = await waitForBrowserEndpoint({
+    const target = await waitForPageTarget({
       port,
-      timeoutMs: Math.min(timeoutMs, 6000),
-      intervalMs: 25,
-      onPoll: assertAliveRestart
+      timeoutMs: preNavigationBudgetMs,
+      intervalMs: 50,
+      onPoll: assertAliveRestart,
+      pickTarget: pickAboutBlankPageTarget
     });
-    if (!endpoint) {
-      fallbackReason = '浏览器级调试端点（/json/version）不可用';
-    } else {
-      const browserClient = new CdpClient(endpoint.webSocketDebuggerUrl, {
-        defaultTimeoutMs: timeoutMs
-      });
-      state.browserClient = browserClient;
-      await browserClient.connect();
-      browserAttach = await injectThemeTimelineBeforeFirstDocument(browserClient, {
-        source: buildThemeTimelineScript(firstToken),
-        timeoutMs: Math.min(timeoutMs, 4000),
-        attachTimeoutMs: Math.min(timeoutMs, 6000),
-        log
-      });
-      if (browserAttach.ok) {
-        log(
-          `[smoke] 亮色重启：浏览器级自动附加成功（waitingForDebugger=${browserAttach.waitingForDebugger}，target=${browserAttach.targetId ?? '未知'}）`
-        );
-      } else {
-        fallbackReason = browserAttach.error ?? '浏览器级自动附加失败';
-      }
+    targetInfo = { id: target.id ?? null, url: typeof target.url === 'string' ? target.url : null };
+    log(
+      `[smoke] 亮色重启：门闩内发现 about:blank 页面 target（${target.id ?? '无 id'}，url=${JSON.stringify(target.url ?? '')}），连接页面级 CDP 注入首次文档时间线…`
+    );
+    const pageClient = new CdpClient(target.webSocketDebuggerUrl, {
+      defaultTimeoutMs: Math.max(1000, preNavigationBudgetMs)
+    });
+    state.client = pageClient;
+    try {
+      await pageClient.connect();
+    } catch (error) {
+      throw new Error(`连接页面级 CDP 失败：${errorMessage(error)}`);
+    }
+    if (pageClient.closed) {
+      throw new Error('页面级 CDP 连接在注入前关闭');
+    }
+    client = pageClient;
+    pageClient.onEvent((method, params) => restartDiagnostics.handleEvent(method, params));
+    const injected = await injectThemeTimelineBeforeNavigation(pageClient, {
+      source: buildThemeTimelineScript(firstToken),
+      timeoutMs: Math.min(timeoutMs, 3000)
+    });
+    injectionInfo = { identifier: injected.identifier };
+    const released = await releaseStartGate('首次文档时间线脚本已注入');
+    if (!released) {
+      throw new Error(`无法写入启动门闩文件：${gatePath}`);
     }
   } catch (error) {
-    assertAliveRestart();
-    fallbackReason = `浏览器级首帧注入失败：${errorMessage(error)}`;
+    fallbackReason = `页面级 CDP 首次文档注入失败：${errorMessage(error)}`;
+  } finally {
+    if (!gateState.released) {
+      // 任何失败/超时路径都必须放行重启实例，避免其在主进程门闩处无限等待而挂死。
+      await releaseStartGate('首次文档注入未完成，放行重启实例避免门闩挂死');
+    }
   }
 
   if (fallbackReason) {
     log(`[smoke][warn] 亮色重启：${fallbackReason}；准备退化为页面级 reload 时间线校验`);
-    if (state.browserClient) {
-      try {
-        state.browserClient.close();
-      } catch {
-        // ignore
-      }
-      state.browserClient = null;
-    }
   }
 
-  // 2) 连接页面级 CDP，启用诊断与 Page/Runtime/Log/Network。
-  const { client } = await connectPageSession({
-    port,
-    timeoutMs,
-    assertAlive: assertAliveRestart,
-    state,
-    diagnostics: restartDiagnostics,
-    log
-  });
-  log('[smoke] 亮色重启：CDP 已连接，已启用 Page / Runtime / Log / Network');
+  // 2) 若尚未连接页面级 CDP（如门闩内等待 target 失败），按普通流程连接并启用诊断与 Page/Runtime/Log/Network。
+  if (!client) {
+    const connected = await connectPageSession({
+      port,
+      timeoutMs: Math.max(1000, Math.min(timeoutMs, 8000)),
+      assertAlive: assertAliveRestart,
+      state,
+      diagnostics: restartDiagnostics,
+      log
+    });
+    client = connected.client;
+    log('[smoke] 亮色重启：CDP 已连接，已启用 Page / Runtime / Log / Network');
+  }
 
-  const waitingForDebugger =
-    browserAttach && typeof browserAttach.waitingForDebugger === 'boolean'
-      ? browserAttach.waitingForDebugger
-      : null;
   let method = 'reload-fallback';
   let firstFrameInjected = false;
   let activeToken = firstToken;
@@ -766,25 +796,17 @@ async function runLightRestartChecks({
         client,
         `window.__workbenchThemeTimelineToken === ${JSON.stringify(firstToken)}`,
         {
-          timeoutMs: Math.min(timeoutMs, 6000),
+          timeoutMs: Math.min(timeoutMs, 8000),
           intervalMs: 100,
           description: '亮色重启首次文档时间线注入标记',
           beforePoll: assertAliveRestart
         }
       );
-      method = 'auto-attach-first-document';
+      method = 'page-cdp-before-navigation';
       firstFrameInjected = true;
     } catch (error) {
       fallbackReason = `首次文档未出现时间线注入标记（${errorMessage(error)}）`;
       log(`[smoke][warn] 亮色重启：${fallbackReason}；准备退化为页面级 reload 时间线校验`);
-      if (state.browserClient) {
-        try {
-          state.browserClient.close();
-        } catch {
-          // ignore
-        }
-        state.browserClient = null;
-      }
     }
   }
 
@@ -798,8 +820,9 @@ async function runLightRestartChecks({
 
   report.method = method;
   report.firstFrameInjected = firstFrameInjected;
-  report.waitingForDebugger = waitingForDebugger;
   report.reason = firstFrameInjected ? null : fallbackReason;
+  report.targetId = targetInfo?.id ?? null;
+  report.injection = injectionInfo;
 
   let readyCheck;
   if (firstFrameInjected) {
@@ -1178,15 +1201,7 @@ async function closeElectronSession(state, { log, platform = process.platform })
       // ignore
     }
   }
-  if (state.browserClient) {
-    try {
-      state.browserClient.close();
-    } catch {
-      // ignore
-    }
-  }
   state.client = null;
-  state.browserClient = null;
   if (exited) state.child = null;
   return exited;
 }
@@ -1214,13 +1229,6 @@ function cleanupRuntime(state, { log, platform = process.platform }) {
     if (state.client) {
       try {
         state.client.close();
-      } catch {
-        // ignore
-      }
-    }
-    if (state.browserClient) {
-      try {
-        state.browserClient.close();
       } catch {
         // ignore
       }
@@ -1307,7 +1315,8 @@ async function runSmoke(options, { root, state, log, platform = process.platform
       checked: false,
       method: null,
       firstFrameInjected: false,
-      waitingForDebugger: null,
+      targetId: null,
+      injection: null,
       observedTimeline: null,
       reason: null
     }

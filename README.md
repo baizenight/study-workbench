@@ -5,8 +5,8 @@
 美术返工后的外壳与界面范围：
 
 - **不透明无边框窗口 + 全幅背景**：主窗口 `frame: false, transparent: false`，页面背景直接铺满整个窗口，没有最外层的圆角外壳、外边距、边框或外部光晕；顶部为自定义标题栏（品牌渐变双星图标、产品名与 `v1.0 · 本地优先`；右侧圆形最小化/最大化/还原/关闭按钮；标题栏空白区可拖动、双击可最大化/还原）。
-- **亮/暗两套设计令牌**：默认暗色，可切换亮色并持久化；首帧与重载/重启时由 preload 通过主进程同步 IPC 读取当前持久化主题，在页面脚本前写入 `data-theme`，加载态不覆盖 boot 主题；运行期切换主题同时更新原生窗口底色，避免启动闪错底色。
-- **侧边栏**：独立圆角面板与品牌头（`学习工作台` / `v1.0 · 本地优先`），分组标签、当前页药丸高亮、真实待办未完成计数徽标、「更多」子项缩进与语义图标、模式切换药丸、可展开的工作区对话线程占位、底部资料库/个人与主题快捷切换。
+- **亮/暗两套设计令牌**：默认暗色，可切换亮色并持久化；首帧与重载/重启时由 preload 通过主进程同步 IPC（`BOOT_THEME_CHANNEL`，通道 `workbench:get-boot-theme`）读取当前持久化主题，在页面脚本前写入 `data-theme`，异常/非法时回退到窗口 `additionalArguments` 注入并出现在 `process.argv` 中的 `--workbench-theme=<theme>` 参数；加载态不覆盖 boot 主题，运行期切换主题同时同步原生窗口底色，避免启动闪错底色。
+- **侧边栏**：独立圆角面板与品牌头（`学习工作台` / `v1.0 · 本地优先`），分组标签、当前页药丸高亮、真实待办未完成计数徽标（仅加载成功且今日未完成数 > 0 时显示）、「更多」子项（学习统计 / 每日灵感 / 预设与技巧管理）默认展开且可收起/展开、子项缩进与语义图标、计时项不显示假状态点、模式切换药丸、可展开的工作区对话线程占位、底部资料库/个人与主题快捷切换。
 - **主页视觉骨架**：顶部英雄卡（眉题、渐变标题、副标题、三枚置顶预设按钮、渐变「快速开始」CTA）与下方三列卡片：待办卡（已接入第 06 张 ticket 的真实待办数据，支持快速添加、勾选、编辑、删除与跨午夜刷新）、计时器卡（含渐变计时圆环与分段切换）、右列统计卡（数值 + 趋势折线图）与灵感卡（编号条目）。计时器、统计与灵感卡片仍为**占位示意数据**，真实交互归后续票 07/09/10/11，本票不越权实现。
 - **其它页面占位**：沿用同一套卡片、标题、按钮与空状态样式，不再纯文本占位。
 
@@ -109,16 +109,16 @@ pnpm install
 - 视觉基线为仓库内示意图 `docs/ui/home.jpg`（暗色，默认）与 `docs/ui/home-light.jpg`（亮色）；按 1512×982 视口对照。美术返工只升级外壳与页面视觉风格，不改变原有功能、数据布局与安全边界。
 - 主窗口为**不透明无边框窗口**：`src/main/window-options.ts` 中 `frame: false`、`transparent: false`、`roundedCorners: true`、`thickFrame: true`、`backgroundColor = WINDOW_BACKGROUND_BY_THEME[theme]`（暗色 `#17151f` / 亮色 `#f3f0e8`），默认 1280×820、最小 960×640。页面用 `--gradient-window-bg` 无缝铺满整个窗口，**没有最外层圆角外壳、外边距、边框、阴影或外部极光光晕**；标题栏贴顶，侧边栏与主区域以圆角面板排列在窗口内，最大化时 `html[data-window-maximized='true']` 去掉面板间距与圆角。桌面可用的紧凑布局保证 1280×820 首屏不裁切主页主卡片。
 - **自定义标题栏**（`src/renderer/components/TitleBar.tsx`）：左侧为渐变双星品牌图标（`BrandMarkGlyph`）+ 产品名「香香软软小南梁专属可爱学习大集吧」+ `v1.0 · 本地优先`；右侧为圆形最小化、最大化/还原、关闭按钮（`aria-label` 分别为 `最小化窗口` / `最大化窗口` / `还原窗口` / `关闭窗口`）。标题栏空白区域 `-webkit-app-region: drag` 可拖动、原生双击可最大化/还原，按钮区域 `no-drag`。
-- **侧边栏**：独立圆角玻璃面板，顶部品牌头「学习工作台 / `v1.0 · 本地优先`」；分组标签「快速工具」「工作区」；主页、待办（真实未完成计数徽标，仅加载成功且今日未完成数 > 0 时显示，`aria-hidden` 不污染可访问名）、计时、更多（可展开学习统计/每日灵感/预设与技巧管理，分别使用统计条形图/星光/滑杆图标）；工作区区块含标题行、模式切换药丸（原生 `select` 经样式改造）、新建工作区、工作区行与可展开的对话线程占位及「新建对话」；底部资料库、个人与主题快捷切换按钮。侧边栏不再显示假待办数字 6 或常亮计时状态点。
+- **侧边栏**：独立圆角玻璃面板，顶部品牌头「学习工作台 / `v1.0 · 本地优先`」；分组标签「快速工具」「工作区」；主页、待办（真实未完成计数徽标，仅加载成功且今日未完成数 > 0 时显示，`aria-hidden` 不污染可访问名）、计时（不显示假状态点）、更多（学习统计/每日灵感/预设与技巧管理，分别使用统计条形图/星光/滑杆图标；**默认展开**，可点击收起/展开，与 `docs/ui/home.jpg` / `docs/ui/home-light.jpg` 视觉基线一致）；工作区区块含标题行、模式切换药丸（原生 `select` 经样式改造）、新建工作区、工作区行与可展开的对话线程占位及「新建对话」；底部资料库、个人与主题快捷切换按钮。侧边栏不再显示假待办数字 6 或常亮计时状态点。
 - **主页视觉骨架**（`src/renderer/pages/HomePage.tsx`）：唯一 `h1` 为页面标题「主页」；英雄卡含眉题、单一文本节点的渐变标题「你好，今天想学什么？」、副标题、三枚置顶预设按钮（微积分 / 线性代数 / 英语）与「快速开始」CTA；下方三列布局为待办卡（`TodoCard`，第 06 张 ticket 真实数据，动态进度、快速添加、勾选/编辑/删除、卡内滚动）、计时器卡（含 `TimerRing` 渐变圆环与正计时/倒计时/番茄钟分段）以及右列的统计卡（`TrendChart` 趋势折线图）与灵感卡（编号条目与「换一批」）。计时器/统计/灵感的占位数据集中在 `src/renderer/pages/home-preview-data.ts`（不含待办），这些占位按钮为 `disabled` 且不触发后端写操作；真实交互归后续票 07/09/10/11。卡片右上角的「打开待办 / 计时页 / 学习统计 / 每日灵感」只是普通路由链接。
 - 其它页面（待办、计时、学习统计、每日灵感、预设与技巧管理、资料库、个人、工作区、404）沿用升级后的 `PageShell` / `ComingSoonPanel` 卡片、标题、按钮与空状态样式；真实待办页 `TodoPage` 复用 06 的待办组件与 `todo.css`。
 
 ### 设计令牌与主题
 
 - 所有颜色、渐变、阴影/光晕、圆角、间距、字体排印、过渡与焦点环集中定义在 `src/renderer/styles/tokens.css`：`:root` 放字体、字号、间距、圆角等尺度令牌，`[data-theme='dark']` 与 `[data-theme='light']` 各定义同一组语义令牌（`--color-bg`、`--color-surface`、`--color-text*`、`--color-accent*`、`--gradient-brand`、`--gradient-aurora`、`--gradient-hero`、`--shadow-card`、`--radius-card`、`--titlebar-height` 等）。暗色表面使用提亮后的玻璃层次与描边光晕。
-- 默认暗色：`index.html` 的 `<html lang="zh-CN">` 不预设静态 `data-theme`；preload 在页面脚本执行前写入持久化主题，`App.tsx` 只在拿到真实快照后才同步 `data-theme`（加载/失败态不覆盖 boot 主题），切换主题通过 `window.workbench.setTheme({ theme })` 写入 `settings.json`、同步原生窗口底色并在下次启动/重载恢复。
+- 默认暗色：`index.html` 的 `<html lang="zh-CN">` 不预设静态 `data-theme`；preload 在页面脚本执行前通过同步 IPC 读取并写入持久化主题（异常/非法时回退到 `additionalArguments`/`process.argv` 中的 `--workbench-theme` 参数），`App.tsx` 只在拿到真实快照后才同步 `data-theme`（加载/失败态不覆盖 boot 主题），切换主题通过 `window.workbench.setTheme({ theme })` 写入 `settings.json`、同步原生窗口底色并在下次启动/重载恢复。
 - `src/renderer/styles/app.css`、`todo.css` 与各组件只消费 `var(--...)` 令牌，不硬编码颜色、渐变或阴影字面量；间距、圆角、字号、过渡分别来自 `--space-*`、`--radius-*`、`--text-*`/`--font-*`、`--transition-*` 与 `--focus-ring`。`tests/renderer/design-tokens.test.ts` 会扫描 `src/renderer` 下**全部 CSS**（含 `tokens.css` 以外的 `app.css`、`todo.css` 及后续页面样式）与 TSX，检查两套主题令牌、`--color-bg` 一致性、所有 `var(--*)` 均有定义、无硬编码颜色/渐变，并按 WCAG 2.1 断言正文/辅助文字、状态色（success/warning/danger）与渐变按钮文字的对比度阈值均不低于 4.5:1。
-- **首帧主题无闪烁**：主进程维护当前持久化主题，通过独立的同步 IPC 通道 `workbench:get-boot-theme`（`src/main/backend/ipc.ts` 的 `registerBootThemeIpc`，复用发送方主帧/导航白名单校验，不进入 `window.workbench` 的 12 个白名单通道）向 preload 返回当前主题；preload 用 `ipcRenderer.sendSync` 读取并校验，异常/非法时回退到窗口启动参数 `--workbench-theme=<theme>`（`src/shared/theme-bootstrap.ts` 的 `formatThemeArgument` / `parseThemeArgument`）。`applyBootThemeToDocument` 在 `<html>` 一出现时即写入 `data-theme`（MutationObserver + `readystatechange`/`DOMContentLoaded` 兜底），因此亮色重载/冷启动首帧只出现 light，不依赖内联脚本，生产 CSP 仍保持 `script-src 'self'`、`connect-src 'self'`。
+- **首帧主题无闪烁**：主进程维护当前持久化主题，通过独立的同步 IPC 通道 `BOOT_THEME_CHANNEL`（`workbench:get-boot-theme`，`src/shared/contract.ts`；`src/main/backend/ipc.ts` 的 `registerBootThemeIpc`，复用发送方主帧/导航白名单校验，不进入 `window.workbench` 的 12 个白名单通道）向 preload 返回当前主题；preload 用 `ipcRenderer.sendSync` 读取并校验，异常/非法时回退到主进程经 `webPreferences.additionalArguments` 注入、出现在 `process.argv` 中的 `--workbench-theme=<theme>` 参数（`src/shared/theme-bootstrap.ts` 的 `formatThemeArgument` / `parseThemeArgument`）。`applyBootThemeToDocument` 在 `<html>` 一出现时即写入 `data-theme`（MutationObserver + `readystatechange`/`DOMContentLoaded` 兜底），因此亮色重载/冷启动首帧只出现 light，不依赖内联脚本，生产 CSP 仍保持 `script-src 'self'`、`connect-src 'self'`。
 - 运行期切换主题后，后端快照变化经 `onSnapshot` 回调同步原生 `BrowserWindow.setBackgroundColor(WINDOW_BACKGROUND_BY_THEME[theme])`，原生窗口底色与页面主题保持一致。
 - `--color-bg` 必须与主进程 `src/main/window-options.ts` 的 `WINDOW_BACKGROUND_BY_THEME` 严格一致：暗色 `#17151f`、亮色 `#f3f0e8`（首帧窗口底色与页面底色一致）。
 
@@ -138,7 +138,7 @@ pnpm install
   - `window.workbench`（`WorkbenchApi`，12 个白名单通道：读取快照、新建/重命名/删除/选中工作区、切换模式、切换主题，以及待办的 `getTodos` / `createTodo` / `updateTodo` / `setTodoCompleted` / `deleteTodo`），输入由主进程后端运行时校验；重命名/删除/选中必须携带模式并校验工作区归属；待办输入同样由主进程校验，待办写入采用临时文件 + 重命名的原子替换。
   - `window.windowControls`（`WindowControlsApi`）：`minimize()`、`toggleMaximize()`、`close()`、`getState()`、`onStateChanged(listener)`，状态形状为 `{ maximized: boolean, fullscreen: boolean }`；`onStateChanged` 返回取消订阅函数，preload 会把收到的状态事件归一化为布尔值。
   - 不暴露 `require`、`process`、`Buffer`、`module`、`ipcRenderer`、`electron`、文件系统或任意 IPC；子帧不暴露任何 API、也不注册监听。
-- **首帧主题同步通道**：`workbench:get-boot-theme` 经 `registerBootThemeIpc` 注册，使用 `createIpcSenderGuard` 校验调用帧必须是主帧且 URL 通过导航白名单；不可信来源不返回主题。preload 只使用校验后的 `Theme` 值，非法/缺失/异常时回退到 `process.argv` 中的 `--workbench-theme` 参数或 `dark`。
+- **首帧主题同步通道**：`BOOT_THEME_CHANNEL`（`workbench:get-boot-theme`）经 `registerBootThemeIpc` 注册，使用 `createIpcSenderGuard` 校验调用帧必须是主帧且 URL 通过导航白名单；不可信来源不返回主题。preload 只使用校验后的 `Theme` 值，非法/缺失/异常时回退到 `webPreferences.additionalArguments` 注入到 `process.argv` 的 `--workbench-theme` 参数或 `dark`。
 - **窗口控制 IPC**：通道固定为 `window:minimize`、`window:toggle-maximize`、`window:close`、`window:get-state`（渲染进程 `invoke`）与 `window:state-changed`（主进程向渲染进程推送状态）。所有 `invoke` 通道复用 `createIpcSenderGuard` 做发送方校验（必须是主帧且 URL 通过导航白名单），处理器额外校验目标窗口归属（`event.sender === win.webContents`）、窗口未销毁，且**不接受任何参数**；`toggleMaximize` 在全屏、最大化和普通状态间切换并返回最新状态；`close` 通过 `setImmediate` 调度关闭以避免在 IPC 回调中同步销毁窗口；主进程监听 `maximize`/`unmaximize`/`enter-full-screen`/`leave-full-screen` 推送状态变化，`TitleBar` 据此更新最大化/还原按钮与 `html[data-window-maximized]`。
 - **IPC 发送方校验与单实例**：工作台、首帧主题与窗口控制的通道都经 `createIpcSenderGuard` 检查调用帧必须是主帧且地址通过导航白名单，隔绝后续隔离 HTML 预览等子帧；主进程使用 `app.requestSingleInstanceLock()` 防止双开覆盖同一数据根。
 - **导航与加载限制**：主进程拒绝 `window.open`（`setWindowOpenHandler` 返回 `deny`）；`will-navigate` 只允许当前本地页面（生产为 `dist/renderer/index.html`，开发为 Vite 地址同源）；移除应用菜单。自定义标题栏与无边框窗口不降低上述任何设置。
@@ -212,19 +212,21 @@ docs/
 
 ## 测试与验收基础
 
-- 测试框架：Vitest（Node 环境测主进程/preload/后端/设计令牌源文件；jsdom 环境测渲染层）。`pnpm test` 运行全部用例，当前 **25 个测试文件 / 204 个测试**。
+- 测试框架：Vitest（Node 环境测主进程/preload/后端/设计令牌源文件；jsdom 环境测渲染层）。`pnpm test` 运行全部用例，当前 **27 个测试文件 / 223 个测试**。
 - 渲染层测试不启动 Electron，而是用 `tests/helpers/workbench-harness.ts` 把真实 `openWorkbenchStore` + 真实 IPC 注册 + 真实 `createWorkbenchApi` 串起来，经 `window.workbench` 驱动整个界面，覆盖重启后持久化；`tests/helpers/window-controls-stub.ts` 提供可控的 `window.windowControls` 替身。
 - 覆盖范围：工作区存储（默认工作区、目录布局、模式隔离、重命名/删除/选中、重启恢复、非法输入、路径安全、损坏设置回退）、待办存储持久化与输入校验、待办领域单测（跨日顺延、连续多天未完成、完成当天顺延标识消失、早于完成日的只读历史视角等）、待办写盘失败一致性与损坏文件备份/备份失败保护、跨午夜自动刷新与历史完成态界面、工作台 IPC 契约、窗口控制 IPC（发送方、窗口归属、拒绝多余参数、最大化切换与关闭调度）、首帧主题（启动参数解析、MutationObserver/兜底写入、加载态保持 boot 主题不闪回、preload 经同步 IPC 读取与回退、boot theme IPC 来源校验）、原生窗口底色同步、preload 暴露面（仅主帧、API 键与子帧隔离）、窗口安全选项与导航白名单、标题栏交互（标签、状态同步、点击调用）、删除确认框与 InlineNameForm 可访问性（焦点陷阱/恢复、Escape、IME composing）、设计令牌（亮/暗两套变量、`--color-bg` 与 `WINDOW_BACKGROUND_BY_THEME` 一致、全部渲染 CSS 无硬编码颜色/渐变且 `var(--*)` 均有定义、WCAG 对比度 ≥ 4.5:1）、主页视觉骨架（唯一 `h1`、英雄卡与三列卡片、真实待办卡与占位按钮无副作用）、侧边栏视觉（品牌头、分组、真实待办徽标与无假状态点、模式切换与主题切换）、启动直达主页与全部侧边栏入口、工作区新建/重命名/删除确认/模式隔离/主题切换/线程占位，以及待办页与主页待办卡片集成（增删改、勾选/取消、按天查看、重启恢复、跨工作区/跨模式数据一致、无通知弹窗）等。
 - 静态检查：`pnpm typecheck`（严格模式）与 `pnpm build` 均须通过。
 
 ### 真机冒烟与截图（`scripts/smoke.mjs`）
 
-`scripts/smoke.mjs` 是零额外依赖的 Node 22 ESM 脚本，通过远程调试端口（CDP）驱动**生产构建**的 Electron 应用，验证真实渲染、主题持久化与亮色重载时间线、CSP、preload 暴露面、工作区 CRUD 与 06 待办 API 初始状态，并输出暗/亮两张主页截图。`window.workbench` 键集合由脚本从 `src/shared/contract.ts` 的 `IPC_CHANNELS` 动态派生（当前 12 个，含 5 个待办通道），不再硬编码。`package.json` 暂无 smoke 别名，直接运行：
+`scripts/smoke.mjs` 是零额外依赖的 Node 22 ESM 脚本，通过远程调试端口（CDP）驱动**生产构建**的 Electron 应用，验证真实渲染、主题持久化与亮色重载/冷启动首帧时间线、CSP、preload 暴露面、工作区 CRUD 与 06 待办 API 初始状态，并输出暗/亮两张主页截图。`window.workbench` 键集合由脚本从 `src/shared/contract.ts` 的 `IPC_CHANNELS` 动态派生（当前 12 个，含 5 个待办通道），不再硬编码。`package.json` 暂无 smoke 别名，直接运行：
 
 ```powershell
 $env:PATH = 'D:\devtools\node-v22.24.0-win-x64;' + $env:PATH
 node scripts/smoke.mjs --help          # 查看全部选项
-node scripts/smoke.mjs                 # 先构建，再运行完整冒烟（含写操作 CRUD、主题时间线验证与截图）
+node scripts/smoke.mjs                 # 先构建，再运行完整冒烟（含写操作 CRUD、主题时间线与冷启动首帧验证、截图）
+node scripts/smoke.mjs --width 1512 --height 982   # 标准基线视口完整冒烟
+node scripts/smoke.mjs --width 1280 --height 820   # 默认桌面窗口紧凑视口完整冒烟
 node scripts/smoke.mjs --skip-build --screenshots-only --out docs/ui/screenshots
 ```
 
@@ -243,27 +245,27 @@ node scripts/smoke.mjs --skip-build --screenshots-only --out docs/ui/screenshots
 
 - 每次运行都会在系统临时目录创建独立的数据目录（`STUDY_WORKBENCH_DATA_DIR` 指向临时 `data/`）与 Chromium profile，不读写正式用户数据；退出时只按本次启动的 PID 结束 Electron（Windows 用 `taskkill /PID <pid> /T /F` 兜底），不按镜像名误杀其它 Electron 进程。
 - 单实例锁：脚本依赖 `app.requestSingleInstanceLock()`，运行前请先关闭其它已打开的 Electron 开发实例或残留冒烟进程，否则 Electron 会在调试连接就绪前提前退出（脚本会给出提示）。
-- 亮色无闪回验证：切换到浅色主题后，脚本通过 `Page.addScriptToEvaluateOnNewDocument` 注入 `MutationObserver` 时间线采集脚本并 `Page.reload`，断言 `data-theme` 时间线只出现 `['light']`；完整模式还会关闭首实例并以同一数据目录重启，验证重启后主题为 `light` 并再次检查时间线。若 Electron 的浏览器级 CDP 在重启前自动注入不可用，脚本会降级为页面级 reload 校验并在结果中明确给出 `warnings` 与「启动首帧需人工确认」而不虚报自动通过；本轮实测亮色重载时间线为 `['light']`，重启首帧自动注入降级为警告（见「手工验收记录」）。
-- 数据检查：脚本初始即核对 `settings.json` 与 `todos.json` 存在且有效、`todos.json` 为空清单、`getTodos()` 返回空 `items`，完整模式布局检查包含 `todos.json`。
-- 输出截图：默认保存到 `docs/ui/screenshots/home-dark-1512x982.png` 与 `home-light-1512x982.png`（文件名随 `--width`/`--height` 变化），脚本日志与最终摘要会列出路径、尺寸与字节数。
+- 亮色无闪回验证：切换到浅色主题后，脚本通过 `Page.addScriptToEvaluateOnNewDocument` 注入 `MutationObserver` 时间线采集脚本并 `Page.reload`，断言 `data-theme` 时间线只出现 `['light']`；完整模式还会关闭首实例并以同一数据目录重启。重启实例启动时设置测试用启动门闩环境变量 `STUDY_WORKBENCH_SMOKE_START_GATE`（主进程在 `whenReady` 后创建 `BrowserWindow` 并 `await loadURL('about:blank')`，随后在业务 `loadFile`/`loadURL` 之前等待门闩文件出现；仅设置该环境变量时生效，生产默认不设置、无影响）。脚本轮询 `/json/list` 找到已就绪的 `about:blank` page target，直连其独立的 `webSocketDebuggerUrl`，依次执行 `Page.enable`、`Page.addScriptToEvaluateOnNewDocument` 注入主题时间线脚本，再写入门闩文件放行业务导航；业务首文档在自身脚本执行前即获得时间线观察器，随后断言重启首帧时间线只出现 `['light']`、无暗色闪回。正常路径不进入 `Page.reload` 回退、不产生「首帧需人工确认」等首帧 warning；降级回退仅作为异常保护保留（触发时写入 `warnings`，不能视为自动验证通过，真实失败会明确报告）。
+- 数据检查：脚本初始即核对 `settings.json` 与 `todos.json` 存在且有效、`todos.json` 为空清单、`getTodos()` 返回空 `items`，完整模式布局检查包含 `todos.json`；初始空数据下主页待办卡为空态是因为真实数据为空，不造示例数据。
+- 输出截图：默认保存到 `docs/ui/screenshots/home-dark-1512x982.png` 与 `home-light-1512x982.png`（文件名随 `--width`/`--height` 变化，例如 `--width 1280 --height 820` 生成 `home-dark-1280x820.png` 与 `home-light-1280x820.png`），脚本日志与最终摘要会列出路径、尺寸与字节数。
 
 ### 真机验收要点
 
-- **暗/亮基线与视口**：默认暗色启动直达 `#/home`，`document.title` 含产品名；视口与请求一致（`1512×982 @1x`），对照 `docs/ui/home.jpg`（暗）与 `docs/ui/home-light.jpg`（亮）检查无边框全幅窗口（没有最外层圆角外壳/极光留边）、标题栏、侧边栏面板与主页三列卡片；默认 1280×820 首屏不裁切主卡片。
-- **主题切换与持久化**：真实点击带 `aria-label="切换到浅色主题"` 的按钮后 `html[data-theme]` 变为 `light`、按钮标签变为 `切换到深色主题`、`getSnapshot().settings.theme === 'light'`，磁盘 `settings.json` 写入 `theme: "light"`，主进程同步原生窗口底色；重载/重启应直接以 `light` 渲染，不出现 `dark` 首帧。
+- **暗/亮基线与视口**：默认暗色启动直达 `#/home`，`document.title` 含产品名；视口与请求一致（`1512×982 @1x`），对照 `docs/ui/home.jpg`（暗）与 `docs/ui/home-light.jpg`（亮）检查无边框全幅窗口（没有最外层圆角外壳/极光留边）、标题栏、侧边栏面板（「更多」默认展开）与主页三列卡片；标准 `1512×982` 下计时环约 `232px`、描边 `10.5px` 并带柔光；`1280×820` 紧凑断点下计时环缩到 `200px`，首屏不裁切主卡片。两种视口均可运行完整 smoke（`--width 1512 --height 982` 与 `--width 1280 --height 820`）。
+- **主题切换与持久化**：真实点击带 `aria-label="切换到浅色主题"` 的按钮后 `html[data-theme]` 变为 `light`、按钮标签变为 `切换到深色主题`、`getSnapshot().settings.theme === 'light'`，磁盘 `settings.json` 写入 `theme: "light"`，主进程同步原生窗口底色；重载/重启应直接以 `light` 渲染，不出现 `dark` 首帧；完整 smoke 会在亮色 `Page.reload` 与冷启动重启两条路径自动断言 `data-theme` 时间线只出现 `['light']`（正常无 warning、无 fallback）。
 - **窗口控制与手势**：脚本自动验证 `window.windowControls` 暴露的键精确匹配（`close`、`getState`、`minimize`、`onStateChanged`、`toggleMaximize`）且 `getState()` 返回 `{ maximized: boolean, fullscreen: boolean }`；真机验收使用真实鼠标输入验证最小化按钮、拖动标题栏空白区、双击标题栏最大化/还原与关闭（本轮实测结果见「手工验收记录」）。
 - **CSP 与安全**：页面生产 CSP 满足 `script-src 'self'`（无 `unsafe-inline`/`unsafe-eval`）且 `connect-src 'self'`（不含 localhost）；`window.workbench` 与 `window.windowControls` 键集合精确匹配；`require`、`process`、`Buffer`、`module`、`ipcRenderer`、`electron` 均为 `undefined`；`window.open('https://example.com')` 被拦截返回 `null`；首帧主题同步通道仅信任主帧白名单来源。
 - **无报错**：运行期间无未处理异常、`console.error`、日志错误、网络加载失败或 HTTP ≥ 400；启动后无意外 `dialog`/`alert`。
 - **CRUD 与数据布局（完整模式，非 `--screenshots-only`）**：备考/探索两模式创建工作区、重命名并落盘 `workspace.json`，核对 `settings.json`、`todos.json`、`workspaces/<mode>/<id>/workspace.json`、`学习档案.md`、`library/INDEX.md`、`artifacts/`、`threads/threads.json` 布局完整；跨模式重命名与空名称被拒绝；删除后目录清理且列表恢复仅剩「默认工作区」。
-- **待办与侧栏**：主页待办卡与待办页共用 `TodoProvider` 数据；真实新增/勾选/取消/编辑/删除后侧栏真实未完成徽标同步变化（无待办或加载失败时不显示假数字）；计时项不再显示常亮状态点。
+- **待办与侧栏**：主页待办卡与待办页共用 `TodoProvider` 数据；初始真实数据为空时主页待办卡与待办页显示空态，不造示例数据；真实新增/勾选/取消/编辑/删除后侧栏真实未完成徽标同步变化（仅加载成功且今日未完成数 > 0 时显示，无待办或加载失败时不显示假数字）；计时项不再显示常亮状态点；「更多」子项默认展开，可点击收起/展开。
 - **环境**：Node 22 在 PATH 中（`node -v` 为 v22.24.0）、`pnpm -v` 为 11.22.0、Electron 锁定 `44.10.2`。
 
 ### 手工验收记录（2026-12-22，Windows 11 Build 26300，150% 缩放）
 
-- **亮色重载无闪回（自动）**：`node scripts/smoke.mjs --skip-build --out docs/ui/screenshots` 完整模式 39 通过 / 0 失败；切换浅色主题后 `Page.reload` 采集的 `data-theme` 时间线仅为 `['light']`，`settings.json` 持久化为 `light`。亮色重启后的启动首帧自动注入因浏览器级 CDP `waitForDebuggerOnStart` 在该环境不可用而降级为页面级 reload 校验并给出警告，重启后 `dataset.theme`、快照与磁盘主题均为 `light`，冷启动首帧无闪回由主进程底色 + 同步 IPC 主题逻辑与真实重启页面状态共同确认（自动首帧时间线采集记为已知脚本限制）。
+- **亮色重载与冷启动首帧无闪回（自动）**：`node scripts/smoke.mjs --skip-build --out docs/ui/screenshots` 完整模式全部检查通过、0 失败、无 warnings（检查项数量以脚本实际输出为准）；切换浅色主题后 `Page.reload` 采集的 `data-theme` 时间线仅为 `['light']`，`settings.json` 持久化为 `light`；完整模式重启实例时设置 `STUDY_WORKBENCH_SMOKE_START_GATE` 门闩，待主进程创建窗口并加载 `about:blank` 后轮询 `/json/list` 找到该 page target，直连其 `webSocketDebuggerUrl` 执行 `Page.enable` 与 `Page.addScriptToEvaluateOnNewDocument` 注入时间线脚本，再写入门闩放行业务导航；业务首文档在自身脚本执行前即被时间线观察，重启后 `dataset.theme`、快照与磁盘主题均为 `light`，首帧时间线只出现 `['light']`、无暗色闪回。正常路径不进入 `Page.reload` 回退、无「首帧需人工确认」warning；降级回退仅作为异常保护保留，出现 warning 不能视为自动通过。曾记录的真机手势验收方式（真实鼠标最小化、拖动标题栏、双击最大化/还原等）保留在下一条。
 - **窗口手势（真实鼠标输入 + User32 窗口状态校验）**：
   - 最小化按钮点击：窗口进入最小化（`IsIconic=true`），还原后恢复原位置与前台状态。
   - 拖动标题栏空白区：物理鼠标轨迹 `(1318,206) → (1438,276)`，窗口物理位置由 `(309,149)` 移动到 `(423,215)`（dx=114、dy=66），拖动生效。
   - 双击标题栏空白区：窗口最大化（`IsZoomed=true`），`document.documentElement.dataset.windowMaximized === 'true'`，窗口物理区域为 `(-11,-11,2582,1550)`；还原后 `IsZoomed=false`、`dataset.windowMaximized === 'false'` 并恢复原窗口位置与尺寸。
   - `windowControls.minimize()` API 调用后窗口进入最小化，验证 preload 窗口控制链路正常。
-- **视觉验收**：重新生成并目视核对 `docs/ui/screenshots/home-dark-1512x982.png` 与 `home-light-1512x982.png`（暗色提亮玻璃表面、计时环柔光、双星品牌图标与窗口按钮描边；亮色奶油主题与对比度加深；已去除最外层圆角外壳/极光留边）。
+- **视觉验收**：重新生成并目视核对 `docs/ui/screenshots/home-dark-1512x982.png` 与 `home-light-1512x982.png`（暗色提亮玻璃表面、标准 1512×982 下计时环约 232px / 10.5px 描边带柔光、双星品牌图标与窗口按钮描边；亮色奶油主题与对比度加深；侧边栏「更多」默认展开与基线一致；已去除最外层圆角外壳/极光留边）；另以 `--width 1280 --height 820` 运行完整 smoke 并核对 `home-dark-1280x820.png` / `home-light-1280x820.png`，紧凑断点计时环 200px、首屏不裁切主卡片，待办卡空态为真实数据为空、不造示例数据。

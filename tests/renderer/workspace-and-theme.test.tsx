@@ -211,7 +211,10 @@ describe('工作区交互、模式隔离与主题', () => {
     await user.click(within(sidebar).getByRole('link', { name: '待办' }));
     expect(await screen.findByRole('heading', { level: 1, name: '待办' })).toBeInTheDocument();
 
-    await user.click(within(sidebar).getByRole('button', { name: '更多' }));
+    const moreButton = within(sidebar).getByRole('button', { name: '更多' });
+    if (moreButton.getAttribute('aria-expanded') === 'false') {
+      await user.click(moreButton);
+    }
     await user.click(within(sidebar).getByRole('link', { name: '学习统计' }));
     expect(await screen.findByRole('heading', { level: 1, name: '学习统计' })).toBeInTheDocument();
     expect(modeSelect).toHaveValue('exploration');

@@ -392,6 +392,9 @@ export function formatHelp() {
     '',
     '说明：脚本每次都会创建独立的临时数据目录与 Chromium profile，不读写正式用户数据；',
     '      完整模式（默认）先验证亮色 reload 无闪回，再关闭应用并用同一数据目录重启验证亮色启动；',
+    '      重启实例通过冒烟启动门闩让页面先以 about:blank 就绪，冒烟侧用页面级 CDP 在业务导航前',
+    '      注入首次文档时间线脚本后再释放门闩；门闩注入异常时退化为 Page.reload 校验并给出警告',
+    '      （启动首帧需人工确认）；',
     '      --screenshots-only 执行 reload 无闪回校验，但跳过 CRUD 与重启启动校验；',
     '      window.workbench 的键集合从 src/shared/contract.ts 的 IPC_CHANNELS 动态派生；',
     '      Electron 进程只按本次启动的 PID 结束，不会按镜像名结束其它 Electron 进程。'
@@ -485,18 +488,28 @@ export function buildElectronArgs({ port, profileDir }) {
   ];
 }
 
-export function buildElectronEnv(baseEnv, { dataDir }) {
+export function buildElectronEnv(baseEnv, { dataDir, extraEnv = null } = {}) {
   if (typeof dataDir !== 'string' || dataDir.length === 0) {
     throw new Error('缺少 STUDY_WORKBENCH_DATA_DIR');
   }
   const env = { ...(baseEnv ?? {}) };
   for (const key of Object.keys(env)) {
     const upper = key.toUpperCase();
-    if (upper === 'ELECTRON_RENDERER_URL' || upper === 'ELECTRON_RUN_AS_NODE') {
+    if (
+      upper === 'ELECTRON_RENDERER_URL' ||
+      upper === 'ELECTRON_RUN_AS_NODE' ||
+      upper === 'STUDY_WORKBENCH_SMOKE_START_GATE'
+    ) {
       delete env[key];
     }
   }
   env.STUDY_WORKBENCH_DATA_DIR = dataDir;
+  if (extraEnv && typeof extraEnv === 'object') {
+    for (const [key, value] of Object.entries(extraEnv)) {
+      if (value === undefined || value === null) continue;
+      env[key] = String(value);
+    }
+  }
   return env;
 }
 
@@ -1194,17 +1207,41 @@ export function pickPageTarget(targets) {
   return pages.find((target) => !String(target.url ?? '').startsWith('about:')) ?? pages[0];
 }
 
+/** 冒烟门闩期间页面应停留在空文档（about:blank / 空 URL），尚未进入业务页面。 */
+export function isAboutBlankTargetUrl(url) {
+  if (typeof url !== 'string') return false;
+  const text = url.trim();
+  return text.length === 0 || text === 'about:blank' || text.startsWith('about:blank#');
+}
+
+/** 只挑选尚处于 about:blank/空 URL 的页面 target，避免误连已进入业务页面的 target。 */
+export function pickAboutBlankPageTarget(targets) {
+  if (!Array.isArray(targets)) return null;
+  const pages = targets.filter(
+    (target) =>
+      target &&
+      target.type === 'page' &&
+      typeof target.webSocketDebuggerUrl === 'string' &&
+      target.webSocketDebuggerUrl.length > 0 &&
+      isAboutBlankTargetUrl(target.url)
+  );
+  if (pages.length === 0) return null;
+  return pages.find((target) => String(target.url ?? '').startsWith('about:blank')) ?? pages[0];
+}
+
 export async function waitForPageTarget({
   port,
   timeoutMs = 30000,
   intervalMs = 200,
   fetchImpl = globalThis.fetch,
-  onPoll
+  onPoll,
+  pickTarget = pickPageTarget
 } = {}) {
   if (typeof fetchImpl !== 'function') {
     throw new Error('当前 Node 环境缺少全局 fetch（需要 Node 22 及以上）');
   }
   if (!Number.isInteger(port) || port <= 0) throw new Error(`无效的调试端口：${port}`);
+  if (typeof pickTarget !== 'function') throw new Error('pickTarget 必须是函数');
   const listUrl = `http://127.0.0.1:${port}/json/list`;
   const deadline = Date.now() + timeoutMs;
   let lastError = null;
@@ -1213,7 +1250,10 @@ export async function waitForPageTarget({
     if (typeof onPoll === 'function') onPoll();
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), Math.min(1500, Math.max(300, timeoutMs)));
+      const timer = setTimeout(
+        () => controller.abort(),
+        Math.min(1500, Math.max(300, Math.max(0, deadline - Date.now())))
+      );
       let response;
       try {
         response = await fetchImpl(listUrl, {
@@ -1225,7 +1265,7 @@ export async function waitForPageTarget({
       }
       if (response.ok) {
         const targets = await response.json();
-        const target = pickPageTarget(targets);
+        const target = pickTarget(targets);
         if (target) return target;
         lastError = new Error('调试端口已响应，但尚未出现带 webSocketDebuggerUrl 的 page target');
       } else {
@@ -1247,7 +1287,7 @@ export async function waitForPageTarget({
 }
 
 // ---------------------------------------------------------------------------
-// 亮色主题无闪回：时间线脚本 / 浏览器级 CDP 首启注入
+// 亮色主题无闪回：时间线脚本 / 页面级 CDP 首启注入
 // ---------------------------------------------------------------------------
 
 /**
@@ -1334,153 +1374,65 @@ export function analyzeThemeTimeline(timeline, expectedTheme = 'light') {
   return { ok: problems.length === 0, problems, timeline: observed };
 }
 
+const PAGE_CDP_DOMAIN_METHODS = Object.freeze([
+  'Page.enable',
+  'Runtime.enable',
+  'Log.enable',
+  'Network.enable'
+]);
+
 /**
- * 轮询 Chromium/Electron 的 /json/version 获取浏览器级 CDP WebSocket 地址。
- * 端点已响应但缺少 webSocketDebuggerUrl 或返回 404 时返回 null（调用方应回退到页面级 CDP）。
+ * 在已完成加载的空文档（about:blank）页面级 CDP 会话上启用所需域，并注册首次文档启动脚本。
+ * 必须在主进程释放启动门闩、真正导航到业务页面之前调用：
+ * 页面级运行中的渲染器会立即处理这些命令，注册的脚本随后在业务页面首文档脚本前执行。
+ * 返回 { identifier }；命令失败直接抛错，由调用方决定门闩释放/回退。
  */
-export async function waitForBrowserEndpoint({
-  port,
-  timeoutMs = 30000,
-  intervalMs = 100,
-  fetchImpl = globalThis.fetch,
-  onPoll
-} = {}) {
-  if (typeof fetchImpl !== 'function') {
-    throw new Error('当前 Node 环境缺少全局 fetch（需要 Node 22 及以上）');
+export async function injectThemeTimelineBeforeNavigation(
+  pageClient,
+  { source, timeoutMs = 4000 } = {}
+) {
+  if (typeof source !== 'string' || source.length === 0) {
+    throw new Error('缺少要注入的时间线脚本');
   }
-  if (!Number.isInteger(port) || port <= 0) throw new Error(`无效的调试端口：${port}`);
-  const versionUrl = `http://127.0.0.1:${port}/json/version`;
-  const deadline = Date.now() + timeoutMs;
-  let lastError = null;
-
-  for (;;) {
-    if (typeof onPoll === 'function') onPoll();
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), Math.min(800, Math.max(250, timeoutMs)));
-      let response;
-      try {
-        response = await fetchImpl(versionUrl, {
-          signal: controller.signal,
-          headers: { accept: 'application/json' }
-        });
-      } finally {
-        clearTimeout(timer);
-      }
-      if (response.ok) {
-        const info = await response.json();
-        const wsUrl = info && typeof info === 'object' ? info.webSocketDebuggerUrl : null;
-        if (typeof wsUrl === 'string' && wsUrl.length > 0) {
-          return {
-            webSocketDebuggerUrl: wsUrl,
-            browser: typeof info.Browser === 'string' ? info.Browser : null,
-            protocolVersion:
-              typeof info['Protocol-Version'] === 'string' ? info['Protocol-Version'] : null
-          };
-        }
-        return null;
-      }
-      if (response.status === 404) return null;
-      lastError = new Error(`/json/version 返回 HTTP ${response.status}`);
-    } catch (error) {
-      lastError = error;
-    }
-
-    if (Date.now() >= deadline) {
-      throw new Error(
-        `等待 Electron 浏览器级调试端点超时（${timeoutMs}ms，${versionUrl}）${
-          lastError ? `；最后错误：${errorMessage(lastError)}` : ''
-        }`
-      );
-    }
-    await sleep(intervalMs);
+  const effectiveTimeoutMs =
+    typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 4000;
+  for (const method of PAGE_CDP_DOMAIN_METHODS) {
+    await pageClient.send(method, {}, { timeoutMs: effectiveTimeoutMs });
   }
+  const added = await pageClient.send(
+    'Page.addScriptToEvaluateOnNewDocument',
+    { source },
+    { timeoutMs: effectiveTimeoutMs }
+  );
+  const identifier =
+    typeof added?.identifier === 'string'
+      ? added.identifier
+      : added?.identifier !== undefined && added?.identifier !== null
+        ? String(added.identifier)
+        : null;
+  return { identifier };
 }
 
 /**
- * 在浏览器级 CDP 连接上调用 Target.setAutoAttach({ waitForDebuggerOnStart: true, flatten: true })，
- * 等新 page target 暂停后通过 flat session 注册新文档脚本，再 Runtime.runIfWaitingForDebugger 放行。
- * 返回 { ok, sessionId, targetId, targetUrl, waitingForDebugger, identifier, error }。
+ * 幂等写入冒烟启动门闩文件（release 主进程）。成功返回 true 并更新 state.released；
+ * 失败记录警告并返回 false，调用方可在 finally 中安全重试且不会重复写文件。
  */
-export async function injectThemeTimelineBeforeFirstDocument(
-  browserClient,
-  { source, timeoutMs = 4000, attachTimeoutMs = 6000, log } = {}
-) {
-  if (typeof source !== 'string' || source.length === 0) {
-    return { ok: false, error: '缺少要注入的时间线脚本', sessionId: null };
+export async function releaseGateFile(gatePath, state = null, { log, reason = '' } = {}) {
+  if (state && state.released === true) return true;
+  if (typeof gatePath !== 'string' || gatePath.length === 0) {
+    log?.('[smoke][warn] 写入启动门闩失败：门闩路径为空');
+    return false;
   }
-  let attachPromise = null;
-  let finished = false;
-
-  const off = browserClient.onEvent((method, params) => {
-    if (finished || method !== 'Target.attachedToTarget') return;
-    const info = params?.targetInfo;
-    if (!info || info.type !== 'page') return;
-    if (typeof info.url === 'string' && info.url.startsWith('devtools://')) return;
-    if (attachPromise) return;
-    const sessionId = params?.sessionId;
-    if (typeof sessionId !== 'string' || sessionId.length === 0) return;
-
-    attachPromise = (async () => {
-      let error = null;
-      let identifier = null;
-      try {
-        await browserClient.send('Page.enable', {}, { sessionId, timeoutMs });
-        const added = await browserClient.send(
-          'Page.addScriptToEvaluateOnNewDocument',
-          { source },
-          { sessionId, timeoutMs }
-        );
-        identifier = typeof added?.identifier === 'string' ? added.identifier : null;
-      } catch (caught) {
-        error = caught;
-      } finally {
-        try {
-          await browserClient.send(
-            'Runtime.runIfWaitingForDebugger',
-            {},
-            { sessionId, timeoutMs }
-          );
-        } catch (caught) {
-          if (!error) error = caught;
-        }
-      }
-      return {
-        ok: !error,
-        sessionId,
-        targetId: typeof info.targetId === 'string' ? info.targetId : null,
-        targetUrl: typeof info.url === 'string' ? info.url : null,
-        waitingForDebugger: params.waitingForDebugger === true,
-        identifier,
-        error: error ? errorMessage(error) : null
-      };
-    })();
-  });
-
   try {
-    log?.('[smoke] 亮色重启：尝试浏览器级 Target.setAutoAttach，在首次文档脚本前注入时间线…');
-    await browserClient.send(
-      'Target.setAutoAttach',
-      { autoAttach: true, waitForDebuggerOnStart: true, flatten: true },
-      { timeoutMs }
+    await writeFile(gatePath, 'release\n', 'utf8');
+    if (state && typeof state === 'object') state.released = true;
+    log?.(
+      `[smoke] 亮色重启：已释放启动门闩${reason.length > 0 ? `（${reason}）` : ''}：${gatePath}`
     );
-    const deadline = Date.now() + attachTimeoutMs;
-    while (!attachPromise) {
-      if (Date.now() >= deadline) {
-        return {
-          ok: false,
-          error: `等待浏览器级自动附加页面 target 超时（${attachTimeoutMs}ms）`,
-          sessionId: null
-        };
-      }
-      await sleep(25);
-    }
-    return await attachPromise;
+    return true;
   } catch (error) {
-    return { ok: false, error: errorMessage(error), sessionId: null };
-  } finally {
-    finished = true;
-    off();
+    log?.(`[smoke][warn] 亮色重启：写入启动门闩失败（${gatePath}）：${errorMessage(error)}`);
+    return false;
   }
 }
 
@@ -1613,9 +1565,13 @@ export function formatSummary(result) {
         );
       }
       if (restartState?.checked) {
+        const methodText =
+          typeof restartState.method === 'string' && restartState.method.length > 0
+            ? `，method=${restartState.method}`
+            : '';
         const modeLabel = restartState.firstFrameInjected
-          ? '首次文档脚本前注入（自动验证启动首帧）'
-          : '重载回退（启动首帧需人工确认）';
+          ? `首次文档脚本前注入（自动验证启动首帧${methodText}）`
+          : `重载回退（启动首帧需人工确认${methodText}）`;
         const timelineText = Array.isArray(restartState.observedTimeline)
           ? `主题时间线 ${JSON.stringify(restartState.observedTimeline)}`
           : '未读取到主题时间线';

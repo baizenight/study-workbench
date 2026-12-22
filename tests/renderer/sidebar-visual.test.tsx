@@ -63,7 +63,7 @@ describe('侧边栏视觉结构', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('主导航 landmark 与全部链接可访问名称保持精确，点击「更多」后子项可见', async () => {
+  it('主导航 landmark 与全部链接可访问名称保持精确，「更多」默认展开且可切换折叠与展开', async () => {
     const user = userEvent.setup();
     const sidebar = await renderSidebar();
     const mainNav = within(sidebar).getByRole('navigation', { name: '主导航' });
@@ -75,16 +75,12 @@ describe('侧边栏视觉结构', () => {
     expect(within(mainNav).getByRole('link', { name: '计时' })).toHaveAccessibleName('计时');
 
     const moreButton = within(mainNav).getByRole('button', { name: '更多' });
-    expect(moreButton).toHaveAttribute('aria-expanded', 'false');
+    expect(moreButton).toHaveAttribute('aria-expanded', 'true');
     const moreIcon = moreButton.querySelector('svg[data-icon="more"]');
     expect(moreIcon).not.toBeNull();
     expect(moreIcon).toHaveAttribute('aria-hidden', 'true');
     expect(moreIcon?.querySelectorAll('rect')).toHaveLength(4);
-    expect(within(mainNav).queryByRole('link', { name: '学习统计' })).not.toBeInTheDocument();
 
-    await user.click(moreButton);
-
-    expect(within(mainNav).getByRole('button', { name: '更多' })).toHaveAttribute('aria-expanded', 'true');
     const subItems = [
       ['学习统计', 'bar-chart'],
       ['每日灵感', 'sparkles'],
@@ -97,6 +93,18 @@ describe('侧边栏视觉结构', () => {
       expect(svg).toHaveAttribute('data-icon', icon);
       expect(svg).toHaveAttribute('aria-hidden', 'true');
       expect(svg).toHaveAttribute('focusable', 'false');
+    }
+
+    await user.click(moreButton);
+    expect(within(mainNav).getByRole('button', { name: '更多' })).toHaveAttribute('aria-expanded', 'false');
+    for (const [name] of subItems) {
+      expect(within(mainNav).queryByRole('link', { name })).not.toBeInTheDocument();
+    }
+
+    await user.click(moreButton);
+    expect(within(mainNav).getByRole('button', { name: '更多' })).toHaveAttribute('aria-expanded', 'true');
+    for (const [name] of subItems) {
+      expect(within(mainNav).getByRole('link', { name })).toBeInTheDocument();
     }
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

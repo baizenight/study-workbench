@@ -45,12 +45,23 @@ describe('应用骨架与页面路由', () => {
     expect(within(mainNav).getByRole('link', { name: '主页' })).toHaveAttribute('aria-current', 'page');
     expect(within(mainNav).getByRole('link', { name: '待办' })).toBeInTheDocument();
     expect(within(mainNav).getByRole('link', { name: '计时' })).toBeInTheDocument();
-    expect(within(mainNav).getByRole('button', { name: '更多' })).toHaveAttribute('aria-expanded', 'false');
+    const moreButton = within(mainNav).getByRole('button', { name: '更多' });
+    expect(moreButton).toHaveAttribute('aria-expanded', 'true');
+    for (const name of ['学习统计', '每日灵感', '预设与技巧管理']) {
+      expect(within(mainNav).getByRole('link', { name })).toBeInTheDocument();
+    }
 
-    expect(within(mainNav).queryByRole('link', { name: '学习统计' })).not.toBeInTheDocument();
-    await user.click(within(mainNav).getByRole('button', { name: '更多' }));
+    await user.click(moreButton);
+    expect(moreButton).toHaveAttribute('aria-expanded', 'false');
+    for (const name of ['学习统计', '每日灵感', '预设与技巧管理']) {
+      expect(within(mainNav).queryByRole('link', { name })).not.toBeInTheDocument();
+    }
 
-    expect(within(mainNav).getByRole('button', { name: '更多' })).toHaveAttribute('aria-expanded', 'true');
+    await user.click(moreButton);
+    expect(moreButton).toHaveAttribute('aria-expanded', 'true');
+    for (const name of ['学习统计', '每日灵感', '预设与技巧管理']) {
+      expect(within(mainNav).getByRole('link', { name })).toBeInTheDocument();
+    }
     const routes: Array<[string, string]> = [
       ['待办', '待办'],
       ['计时', '计时'],

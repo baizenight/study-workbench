@@ -75,7 +75,7 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   const selectedWorkspace = selectedWorkspaceForMode(snapshot, activeMode);
   const selectedId = selectedWorkspace?.id;
 
-  const [moreOpen, setMoreOpen] = useState<boolean>(() => isMoreRoute(route));
+  const [moreOpen, setMoreOpen] = useState<boolean>(true);
   const [expandedId, setExpandedId] = useState<string | null>(selectedId ?? null);
   const [sidebarError, setSidebarError] = useState<string | null>(null);
   const [editing, setEditing] = useState<EditingState>(null);
