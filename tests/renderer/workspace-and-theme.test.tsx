@@ -33,7 +33,7 @@ describe('工作区交互、模式隔离与主题', () => {
     await harness.dispose();
   });
 
-  it('新建工作区后自动选中并进入备考工作界面', async () => {
+  it('新建工作区后自动选中并进入备考工作区对话界面', async () => {
     const user = userEvent.setup();
     await renderApp();
     const sidebar = screen.getByRole('complementary', { name: '侧边栏' });
@@ -46,7 +46,7 @@ describe('工作区交互、模式隔离与主题', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '高数冲刺' })).toBeInTheDocument();
     expect(within(sidebar).getByRole('button', { name: '高数冲刺' })).toBeInTheDocument();
     expect(within(sidebar).queryByRole('textbox', { name: '新建工作区名称' })).not.toBeInTheDocument();
-    expect(screen.getByText('备考工作界面')).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: '输入消息' })).toBeInTheDocument();
     expect(window.location.hash).toBe('#/workspace');
 
     const snapshot = await harness.api.getSnapshot();
@@ -168,7 +168,7 @@ describe('工作区交互、模式隔离与主题', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(within(sidebar).queryByRole('button', { name: '临时工作区' })).not.toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 1, name: '默认工作区' })).toBeInTheDocument();
-    expect(screen.getByText('备考工作界面')).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: '输入消息' })).toBeInTheDocument();
   });
 
   it('删除最后一个备考工作区后自动重建「默认工作区」', async () => {
@@ -233,7 +233,7 @@ describe('工作区交互、模式隔离与主题', () => {
     expect(within(sidebar).getByRole('button', { name: '默认工作区' })).toBeInTheDocument();
     expect(within(sidebar).queryByRole('button', { name: '探索笔记' })).not.toBeInTheDocument();
     expect(await screen.findByRole('heading', { level: 1, name: '默认工作区' })).toBeInTheDocument();
-    expect(screen.getByText('备考工作界面')).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: '输入消息' })).toBeInTheDocument();
   });
 
   it('资料库入口打开当前工作区的资料库，探索模式无工作区时给出引导', async () => {
@@ -308,7 +308,7 @@ describe('工作区交互、模式隔离与主题', () => {
     expect((await harness.api.getSnapshot()).settings.theme).toBe('dark');
   });
 
-  it('对话线程占位的新建对话入口进入当前工作区页面', async () => {
+  it('从待办点击新建对话会创建真实线程并进入当前工作区页面', async () => {
     const user = userEvent.setup();
     await renderApp();
     const sidebar = screen.getByRole('complementary', { name: '侧边栏' });
@@ -318,8 +318,23 @@ describe('工作区交互、模式隔离与主题', () => {
 
     await user.click(within(sidebar).getByRole('button', { name: '新建对话' }));
     expect(await screen.findByRole('heading', { level: 1, name: '默认工作区' })).toBeInTheDocument();
-    expect(screen.getByText('备考工作界面')).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: '输入消息' })).toBeInTheDocument();
+    expect(await within(sidebar).findByRole('button', { name: '新对话' })).toHaveAttribute(
+      'aria-current',
+      'true'
+    );
     expect(window.location.hash).toBe('#/workspace');
+
+    const snapshot = await harness.api.getSnapshot();
+    const workspace = snapshot.workspaces.find((item) => item.mode === 'exam');
+    expect(workspace).toBeDefined();
+    const chatSnapshot = await harness.api.getChatSnapshot({
+      mode: 'exam',
+      workspaceId: workspace?.id ?? ''
+    });
+    expect(chatSnapshot.threads).toHaveLength(1);
+    expect(chatSnapshot.threads[0]?.title).toBe('新对话');
+    expect(chatSnapshot.activeThreadId).toBe(chatSnapshot.threads[0]?.id);
   });
 
   it('未知路由展示页面不存在并可返回主页', async () => {

@@ -3,13 +3,18 @@ import { openWorkbenchStore } from '../../src/main/backend/workbench-store';
 import { InMemoryCredentialStore } from '../../src/main/backend/credentials';
 import { createMockProviderAdapter } from '../../src/main/backend/mock-provider';
 import { createIpcSenderGuard, registerWorkbenchIpc } from '../../src/main/backend/ipc';
+import { registerChatIpc } from '../../src/main/backend/chat-ipc';
+import { ChatService } from '../../src/main/backend/chat-service';
+import { createMockAgentRuntime } from '../../src/main/backend/mock-agent-runtime';
+import { FileThreadRepository } from '../../src/main/backend/thread-repository';
 import { openTimerStore } from '../../src/main/backend/timer-store';
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import {
   BOOT_THEME_CHANNEL,
   IPC_CHANNELS,
-  WINDOW_CONTROL_CHANNELS
+  WINDOW_CONTROL_CHANNELS,
+  WORKBENCH_EVENT_LISTENERS
 } from '../../src/shared/contract';
 import type { Snapshot } from '../../src/shared/domain';
 import {
@@ -31,6 +36,19 @@ async function openTestStore(dataRoot: string) {
     dataRoot,
     credentialStore: new InMemoryCredentialStore(),
     providerAdapter: createMockProviderAdapter()
+  });
+}
+
+function createTestChatService(dataRoot: string, store: Awaited<ReturnType<typeof openTestStore>>) {
+  return new ChatService({
+    repository: new FileThreadRepository({ dataRoot }),
+    runtime: createMockAgentRuntime({ chunkDelayMs: 0 }),
+    resolveWorkspace: async (mode, workspaceId) => {
+      const snapshot = await store.getSnapshot();
+      return snapshot.workspaces.some(
+        (workspace) => workspace.id === workspaceId && workspace.mode === mode
+      );
+    }
   });
 }
 
@@ -82,10 +100,12 @@ describe('typed IPC 约定与 preload API', () => {
   it('主进程注册全部工作台与计时通道，preload API 通过通道驱动真实存储', async () => {
     const store = await openTestStore(dataRoot);
     const timerStore = await openTimerStore({ dataRoot });
+    const chatService = createTestChatService(dataRoot, store);
     const { ipcMain, invoke, channels } = createFakeIpcMain();
     const onAppCloseConfirmed = vi.fn();
     registerWorkbenchIpc(ipcMain, store, TRUST_ALL);
     registerTimerIpc(ipcMain, timerStore, { ...TRUST_ALL, onAppCloseConfirmed });
+    registerChatIpc(ipcMain, chatService, { ...TRUST_ALL, sendEvent: () => undefined });
 
     const expectedChannels = Object.values(IPC_CHANNELS);
     const expectedChannelCount = Object.keys(IPC_CHANNELS).length;
@@ -103,12 +123,18 @@ describe('typed IPC 约定与 preload API', () => {
     }
 
     const api = createWorkbenchApi(invoke);
-    // 工作台 API 方法与 IPC_CHANNELS 一一对应，额外仅允许固定事件订阅器 onAppCloseRequest。
-    expect(Object.keys(api).sort()).toEqual([...Object.keys(IPC_CHANNELS), 'onAppCloseRequest'].sort());
-    expect(Object.keys(api)).toHaveLength(expectedChannelCount + 1);
+    // 工作台 API 方法与 IPC_CHANNELS 一一对应，额外仅允许 WORKBENCH_EVENT_LISTENERS 固定事件订阅器。
+    const eventListenerKeys = Object.keys(WORKBENCH_EVENT_LISTENERS);
+    expect(Object.keys(api).sort()).toEqual(
+      [...Object.keys(IPC_CHANNELS), ...eventListenerKeys].sort()
+    );
+    expect(Object.keys(api)).toHaveLength(expectedChannelCount + eventListenerKeys.length);
     const unsubscribeAppClose = api.onAppCloseRequest(() => undefined);
     expect(typeof unsubscribeAppClose).toBe('function');
     unsubscribeAppClose();
+    const unsubscribeChatStream = api.onChatStream(() => undefined);
+    expect(typeof unsubscribeChatStream).toBe('function');
+    unsubscribeChatStream();
 
     const initial = await api.getSnapshot();
     expect(initial.workspaces.filter((workspace) => workspace.mode === 'exam')).toHaveLength(1);
@@ -321,6 +347,7 @@ describe('typed IPC 约定与 preload API', () => {
   it('不受信任来源的调用在进入存储层前被全部通道与 API 方法拒绝', async () => {
     const store = await openTestStore(dataRoot);
     const timerStore = await openTimerStore({ dataRoot });
+    const chatService = createTestChatService(dataRoot, store);
     const { ipcMain, invoke } = createFakeIpcMain();
     const onAppCloseConfirmed = vi.fn();
     const isTrustedSender = createIpcSenderGuard({
@@ -328,6 +355,7 @@ describe('typed IPC 约定与 preload API', () => {
     });
     registerWorkbenchIpc(ipcMain, store, { isTrustedSender });
     registerTimerIpc(ipcMain, timerStore, { isTrustedSender, onAppCloseConfirmed });
+    registerChatIpc(ipcMain, chatService, { isTrustedSender, sendEvent: () => undefined });
     const rejection = '拒绝来自不受信任来源的请求';
 
     const channels = Object.values(IPC_CHANNELS);
@@ -336,7 +364,8 @@ describe('typed IPC 约定与 preload API', () => {
     }
 
     const api = createWorkbenchApi(invoke);
-    const apiMethodKeys = Object.keys(api).filter((key) => key !== 'onAppCloseRequest');
+    const eventListenerKeys = new Set(Object.keys(WORKBENCH_EVENT_LISTENERS));
+    const apiMethodKeys = Object.keys(api).filter((key) => !eventListenerKeys.has(key));
     expect(apiMethodKeys).toHaveLength(channels.length);
     for (const key of apiMethodKeys) {
       const method = (api as unknown as Record<string, (payload: unknown) => Promise<unknown>>)[key]!;

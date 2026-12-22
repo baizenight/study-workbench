@@ -14,7 +14,13 @@ import type { ProviderAdapter } from '../../src/main/backend/provider-adapter';
 import { openTimerStore, type TimerStore } from '../../src/main/backend/timer-store';
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
-import type { WorkbenchApi } from '../../src/shared/contract';
+import { CHAT_STREAM_EVENT, type WorkbenchApi } from '../../src/shared/contract';
+import type { ChatStreamEvent } from '../../src/shared/chat';
+import type { AgentRuntime } from '../../src/main/backend/agent-runtime';
+import { createMockAgentRuntime } from '../../src/main/backend/mock-agent-runtime';
+import { FileThreadRepository } from '../../src/main/backend/thread-repository';
+import { ChatService } from '../../src/main/backend/chat-service';
+import { registerChatIpc } from '../../src/main/backend/chat-ipc';
 import { createFakeIpcMain } from './fake-ipc';
 import { createTempDir, removeTempDir } from './temp-dir';
 
@@ -33,6 +39,10 @@ export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStor
   libraryHooks?: LibraryFileHooks;
   digestOptions?: DigestPipelineOptions;
   onWarning?: (warning: string) => void;
+  runtime?: AgentRuntime;
+  chatMakeId?: () => string;
+  chatNow?: () => string;
+  streamStartDelayMs?: number;
 }
 
 export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
@@ -40,6 +50,7 @@ export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InM
   api: WorkbenchApi;
   credentialStore: TCredentialStore;
   providerAdapter: ProviderAdapter;
+  runtime: AgentRuntime;
   shellCalls: WorkbenchShellCall[];
   restart(): Promise<void>;
   dispose(): Promise<void>;
@@ -59,6 +70,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   const dataRoot = existingDataRoot ?? (await createTempDir());
   const credentialStore = (options.credentialStore ?? new InMemoryCredentialStore()) as TCredentialStore;
   const providerAdapter = options.providerAdapter ?? createMockProviderAdapter();
+  const runtime = options.runtime ?? createMockAgentRuntime();
   const shellCalls: WorkbenchShellCall[] = [];
   const shell: WorkbenchShellLike = options.shell ?? {
     openPath: async () => '',
@@ -89,11 +101,33 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
 
   let store: WorkbenchStore;
   let timerStore: TimerStore;
+  let chatService: ChatService;
   const ipc = createFakeIpcMain();
 
   const openStores = async (): Promise<void> => {
     store = await openWorkbenchStore(openOptions);
     timerStore = await openTimerStore({ dataRoot });
+    const repository = new FileThreadRepository({
+      dataRoot,
+      onWarning: options.onWarning,
+      ...(options.chatNow ? { now: options.chatNow } : {})
+    });
+    chatService = new ChatService({
+      repository,
+      runtime,
+      resolveWorkspace: async (mode, workspaceId) => {
+        const snapshot = await store.getSnapshot();
+        return snapshot.workspaces.some(
+          (workspace) => workspace.id === workspaceId && workspace.mode === mode
+        );
+      },
+      onWarning: options.onWarning,
+      ...(options.chatMakeId ? { makeId: options.chatMakeId } : {}),
+      ...(options.chatNow ? { now: options.chatNow } : {}),
+      ...(options.streamStartDelayMs !== undefined
+        ? { streamStartDelayMs: options.streamStartDelayMs }
+        : {})
+    });
   };
 
   const register = (): void => {
@@ -103,24 +137,35 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       shell: recordingShell
     });
     registerTimerIpc(ipc.ipcMain, timerStore, { isTrustedSender: () => true });
+    registerChatIpc(ipc.ipcMain, chatService, {
+      isTrustedSender: () => true,
+      sendEvent: (event: ChatStreamEvent) => {
+        ipc.emit(CHAT_STREAM_EVENT, event);
+      }
+    });
   };
 
   await openStores();
   register();
-  const api = createWorkbenchApi(ipc.invoke);
+  const api = createWorkbenchApi(ipc.invoke, undefined, (listener) =>
+    ipc.subscribe(CHAT_STREAM_EVENT, (payload) => listener(payload as ChatStreamEvent))
+  );
 
   return {
     dataRoot,
     api,
     credentialStore,
     providerAdapter,
+    runtime,
     shellCalls,
     restart: async () => {
+      await chatService.dispose();
       await store.dispose();
       await openStores();
       register();
     },
     dispose: async () => {
+      await chatService.dispose();
       await store.dispose();
       await removeTempDir(dataRoot);
     }

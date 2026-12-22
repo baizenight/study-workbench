@@ -1,7 +1,8 @@
 import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { APP_CLOSE_REQUEST_EVENT, WINDOW_CONTROL_CHANNELS, type WindowState } from '../shared/contract';
+import { APP_CLOSE_REQUEST_EVENT, CHAT_STREAM_EVENT, WINDOW_CONTROL_CHANNELS, type WindowState } from '../shared/contract';
+import type { ChatStreamEvent } from '../shared/chat';
 import type { Theme } from '../shared/domain';
 import {
   createIpcSenderGuard,
@@ -12,6 +13,10 @@ import {
 import { registerTimerIpc } from './backend/timer-ipc';
 import { openTimerStore, type TimerStore } from './backend/timer-store';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
+import { ChatService } from './backend/chat-service';
+import { registerChatIpc } from './backend/chat-ipc';
+import { createMockAgentRuntime } from './backend/mock-agent-runtime';
+import { FileThreadRepository } from './backend/thread-repository';
 import { appShutdownCoordinator, registerShutdownTask } from './shutdown';
 import { createQuitCoordinator } from './quit-coordinator';
 import {
@@ -30,6 +35,7 @@ import { waitForSmokeStartGate } from './startup-gate';
 let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
 let timerStore: TimerStore | null = null;
+let chatService: ChatService | null = null;
 let ipcRegistered = false;
 let libraryDisposeTaskRegistered = false;
 let activeCloseHandshake: CloseHandshake | null = null;
@@ -62,6 +68,34 @@ function registerLibraryDisposeTask(workbenchStore: WorkbenchStore): void {
   });
 }
 
+function createChatService(workbenchStore: WorkbenchStore): ChatService {
+  const service = new ChatService({
+    repository: new FileThreadRepository({
+      dataRoot: resolveDataRoot(),
+      onWarning: (warning) => console.warn(warning)
+    }),
+    runtime: createMockAgentRuntime(),
+    resolveWorkspace: async (mode, workspaceId) => {
+      const snapshot = await workbenchStore.getSnapshot();
+      return snapshot.workspaces.some(
+        (workspace) => workspace.id === workspaceId && workspace.mode === mode
+      );
+    },
+    onWarning: (warning) => console.warn(warning)
+  });
+  registerShutdownTask({
+    name: 'chat-service-dispose',
+    run: () => service.dispose(),
+    timeoutMs: 5000
+  });
+  return service;
+}
+
+function sendChatStreamEvent(event: ChatStreamEvent): void {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
+  mainWindow.webContents.send(CHAT_STREAM_EVENT, event);
+}
+
 async function ensureBackend(): Promise<WorkbenchStore> {
   let workbenchStore = store;
   let activeTimerStore = timerStore;
@@ -70,6 +104,9 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     store = workbenchStore;
     // 资料库存储一打开就登记退出清理，避免随后打开计时存储失败/退出时漏释放。
     registerLibraryDisposeTask(workbenchStore);
+  }
+  if (!chatService) {
+    chatService = createChatService(workbenchStore);
   }
   if (!activeTimerStore) {
     activeTimerStore = await openTimerStore({ dataRoot: resolveDataRoot() });
@@ -89,6 +126,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
         syncWindowBackground(snapshot);
       }
     });
+    registerChatIpc(ipcMain, chatService, { isTrustedSender, sendEvent: sendChatStreamEvent });
     registerTimerIpc(ipcMain, activeTimerStore, {
       isTrustedSender,
       onAppCloseConfirmed: () => {

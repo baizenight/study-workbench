@@ -179,7 +179,7 @@ describe('个人设置与模型配置（BYOK）界面集成', () => {
 
     await user.click(within(sidebar).getByRole('button', { name: '默认工作区' }));
     expect(await screen.findByRole('heading', { level: 1, name: '默认工作区' })).toBeInTheDocument();
-    expect(screen.getByText('备考工作界面')).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: '输入消息' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     await user.click(within(sidebar).getByRole('link', { name: '个人' }));

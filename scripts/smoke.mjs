@@ -52,8 +52,8 @@ const EXAM_SMOKE_NAME = '冒烟测试工作区';
 const EXAM_RENAMED_NAME = '冒烟重命名';
 const EXPLORATION_SMOKE_NAME = '探索冒烟';
 const DEFAULT_WORKSPACE_NAME = '默认工作区';
-/** 01 smoke 契约：workbench IPC 通道 + 07 固定关窗事件订阅方法（不新增 invoke 通道）。 */
-const WORKBENCH_EVENT_API_KEYS = Object.freeze(['onAppCloseRequest']);
+/** workbench IPC 固定事件订阅方法（不新增 invoke 通道）：01 关窗事件 + 03a 对话流事件。 */
+const WORKBENCH_EVENT_API_KEYS = Object.freeze(['onAppCloseRequest', 'onChatStream']);
 const THEME_TO_LIGHT_LABEL = '切换到浅色主题';
 const THEME_TO_DARK_LABEL = '切换到深色主题';
 
@@ -433,7 +433,7 @@ async function runInitialChecks({ client, runner, options, dataRoot, workbenchAp
   );
 
   await runner.check(
-    `window.workbench 暴露的 API 键与 contract.ts 的 IPC_CHANNELS + 固定事件方法 onAppCloseRequest 一致（${expectedWorkbenchKeys.length} 个）`,
+    `window.workbench 暴露的 API 键与 contract.ts 的 IPC_CHANNELS + 固定事件方法 onAppCloseRequest/onChatStream 一致（${expectedWorkbenchKeys.length} 个）`,
     async () => {
       const info = await evaluate(
         client,
@@ -448,7 +448,7 @@ async function runInitialChecks({ client, runner, options, dataRoot, workbenchAp
       assertDeepEqual(
         info.keys,
         expectedWorkbenchKeys,
-        'window.workbench 键列表（期望来自 contract.ts 的 IPC_CHANNELS + onAppCloseRequest 事件订阅）'
+        'window.workbench 键列表（期望来自 contract.ts 的 IPC_CHANNELS + onAppCloseRequest/onChatStream 事件订阅）'
       );
       return info.keys;
     }
@@ -1150,6 +1150,127 @@ async function runCrudChecks({ client, runner, options, dataRoot }) {
   });
 }
 
+async function runChatChecks({ client, runner, options, dataRoot, width, height, outDir, screenshots, log, timeoutMs }) {
+  await runner.check('对话线程：新建、发送消息、流式回答与 threads.json 持久化', async () => {
+    const snapshotOutcome = await callWorkbench(client, 'getSnapshot', undefined, timeoutMs);
+    if (!snapshotOutcome.ok) throw new Error(`读取快照失败：${snapshotOutcome.error}`);
+    const examWorkspace = snapshotOutcome.value.workspaces.find((workspace) => workspace.mode === 'exam');
+    assert(Boolean(examWorkspace), '应存在默认备考工作区');
+    const scope = { mode: 'exam', workspaceId: examWorkspace.id };
+
+    const createOutcome = await callWorkbench(client, 'createChatThread', scope, timeoutMs);
+    if (!createOutcome.ok) throw new Error(`新建对话线程失败：${createOutcome.error}`);
+    const threadId = createOutcome.value.activeThreadId;
+    assert(typeof threadId === 'string' && threadId.length > 0, '新建对话线程后应有 activeThreadId');
+    assertEqual(createOutcome.value.threads.length, 1, '默认工作区应只有烟雾测试创建的 1 条对话线程');
+
+    const prompt = '冒烟测试：请给我一个简短的复习建议';
+    const sendOutcome = await callWorkbench(
+      client,
+      'sendChatMessage',
+      { ...scope, threadId, content: prompt },
+      timeoutMs
+    );
+    if (!sendOutcome.ok) throw new Error(`发送对话消息失败：${sendOutcome.error}`);
+
+    let finished = null;
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      const chatOutcome = await callWorkbench(client, 'getChatSnapshot', scope, timeoutMs);
+      if (chatOutcome.ok) {
+        const thread = chatOutcome.value.threads.find((item) => item.id === threadId);
+        const assistant = thread?.messages.filter((message) => message.role === 'assistant').at(-1);
+        if (assistant && assistant.status === 'complete' && assistant.content.length > 0) {
+          finished = { thread, assistant };
+          break;
+        }
+        if (assistant && assistant.status === 'error') {
+          throw new Error(`模拟运行时应答失败：${assistant.errorMessage ?? '未知错误'}`);
+        }
+      }
+      await sleep(50);
+    }
+    if (!finished) throw new Error('等待对话流式回答完成超时');
+    assertEqual(finished.thread.messages.length, 2, '对话应包含 1 条用户消息与 1 条助手消息');
+    assert(finished.thread.messages[0].content === prompt, '应持久化用户消息原文');
+    assert(finished.assistant.content.includes('第1次'), 'Mock 运行时首轮回答应包含尝试次数');
+    assert(finished.assistant.content.length > 10, 'Mock 运行时回答应为非空流式文本');
+
+    const threadsPath = path.join(dataRoot, 'workspaces', 'exam', examWorkspace.id, 'threads', 'threads.json');
+    const persisted = await readJsonFile(threadsPath, `对话持久化文件 ${threadsPath}`);
+    const persistedThread = Array.isArray(persisted.threads)
+      ? persisted.threads.find((item) => item.id === threadId)
+      : null;
+    assert(Boolean(persistedThread), 'threads.json 应包含新建的对话线程');
+    assertEqual(persistedThread.messages.length, 2, 'threads.json 应持久化用户与助手消息');
+    assertEqual(persistedThread.messages[1].content, finished.assistant.content, 'threads.json 助手回答应与快照一致');
+
+    const lightOutcome = await callWorkbench(client, 'setTheme', { theme: 'light' }, timeoutMs);
+    if (!lightOutcome.ok) throw new Error(`切换到浅色主题失败：${lightOutcome.error}`);
+    await evaluate(client, "window.location.hash = '#/workspace'; true", { timeoutMs });
+    await client.send('Page.reload', { ignoreCache: true }, { timeoutMs });
+    await waitForEval(client, "document.querySelector('textarea[aria-label=\"输入消息\"]') !== null", {
+      timeoutMs,
+      description: '备考对话输入框可见'
+    });
+    await waitForEval(client, "document.body.innerText.includes('第1次')", {
+      timeoutMs,
+      description: '备考对话页面展示 Mock 回答'
+    });
+    await waitForEval(client, 'document.documentElement.dataset.theme === "light"', {
+      timeoutMs,
+      description: '浅色对话页主题已生效'
+    });
+    await sleep(350);
+    return { threadId, assistantChars: finished.assistant.content.length };
+  });
+
+  await mkdir(outDir, { recursive: true });
+  const lightFile = `chat-light-${width}x${height}.png`;
+  await runner.check(`截图：浅色备考对话（${lightFile}）`, async () => {
+    const shot = await captureScreenshot(client, {
+      filePath: path.join(outDir, lightFile),
+      width,
+      height,
+      timeoutMs,
+      log
+    });
+    screenshots.push({ name: 'chat-light', theme: 'light', file: lightFile, ...shot });
+    log(`[smoke] 对话页浅色截图已保存：${lightFile}`);
+    return shot;
+  });
+
+  const darkOutcome = await callWorkbench(client, 'setTheme', { theme: 'dark' }, timeoutMs);
+  if (!darkOutcome.ok) throw new Error(`切换到暗色主题失败：${darkOutcome.error}`);
+  await client.send('Page.reload', { ignoreCache: true }, { timeoutMs });
+  await waitForEval(client, 'document.documentElement.dataset.theme === "dark"', {
+    timeoutMs,
+    description: '暗色对话页主题已生效'
+  });
+  await sleep(350);
+  const darkFile = `chat-dark-${width}x${height}.png`;
+  await runner.check(`截图：暗色备考对话（${darkFile}）`, async () => {
+    const shot = await captureScreenshot(client, {
+      filePath: path.join(outDir, darkFile),
+      width,
+      height,
+      timeoutMs,
+      log
+    });
+    screenshots.push({ name: 'chat-dark', theme: 'dark', file: darkFile, ...shot });
+    log(`[smoke] 对话页暗色截图已保存：${darkFile}`);
+    return shot;
+  });
+
+  const restoreOutcome = await callWorkbench(client, 'setTheme', { theme: 'light' }, timeoutMs);
+  if (!restoreOutcome.ok) throw new Error(`恢复浅色主题失败：${restoreOutcome.error}`);
+  await client.send('Page.reload', { ignoreCache: true }, { timeoutMs });
+  await waitForEval(client, 'document.documentElement.dataset.theme === "light"', {
+    timeoutMs,
+    description: '恢复浅色主题以继续重启检查'
+  });
+  await sleep(200);
+}
+
 async function shutdownElectron(state, { log, platform }) {
   const child = state.child;
   if (!child) return true;
@@ -1549,6 +1670,19 @@ async function runSmoke(options, { root, state, log, platform = process.platform
       if (!options.screenshotsOnly) {
         currentStage = 'crud';
         await runCrudChecks({ client, runner, options, dataRoot });
+        currentStage = 'chat';
+        await runChatChecks({
+          client,
+          runner,
+          options,
+          dataRoot,
+          width,
+          height,
+          outDir,
+          screenshots,
+          log,
+          timeoutMs
+        });
       } else {
         log('[smoke] --screenshots-only：跳过写操作 CRUD 与工作区布局检查（启动级 settings.json / todos.json 已在初始检查中校验）');
       }
