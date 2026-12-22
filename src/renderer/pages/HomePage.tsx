@@ -1,5 +1,6 @@
 import { Icon } from '../components/Icon';
 import { TimerRing } from '../components/TimerRing';
+import { TodoCard } from '../components/todo/TodoCard';
 import { TrendChart } from '../components/TrendChart';
 import {
   HOME_HERO,
@@ -8,10 +9,7 @@ import {
   HOME_PRESETS,
   HOME_STATS,
   HOME_TIMER,
-  HOME_TIMER_MODES,
-  HOME_TODOS,
-  HOME_TODO_DATE_LABEL,
-  HOME_TODO_SUMMARY
+  HOME_TIMER_MODES
 } from './home-preview-data';
 
 export function HomePage(): React.JSX.Element {
@@ -61,44 +59,7 @@ export function HomePage(): React.JSX.Element {
       </section>
 
       <div className="home-grid">
-        <section className="card todo-card" aria-label="待办">
-          <header className="card-header">
-            <div className="card-title-group">
-              <h2 className="card-title">待办</h2>
-              <span className="card-pill">{HOME_TODO_SUMMARY.pillLabel}</span>
-            </div>
-            <button
-              type="button"
-              className="card-icon-button"
-              aria-label="添加待办（占位）"
-              disabled
-            >
-              <Icon name="plus" />
-            </button>
-          </header>
-          <p className="card-subtitle">{HOME_TODO_DATE_LABEL}</p>
-          <ul className="todo-list">
-            {HOME_TODOS.map((todo) => (
-              <li key={todo.id} className={todo.done ? 'todo-item todo-item-done' : 'todo-item'}>
-                <span className="todo-check" aria-hidden="true">
-                  {todo.done ? <Icon name="check" size={14} /> : null}
-                </span>
-                <span className="todo-text">{todo.text}</span>
-                {todo.postponed ? <span className="tag-warning">顺延</span> : null}
-              </li>
-            ))}
-          </ul>
-          <div className="todo-footer">
-            <div className="progress-track">
-              <div className="progress-fill" />
-            </div>
-            <span>{HOME_TODO_SUMMARY.footerLabel}</span>
-            <a className="card-link" href="#/todo">
-              打开待办
-              <Icon name="arrow-right" size={14} />
-            </a>
-          </div>
-        </section>
+        <TodoCard />
 
         <section className="card timer-card" aria-label="计时器">
           <header className="card-header">

@@ -13,8 +13,18 @@ import {
   type Snapshot,
   type Workspace
 } from '../../shared/domain';
+import {
+  isDateKey,
+  normalizeTodoTitle,
+  todayKey,
+  TODO_DATA_VERSION,
+  type DateKey,
+  type TodoItem,
+  type TodoSnapshot
+} from '../../shared/todo';
 
 const SETTINGS_FILE = 'settings.json';
+const TODOS_FILE = 'todos.json';
 const WORKSPACES_DIR = 'workspaces';
 const WORKSPACE_META_FILE = 'workspace.json';
 const DOSSIER_FILE = '学习档案.md';
@@ -39,6 +49,11 @@ export interface WorkbenchStore {
   selectWorkspace(input: unknown): Promise<Snapshot>;
   setActiveMode(input: unknown): Promise<Snapshot>;
   setTheme(input: unknown): Promise<Snapshot>;
+  getTodos(): Promise<TodoSnapshot>;
+  createTodo(input: unknown): Promise<TodoSnapshot>;
+  updateTodo(input: unknown): Promise<TodoSnapshot>;
+  setTodoCompleted(input: unknown): Promise<TodoSnapshot>;
+  deleteTodo(input: unknown): Promise<TodoSnapshot>;
 }
 
 export interface OpenWorkbenchStoreOptions {
@@ -126,6 +141,68 @@ function compareWorkspaces(left: Workspace, right: Workspace): number {
   return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
 }
 
+function parseStoredTodoItem(raw: unknown): TodoItem | undefined {
+  if (!isRecord(raw)) return undefined;
+  if (typeof raw.id !== 'string' || raw.id.length === 0) return undefined;
+
+  let title: string;
+  try {
+    title = normalizeTodoTitle(raw.title);
+  } catch {
+    return undefined;
+  }
+
+  const createdOn = raw.createdOn;
+  if (!isDateKey(createdOn)) return undefined;
+  if (typeof raw.createdAt !== 'string' || raw.createdAt.length === 0) return undefined;
+  if (typeof raw.updatedAt !== 'string' || raw.updatedAt.length === 0) return undefined;
+  if (typeof raw.completed !== 'boolean') return undefined;
+
+  let completedOn: DateKey | null = null;
+  let completedAt: string | null = null;
+  if (raw.completed) {
+    if (!isDateKey(raw.completedOn)) return undefined;
+    if (raw.completedOn < createdOn) return undefined;
+    if (typeof raw.completedAt !== 'string' || raw.completedAt.length === 0) return undefined;
+    completedOn = raw.completedOn;
+    completedAt = raw.completedAt;
+  } else if (raw.completedOn !== null || raw.completedAt !== null) {
+    return undefined;
+  }
+
+  return {
+    id: raw.id,
+    title,
+    createdOn,
+    createdAt: raw.createdAt,
+    completed: raw.completed,
+    completedOn,
+    completedAt,
+    updatedAt: raw.updatedAt
+  };
+}
+
+function normalizeTodoData(raw: unknown): { items: TodoItem[]; needsWrite: boolean } {
+  if (!isRecord(raw) || raw.version !== TODO_DATA_VERSION || !Array.isArray(raw.items)) {
+    return { items: [], needsWrite: true };
+  }
+
+  const items: TodoItem[] = [];
+  const seenIds = new Set<string>();
+  for (const entry of raw.items) {
+    const item = parseStoredTodoItem(entry);
+    if (!item || seenIds.has(item.id)) continue;
+    seenIds.add(item.id);
+    items.push(item);
+  }
+
+  const normalized = { version: TODO_DATA_VERSION, items };
+  return {
+    items,
+    needsWrite: JSON.stringify(raw) !== JSON.stringify(normalized)
+  };
+}
+
 async function readJsonIfPossible(file: string): Promise<unknown | undefined> {
   try {
     const raw = await fs.readFile(file, 'utf8');
@@ -148,6 +225,26 @@ async function writeTextAtomic(file: string, content: string): Promise<void> {
 
 async function writeJsonAtomic(file: string, value: unknown): Promise<void> {
   await writeTextAtomic(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+function sanitizeBackupTimestamp(timestamp: string): string {
+  const sanitized = timestamp.replace(/[^0-9A-Za-z]+/g, '-').replace(/^-+|-+$/g, '');
+  return sanitized.length > 0 ? sanitized : 'unknown';
+}
+
+async function writeUniqueTodoBackup(todosPath: string, content: Buffer, timestamp: string): Promise<string> {
+  const base = `${todosPath}.bak-${sanitizeBackupTimestamp(timestamp)}`;
+  for (let attempt = 0; attempt < 1000; attempt += 1) {
+    const candidate = attempt === 0 ? base : `${base}-${attempt}`;
+    try {
+      await fs.writeFile(candidate, content, { flag: 'wx' });
+      return candidate;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue;
+      throw error;
+    }
+  }
+  throw new Error('无法生成唯一的待办备份文件');
 }
 
 async function writeTextIfMissing(file: string, content: string): Promise<void> {
@@ -174,6 +271,7 @@ class FileWorkbenchStore implements WorkbenchStore {
   private settings: Settings = createDefaultSettings();
 
   private workspaces: Workspace[] = [];
+  private todos: TodoItem[] = [];
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -186,6 +284,7 @@ class FileWorkbenchStore implements WorkbenchStore {
     await fs.mkdir(this.dataRoot, { recursive: true });
     await this.loadSettings();
     await this.scanWorkspaces();
+    await this.loadTodos();
 
     let settingsChanged = false;
 
@@ -285,6 +384,110 @@ class FileWorkbenchStore implements WorkbenchStore {
     });
   }
 
+  getTodos(): Promise<TodoSnapshot> {
+    return this.enqueue(async () => this.todoSnapshot());
+  }
+
+  createTodo(input: unknown): Promise<TodoSnapshot> {
+    return this.enqueue(async () => {
+      if (!isRecord(input)) throw new Error('参数无效');
+      const title = normalizeTodoTitle(input.title);
+      let requestedDate: DateKey | undefined;
+      if (input.date !== undefined) {
+        if (!isDateKey(input.date)) throw new Error('日期无效');
+        requestedDate = input.date;
+      }
+      const id = this.allocateTodoId();
+      const timestamp = this.now();
+      const item: TodoItem = {
+        id,
+        title,
+        createdOn: requestedDate ?? todayKey(timestamp),
+        createdAt: timestamp,
+        completed: false,
+        completedOn: null,
+        completedAt: null,
+        updatedAt: timestamp
+      };
+      const nextTodos = [...this.todos, item];
+      await this.persistTodos(nextTodos);
+      this.todos = nextTodos;
+      return this.todoSnapshot();
+    });
+  }
+
+  updateTodo(input: unknown): Promise<TodoSnapshot> {
+    return this.enqueue(async () => {
+      if (!isRecord(input)) throw new Error('参数无效');
+      const todo = this.findTodo(input.id);
+      const title = normalizeTodoTitle(input.title);
+      const timestamp = this.now();
+      const nextTodos = this.todos.map((candidate) =>
+        candidate.id === todo.id ? { ...candidate, title, updatedAt: timestamp } : candidate
+      );
+      await this.persistTodos(nextTodos);
+      this.todos = nextTodos;
+      return this.todoSnapshot();
+    });
+  }
+
+  setTodoCompleted(input: unknown): Promise<TodoSnapshot> {
+    return this.enqueue(async () => {
+      if (!isRecord(input)) throw new Error('参数无效');
+      const todo = this.findTodo(input.id);
+      if (typeof input.completed !== 'boolean') throw new Error('完成状态无效');
+      if (input.date !== undefined && !isDateKey(input.date)) throw new Error('日期无效');
+
+      if (input.completed) {
+        const timestamp = this.now();
+        const completionDate = input.date ?? todayKey(timestamp);
+        if (todo.completed) {
+          if (todo.completedOn !== null && completionDate < todo.completedOn) {
+            throw new Error(`完成日不能早于当前完成日（${todo.completedOn}）`);
+          }
+          return this.todoSnapshot();
+        }
+        if (completionDate < todo.createdOn) {
+          throw new Error(`完成日不能早于创建日（${todo.createdOn}）`);
+        }
+        const nextTodo: TodoItem = {
+          ...todo,
+          completed: true,
+          completedOn: completionDate,
+          completedAt: timestamp,
+          updatedAt: timestamp
+        };
+        const nextTodos = this.todos.map((candidate) => (candidate.id === todo.id ? nextTodo : candidate));
+        await this.persistTodos(nextTodos);
+        this.todos = nextTodos;
+      } else if (todo.completed) {
+        const nextTodo: TodoItem = {
+          ...todo,
+          completed: false,
+          completedOn: null,
+          completedAt: null,
+          updatedAt: this.now()
+        };
+        const nextTodos = this.todos.map((candidate) => (candidate.id === todo.id ? nextTodo : candidate));
+        await this.persistTodos(nextTodos);
+        this.todos = nextTodos;
+      }
+
+      return this.todoSnapshot();
+    });
+  }
+
+  deleteTodo(input: unknown): Promise<TodoSnapshot> {
+    return this.enqueue(async () => {
+      if (!isRecord(input)) throw new Error('参数无效');
+      const todo = this.findTodo(input.id);
+      const nextTodos = this.todos.filter((candidate) => candidate.id !== todo.id);
+      await this.persistTodos(nextTodos);
+      this.todos = nextTodos;
+      return this.todoSnapshot();
+    });
+  }
+
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
     const result = this.queue.then(operation, operation);
     this.queue = result.then(
@@ -303,6 +506,76 @@ class FileWorkbenchStore implements WorkbenchStore {
       },
       workspaces: this.workspaces.map((workspace) => ({ ...workspace }))
     };
+  }
+
+  private todoSnapshot(): TodoSnapshot {
+    return { items: this.todos.map((todo) => ({ ...todo })) };
+  }
+
+  private async loadTodos(): Promise<void> {
+    const todosPath = path.join(this.dataRoot, TODOS_FILE);
+    let rawBuffer: Buffer | null = null;
+    try {
+      rawBuffer = await fs.readFile(todosPath);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        throw error;
+      }
+    }
+
+    if (rawBuffer === null) {
+      const emptyItems: TodoItem[] = [];
+      await this.persistTodos(emptyItems);
+      this.todos = emptyItems;
+      return;
+    }
+
+    let parsed: unknown;
+    let parsedOk = true;
+    try {
+      parsed = JSON.parse(rawBuffer.toString('utf8')) as unknown;
+    } catch {
+      parsedOk = false;
+    }
+
+    const { items, needsWrite } = parsedOk
+      ? normalizeTodoData(parsed)
+      : { items: [] as TodoItem[], needsWrite: true };
+
+    if (needsWrite) {
+      await writeUniqueTodoBackup(todosPath, rawBuffer, this.now());
+      await this.persistTodos(items);
+    }
+    this.todos = items;
+  }
+
+  private async persistTodos(items: readonly TodoItem[]): Promise<void> {
+    await writeJsonAtomic(path.join(this.dataRoot, TODOS_FILE), {
+      version: TODO_DATA_VERSION,
+      items
+    });
+  }
+
+  private allocateTodoId(): string {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      const id = this.makeId();
+      if (typeof id !== 'string' || id.trim().length === 0) {
+        throw new Error('生成的待办标识无效');
+      }
+      if (!this.todos.some((todo) => todo.id === id)) return id;
+    }
+    throw new Error('无法生成唯一的待办标识');
+  }
+
+  private findTodo(id: unknown): TodoItem {
+    if (typeof id !== 'string' || id.length === 0) {
+      throw new Error('待办不存在');
+    }
+    const todo = this.todos.find((candidate) => candidate.id === id);
+    if (!todo) {
+      throw new Error('待办不存在');
+    }
+    return todo;
   }
 
   private async loadSettings(): Promise<void> {

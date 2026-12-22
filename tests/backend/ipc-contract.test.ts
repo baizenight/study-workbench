@@ -36,7 +36,12 @@ describe('typed IPC 约定与 preload API', () => {
         'deleteWorkspace',
         'selectWorkspace',
         'setActiveMode',
-        'setTheme'
+        'setTheme',
+        'getTodos',
+        'createTodo',
+        'updateTodo',
+        'setTodoCompleted',
+        'deleteTodo'
       ].sort()
     );
 
@@ -64,6 +69,30 @@ describe('typed IPC 约定与 preload API', () => {
     const deleted = await api.deleteWorkspace({ mode: 'exploration', id: exploration.id });
     expect(deleted.workspaces.some((workspace) => workspace.id === exploration.id)).toBe(false);
     expect(deleted.settings.selectedWorkspaceByMode.exploration).toBeUndefined();
+
+    expect(await api.getTodos()).toEqual({ items: [] });
+    const withTodo = await api.createTodo({ title: '  复习线代  ', date: '2026-12-22' });
+    const todo = withTodo.items[0]!;
+    expect(todo).toMatchObject({ title: '复习线代', createdOn: '2026-12-22', completed: false });
+
+    const renamedTodo = await api.updateTodo({ id: todo.id, title: '复习线性代数' });
+    expect(renamedTodo.items[0]?.title).toBe('复习线性代数');
+
+    const completedTodo = await api.setTodoCompleted({ id: todo.id, completed: true, date: '2026-12-22' });
+    expect(completedTodo.items[0]).toMatchObject({
+      completed: true,
+      completedOn: '2026-12-22'
+    });
+
+    const uncompletedTodo = await api.setTodoCompleted({ id: todo.id, completed: false });
+    expect(uncompletedTodo.items[0]).toMatchObject({
+      completed: false,
+      completedOn: null,
+      completedAt: null
+    });
+
+    const afterDeleteTodo = await api.deleteTodo({ id: todo.id });
+    expect(afterDeleteTodo).toEqual({ items: [] });
   });
 
   it('通道拒绝非法输入时，渲染进程收到带领域错误信息的拒绝', async () => {
@@ -74,6 +103,8 @@ describe('typed IPC 约定与 preload API', () => {
 
     await expect(api.createWorkspace({ mode: 'exam', name: '   ' })).rejects.toThrow('工作区名称不能为空');
     await expect(api.deleteWorkspace({ mode: 'exam', id: 'does-not-exist' })).rejects.toThrow('工作区不存在');
+    await expect(api.createTodo({ title: '   ' })).rejects.toThrow('待办内容不能为空');
+    await expect(api.deleteTodo({ id: 'does-not-exist' })).rejects.toThrow('待办不存在');
   });
 
   it('未注册的通道不会被 preload API 之外的方式暴露', async () => {
@@ -110,5 +141,9 @@ describe('typed IPC 约定与 preload API', () => {
 
     await expect(api.getSnapshot()).rejects.toThrow('拒绝来自不受信任来源的请求');
     await expect(api.createWorkspace({ mode: 'exam', name: '越权' })).rejects.toThrow('拒绝来自不受信任来源的请求');
+    await expect(api.getTodos()).rejects.toThrow('拒绝来自不受信任来源的请求');
+    await expect(api.createTodo({ title: '越权' })).rejects.toThrow('拒绝来自不受信任来源的请求');
+    await expect(api.setTodoCompleted({ id: 'x', completed: true })).rejects.toThrow('拒绝来自不受信任来源的请求');
+    await expect(api.deleteTodo({ id: 'x' })).rejects.toThrow('拒绝来自不受信任来源的请求');
   });
 });

@@ -12,11 +12,12 @@ import {
   ManagementPage,
   ProfilePage,
   StatsPage,
-  TimerPage,
-  TodoPage
+  TimerPage
 } from './pages/SimplePlaceholderPage';
+import { TodoPage } from './pages/TodoPage';
 import { WorkspacePage } from './pages/WorkspacePage';
 import { ROUTES, isKnownRoute } from './router';
+import { TodoProvider } from './todo/TodoProvider';
 import { useHashRoute } from './useHashRoute';
 
 function renderRoute(route: string, snapshot: Snapshot): React.JSX.Element {
@@ -77,9 +78,12 @@ export function App(): React.JSX.Element {
     };
   }, [loadAttempt]);
 
+  const theme = snapshot?.settings.theme;
   useEffect(() => {
-    document.documentElement.dataset.theme = snapshot?.settings.theme ?? 'dark';
-  }, [snapshot?.settings.theme]);
+    if (theme) {
+      document.documentElement.dataset.theme = theme;
+    }
+  }, [theme]);
 
   const applySnapshot = useCallback(async (operation: () => Promise<Snapshot>): Promise<void> => {
     setSnapshot(await operation());
@@ -130,14 +134,16 @@ export function App(): React.JSX.Element {
   }
 
   return (
-    <div className="app-backdrop">
-      <div className="window-frame">
-        <TitleBar />
-        <div className="app-body">
-          <Sidebar snapshot={snapshot} route={route} actions={actions} />
-          <main className="app-main">{renderRoute(route, snapshot)}</main>
+    <TodoProvider>
+      <div className="app-backdrop">
+        <div className="window-frame">
+          <TitleBar />
+          <div className="app-body">
+            <Sidebar snapshot={snapshot} route={route} actions={actions} />
+            <main className="app-main">{renderRoute(route, snapshot)}</main>
+          </div>
         </div>
       </div>
-    </div>
+    </TodoProvider>
   );
 }
