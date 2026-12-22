@@ -13,3 +13,8 @@
 ### Domain docs
 
 单上下文（single-context）：工作区根目录 `GLOSSARY.md`，ADR 放 `docs/adr/`。详见 `docs/agents/domain.md`。
+
+## 并行施工约定（重要）
+
+- 主仓库目录（`master`）只用于集成、验收与 PM 文档；施工会话必须在自己的工作树（`git worktree`）与分支 `ticket/<NN>-<slug>` 内工作，禁止直接在主仓库或 `master` 上开发、合并。
+- 工作树由主仓库的 `scripts/ticket-worktree.ps1 start <NN>` 创建；流程、规则、合并与派活提示模板见 `docs/agents/parallel-workflow.md`。
