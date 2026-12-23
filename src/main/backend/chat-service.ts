@@ -26,6 +26,8 @@ import type { ThreadRepository } from './thread-repository';
 
 export interface ChatServiceOptions {
   repository: ThreadRepository;
+  /** 显式注入共享状态存储（组合/测试用）；省略时按 repository 新建。 */
+  store?: ChatStateStore;
   runtime: AgentRuntime;
   resolveWorkspace: (mode: Mode, workspaceId: string) => Promise<boolean> | boolean;
   makeId?: () => string;
@@ -50,10 +52,12 @@ export class ChatService {
     this.makeId = options.makeId ?? randomUUID;
     this.now = options.now ?? (() => new Date().toISOString());
     this.onWarning = options.onWarning;
-    this.store = new ChatStateStore({
-      repository: options.repository,
-      ...(options.onWarning ? { onWarning: options.onWarning } : {})
-    });
+    this.store =
+      options.store ??
+      new ChatStateStore({
+        repository: options.repository,
+        ...(options.onWarning ? { onWarning: options.onWarning } : {})
+      });
     this.runs = new ChatRunManager({
       store: this.store,
       runtime: options.runtime,

@@ -2,11 +2,16 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AgentRuntimeError } from '../../src/main/backend/agent-runtime';
+import { ChatService } from '../../src/main/backend/chat-service';
+import { ChatStateStore } from '../../src/main/backend/chat-state-store';
 import { FileThreadRepository } from '../../src/main/backend/thread-repository';
 import type { ChatThreadState } from '../../src/shared/chat';
 import {
   EXAM_SCOPE,
+  MemoryThreadRepository,
   createChatHarness,
+  createControllableRuntime,
+  createEventRecorder,
   createFileChatHarness,
   disposeActiveChatHarnesses,
   updatedEvents
@@ -411,76 +416,90 @@ describe('ChatService 崩溃恢复、终态一致性与并发增量', () => {
     expect(afterRestart.threads).toEqual(finalSnapshot.threads);
   });
 
-  it('stopMessage 将无活动 run 的孤儿 streaming 消息修复为 stopped 并持久化广播', async () => {
-    const h = createChatHarness();
-    const created = await h.service.createThread(EXAM_SCOPE);
-    const threadId = created.activeThreadId!;
-    const initial = await h.getSnapshot();
-    const thread = initial.threads[0]!;
-    const orphanState: ChatThreadState = {
-      threads: [
-        {
-          ...thread,
-          updatedAt: '2026-12-23T00:00:01.000Z',
-          messages: [
-            {
-              id: 'orphan-user',
-              role: 'user',
-              content: '孤儿问题',
-              status: 'complete',
-              createdAt: '2026-12-23T00:00:00.000Z'
-            },
-            {
-              id: 'orphan-assistant',
-              role: 'assistant',
-              content: '半截回答',
-              status: 'streaming',
-              createdAt: '2026-12-23T00:00:01.000Z',
-              attempt: 1,
-              replyToMessageId: 'orphan-user'
-            }
-          ]
-        }
-      ],
-      activeThreadId: threadId
-    };
-    const serviceInternals = h.service as unknown as {
-      store: {
-        entries: Map<
-          string,
-          {
-            committed: ChatThreadState;
-            liveDeltas: Map<string, string>;
-            recoveredMessages: Map<string, unknown>;
-          }
-        >;
-      };
-    };
-    serviceInternals.store.entries.set(`${EXAM_SCOPE.mode}:${EXAM_SCOPE.workspaceId}`, {
-      committed: structuredClone(orphanState),
-      liveDeltas: new Map(),
-      recoveredMessages: new Map()
+  it('stopMessage 将无活动 run 的孤儿 streaming 修复为 stopped，且磁盘/快照/广播一致', async () => {
+    const repository = new MemoryThreadRepository();
+    const store = new ChatStateStore({ repository });
+    const events = createEventRecorder();
+    const warnings: string[] = [];
+    const threadId = 'orphan-thread';
+    const createdAt = '2026-12-23T00:00:00.000Z';
+    const orphanUpdatedAt = '2026-12-23T00:00:01.000Z';
+    const repairedAt = '2026-12-23T00:00:02.000Z';
+    const service = new ChatService({
+      repository,
+      store,
+      runtime: createControllableRuntime(),
+      resolveWorkspace: () => true,
+      now: () => repairedAt,
+      onStreamEvent: (event) => events.push(event),
+      onWarning: (warning) => warnings.push(warning)
     });
 
-    const stopped = await h.service.stopMessage({ ...EXAM_SCOPE, threadId });
-    const stoppedAssistant = stopped.threads[0]!.messages[1]!;
-    expect(stoppedAssistant).toMatchObject({
-      id: 'orphan-assistant',
-      status: 'stopped',
-      content: '半截回答',
-      attempt: 1
-    });
-    expect(stoppedAssistant.errorCode).toBeUndefined();
-    expect(stoppedAssistant.errorMessage).toBeUndefined();
-    const stopEvent = await h.events.waitFor(
-      (event) => event.type === 'message-updated' && event.message.id === 'orphan-assistant'
-    );
-    if (stopEvent.type !== 'message-updated') throw new Error('事件类型不符');
-    expect(stopEvent.message).toEqual(stoppedAssistant);
-    expect(h.repository.getPersistedState(EXAM_SCOPE)).toEqual({
-      threads: stopped.threads,
-      activeThreadId: stopped.activeThreadId
-    });
+    try {
+      const orphanState: ChatThreadState = {
+        threads: [
+          {
+            id: threadId,
+            title: '孤儿流式线程',
+            createdAt,
+            updatedAt: orphanUpdatedAt,
+            messages: [
+              {
+                id: 'orphan-user',
+                role: 'user',
+                content: '孤儿问题',
+                status: 'complete',
+                createdAt
+              },
+              {
+                id: 'orphan-assistant',
+                role: 'assistant',
+                content: '半截回答',
+                status: 'streaming',
+                createdAt: orphanUpdatedAt,
+                attempt: 1,
+                replyToMessageId: 'orphan-user',
+                errorCode: 'network',
+                errorMessage: '旧错误'
+              }
+            ]
+          }
+        ],
+        activeThreadId: threadId
+      };
+      await store.mutate(EXAM_SCOPE, () => orphanState);
+
+      const stopped = await service.stopMessage({ ...EXAM_SCOPE, threadId });
+      const stoppedAssistant = stopped.threads[0]!.messages[1]!;
+      expect(stoppedAssistant).toMatchObject({
+        id: 'orphan-assistant',
+        role: 'assistant',
+        status: 'stopped',
+        content: '半截回答',
+        attempt: 1,
+        replyToMessageId: 'orphan-user'
+      });
+      expect(stoppedAssistant).not.toHaveProperty('errorCode');
+      expect(stoppedAssistant).not.toHaveProperty('errorMessage');
+      expect(stopped.threads[0]!.updatedAt).toBe(repairedAt);
+      expect(repository.getPersistedState(EXAM_SCOPE)).toEqual({
+        threads: stopped.threads,
+        activeThreadId: stopped.activeThreadId
+      });
+      const broadcast = updatedEvents(events.events);
+      expect(broadcast).toHaveLength(1);
+      expect(broadcast[0]).toMatchObject({
+        type: 'message-updated',
+        mode: EXAM_SCOPE.mode,
+        workspaceId: EXAM_SCOPE.workspaceId,
+        threadId,
+        message: stoppedAssistant
+      });
+      expect(await service.getSnapshot(EXAM_SCOPE)).toEqual(stopped);
+      expect(warnings).toEqual([]);
+    } finally {
+      await service.dispose();
+    }
   });
 
   it('终态与恢复终态都写盘失败后直接重启，磁盘残留 streaming 归一化为 stopped 并可重试', async () => {
