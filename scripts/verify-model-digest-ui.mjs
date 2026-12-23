@@ -41,7 +41,7 @@ import {
 import { startFakeModelServer } from './lib/model-digest-verify/fake-model-server.mjs';
 
 const PNG_1X1 = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z5x8AAAAASUVORK5CYII=',
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
   'base64'
 );
 const DUMMY_MP3 = Buffer.concat([
@@ -235,6 +235,10 @@ async function main() {
       assert(imageDigest.markdown.includes('> 图片位置：diagram.png'), '图片产物缺少位置说明');
       assert(imageDigest.markdown.includes('图片理解结果'), '图片产物未包含模型描述');
       assert(fakeServer.requests.every((item) => item.authOk), '假模型服务收到未鉴权请求');
+      assert(
+        fakeServer.state.validPngCount >= 2,
+        `假模型服务未校验到 2 张 PNG（实际 ${fakeServer.state.validPngCount}）`
+      );
     });
 
     await check('无音频能力时音视频失败给出中文原因且不调用转写', async () => {
@@ -322,18 +326,34 @@ async function main() {
         log
       });
       await clickRetry();
+      await waitForCondition(
+        client,
+        `document.querySelector('.library-detail-pane')?.innerText.includes('时间戳：00:00') ?? false`,
+        { timeoutMs: 20_000, description: '音频重试成功并展示时间戳产物' }
+      );
+      library = await waitForIdle();
+      const audioAfterUiRetry = library.entries.find((entry) => entry.id === audio.id);
+      assert(audioAfterUiRetry?.digest.status === 'done', `音频重试后未完成：${audioAfterUiRetry?.digest.status}（${audioAfterUiRetry?.digest.error ?? ''}）`);
+      const video = entriesByFile.get('lesson.mp4');
+      const videoOutcome = await evaluate(client, buildSelectEntryExpression(video, '视频'), {
+        awaitPromise: false,
+        returnByValue: true
+      });
+      assert(videoOutcome?.ok === true, `选择视频失败：${videoOutcome?.error ?? '未知'}`);
+      await waitForCondition(client, buildDetailMetaExpression(video.fileName), {
+        timeoutMs: 15_000,
+        description: '视频详情已选中'
+      });
+      await clickRetry();
+      await waitForCondition(
+        client,
+        `document.querySelector('.library-detail-pane')?.innerText.includes('时间戳：00:00') ?? false`,
+        { timeoutMs: 20_000, description: '视频重试成功并展示时间戳产物' }
+      );
       library = await waitForIdle();
       for (const fileName of ['lecture.mp3', 'lesson.mp4']) {
         const entry = library.entries.find((item) => item.fileName === fileName);
-        if (entry.digest.status !== 'done') {
-          await call('retryLibraryDigest', { ...scope, entryId: entry.id });
-          library = await waitForIdle();
-        }
-      }
-      library = await waitForIdle();
-      for (const fileName of ['lecture.mp3', 'lesson.mp4']) {
-        const entry = library.entries.find((item) => item.fileName === fileName);
-        assert(entry.digest.status === 'done', `${fileName} 重试后未完成：${entry.digest.status}（${entry.digest.error ?? ''}）`);
+        assert(entry.digest.status === 'done', `${fileName} 经界面重试后未完成：${entry.digest.status}（${entry.digest.error ?? ''}）`);
         const digest = await call('readLibraryDigest', { ...scope, entryId: entry.id });
         assert(digest.markdown.includes('> 时间戳：00:00 - 00:02'), `${fileName} 产物缺少时间戳`);
         assert(digest.markdown.includes('第一段转写'), `${fileName} 产物缺少转写正文`);
@@ -363,13 +383,6 @@ async function main() {
       });
       const detail = await inspectDetail(client, options.timeoutMs);
       assert(detail.text?.includes('扫描页 OCR 结果') || JSON.stringify(detail).includes('扫描页 OCR 结果'), '详情渲染视图缺少 OCR 内容');
-      await captureScreenshot(client, {
-        filePath: path.join(root, 'docs/ui/screenshots/digest-model-scan-pdf-ocr.png'),
-        width: options.width,
-        height: options.height,
-        timeoutMs: options.timeoutMs,
-        log
-      });
       const copyClick = await evaluate(client, buildCopyClickExpression(), {
         awaitPromise: false,
         returnByValue: true
@@ -378,6 +391,13 @@ async function main() {
       await waitForCondition(client, `document.querySelector('.library-detail-pane')?.innerText.includes('已复制') ?? false`, {
         timeoutMs: 10_000,
         description: '复制状态显示已复制'
+      });
+      await captureScreenshot(client, {
+        filePath: path.join(root, 'docs/ui/screenshots/digest-model-scan-pdf-ocr.png'),
+        width: options.width,
+        height: options.height,
+        timeoutMs: options.timeoutMs,
+        log
       });
       await waitForCondition(client, buildLibraryPageReadyExpression(4), {
         timeoutMs: 15_000,

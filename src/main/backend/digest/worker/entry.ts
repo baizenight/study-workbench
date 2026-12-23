@@ -1,5 +1,5 @@
 import { parentPort, workerData } from 'node:worker_threads';
-import { DigestTimeoutError, throwIfAborted } from '../errors';
+import { DigestTimeoutError, cancellationReason, throwIfAborted } from '../errors';
 import { extractPdfOcrImages } from '../pdf/ocr-images';
 import { digestPdf } from '../pdf-digest';
 import { digestPptx } from '../pptx-digest';
@@ -14,6 +14,12 @@ function failureMessage(error: unknown): string {
   if (error instanceof DigestTimeoutError) return error.message;
   if (error instanceof Error && error.message.trim()) return error.message;
   return String(error) || '本地消化失败';
+}
+
+function errorCodeOf(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' && code.trim() ? code : undefined;
 }
 
 async function run(request: DigestWorkerRequest, signal: AbortSignal): Promise<string> {
@@ -39,6 +45,30 @@ function post(response: DigestWorkerResponse): void {
   parentPort?.postMessage(response);
 }
 
+function waitForAck(signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return Promise.reject(cancellationReason(signal));
+  const port = parentPort;
+  if (!port) return Promise.reject(new Error('消化 worker 缺少 parentPort'));
+  return new Promise<void>((resolve, reject) => {
+    const cleanup = (): void => {
+      port.off('message', onMessage);
+      signal.removeEventListener('abort', onAbort);
+    };
+    const onMessage = (message: unknown): void => {
+      if (typeof message === 'object' && message !== null && (message as { type?: unknown }).type === 'ack') {
+        cleanup();
+        resolve();
+      }
+    };
+    const onAbort = (): void => {
+      cleanup();
+      reject(cancellationReason(signal));
+    };
+    port.on('message', onMessage);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 async function main(): Promise<void> {
   if (!parentPort) throw new Error('消化 worker 缺少 parentPort');
   const request = workerData as DigestWorkerRequest;
@@ -49,19 +79,28 @@ async function main(): Promise<void> {
   timer.unref?.();
   try {
     if (request.kind === 'pdf-ocr-images') {
-      const pages = await extractPdfOcrImages(request.bytes, { signal: controller.signal });
+      const result = await extractPdfOcrImages(request.bytes, {
+        signal: controller.signal,
+        onPage: async (page) => {
+          throwIfAborted(controller.signal);
+          post({ ok: true, type: 'page', pageNumber: page.pageNumber, images: page.images });
+          await waitForAck(controller.signal);
+        }
+      });
       throwIfAborted(controller.signal);
-      post({ ok: true, pages });
+      post({ ok: true, type: 'done', pageCount: result.pageCount });
     } else {
       const markdown = await run(request, controller.signal);
       throwIfAborted(controller.signal);
       post({ ok: true, markdown });
     }
   } catch (error) {
+    const code = errorCodeOf(error);
     const failure: DigestWorkerFailure = {
       ok: false,
       message: failureMessage(error),
-      ...(error instanceof Error ? { errorName: error.name } : {})
+      ...(error instanceof Error ? { errorName: error.name } : {}),
+      ...(code ? { errorCode: code } : {})
     };
     post(failure);
   } finally {
@@ -70,10 +109,12 @@ async function main(): Promise<void> {
 }
 
 void main().catch((error: unknown) => {
+  const code = errorCodeOf(error);
   const failure: DigestWorkerFailure = {
     ok: false,
     message: failureMessage(error),
-    ...(error instanceof Error ? { errorName: error.name } : {})
+    ...(error instanceof Error ? { errorName: error.name } : {}),
+    ...(code ? { errorCode: code } : {})
   };
   post(failure);
 });

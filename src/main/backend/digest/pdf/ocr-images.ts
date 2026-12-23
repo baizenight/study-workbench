@@ -7,7 +7,9 @@ import {
 } from '../errors';
 import { invalidPdfError, mapPdfError } from './errors';
 import { OPS } from './loader';
-import { PDF_LIMITS, PdfBudget } from './limits';
+import { PdfBudget } from './limits';
+import { preparePdfInput } from './input';
+import { decodedBase64Bytes } from '../bytes';
 import { withPdfDocument } from './loader';
 import { guardPdfStreams } from './stream-guard';
 
@@ -23,14 +25,29 @@ export interface PdfOcrPage {
   readonly images: readonly PdfOcrImage[];
 }
 
-export interface PdfOcrImagesOptions {
-  readonly signal?: AbortSignal;
+export interface PdfOcrLimits {
+  readonly maxPages: number;
+  readonly maxImagesPerPage: number;
+  readonly maxImagePixels: number;
+  readonly maxImageBytes: number;
+  readonly maxTotalImageBytes: number;
 }
 
-const MAX_OCR_PAGES = 50;
-const MAX_IMAGES_PER_PAGE = 8;
-const MAX_IMAGE_PIXELS = 16 * 1024 * 1024;
-const MAX_OUTPUT_IMAGE_BYTES = 8 * 1024 * 1024;
+export const PDF_OCR_LIMITS: PdfOcrLimits = Object.freeze({
+  maxPages: 50,
+  maxImagesPerPage: 8,
+  maxImagePixels: 16 * 1024 * 1024,
+  maxImageBytes: 8 * 1024 * 1024,
+  maxTotalImageBytes: 32 * 1024 * 1024
+});
+
+export interface PdfOcrImagesOptions {
+  readonly signal?: AbortSignal;
+  /** 按页回调；调用方处理完当前页后才会提取下一页，避免全量 base64 累积。 */
+  readonly onPage: (page: PdfOcrPage) => void | Promise<void>;
+  /** 测试可覆盖预算上限以验证边界行为；生产使用 PDF_OCR_LIMITS。 */
+  readonly limits?: Partial<PdfOcrLimits>;
+}
 
 let crcTable: Uint32Array | null = null;
 
@@ -121,7 +138,11 @@ interface DecodedImageLike {
   data?: unknown;
 }
 
-function encodeImageObject(raw: unknown): PdfOcrImage | null {
+/** 将 pdfjs 解码后的图像对象（RGB/RGBA/1bpp）编码为 PNG base64；不支持的格式返回 null。 */
+export function encodePdfImageObject(
+  raw: unknown,
+  limits: PdfOcrLimits = PDF_OCR_LIMITS
+): PdfOcrImage | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const image = raw as DecodedImageLike;
   const width = image.width;
@@ -139,7 +160,7 @@ function encodeImageObject(raw: unknown): PdfOcrImage | null {
   ) {
     return null;
   }
-  if (width * height > MAX_IMAGE_PIXELS) {
+  if (width * height > limits.maxImagePixels) {
     throw new DigestResourceLimitError('扫描 PDF 页面图像像素过大，无法进行 OCR');
   }
 
@@ -175,7 +196,7 @@ function encodeImageObject(raw: unknown): PdfOcrImage | null {
   }
 
   const png = encodePng(width, height, colorType, pixels);
-  if (png.length > MAX_OUTPUT_IMAGE_BYTES) {
+  if (png.length > limits.maxImageBytes) {
     throw new DigestResourceLimitError('扫描 PDF 单页图像过大，无法提交给视觉模型');
   }
   return {
@@ -190,17 +211,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-async function extractPageOcrImages(page: PDFPageProxy, budget: PdfBudget): Promise<PdfOcrImage[]> {
+async function extractPageOcrImages(
+  page: PDFPageProxy,
+  budget: PdfBudget,
+  limits: PdfOcrLimits,
+  totalBudget: { usedBytes: number }
+): Promise<PdfOcrImage[]> {
   const operatorList = await budget.await(page.getOperatorList());
   const images: PdfOcrImage[] = [];
   const seen = new Set<string>();
   const add = (image: PdfOcrImage | null): void => {
     if (!image) return;
-    if (images.length >= MAX_IMAGES_PER_PAGE) {
+    if (images.length >= limits.maxImagesPerPage) {
       throw new DigestResourceLimitError(
-        `扫描 PDF 单页图片数量超过 OCR 上限（最多 ${MAX_IMAGES_PER_PAGE} 张）`
+        `扫描 PDF 单页图片数量超过 OCR 上限（最多 ${limits.maxImagesPerPage} 张）`
       );
     }
+    const bytes = decodedBase64Bytes(image.base64);
+    if (totalBudget.usedBytes + bytes > limits.maxTotalImageBytes) {
+      throw new DigestResourceLimitError(
+        `扫描 PDF 图片总大小超过 OCR 预算上限（最多 ${limits.maxTotalImageBytes} 字节）`
+      );
+    }
+    totalBudget.usedBytes += bytes;
     images.push(image);
   };
 
@@ -214,7 +247,7 @@ async function extractPageOcrImages(page: PDFPageProxy, budget: PdfBudget): Prom
       seen.add(objId);
       if (!page.objs.has(objId)) continue;
       try {
-        add(encodeImageObject(page.objs.get(objId)));
+        add(encodePdfImageObject(page.objs.get(objId), limits));
       } catch (error) {
         if (error instanceof DigestResourceLimitError) throw error;
       }
@@ -224,7 +257,7 @@ async function extractPageOcrImages(page: PDFPageProxy, budget: PdfBudget): Prom
       const inline = Array.isArray(args) ? args[0] : undefined;
       if (!isRecord(inline)) continue;
       try {
-        add(encodeImageObject(inline));
+        add(encodePdfImageObject(inline, limits));
       } catch (error) {
         if (error instanceof DigestResourceLimitError) throw error;
       }
@@ -233,73 +266,40 @@ async function extractPageOcrImages(page: PDFPageProxy, budget: PdfBudget): Prom
   return images;
 }
 
-function hasPdfHeader(bytes: Uint8Array): boolean {
-  const limit = Math.min(bytes.byteLength, 1024);
-  for (let index = 0; index <= limit - 6; index += 1) {
-    if (
-      bytes[index] === 0x25 &&
-      bytes[index + 1] === 0x50 &&
-      bytes[index + 2] === 0x44 &&
-      bytes[index + 3] === 0x46 &&
-      bytes[index + 4] === 0x2d
-    ) {
-      const version = bytes[index + 5] ?? 0;
-      return version >= 0x30 && version <= 0x39;
-    }
-  }
-  return false;
-}
-
-function normalizePdfInput(bytes: Uint8Array): Uint8Array {
-  const isExactOwnedView =
-    !Buffer.isBuffer(bytes) &&
-    bytes.byteOffset === 0 &&
-    bytes.byteLength === bytes.buffer.byteLength &&
-    bytes.buffer instanceof ArrayBuffer;
-  if (isExactOwnedView) return bytes;
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  return copy;
-}
-
 /**
- * 从扫描 PDF 提取每页内嵌图片并编码为 PNG，供主线程调用视觉模型 OCR。
- * 解析仍在独立 worker 中完成；只返回页面像素图片与页码，不接收文件路径。
+ * 从扫描 PDF 按页流式提取内嵌图片并编码为 PNG，供主线程逐页调用视觉模型 OCR。
+ * 只在校验与内存中解析；每页编码后立即回调（worker 中等待主线程 ack 后才处理下一页），
+ * 不在解析器内累积全部页面 base64。总 PNG 字节数有预算上限。
  */
 export async function extractPdfOcrImages(
   bytes: Uint8Array,
-  options: PdfOcrImagesOptions = {}
-): Promise<PdfOcrPage[]> {
+  options: PdfOcrImagesOptions
+): Promise<{ pageCount: number }> {
   const signal = options.signal;
+  const limits: PdfOcrLimits = { ...PDF_OCR_LIMITS, ...(options.limits ?? {}) };
   throwIfAborted(signal);
-  if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) throw invalidPdfError();
-  if (bytes.byteLength > PDF_LIMITS.maxInputBytes) {
-    throw new DigestResourceLimitError(
-      `PDF 文件过大，超过本地解析上限（最多 ${PDF_LIMITS.maxInputBytes} 字节）`
-    );
-  }
-  if (!hasPdfHeader(bytes)) throw invalidPdfError();
-
   const budget = new PdfBudget(signal);
   try {
-    const pdfBytes = normalizePdfInput(bytes);
+    const pdfBytes = preparePdfInput(bytes);
     guardPdfStreams(pdfBytes, budget);
     return await withPdfDocument(pdfBytes, budget, async (document) => {
       if (!Number.isInteger(document.numPages) || document.numPages <= 0) {
         throw invalidPdfError();
       }
-      if (document.numPages > MAX_OCR_PAGES) {
+      if (document.numPages > limits.maxPages) {
         throw new DigestResourceLimitError(
-          `扫描 PDF 页数超过模型 OCR 上限（最多 ${MAX_OCR_PAGES} 页）`
+          `扫描 PDF 页数超过模型 OCR 上限（最多 ${limits.maxPages} 页）`
         );
       }
-      const pages: PdfOcrPage[] = [];
+      const totalBudget = { usedBytes: 0 };
+      let pageCount = 0;
       for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber += 1) {
         budget.check();
         await budget.yield();
         const page = await budget.await(document.getPage(pageNumber));
+        let images: PdfOcrImage[];
         try {
-          pages.push({ pageNumber, images: await extractPageOcrImages(page, budget) });
+          images = await extractPageOcrImages(page, budget, limits, totalBudget);
         } finally {
           try {
             page.cleanup();
@@ -307,8 +307,11 @@ export async function extractPdfOcrImages(
             // ignore cleanup failure
           }
         }
+        pageCount = pageNumber;
+        await options.onPage({ pageNumber, images });
+        throwIfAborted(signal);
       }
-      return pages;
+      return { pageCount };
     });
   } catch (error) {
     throw mapPdfError(normalizeAbortError(error, signal));

@@ -608,7 +608,7 @@ describe('真实 provider 模型客户端请求与错误处理（fake fetch）',
     await expect(slow.vision(request)).rejects.toThrow('模型调用超时');
   });
 
-  it('模型响应超过大小上限时报错并取消读取', async () => {
+  it('模型响应超过大小上限时报错并返回安全中文原因', async () => {
     const oversized = new Uint8Array(8 * 1024 * 1024 + 1);
     const fetchImpl = (async () =>
       new Response(
@@ -635,7 +635,7 @@ describe('真实 provider 模型客户端请求与错误处理（fake fetch）',
     ).rejects.toThrow('模型服务返回内容过大');
   });
 
-  it('外部取消信号、重定向与畸形响应均给出中文错误', async () => {
+  it('预先取消的外部信号、重定向与畸形响应均给出中文错误', async () => {
     const config = {
       providerTemplateId: 'openai' as const,
       baseUrl: 'https://api.openai.com/v1',
