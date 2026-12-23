@@ -29,3 +29,15 @@ await build({
   entryPoints: [path.join(root, 'src/preload/preload.ts')],
   outfile: path.join(outdir, 'preload', 'preload.js')
 });
+
+await build({
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  external: ['pdfjs-dist', 'fflate', 'fast-xml-parser'],
+  sourcemap: true,
+  logLevel: 'info',
+  entryPoints: [path.join(root, 'src/main/backend/digest/worker/entry.ts')],
+  outfile: path.join(outdir, 'main', 'digest-worker.mjs')
+});

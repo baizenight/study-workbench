@@ -38,6 +38,14 @@ export interface SafeStoreFsMessages {
   outOfBounds?: string;
 }
 
+export interface ReadFileBytesOptions {
+  readonly signal?: AbortSignal;
+  readonly maxBytes?: number;
+  readonly missingError?: string;
+  readonly invalidPathError?: string;
+  readonly tooLargeError?: string;
+}
+
 export interface SafeStoreFsOptions {
   hooks?: LibraryFileHooks;
   messages?: SafeStoreFsMessages;
@@ -193,6 +201,38 @@ export class SafeStoreFs {
       throw new Error(this.symlinkMessage);
     }
     return target;
+  }
+
+  /**
+   * 在安全边界内读取二进制文件：先 resolveSafePath（词法包含 + 逐级 lstat/realpath），
+   * 再校验符号链接/普通文件/大小上限，最后按 signal 取消读取。
+   */
+  async readFileBytes(
+    segments: readonly string[],
+    options: ReadFileBytesOptions = {}
+  ): Promise<Uint8Array> {
+    const target = await this.resolveSafePath(...segments);
+    const stat = await lstatIfExists(target);
+    if (!stat) throw new Error(options.missingError ?? '文件不存在');
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+      throw new Error(options.invalidPathError ?? SYMLINK_ERROR);
+    }
+    if (options.maxBytes !== undefined && stat.size > options.maxBytes) {
+      throw new Error(options.tooLargeError ?? '文件超过读取上限');
+    }
+    let data: Buffer;
+    try {
+      data = await fs.readFile(target, options.signal ? { signal: options.signal } : undefined);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw new Error(options.missingError ?? '文件不存在');
+      }
+      throw error;
+    }
+    if (options.maxBytes !== undefined && data.byteLength > options.maxBytes) {
+      throw new Error(options.tooLargeError ?? '文件超过读取上限');
+    }
+    return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   }
 
   async writeText(

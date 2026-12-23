@@ -1,8 +1,13 @@
 import type { LibraryFileType } from '../../shared/library';
 
+export interface DigestSourceReadOptions {
+  readonly signal?: AbortSignal;
+}
+
 /**
  * 消化器输入。sourcePath 是后端校验后的绝对路径，位于当前工作区资料库内。
- * 消化器只允许读取源文件，不得修改它。
+ * 消化器只允许读取源文件，不得修改它；实际读取必须经 readSource（FileLibrary 通过 SafeStoreFs 提供）
+ * 进入资料库安全边界，不允许自行拼接路径或访问任意外部路径。
  */
 export interface DigestInput {
   readonly sourceId: string;
@@ -11,6 +16,8 @@ export interface DigestInput {
   readonly extension: string;
   readonly type: LibraryFileType;
   readonly sourcePath: string;
+  /** 通过 SafeStoreFs 安全边界读取源文件原始字节（校验路径/符号链接/大小上限并支持取消）。 */
+  readonly readSource?: (options?: DigestSourceReadOptions) => Promise<Uint8Array>;
 }
 
 export interface DigestResult {

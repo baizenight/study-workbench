@@ -1,8 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Mode } from '../../shared/domain';
 import type { LibraryEntry } from '../../shared/library';
 import { copyTextToClipboard } from '../clipboard';
 import { getUserFacingErrorMessage } from '../error-message';
+import { MarkdownErrorBoundary } from '../markdown/ErrorBoundary';
+import { parseMarkdown } from '../markdown/parser';
+import { SafeMarkdown } from './SafeMarkdown';
 
 interface LibraryDigestViewProps {
   entry: LibraryEntry;
@@ -51,6 +54,11 @@ export function LibraryDigestView({
       cancelled = true;
     };
   }, [mode, workspaceId, entry.id, entry.digest.status, entry.digest.updatedAt, attempt]);
+
+  const markdownDocument = useMemo(
+    () => (markdown === null ? null : parseMarkdown(markdown)),
+    [markdown]
+  );
 
   if (entry.digest.status === 'digesting') {
     return <p className="library-preview-hint">正在消化中，请稍候…</p>;
@@ -113,6 +121,11 @@ export function LibraryDigestView({
             复制失败，请手动选择文本复制
           </span>
         ) : null}
+      </div>
+      <div className="library-digest-rendered" aria-label="消化产物渲染视图">
+        <MarkdownErrorBoundary key={`${entry.id}:${entry.digest.updatedAt}`}>
+          {markdownDocument ? <SafeMarkdown parsedDocument={markdownDocument} /> : null}
+        </MarkdownErrorBoundary>
       </div>
       <pre className="library-digest-content" aria-label="消化产物 Markdown">
         {markdown}

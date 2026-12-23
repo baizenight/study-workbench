@@ -3,6 +3,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { APP_CLOSE_REQUEST_EVENT, WINDOW_CONTROL_CHANNELS, type WindowState } from '../shared/contract';
 import type { Theme } from '../shared/domain';
+import { createLocalDigestProcessors } from './backend/digest/local-processors';
 import {
   createIpcSenderGuard,
   createWindowBackgroundSync,
@@ -81,7 +82,10 @@ async function ensureBackend(): Promise<WorkbenchStore> {
   let activeTimerStore = timerStore;
   let activeWhiteNoiseStore = whiteNoiseStore;
   if (!workbenchStore) {
-    workbenchStore = await openWorkbenchStore({ dataRoot: resolveDataRoot() });
+    workbenchStore = await openWorkbenchStore({
+      dataRoot: resolveDataRoot(),
+      digestProcessors: createLocalDigestProcessors()
+    });
     store = workbenchStore;
     // 资料库存储一打开就登记退出清理，避免随后打开计时存储失败/退出时漏释放。
     registerLibraryDisposeTask(workbenchStore);
