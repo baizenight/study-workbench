@@ -22,8 +22,11 @@ import {
 } from './protocol';
 
 const WORKER_FILE_NAME = 'digest-worker.mjs';
-const CACHE_WORKER_PATH = path.join('node_modules', '.cache', 'study-workbench', WORKER_FILE_NAME);
+const DIST_WORKER_RELATIVE_PATH = path.join('dist-electron', 'main', WORKER_FILE_NAME);
 const DEFAULT_TIMEOUT_MS = 120_000;
+
+/** vitest.config.ts 的 define 仅测试构建注入；主进程产物构建不定义该常量。 */
+declare const __TEST_DIGEST_WORKER_PATH__: string | undefined;
 const PDF_ERROR_CODES: ReadonlySet<string> = new Set([
   'PDF_INVALID',
   'PDF_ENCRYPTED',
@@ -35,22 +38,53 @@ export interface ResolveWorkerOptions {
   readonly workerPath?: string;
 }
 
-/** 按优先级定位解析 worker：显式注入 → 环境变量 → 主进程产物同目录 → dist → vitest 缓存目录。 */
-export function resolveDigestWorkerPath(options: ResolveWorkerOptions = {}): string {
-  const candidates: string[] = [];
-  if (options.workerPath) candidates.push(path.resolve(options.workerPath));
-  const envPath = process.env.STUDY_DIGEST_WORKER_PATH;
-  if (envPath && envPath.trim()) candidates.push(path.resolve(envPath.trim()));
-  if (typeof __dirname === 'string') {
-    candidates.push(path.join(__dirname, WORKER_FILE_NAME));
+export interface DigestWorkerPathContext {
+  /** 测试构建注入的 globalSetup 缓存 worker；生产为 undefined。 */
+  readonly testWorkerPath?: string;
+  readonly cwd: string;
+  readonly mainDir?: string;
+  readonly fileExists: (candidate: string) => boolean;
+}
+
+/**
+ * 解析 worker 路径（显式 workerPath 始终最高优先）：
+ * - 测试运行（存在 testWorkerPath）：只回退到 globalSetup 新构建的缓存 worker，忽略 dist-electron；
+ * - 生产运行：只回退到主进程产物同目录或工作区 dist-electron/main，绝不使用测试缓存。
+ */
+export function resolveDigestWorkerPathWithContext(
+  options: ResolveWorkerOptions,
+  context: DigestWorkerPathContext
+): string {
+  const explicit = options.workerPath
+    ? path.resolve(context.cwd, options.workerPath)
+    : undefined;
+  if (explicit && context.fileExists(explicit)) return explicit;
+
+  const fallback = context.testWorkerPath
+    ? [path.resolve(context.cwd, context.testWorkerPath)]
+    : [
+        ...(context.mainDir ? [path.join(context.mainDir, WORKER_FILE_NAME)] : []),
+        path.resolve(context.cwd, DIST_WORKER_RELATIVE_PATH)
+      ];
+  for (const candidate of fallback) {
+    if (context.fileExists(candidate)) return candidate;
   }
-  candidates.push(path.resolve(process.cwd(), 'dist-electron', 'main', WORKER_FILE_NAME));
-  candidates.push(path.resolve(process.cwd(), CACHE_WORKER_PATH));
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) return candidate;
-  }
-  const expected = options.workerPath ?? CACHE_WORKER_PATH;
+  const expected = explicit ?? fallback[0];
   throw new Error(`本地消化工作线程未构建（缺少 ${expected}），请先执行构建`);
+}
+
+function currentDigestWorkerContext(): DigestWorkerPathContext {
+  return {
+    testWorkerPath:
+      typeof __TEST_DIGEST_WORKER_PATH__ === 'string' ? __TEST_DIGEST_WORKER_PATH__ : undefined,
+    cwd: process.cwd(),
+    mainDir: typeof __dirname === 'string' ? __dirname : undefined,
+    fileExists: existsSync
+  };
+}
+
+export function resolveDigestWorkerPath(options: ResolveWorkerOptions = {}): string {
+  return resolveDigestWorkerPathWithContext(options, currentDigestWorkerContext());
 }
 
 export interface RunDigestWorkerOptions {
