@@ -4,15 +4,15 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；03b：工作界面渲染与布局骨架；03c：真实运行时与模型切换
 
-**Status:** needs-rework
+**Status:** ready-to-merge
 
-- [ ] 管理页预设页签展示并可编辑全部字段
-- [ ] 5 个内置预设不可删除，可复制、编辑、恢复默认；策略内容体现 §4.9 的学科差异
-- [ ] 可新建、复制、编辑、删除自定义预设，并导入导出为本地文件
-- [ ] 对话中切换预设即时生效且不丢上下文；预设的默认模型覆盖生效
-- [ ] 预设提示词、输出约束与工具权限进入运行时请求（mock 请求可验证）
-- [ ] 主页置顶预设可选 1–3 个，默认数学/语言/计算机，选择持久化
-- [ ] 术语使用 GLOSSARY 词汇；单测覆盖 CRUD、内置保护、导入导出、置顶数量校验
+- [x] 管理页预设页签展示并可编辑全部字段
+- [x] 5 个内置预设不可删除，可复制、编辑、恢复默认；策略内容体现 §4.9 的学科差异
+- [x] 可新建、复制、编辑、删除自定义预设，并导入导出为本地文件
+- [x] 对话中切换预设即时生效且不丢上下文；预设的默认模型覆盖生效
+- [x] 预设提示词、输出约束与工具权限进入运行时请求（mock 请求可验证）
+- [x] 主页置顶预设可选 1–3 个，默认数学/语言/计算机，选择持久化
+- [x] 术语使用 GLOSSARY 词汇；单测覆盖 CRUD、内置保护、导入导出、置顶数量校验
 
 ## Comments
 
@@ -55,3 +55,24 @@
 - `git merge-tree --write-tree master HEAD`：仅在 `src/main/backend/chat-service.ts` 冲突，确认 P2。
 
 **结论：功能与代码质量通过，暂因 master 合并冲突退回返工；解决冲突并复验后即可验收。**
+
+---
+
+### PM 2026-12-23 复审结论：通过（ready-to-merge）
+
+审核对象：分支 `ticket/04-preset-system-and-management`，Merge commit `89d8b53`（`merge: sync master for ticket 04 (ticket 04)`，包含功能提交 `e05bceb` 与当前 master `65f7804`，已包含 ticket 17/20）。工作树干净；`git merge-tree --write-tree master HEAD` 无冲突；分支未修改 `.scratch/` 票据文件。
+
+**原 P2 阻塞项已关闭**
+
+- 已合并当前 master。`src/main/backend/chat-service.ts` 冲突已按 ticket 20 的 `ModeRuntimeRegistry` 结构解决：保留 `modes: ModeRuntimeRegistry<Mode>`、`modes.requireChat` 拒绝探索模式对话、`modeChat.executor` 执行运行时、按模式组装基础提示词；同时保留 `resolvePreset` / `resolvePresetForThread`（删除预设时回退 `builtin-general`）、`selectPreset` 持久化 `thread.presetId` 且不丢消息、`modelConfigId = thread.modelConfigId ?? preset.defaultModelConfigId` 优先级，以及 `preset` 透传到系统提示词与 `StartChatRunInput`。
+- `main.ts` 同时保留 `workspaceFiles` 服务与新增 `presetStore` / `registerPresetIpc` / shutdown dispose，`createDefaultModeRegistry({ examExecutor: createAiSdkAgentRuntime() })` 与 `resolvePreset: activePresetStore.getPreset` 正确衔接。
+- 新增集成回归测试「保留 ModeRuntimeRegistry 模式提示词扩展并与预设提示词合并，探索模式仍不可对话」（`tests/backend/chat-presets.test.ts`），验证模式基础提示词/模式预设/全局预设/技能扩展顺序与探索模式拒绝提示；`tests/renderer/chat-workspace-layout.test.tsx` 更新为实际启用的「预设选择」combobox。ticket 17 右侧栏与 ticket 20 探索模式壳/测试保留。
+- 独立验证：Node 22（`D:\devtools\node-v22.24.0-win-x64`）下运行 `pnpm verify` 通过（typecheck；111 个测试文件 / 1236 个测试；build）；独立运行 `node scripts/verify-presets-ui.mjs --out-dir <临时目录>` 通过 23/23 项检查、9 张截图、0 外部请求、0 异常/控制台/日志错误/弹窗，3 次 mock 请求均携带预设系统段，第 2/3 轮携带数学预设与 2→4→6 条消息；工作树已恢复干净。合并后的 `docs/ui/presets-evidence.json` 与 `docs/ui/screenshots/presets-chat-*.png` 已反映 ticket 17/20 当前界面（右侧栏工作区文件 + 预设选择器）。
+
+**Spec 轴与 Standards 轴**
+
+- 7 项验收标准全部通过（详见上一轮审核记录的逐项文件/测试证据，本轮无功能回退）：管理页字段编辑；5 个内置预设不可删除、可复制/编辑/恢复及 §4.9 差异；自定义 CRUD 与本地文件导入导出；对话切换即时生效/保留上下文/默认模型覆盖；预设策略、输出约束、工具权限进入运行时请求；主页置顶 1–3 与默认/持久化；GLOSSARY 词汇与单测覆盖。
+- Standards 轴通过：分层清晰（共享契约与校验 / 持久化解析 / 串行队列+原子写+损坏恢复 / 提示词渲染 / 固定 IPC 通道 / Provider 与受控表单），无全局可变状态，资源清理与错误校验完整，设计令牌与亮暗主题符合规范；合并适配复用模式运行时扩展点，未复制或旁路新结构。
+- P3 备注（不阻塞，后续票可优化）：预设 `defaultModelConfigId` 仅校验安全 ID，不校验模型是否存在；ChatPanel 未显式选模型时展示「默认模型/跟随全局」，但预设默认模型可能已生效；删除/恢复默认无二次确认框；主页置顶按钮点击发起对话仍归 ticket 11。
+
+**结论：通过（ready-to-merge），可以合并。**
