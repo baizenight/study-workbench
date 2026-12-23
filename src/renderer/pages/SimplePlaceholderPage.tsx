@@ -3,7 +3,7 @@ import type { IconName } from '../components/Icon';
 import { PageShell } from '../components/PageShell';
 
 const PAGES: Record<
-  'inspiration' | 'management',
+  'inspiration',
   { title: string; panelTitle: string; description: string; icon: IconName }
 > = {
   inspiration: {
@@ -11,12 +11,6 @@ const PAGES: Record<
     panelTitle: '每日灵感',
     description: '由模型生成的「专有名词 + 一句话解释」将在后续版本呈现。',
     icon: 'sparkle'
-  },
-  management: {
-    title: '预设与技巧管理',
-    panelTitle: '预设与技巧',
-    description: '预设与技巧的查看、新建、编辑与导入导出将在后续版本呈现。',
-    icon: 'library'
   }
 };
 
@@ -33,8 +27,4 @@ export function SimplePlaceholderPage({ page }: { page: SimplePageKey }): React.
 
 export function InspirationPage(): React.JSX.Element {
   return <SimplePlaceholderPage page="inspiration" />;
-}
-
-export function ManagementPage(): React.JSX.Element {
-  return <SimplePlaceholderPage page="management" />;
 }

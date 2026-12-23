@@ -64,10 +64,17 @@ describe('主页视觉骨架', () => {
 
     expect(within(main).getByText(/期末备考中/)).toBeInTheDocument();
 
-    const presets = [/微积分/, /线性代数/, /英语/].map((pattern) =>
-      within(main).getByRole('button', { name: pattern })
+    const presets = await Promise.all(
+      [/数学/, /语言/, /计算机/].map((pattern) => within(main).findByRole('button', { name: pattern }))
     );
     expect(new Set(presets).size).toBe(3);
+    for (const preset of presets) {
+      expect(preset).toBeDisabled();
+    }
+    expect(within(main).getByText('定义与公式先行，完整推导与例题不跳步')).toBeInTheDocument();
+    expect(within(main).queryByRole('button', { name: /微积分/ })).not.toBeInTheDocument();
+    expect(within(main).queryByRole('button', { name: /线性代数/ })).not.toBeInTheDocument();
+    expect(within(main).queryByRole('button', { name: /英语/ })).not.toBeInTheDocument();
     expect(within(main).getByRole('button', { name: /快速开始/ })).toBeInTheDocument();
 
     for (const cardTitle of ['待办', '计时器', '统计', '灵感']) {
@@ -86,15 +93,27 @@ describe('主页视觉骨架', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('主页占位按钮点击后仍停留在主页，无弹窗且不产生后端写入', async () => {
+  it('主页占位按钮保持禁用且点击后仍停留在主页，无弹窗且不产生后端写入', async () => {
     const user = userEvent.setup();
     const main = await renderHome();
+    const pinnedPresets = await Promise.all(
+      [/数学/, /语言/, /计算机/].map((pattern) => within(main).findByRole('button', { name: pattern }))
+    );
+    for (const preset of pinnedPresets) {
+      expect(preset).toBeDisabled();
+    }
 
     expect(within(main).getByRole('button', { name: /添加待办/ })).toBeInTheDocument();
-    expect(within(main).getByRole('button', { name: /暂停/ })).toBeInTheDocument();
-    expect(within(main).getByRole('button', { name: /结束/ })).toBeInTheDocument();
-    expect(within(main).getByRole('button', { name: /换一批/ })).toBeInTheDocument();
-    expect(within(main).getByRole('button', { name: /快速开始/ })).toBeInTheDocument();
+    const quickStart = within(main).getByRole('button', { name: /快速开始/ });
+    const refresh = within(main).getByRole('button', { name: /换一批/ });
+    const pause = within(main).getByRole('button', { name: /暂停/ });
+    const stop = within(main).getByRole('button', { name: /结束/ });
+    for (const placeholderButton of [quickStart, refresh, pause, stop]) {
+      expect(placeholderButton).toBeDisabled();
+    }
+    for (const timerMode of ['正计时', '倒计时', '番茄钟']) {
+      expect(within(main).getByRole('button', { name: timerMode })).toBeDisabled();
+    }
 
     const snapshotBefore = await harness.api.getSnapshot();
     const filesBefore = await readDirectorySnapshot(harness.dataRoot);

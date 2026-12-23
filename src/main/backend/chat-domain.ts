@@ -73,6 +73,11 @@ export function requireModelConfigId(value: unknown): string | null {
   throw new Error('模型选择无效');
 }
 
+export function requirePresetSelectionId(value: unknown): string {
+  if (typeof value === 'string' && SAFE_CHAT_ID.test(value)) return value;
+  throw new Error('预设选择无效');
+}
+
 export function normalizeCreateTitle(value: unknown): string {
   if (value === undefined || value === null) {
     return DEFAULT_THREAD_TITLE;
@@ -247,6 +252,12 @@ function parseThread(raw: unknown, seenThreadIds: Set<string>): ChatThread | nul
       return null;
     }
     thread.modelConfigId = raw.modelConfigId;
+  }
+  if (raw.presetId !== undefined) {
+    if (typeof raw.presetId !== 'string' || !SAFE_CHAT_ID.test(raw.presetId)) {
+      return null;
+    }
+    thread.presetId = raw.presetId;
   }
   seenThreadIds.add(id);
   return thread;

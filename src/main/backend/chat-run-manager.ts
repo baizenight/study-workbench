@@ -1,4 +1,5 @@
 import type { ChatScope, ChatStreamEvent, ChatMessage, ChatErrorCode } from '../../shared/chat';
+import type { Preset } from '../../shared/presets';
 import { chatErrorMessage } from '../../shared/chat';
 import type {
   AgentRuntime,
@@ -30,6 +31,7 @@ export interface StartChatRunInput {
   modelConfigId?: string | null;
   resolveModel?: ChatModelResolver;
   systemPrompt?: string;
+  preset?: Preset;
 }
 
 type RunOutcome =
@@ -178,6 +180,7 @@ export class ChatRunManager {
         attempt,
         signal: run.controller.signal,
         ...(input.systemPrompt !== undefined ? { systemPrompt: input.systemPrompt } : {}),
+        ...(input.preset !== undefined ? { preset: input.preset } : {}),
         ...(model !== undefined ? { model } : {})
       })) {
         if (run.controller.signal.aborted) break;

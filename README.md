@@ -1,18 +1,18 @@
 # 香香软软小南梁专属可爱学习大集吧
 
-面向个人长期学习的独立桌面学习工作台（Electron 桌面应用，Windows 优先）。当前 `master` 已合并 v1 第 01 张 ticket「应用骨架与工作区」（含 2026-12-22 美术风格返工与第二轮复审返工）、第 06 张 ticket「待办」、第 07 张 ticket「计时器与科目」、第 02 张 ticket「个人设置与模型配置（BYOK）」与第 12 张 ticket「资料库基础与源文件操控」：可启动的桌面应用外壳、自定义标题栏与无边框全幅窗口、固定左侧边栏、全部页面路由与占位、亮/暗设计令牌与首帧主题同步、本地 JSON 持久化后端与 typed IPC、两种模式隔离的工作区 CRUD；全局共享的每日待办清单；正计时/倒计时/番茄钟计时引擎、计时页、科目/记录与关窗握手；本地昵称/头像、模型配置/BYOK/凭据管理器/提供者适配器与关于区；当前工作区资料库、导入/拖拽/粘贴、源文件预览与系统操作、`INDEX.md` 与消化管线/存储一致性与退出协调；本分支并入第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」并实现第 03b 张 ticket「工作界面渲染与布局骨架」：Codex 式对话布局（顶部对话标题与工作区信息、右栏折叠空壳）、消息流 Markdown 与本地打包 KaTeX 行内/块级公式真实排版、Composer 占位入口与线程重命名/删除入口；以及第 09 张 ticket「学习统计」：仅基于计时记录的 7/30 天学习趋势与按日科目占比统计页、个人页学习统计卡片与共享聚合口径；以及第 08 张 ticket「白噪音」：**只做用户导入的本地音频播放，不内置、不合成任何白噪音音频**（多选导入、本地持久化列表、选择/切换/播放/暂停/音量/删除、失败可读可重试、与计时并行且切页/最小化不中断、完全离线）。
+面向个人长期学习的独立桌面学习工作台（Electron 桌面应用，Windows 优先）。当前 `master` 已合并 v1 第 01 张 ticket「应用骨架与工作区」（含 2026-12-22 美术风格返工与第二轮复审返工）、第 06 张 ticket「待办」、第 07 张 ticket「计时器与科目」、第 02 张 ticket「个人设置与模型配置（BYOK）」与第 12 张 ticket「资料库基础与源文件操控」：可启动的桌面应用外壳、自定义标题栏与无边框全幅窗口、固定左侧边栏、全部页面路由与占位、亮/暗设计令牌与首帧主题同步、本地 JSON 持久化后端与 typed IPC、两种模式隔离的工作区 CRUD；全局共享的每日待办清单；正计时/倒计时/番茄钟计时引擎、计时页、科目/记录与关窗握手；本地昵称/头像、模型配置/BYOK/凭据管理器/提供者适配器与关于区；当前工作区资料库、导入/拖拽/粘贴、源文件预览与系统操作、`INDEX.md` 与消化管线/存储一致性与退出协调；本分支并入第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」并实现第 03b 张 ticket「工作界面渲染与布局骨架」：Codex 式对话布局（顶部对话标题与工作区信息、右栏折叠空壳）、消息流 Markdown 与本地打包 KaTeX 行内/块级公式真实排版、Composer 占位入口与线程重命名/删除入口；以及第 09 张 ticket「学习统计」：仅基于计时记录的 7/30 天学习趋势与按日科目占比统计页、个人页学习统计卡片与共享聚合口径；以及第 08 张 ticket「白噪音」：**只做用户导入的本地音频播放，不内置、不合成任何白噪音音频**（多选导入、本地持久化列表、选择/切换/播放/暂停/音量/删除、失败可读可重试、与计时并行且切页/最小化不中断、完全离线）；并实现第 04 张 ticket「预设系统与管理」：完整字段预设、5 个体现学科差异的内置预设（不可删除、可复制/编辑/恢复默认）、自定义预设 CRUD 与本地 JSON 导入导出、对话中即时切换且保留上下文、默认模型覆盖、预设提示词/输出约束/工具权限进入运行时请求，以及主页 1–3 个置顶预设（默认数学/语言/计算机，持久化并展示，点击启动流程归后续票 11）。
 
-- **主仓库 `master` 已合并**：v1 第 01 张 ticket「应用骨架与工作区」（含 2026-12-22 美术风格返工与第二轮复审返工）、第 06 张 ticket「待办」、第 07 张 ticket「计时器与科目」、第 02 张 ticket「个人设置与模型配置（BYOK）」与第 12 张 ticket「资料库基础与源文件操控」——可启动桌面外壳与无边框全幅窗口、自定义标题栏、侧边栏、路由与占位页、亮/暗令牌与首帧主题同步、本地 JSON 持久化后端与 typed IPC、工作区 CRUD；全局待办；正计时/倒计时/番茄钟与科目/记录/关窗握手；昵称头像、模型配置/BYOK/凭据管理器/提供者适配与关于区；当前工作区资料库、导入/拖拽/粘贴、源文件预览与系统操作、`INDEX.md`、消化管线、存储一致性与退出协调；本分支并入第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」——备考工作区对话线程 CRUD 与 `threads.json` 持久化、`AgentRuntime` 接口与可注入 Mock 运行时、固定对话 IPC 通道与 `CHAT_STREAM_EVENT` 流事件、最小对话界面与错误/重试/停止闭环；并实现第 03b 张 ticket「工作界面渲染与布局骨架」（对话内真实 Markdown 与本地 KaTeX 公式排版、Codex 式布局）；以及第 09 张 ticket「学习统计」：仅基于计时记录的 7/30 天每日学习时长折线图、按所选日期各科目时长占比饼图与图例、空态/加载/错误重试、个人页学习统计卡片与 `#/stats` 入口，以及共享聚合 `src/shared/stats.ts`。后续未实现票见下文占位说明。
+- **主仓库 `master` 已合并**：v1 第 01 张 ticket「应用骨架与工作区」（含 2026-12-22 美术风格返工与第二轮复审返工）、第 06 张 ticket「待办」、第 07 张 ticket「计时器与科目」、第 02 张 ticket「个人设置与模型配置（BYOK）」与第 12 张 ticket「资料库基础与源文件操控」——可启动桌面外壳与无边框全幅窗口、自定义标题栏、侧边栏、路由与占位页、亮/暗令牌与首帧主题同步、本地 JSON 持久化后端与 typed IPC、工作区 CRUD；全局待办；正计时/倒计时/番茄钟与科目/记录/关窗握手；昵称头像、模型配置/BYOK/凭据管理器/提供者适配与关于区；当前工作区资料库、导入/拖拽/粘贴、源文件预览与系统操作、`INDEX.md`、消化管线、存储一致性与退出协调；本分支并入第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」——备考工作区对话线程 CRUD 与 `threads.json` 持久化、`AgentRuntime` 接口与可注入 Mock 运行时、固定对话 IPC 通道与 `CHAT_STREAM_EVENT` 流事件、最小对话界面与错误/重试/停止闭环；并实现第 03b 张 ticket「工作界面渲染与布局骨架」（对话内真实 Markdown 与本地 KaTeX 公式排版、Codex 式布局）；以及第 09 张 ticket「学习统计」：仅基于计时记录的 7/30 天每日学习时长折线图、按所选日期各科目时长占比饼图与图例、空态/加载/错误重试、个人页学习统计卡片与 `#/stats` 入口，以及共享聚合 `src/shared/stats.ts`；并实现第 04 张 ticket「预设系统与管理」：完整字段预设、5 个内置预设（通用/数学/语言/计算机/水课，不可删除、可复制/编辑/恢复默认）、自定义预设 CRUD 与本地 JSON 导入导出、对话中即时切换且保留上下文、默认模型覆盖、预设提示词/输出约束/工具权限进入运行时请求，以及主页 1–3 个置顶预设（默认数学/语言/计算机，持久化展示）。后续未实现票见下文占位说明。
 
 美术返工后的外壳与界面范围：
 
 - **不透明无边框窗口 + 全幅背景**：主窗口 `frame: false, transparent: false`，页面背景直接铺满整个窗口，没有最外层的圆角外壳、外边距、边框或外部光晕；顶部为自定义标题栏（品牌渐变双星图标、产品名与 `v1.0 · 本地优先`；右侧圆形最小化/最大化/还原/关闭按钮；标题栏空白区可拖动、双击可最大化/还原）。
 - **亮/暗两套设计令牌**：默认暗色，可切换亮色并持久化；首帧与重载/重启时由 preload 通过主进程同步 IPC（`BOOT_THEME_CHANNEL`，通道 `workbench:get-boot-theme`）读取当前持久化主题，在页面脚本前写入 `data-theme`，异常/非法时回退到窗口 `additionalArguments` 注入并出现在 `process.argv` 中的 `--workbench-theme=<theme>` 参数；加载态不覆盖 boot 主题，运行期切换主题同时同步原生窗口底色，避免启动闪错底色。
 - **侧边栏**：独立圆角面板与品牌头（`学习工作台` / `v1.0 · 本地优先`），分组标签、当前页药丸高亮、真实待办未完成计数徽标（仅加载成功且今日未完成数 > 0 时显示）、「更多」子项（学习统计 / 每日灵感 / 预设与技巧管理）默认展开且可收起/展开、子项缩进与语义图标、计时项不显示假状态点、模式切换药丸、可展开的工作区对话线程列表（备考模式接入真实线程：新建 / 切换 / 重命名 / 删除，探索模式保留占位且不显示线程列表）、底部资料库/个人与主题快捷切换。
-- **主页视觉骨架**：顶部英雄卡（眉题、渐变标题、副标题、三枚置顶预设按钮、渐变「快速开始」CTA）与下方三列卡片：待办卡（已接入第 06 张 ticket 的真实待办数据，支持快速添加、勾选、编辑、删除与跨午夜刷新）、计时器卡（含渐变计时圆环与分段切换，仍为占位示意数据）、右列统计卡（数值 + 趋势折线图）与灵感卡（编号条目）。计时器、统计与灵感卡片在主页仍为**占位示意数据**；真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，学习统计（统计页与个人页统计入口）已在 ticket 09 实现，其余主页占位交互（每日灵感、预设与技巧管理等）归后续票 10/11。
-- **其它页面**：每日灵感、预设与技巧管理、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实待办页 `TodoPage`；真实计时页 `TimerPage`（ticket 07，已合并 `master`；ticket 08 在计时页内加入可操作的用户导入白噪音面板 `WhiteNoisePanel`）；真实学习统计页 `StatsPage`（ticket 09，已从 `SimplePlaceholderPage` 拆出：7/30 天趋势折线图、按日科目占比饼图与图例、空态引导与加载/错误重试）；真实资料库页 `LibraryPage`（ticket 12，位于标题栏下方新壳内容区，资料库样式在 `app.css` 页面作用域且只消费令牌）；真实个人页 `ProfilePage`（ticket 02，四区：个人资料/外观/模型设置/关于，并含 ticket 09 学习统计卡片与 `#/stats` 入口）；真实工作区页 `WorkspacePage`（ticket 03a：备考模式替换为最小对话界面，探索模式保留「探索模式 · 即将上线」占位）。
+- **主页视觉骨架**：顶部英雄卡（眉题、渐变标题、副标题、动态置顶预设按钮（1–3 个，默认 数学 / 语言 / 计算机，来自预设库并持久化）、渐变「快速开始」CTA）与下方三列卡片：待办卡（已接入第 06 张 ticket 的真实待办数据，支持快速添加、勾选、编辑、删除与跨午夜刷新）、计时器卡（含渐变计时圆环与分段切换，仍为占位示意数据）、右列统计卡（数值 + 趋势折线图）与灵感卡（编号条目）。计时器、统计与灵感卡片在主页仍为**占位示意数据**；真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，学习统计（统计页与个人页统计入口）已在 ticket 09 实现；主页置顶预设按钮由 ticket 04 的预设系统驱动（当前为展示态，点击进入对应线程归后续票 11），其余主页占位交互（每日灵感等）归后续票 10/11。
+- **其它页面**：每日灵感、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实预设与技巧管理页 `PresetManagementPage`（ticket 04：预设页签已实现预设 CRUD、内置保护/恢复默认、置顶 1–3、导入导出与暗/亮样式；技巧页签仅保留占位）；真实待办页 `TodoPage`；真实计时页 `TimerPage`（ticket 07，已合并 `master`；ticket 08 在计时页内加入可操作的用户导入白噪音面板 `WhiteNoisePanel`）；真实学习统计页 `StatsPage`（ticket 09，已从 `SimplePlaceholderPage` 拆出：7/30 天趋势折线图、按日科目占比饼图与图例、空态引导与加载/错误重试）；真实资料库页 `LibraryPage`（ticket 12，位于标题栏下方新壳内容区，资料库样式在 `app.css` 页面作用域且只消费令牌）；真实个人页 `ProfilePage`（ticket 02，四区：个人资料/外观/模型设置/关于，并含 ticket 09 学习统计卡片与 `#/stats` 入口）；真实工作区页 `WorkspacePage`（ticket 03a：备考模式替换为最小对话界面，探索模式保留「探索模式 · 即将上线」占位）。
 
-> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）、第 09（学习统计）、第 13（本地消化：TXT/MD、PDF 文字层、PPTX 与资料详情安全渲染）张 ticket 已实现并合入 `master`；第 08 张 ticket（白噪音）实现为**用户导入本地音频**，不内置也不合成任何白噪音（见下文「白噪音（用户导入，ticket 08）」）；第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」与第 23 张 ticket（共享 fs-store/SerialQueue 与统一退出协调）已合入 `master`。本分支同时包含第 14 张 ticket「模型驱动消化」（扫描 PDF OCR、图片理解、音视频转写与模型能力配置，见下文「模型驱动消化（ticket 14）」）与第 03b 张 ticket「工作界面渲染与布局骨架」（见下文「对话界面渲染与布局（ticket 03b）」）。其余后续 ticket（03c 的 AI SDK 7 真实运行时与模型切换、预设、技巧、每日灵感、检索与出处、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证等）尚未实现，对应页面目前是占位；未配置模型或模型未启用对应能力时，图片/音频/视频/扫描 PDF 导入后以可重试失败状态显示清晰中文原因。未注册消化器的类型仍提示「尚未接入该类型的消化器」。
+> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）、第 09（学习统计）、第 13（本地消化：TXT/MD、PDF 文字层、PPTX 与资料详情安全渲染）张 ticket 已实现并合入 `master`；第 08 张 ticket（白噪音）实现为**用户导入本地音频**，不内置也不合成任何白噪音（见下文「白噪音（用户导入，ticket 08）」）；第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」与第 23 张 ticket（共享 fs-store/SerialQueue 与统一退出协调）已合入 `master`。第 03c 张 ticket「真实 AI SDK 运行时与模型切换」已合入；第 14 张 ticket「模型驱动消化」（扫描 PDF OCR、图片理解、音视频转写与模型能力配置，见下文「模型驱动消化（ticket 14）」）与第 03b 张 ticket「工作界面渲染与布局骨架」（见下文「对话界面渲染与布局（ticket 03b）」）已包含。本分支实现第 04 张 ticket「预设系统与管理」（见下文「预设系统与管理（ticket 04）」）。其余后续 ticket（技巧、每日灵感、检索与出处、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证等）尚未实现，对应页面目前是占位或后续票范围；未配置模型或模型未启用对应能力时，图片/音频/视频/扫描 PDF 导入后以可重试失败状态显示清晰中文原因。未注册消化器的类型仍提示「尚未接入该类型的消化器」。
 
 ## 环境要求（先看这里）
 
@@ -47,7 +47,7 @@ pnpm install
 | `pnpm build` | 构建主进程/preload（esbuild → `dist-electron/`）与渲染进程（Vite → `dist/renderer/`） |
 | `pnpm start` | 先执行 `npm run build`，再以生产模式启动 Electron |
 | `pnpm typecheck` | TypeScript 严格模式类型检查（`tsc --noEmit`） |
-| `pnpm test` | 运行全部 Vitest 测试（后端持久化、个人资料头像与模型配置/BYOK、凭据存储、提供者适配器、待办与计时存储及领域规则、计时引擎与控制器、白噪音存储/播放器/控制器/界面集成与重启持久化、资料库存储结构一致性与页面集成、本地消化 TXT/MD/PDF/PPTX 解析与 worker 资源/取消边界、模型驱动消化扫描 PDF OCR/图片理解/音视频转写与能力/失败重试、OMML 结构化转换、SafeMarkdown 限制/缓存与真实 KaTeX 排版/无效公式降级/公式预算/离线渲染、对话线程仓库/领域与状态存储/运行生命周期/Mock 运行时/对话 IPC 与流事件、渲染层对话流程与 Markdown/公式流式渲染、退出协调、IPC 契约与全通道发送方校验、preload 与首帧主题、窗口安全、窗口控制、关窗握手、设计令牌与对比度、标题栏、侧边栏视觉、主页骨架、可访问性、待办页、计时页、资料库页、个人页、学习统计聚合与统计页/样式隔离、个人页统计卡片与跨页集成）。 |
+| `pnpm test` | 运行全部 Vitest 测试（后端持久化、个人资料头像与模型配置/BYOK、凭据存储、提供者适配器、待办与计时存储及领域规则、计时引擎与控制器、白噪音存储/播放器/控制器/界面集成与重启持久化、资料库存储结构一致性与页面集成、本地消化 TXT/MD/PDF/PPTX 解析与 worker 资源/取消边界、模型驱动消化扫描 PDF OCR/图片理解/音视频转写与能力/失败重试、OMML 结构化转换、SafeMarkdown 限制/缓存与真实 KaTeX 排版/无效公式降级/公式预算/离线渲染、对话线程仓库/领域与状态存储/运行生命周期/Mock 运行时/对话 IPC 与流事件、渲染层对话流程与 Markdown/公式流式渲染、预设存储/CRUD/内置保护/导入导出/置顶校验/提示词与运行时请求、预设管理页与对话预设切换、退出协调、IPC 契约与全通道发送方校验、preload 与首帧主题、窗口安全、窗口控制、关窗握手、设计令牌与对比度、标题栏、侧边栏视觉、主页骨架与置顶预设、可访问性、待办页、计时页、资料库页、个人页、学习统计聚合与统计页/样式隔离、个人页统计卡片与跨页集成）。 |
 | `pnpm verify` | 统一验证入口：依次执行 `typecheck`、`test`、`build`（`finish` 门禁强制运行；也可启用 `.githooks/pre-push`） |
 | `pnpm smoke` | 运行 `node scripts/smoke.mjs` 真机冒烟并输出截图（详见「测试与验收基础」） |
 | `pnpm smoke:keyring` | 运行 `node scripts/smoke-keyring.mjs` Windows 真机凭据管理器冒烟（先 `pnpm build`；真实 Electron 44 + `@napi-rs/keyring`，要求系统 Windows Credential Manager 可用） |
@@ -55,6 +55,7 @@ pnpm install
 | `node scripts/verify-white-noise.mjs` | 运行白噪音真实 Electron 验收（生成临时测试音频、CDP 导入/播放/音量/切页/最小化/计时并行/删除/重启/截图/证据 JSON；需先 `pnpm build` 或省略 `--skip-build`；详见「白噪音真机验收」） |
 | `node scripts/verify-model-digest-ui.mjs` | 运行 ticket 14 模型消化真实 Electron 验收（本机假模型服务模拟视觉/转写、能力不足失败、500 失败重试、详情渲染/复制/索引/截图；需先 `pnpm build` 或省略 `--skip-build`；详见「模型驱动消化（ticket 14）」） |
 | `node scripts/verify-chat-markdown-ui.mjs` | 运行 ticket 03b 对话 Markdown + KaTeX 公式真机验收（真实 Electron 1512×982 暗/亮截图、真实 `.katex` 排版 DOM/字体/可见性与零外部请求检查、生成 `docs/ui/chat-markdown-evidence.json`；需先 `pnpm build` 或省略 `--skip-build`；详见「对话 Markdown 与公式真机验收」） |
+| `node scripts/verify-presets-ui.mjs` | 运行 ticket 04 预设系统真实 Electron 验收（主页置顶预设暗/亮、预设管理页 CRUD/置顶/导入导出、对话切换预设保留上下文与提示词进入请求、重启持久化；输出 9 张 `presets-*-1440x900.png` 截图与 `docs/ui/presets-evidence.json`；默认校验并使用现有构建，可加 `--rebuild` 先重建） |
 | `node scripts/smoke-keyring.mjs` | 直接运行凭据管理器冒烟（等价于 `pnpm smoke:keyring`） |
 
 `scripts/dev.mjs` 与 `scripts/build-main.mjs` 是普通 Node ESM 脚本；`pnpm build` 内部通过 `npm run` 串联主进程与渲染进程构建。`scripts/smoke.mjs`、`scripts/smoke-keyring.mjs` 与 `scripts/verify-chat-markdown-ui.mjs` 同样以 Node 直接运行，不新增 npm 依赖（后者使用项目已安装的 `electron` 与 `src/renderer/markdown` 本地打包的 KaTeX）。票据状态与验收命令见 `docs/agents/ticket-lifecycle.md`。
@@ -81,6 +82,8 @@ pnpm install
   profile.json                       # 本机昵称与头像元数据：{ nickname, avatar: null | { fileName, mimeType } }
   profile/avatar.<ext>               # 头像二进制（avatar.png / avatar.jpg / avatar.webp / avatar.gif，≤1 MiB，按魔数校验）
   models.json                        # 模型配置列表与默认模型（仅元数据，绝不保存 API Key）
+  presets.json                       # 全局预设库与置顶预设：{ version: 1, presets: [...], pinnedPresetIds: [...] }
+  presets.json.bak-<时间戳>          # 仅在 presets.json 损坏/格式非法时生成的原始内容唯一备份（不覆盖已有备份）
   workspaces/
     exam/<工作区 id>/                 # 备考模式工作区
       workspace.json                 # id / name / mode / createdAt / updatedAt
@@ -105,7 +108,7 @@ pnpm install
 - 资料库归属具体工作区（`workspaces/<mode>/<id>/library/`，含索引文件 `INDEX.md`），不是脱离工作区的全局数据；`artifacts/` 存放该工作区的产物文件，`学习档案.md` 为该工作区的学习档案。
 - 备考 / 探索两模式的工作区、对话线程、资料库、消化产物与产物文件、学习档案互相隔离；主页、待办、计时、个人资料与模型配置、学习统计、每日灵感、个人与主题等全局数据共享，资料库入口打开当前工作区的资料库。
 - 后端按模式作用域提供工作区 CRUD：创建 `{ mode, name }`，重命名 `{ mode, id, name }`，删除 `{ mode, id }`，选中 `{ mode, id }`，切换模式 `{ mode }`，切换主题 `{ theme }`。重命名、删除、选中请求必须携带模式，后端校验工作区属于该模式，跨模式访问会被拒绝（错误含「工作区不存在」）。
-- 写入采用临时文件 + 重命名的原子替换（`settings.json`、`profile.json`、`models.json`、头像文件、工作区元数据、`todos.json`、`timer.json`、`threads.json` 与 `white-noise.json`）；损坏的 `settings.json` 会回退为默认设置并重写。`todos.json` 若损坏、版本不符或包含非法条目，会先把原始内容另存为同目录唯一的 `todos.json.bak-<时间>` 备份，再写回规范化数据；备份失败时不会覆盖原文件。
+- 写入采用临时文件 + 重命名的原子替换（`settings.json`、`profile.json`、`models.json`、`presets.json`、头像文件、工作区元数据、`todos.json`、`timer.json`、`threads.json` 与 `white-noise.json`）；损坏的 `settings.json` 会回退为默认设置并重写。`todos.json` 若损坏、版本不符或包含非法条目，会先把原始内容另存为同目录唯一的 `todos.json.bak-<时间>` 备份，再写回规范化数据；备份失败时不会覆盖原文件。`presets.json` 损坏/版本或字段非法时同样先备份为唯一 `presets.json.bak-<时间戳>` 再重置为 5 个内置默认预设，所有预设写入先落盘成功后才更新内存，写失败不污染内存/原文件。
 - 待办按创建日 `createdOn` 与完成日 `completedOn` 记录（均为本地日历 `YYYY-MM-DD`），是否完成、是否顺延由展示层按所查看日期计算；渲染层在本地午夜自动刷新“今天”，不发送任何通知或提醒。
 
 ### 对话线程存储（`threads.json`，ticket 03a）
@@ -290,7 +293,7 @@ pnpm install
 
 ### 固定 IPC 通道与流式事件
 
-- 对话 invoke 通道固定定义在 `src/shared/contract.ts` 的 `IPC_CHANNELS` 中：`getChatSnapshot`（`workbench:get-chat-snapshot`）、`createChatThread`、`renameChatThread`、`deleteChatThread`、`selectChatThread`、`sendChatMessage`、`stopChatMessage`、`retryChatMessage`（均为 `workbench:*` 命名）；`WorkbenchApi` 暴露同名方法与类型化请求/响应（`ChatSnapshot`、`ChatStreamEvent` 等）。
+- 对话 invoke 通道固定定义在 `src/shared/contract.ts` 的 `IPC_CHANNELS` 中：`getChatSnapshot`（`workbench:get-chat-snapshot`）、`createChatThread`、`renameChatThread`、`deleteChatThread`、`selectChatThread`、`selectChatModel`、`sendChatMessage`、`stopChatMessage`、`retryChatMessage`、`selectChatPreset`（均为 `workbench:*` 命名）；`WorkbenchApi` 暴露同名方法与类型化请求/响应（`ChatSnapshot`、`ChatStreamEvent` 等），线程 `ChatThread` 新增可选 `presetId`。
 - 主进程 → 渲染进程流事件只使用固定事件通道 `CHAT_STREAM_EVENT`（`workbench:chat-stream`），载荷为 `message-delta`（`mode` / `workspaceId` / `threadId` / `messageId` / `delta`）或 `message-updated`（终态 `ChatMessage`）。preload 只提供固定事件订阅 `onChatStream(listener)`（返回取消订阅函数，不接受任意通道名），与 `onAppCloseRequest` 一起登记在 `WORKBENCH_EVENT_LISTENERS` 白名单中；主进程仅向主窗口 `webContents` 推送事件。
 - 安全边界：所有对话通道经 `createIpcSenderGuard` 校验调用帧必须是可信主帧且地址通过导航白名单，不受信任来源的请求被拒绝且不触发存储/运行；请求参数在主进程运行时校验（模式、工作区归属与安全 id、线程/消息存在性、标题与消息长度上限、重试目标状态，非法载荷整体拒绝且不改内存/文件）。IPC 契约测试由 `IPC_CHANNELS` / `WORKBENCH_EVENT_LISTENERS` 动态派生通道与监听方法并逐项校验，不写死通道总数。
 
@@ -298,7 +301,7 @@ pnpm install
 
 - 备考模式的工作区页（`#/workspace`，`WorkspacePage` + `ChatPanel` + `ChatProvider`）替换原占位：左侧边栏展开工作区后显示真实对话线程列表，可新建对话、切换线程、内联重命名与删除线程；主区域展示线程标题与操作、消息日志（`role="log"`、`aria-label="对话消息"`）、底部输入框（Enter 发送、Shift+Enter 换行，IME 组合输入不误发送）与发送按钮，载入中/载入失败可重新载入，无线程时显示空态引导且页内不重复放置新建按钮。
 - 发送消息后用户消息与空的助手消息先落盘并返回快照，随后通过 `AgentRuntime` 流式推送增量逐步显示；生成中禁用输入与发送并显示「停止生成」，停止后保留已生成的部分内容并标记「已停止生成」；助手消息处于 `stopped` 或 `error` 且为线程最新助手消息时显示「重试」，重试追加一条新的助手消息（`attempt` 递增），旧消息保留原状态且不再显示重试按钮；后端同样只允许重试最新助手消息并返回可读中文原因。
-- 网络/鉴权/模型不存在等错误以可读中文提示（`role="alert"`）展示并可重试；操作失败（如参数非法、线程/消息校验失败）显示可读错误且不破坏已有内容；终态写盘失败时当前会话内立即把该助手消息恢复为可重试错误「回答保存失败，请重试」并广播一致的 `message-updated`，输入与发送解禁、旧回答保留为错误并可立即重试或继续发送（若恢复终态也写盘失败，缓存读取仍自愈为可重试错误；后续成功写盘会合并落盘，未写盘而直接下次载入时磁盘残留的 `streaming` 会规范化为 `stopped`）。无活动运行却残留 `streaming` 的孤儿消息点击「停止生成」时修复为 `stopped` 并持久化广播。无需配置 API Key 即可用默认 Mock 运行时完成发送、流式、停止、重试与错误流程。
+- 网络/鉴权/模型不存在等错误以可读中文提示（`role="alert"`）展示并可重试；操作失败（如参数非法、线程/消息校验失败）显示可读错误且不破坏已有内容；终态写盘失败时当前会话内立即把该助手消息恢复为可重试错误「回答保存失败，请重试」并广播一致的 `message-updated`，输入与发送解禁、旧回答保留为错误并可立即重试或继续发送（若恢复终态也写盘失败，缓存读取仍自愈为可重试错误；后续成功写盘会合并落盘，未写盘而直接下次载入时磁盘残留的 `streaming` 会规范化为 `stopped`）。无活动运行却残留 `streaming` 的孤儿消息点击「停止生成」时修复为 `stopped` 并持久化广播。主进程现在默认接入真实 AI SDK 运行时（需配置模型；测试/harness 可注入 Mock 运行时完成发送、流式、停止、重试与错误流程）。
 - 探索模式工作区保持原「探索模式 · 即将上线」占位（`ComingSoonPanel`），不显示线程列表、不创建线程；03a 原范围不含 Markdown/数学公式渲染、Codex 完整布局与右栏折叠壳、Composer 附件/预设/模型选择占位（这些已由 03b 补齐），也不包含真实模型运行时（归 03c）。新增样式 `src/renderer/styles/chat.css` 只消费现有设计令牌，无硬编码颜色/渐变。
 
 ### 对话界面渲染与布局（ticket 03b）
@@ -306,9 +309,18 @@ pnpm install
 - 备考工作区 `WorkspacePage` + `ChatPanel` 采用 Codex 式布局：中栏顶部展示当前工作区名称/备考模式与线程标题，右上角提供右栏折叠按钮（`aria-expanded` / `aria-controls`）折叠/展开空壳右栏容器（真实文件列表归 17）；折叠/展开与切换不丢失对话草稿与消息状态。
 - 消息流复用共享 `SafeMarkdown` 渲染 Markdown 标题、列表、表格、代码块、引用与行内 `$...$` / 块级 `$$...$$` 公式；公式由本地打包 `katex@0.19.1` 真实排版为 `.katex` / `.katex-display` 结构，保留 `role="math"` 与 `aria-label`，原始 HTML 只显示为文本、不执行脚本，链接不生成可导航 `href`，不发起网络请求；流式输出、停止、重试期间持续按同一安全管道渲染且不显示未解析 `$`。
 - 公式安全与降级：`MATH_LIMITS`（单条 ≤ 2000 字符、每文档 ≤ 200 条 / 总长 ≤ 20000 字符、宏展开 ≤ 1000、尺寸上限 20em）与 `MATH_LIMIT_NOTICES`；无效 LaTeX、超长公式或超预算公式显示可读 `.library-md-math-fallback` 提示，不崩溃、不把裸源码当作正常公式误导用户。
-- Composer 骨架：`+` 附件入口占位、预设选择占位、模型选择占位（均禁用并标注后续接入，不声称已实现）与发送/停止按钮；发送行为、流式/停止/重试与线程持久化保持 03a 契约不变。
+- Composer：`+` 附件入口占位（后续附件票）、真实预设选择器（`aria-label="预设选择"`，来自预设库，切换即时生效且保留上下文，生成中/无线程时禁用）、真实模型选择器与发送/停止按钮；发送行为、流式/停止/重试与线程持久化保持 03a 契约不变，预设提示词/输出约束/工具权限与默认模型覆盖见「预设系统与管理（ticket 04）」。
 - 线程管理入口：工作区线程标题旁提供重命名/删除按钮，侧边栏同步展示真实线程列表并支持新建/切换/内联重命名/删除，重命名/删除与侧边栏状态一致。
 - 验证与证据：行为测试见 `tests/renderer/chat-rendering.test.tsx`（真实 `.katex` DOM、流式/停止/重试）、`tests/renderer/safe-markdown.test.tsx`（真实排版、XSS、无 fetch/XHR 网络）与 `tests/renderer/safe-markdown-limits.test.tsx`（无效/超长/超预算公式降级、深度/节点/扫描预算）；真机 Electron 1512×982 暗/亮截图 `docs/ui/screenshots/chat-markdown-dark-1512x982.png` / `chat-markdown-light-1512x982.png` 与证据 `docs/ui/chat-markdown-evidence.json` 由 `node scripts/verify-chat-markdown-ui.mjs` 生成，记录真实 `.katex` / 字体 / 可见性 / 滚动与零外部请求。
+
+### 预设系统与管理（ticket 04）
+
+- **预设领域模型（`src/shared/presets.ts`）**：`Preset` 含 `name`、`description`、可选 `icon`、`prompt`（学习策略 Markdown）、`tools`（应用内工具权限，支持 `library-search` 资料检索 / `drawing` 绘图 / `artifact-write` 产物文件写入）、`outputConstraints`（回答字符上限、输出内容限制、风格、必含项、禁止项）、可选 `defaultModelConfigId`（留空跟随全局/对话选择）、`builtin` 与时间戳；`PresetSnapshot = { presets, pinnedPresetIds }`。导入导出格式固定为 `{ format: 'study-workbench-preset', version: 1, preset: {name, description, icon, prompt, tools, outputConstraints, defaultModelConfigId} }`；严格校验名称/提示词非空与长度、工具枚举、约束字段、导入 256 KiB 上限和默认模型安全 id。
+- **5 个内置预设**：通用、数学、语言、计算机、水课。策略体现 §4.9 学科差异（数学：定义公式→推导→完整例题不跳步与规范记号；语言：双语对照、纠错与词汇/语法/阅读/写作；计算机：先思路→手工推演→代码并解释；水课：精简考点、重点与记忆口诀、少而准不铺陈；通用：均衡不偏科）。内置预设不可删除，可编辑、复制或恢复默认；任何预设提示词不自动注入资料库/学习档案/学习资料，资料检索工具权限说明「仅当用户明确提及资料库或资料内容时按需检索」。
+- **自定义预设与存储（`src/main/backend/preset-domain.ts`、`preset-store.ts`、`preset-ipc.ts`）**：`presets.json` 全局持久化 5 个内置 + 自定义预设及 `pinnedPresetIds`（默认 `builtin-math` / `builtin-language` / `builtin-computer`）；支持新建、复制（自动去重命名「（副本）」）、编辑、删除自定义、恢复内置默认、导入（生成新自定义并自动去重命名「（导入）」）与导出；置顶数量严格 1–3 且不可重复/必须存在，删除最后置顶项时回退默认置顶。写盘采用原子写 + 先写盘成功再发布内存，损坏/版本不符文件备份后重置默认；`openPresetStore` 支持 `hooks.beforeWrite` 故障注入测试。
+- **对话运行时集成（`chat-service.ts`、`preset-prompt.ts`、`system-prompt.ts`）**：线程可持久化 `presetId`（旧线程缺省回退 `builtin-general`）；`ChatService.selectPreset` 校验线程/预设/生成中状态并保留全部历史消息。发送/重试时按线程预设解析，系统提示词由基础提示词 + 预设策略段 + 输出约束段 + 工具权限段组成（只列已启用工具），并随 `AgentRuntimeRequest` 传递 `preset` 只读快照（Mock 请求可验证）；未配置/删除自定义预设时回退通用预设。有效模型优先级：线程显式模型 > 预设 `defaultModelConfigId` 覆盖 > 全局默认模型；清空线程模型后恢复预设覆盖。
+- **对话 Composer 与主页置顶**：`ChatPanel` 预设选择器（`aria-label="预设选择"`）复用现有模型选择样式，生成中/无线程时禁用，切换后即时写入线程并保留上下文；附件仍保留后续票占位。`PresetProvider` 在 App 层加载预设快照，`HomePage` 动态渲染 1–3 个置顶预设按钮（默认 数学/语言/计算机，展示态禁用，点击启动流程归后续 ticket 11）；管理页 `PresetManagementPage` 提供预设/技巧页签（技巧页签占位）、完整字段表单、1–3 置顶校验、复制/删除/恢复默认、本地文件导入导出与暗/亮令牌样式（`src/renderer/styles/presets.css`，`preset-mgmt-*` 前缀，只消费现有设计令牌）。
+- **测试与真机证据**：后端 `tests/backend/preset-store.test.ts`（内置/CRUD/保护/置顶/导入导出/损坏与版本恢复/写失败不污染内存/提示词段）、`preset-ipc.test.ts`（IPC/preload 往返、持久化与重启、对话切换预设与模型覆盖优先级）、`chat-presets.test.ts`（Mock 请求捕获系统提示词/约束/工具/覆盖与上下文）；渲染 `tests/renderer/preset-management.test.tsx`（CRUD/表单/置顶/导入导出/错误处理）、`home-pinned-presets.test.tsx` / `home-skeleton.test.tsx`、`chat-model-selector.test.tsx`（对话切换预设保留上下文与持久化）。真机 Electron 验收由 `node scripts/verify-presets-ui.mjs --out-dir docs/ui/screenshots` 生成 `docs/ui/presets-evidence.json` 与 9 张 1440×900 暗/亮截图 `docs/ui/screenshots/presets-*.png`（主页置顶、管理页、编辑表单、对话切换预设保留上下文与重启持久化）。
 
 ## 界面与设计令牌
 
@@ -318,22 +330,22 @@ pnpm install
 - 主窗口为**不透明无边框窗口**：`src/main/window-options.ts` 中 `frame: false`、`transparent: false`、`roundedCorners: true`、`thickFrame: true`、`backgroundColor = WINDOW_BACKGROUND_BY_THEME[theme]`（暗色 `#17151f` / 亮色 `#f3f0e8`），默认 1280×820、最小 960×640。页面用 `--gradient-window-bg` 无缝铺满整个窗口，**没有最外层圆角外壳、外边距、边框、阴影或外部极光光晕**；标题栏贴顶，侧边栏与主区域以圆角面板排列在窗口内，最大化时 `html[data-window-maximized='true']` 去掉面板间距与圆角。桌面可用的紧凑布局保证 1280×820 首屏不裁切主页主卡片。
 - **自定义标题栏**（`src/renderer/components/TitleBar.tsx`）：左侧为渐变双星品牌图标（`BrandMarkGlyph`）+ 产品名「香香软软小南梁专属可爱学习大集吧」+ `v1.0 · 本地优先`；右侧为圆形最小化、最大化/还原、关闭按钮（`aria-label` 分别为 `最小化窗口` / `最大化窗口` / `还原窗口` / `关闭窗口`）。标题栏空白区域 `-webkit-app-region: drag` 可拖动、原生双击可最大化/还原，按钮区域 `no-drag`。
 - **侧边栏**：独立圆角玻璃面板，顶部品牌头「学习工作台 / `v1.0 · 本地优先`」；分组标签「快速工具」「工作区」；主页、待办（真实未完成计数徽标，仅加载成功且今日未完成数 > 0 时显示，`aria-hidden` 不污染可访问名）、计时（不显示假状态点）、更多（学习统计/每日灵感/预设与技巧管理，分别使用统计条形图/星光/滑杆图标；**默认展开**，可点击收起/展开，与 `docs/ui/home.jpg` / `docs/ui/home-light.jpg` 视觉基线一致）；工作区区块含标题行、模式切换药丸（原生 `select` 经样式改造）、新建工作区、工作区行与可展开的对话线程列表（备考模式展示真实线程并支持新建 / 切换 / 重命名 / 删除，探索模式保留占位且不显示线程列表）及「新建对话」；底部资料库、个人与主题快捷切换按钮。侧边栏不再显示假待办数字 6 或常亮计时状态点。
-- **主页视觉骨架**（`src/renderer/pages/HomePage.tsx`）：唯一 `h1` 为页面标题「主页」；英雄卡含眉题、单一文本节点的渐变标题「你好，今天想学什么？」、副标题、三枚置顶预设按钮（微积分 / 线性代数 / 英语）与「快速开始」CTA；下方三列布局为待办卡（`TodoCard`，第 06 张 ticket 真实数据，动态进度、快速添加、勾选/编辑/删除、卡内滚动）、计时器卡（含 `TimerRing` 渐变圆环与正计时/倒计时/番茄钟分段，仍为占位示意数据）以及右列的统计卡（`TrendChart` 趋势折线图）与灵感卡（编号条目与「换一批」）。计时器/统计/灵感的占位数据集中在 `src/renderer/pages/home-preview-data.ts`（不含待办），这些占位按钮为 `disabled` 且不触发后端写操作；真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，学习统计已在 ticket 09 的 `#/stats` 统计页与个人页学习统计卡片实现，主页统计卡仍为占位示意数据，每日灵感/预设与技巧管理等其余真实交互归后续票 10/11。卡片右上角的「打开待办 / 计时页 / 学习统计 / 每日灵感」只是普通路由链接（其中学习统计链接可进入已实现的统计页）。
-- **其它页面**：每日灵感、预设与技巧管理、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实待办页 `TodoPage`、真实计时页 `TimerPage`（ticket 07，已合并 `master`）、真实学习统计页 `StatsPage`（ticket 09，已从 `SimplePlaceholderPage` 拆出）、真实资料库页 `LibraryPage`（ticket 12，资料库样式在 `app.css` 页面作用域且只消费令牌）、真实个人页 `ProfilePage`（ticket 02 原四区：个人资料/外观/模型设置/关于 + ticket 09 学习统计卡片，见「个人设置与 BYOK（ticket 02）」）、真实工作区页 `WorkspacePage`（ticket 03a：备考模式为最小对话界面，探索模式保留「探索模式 · 即将上线」占位）。
+- **主页视觉骨架**（`src/renderer/pages/HomePage.tsx`）：唯一 `h1` 为页面标题「主页」；英雄卡含眉题、单一文本节点的渐变标题「你好，今天想学什么？」、副标题、动态置顶预设按钮（从 `PresetProvider` 读取 1–3 个置顶预设，默认 数学 / 语言 / 计算机，展示态 `disabled`，动态图标/描述；点击启动线程归后续票 11）与「快速开始」CTA；下方三列布局为待办卡（`TodoCard`，第 06 张 ticket 真实数据，动态进度、快速添加、勾选/编辑/删除、卡内滚动）、计时器卡（含 `TimerRing` 渐变圆环与正计时/倒计时/番茄钟分段，仍为占位示意数据）以及右列的统计卡（`TrendChart` 趋势折线图）与灵感卡（编号条目与「换一批」）。计时器/统计/灵感的占位数据集中在 `src/renderer/pages/home-preview-data.ts`（不含待办与预设），这些占位按钮为 `disabled` 且不触发后端写操作；真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，学习统计已在 ticket 09 的 `#/stats` 统计页与个人页学习统计卡片实现，主页统计卡仍为占位示意数据，每日灵感等其余真实交互归后续票 10/11。卡片右上角的「打开待办 / 计时页 / 学习统计 / 每日灵感」只是普通路由链接（其中学习统计链接可进入已实现的统计页）。
+- **其它页面**：每日灵感、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实预设与技巧管理页 `PresetManagementPage`（ticket 04，预设页签完整实现并含暗/亮令牌样式 `presets.css`，技巧页签占位）、真实待办页 `TodoPage`、真实计时页 `TimerPage`（ticket 07，已合并 `master`）、真实学习统计页 `StatsPage`（ticket 09，已从 `SimplePlaceholderPage` 拆出）、真实资料库页 `LibraryPage`（ticket 12，资料库样式在 `app.css` 页面作用域且只消费令牌）、真实个人页 `ProfilePage`（ticket 02 原四区：个人资料/外观/模型设置/关于 + ticket 09 学习统计卡片，见「个人设置与 BYOK（ticket 02）」）、真实工作区页 `WorkspacePage`（ticket 03a：备考模式为最小对话界面，探索模式保留「探索模式 · 即将上线」占位）。
 
 > 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）、第 09（学习统计）与第 13（本地消化：TXT/MD、PDF 文字层、PPTX 与资料详情安全渲染）张 ticket 已实现并合并至 `master`；第 03a（对话线程与 AgentRuntime 最小闭环）与第 03b（工作界面渲染与布局骨架）已在本分支实现（待合并 `master`）。
 - **计时页视觉与交互（ticket 07，基于 01 外壳与令牌）**：分段药丸模式切换（带 `aria-controls` 的 tablist/tabpanel，左右方向键切换，计时进行中/暂停时禁用）、渐变进度环表盘（外圈点状/光晕装饰，`TimerDial`）、绿点状态胶囊、大号时间、番茄钟阶段副标题、当前科目药丸、渐变主按钮（开始/暂停/继续）与描边结束按钮、科目管理面板（`SubjectPanel` / `DeleteSubjectDialog`）、最近计时记录（`TimerRecords`）与计时设置；全局应用内提示横幅跨页面可见（`TimerNoticeBanner`，`role="status"`，可「知道了」关闭）。`TimerProvider` / `useTimerController` 暴露状态接口供后续主页计时器卡复用，`TimerControllerValue` 既有字段保持不变。
 - **学习统计页与统计样式（ticket 09）**：`StatsPage` 使用 `PageShell`（页眉 meta「仅基于计时记录 · 共 N 条」），趋势卡含「最近 7 天 / 最近 30 天」分段按钮（`aria-pressed`）、区间累计/学习天数摘要与 `TrendLineChart`（折线/面积/数据点/坐标轴与 `<title>` 提示，30 天稀疏日期标签），科目占比卡含日期输入与前一天/后一天按钮（今天为上限）、当日累计与 `SubjectShareChart`（SVG 饼图 + 图例显示科目/时长/占比，已删除科目并入「（已删除）」）；无数据时展示带「去计时」链接的空态，加载中显示状态文本，载入失败显示 `role="alert"` 与重试按钮。个人页 `StudyStatsCard` 展示学习统计概览与「查看学习统计」入口。`src/renderer/styles/stats.css` 只消费设计令牌，所有类名统一使用 `study-stats-*` 唯一前缀（含 `.page.study-stats-page`、`.context-line.study-stats-page-meta` 等共享类复合限定），避免与 `app.css` 的主页 `.stats-card` / `.stats-summary` 冲突；`tokens.css` 暗/亮各新增 `--color-chart-slice-1..8` 扇区语义令牌；`profile.css` 追加 `.profile-stats-*` 样式。
 - **个人页视觉与交互（ticket 02，基于 01 新外壳与令牌）**：`ProfilePage` 置于 `.app-backdrop > .window-frame > TitleBar + .app-body` 壳内（最小 960×640，已检查 960px 窄宽响应式），五张卡片：个人资料（昵称输入/保存与当前昵称、圆形头像预览、可聚焦的「选择头像」label 与移除按钮）、学习统计（`StudyStatsCard`：累计学习时长/今日学习/学习天数与「查看学习统计」`#/stats` 入口，加载/错误重试/空态）、外观（深/浅两张大按钮，`aria-pressed`，即时切换并同步原生窗口底色）、模型设置（空态引导、配置列表项展示服务商/模型/Base URL/「API Key 已保存（不回显）」或「未设置 API Key」、设为默认/测试连接/编辑/删除；新增/编辑表单含模板选择、Base URL 警告提示、模型建议、密码框不回显 Key、编辑时的「清除已保存的 API Key」复选框与 `aria-describedby` 提示；删除确认对话框 `role="dialog"` 支持焦点陷阱、焦点恢复与 Escape）、关于（产品名、`版本 0.1.0`、12 项开源许可）。`profile.css` / `model-settings.css` 只消费现有设计令牌，不硬编码颜色。
 - **对话工作区视觉与交互（ticket 03a，最小闭环；ticket 03b 已补齐布局与 Markdown/公式渲染）**：备考模式 `WorkspacePage` 沿用 `PageShell` 卡片风格，内部为 `ChatPanel`（线程标题与重命名/删除按钮、`role="log"` 消息日志、用户/助手气泡、流式状态「正在生成…」、停止后的「已停止生成」、错误 `role="alert"` 与重试按钮、底部粘性输入区与发送/停止按钮），空态显示「开始新的备考对话」引导；侧边栏线程列表展示真实线程并支持新建/切换/内联重命名/删除；样式 `src/renderer/styles/chat.css` 只消费令牌。探索模式占位保持「探索模式 · 即将上线」不变；Markdown/数学公式渲染与 Codex 式完整布局由 ticket 03b 补齐（见上文「对话界面渲染与布局（ticket 03b）」），真实模型运行时归 03c。
-- **设计令牌**：暗/亮两套配色均经 `src/renderer/styles/tokens.css` 的 CSS 变量定义；计时页样式 `src/renderer/styles/timer.css` 与计时组件、个人页样式 `src/renderer/styles/profile.css` / `model-settings.css` 与个人页组件、学习统计页样式 `src/renderer/styles/stats.css` 与统计组件、对话样式 `src/renderer/styles/chat.css` 与对话组件只消费令牌，不硬编码颜色（允许在 `tokens.css` 以加法方式增补 `--timer-*`、`--color-chart-slice-1..8` 语义令牌，现有令牌不删不改）；`stats.css` 全部选择器限定在 `study-stats-*` 唯一前缀下。
-- **截图资产**：主页截图 `docs/ui/screenshots/home-dark-1512x982.png` / `home-light-1512x982.png`（01/06 合并后外观，1512×982）；ticket 07 计时页截图 `docs/ui/timer-page-dark.png` / `docs/ui/timer-page-light.png`（已按合并后的 01 新外壳在 1512×982 视口重拍，含暗/亮两套主题与最近记录卡）；ticket 08 白噪音真机截图 `docs/ui/screenshots/white-noise-timer-dark-1512x1400.png` / `white-noise-timer-light-1512x1400.png`（真实 Electron、计时进行中 + 用户导入白噪音播放中，含音频列表与音量控制）及对应证据 JSON `docs/ui/white-noise-evidence.json`；ticket 02 个人页截图 `docs/ui/profile-dark-1512x982.png` / `docs/ui/profile-light-1512x982.png`（真实 Electron 44、01 新外壳、1512×982 暗/亮两套主题，含个人资料/外观/模型设置/关于四区）；ticket 09 学习统计截图 `docs/ui/stats-dark.png` / `docs/ui/stats-light.png`（统计页，Electron 44 真机、1512×982 暗/亮）与 `docs/ui/profile-stats-dark.png` / `docs/ui/profile-stats-light.png`（含学习统计卡片的个人页，同尺寸暗/亮）；ticket 03a 备考对话页截图 `docs/ui/screenshots/chat-light-1512x982.png` / `chat-dark-1512x982.png`（真实 Electron 44、01 新外壳、1512×982 暗/亮两套主题，含侧边栏真实线程列表、Mock 流式回答与输入区）；ticket 03b 对话 Markdown/公式截图 `docs/ui/screenshots/chat-markdown-dark-1512x982.png` / `chat-markdown-light-1512x982.png` 及证据 `docs/ui/chat-markdown-evidence.json`（真实 Electron 44、1512×982、固定 Markdown+公式夹具、真实 `.katex` 排版 DOM/字体/可见性与零外部请求），`docs/ui/screenshots/` 保留主页截图。
+- **设计令牌**：暗/亮两套配色均经 `src/renderer/styles/tokens.css` 的 CSS 变量定义；计时页样式 `src/renderer/styles/timer.css` 与计时组件、个人页样式 `src/renderer/styles/profile.css` / `model-settings.css` 与个人页组件、学习统计页样式 `src/renderer/styles/stats.css` 与统计组件、预设管理页样式 `src/renderer/styles/presets.css`（`preset-mgmt-*` 前缀）与预设组件、对话样式 `src/renderer/styles/chat.css` 与对话组件只消费令牌，不硬编码颜色（允许在 `tokens.css` 以加法方式增补 `--timer-*`、`--color-chart-slice-1..8` 语义令牌，现有令牌不删不改）；`stats.css` 全部选择器限定在 `study-stats-*` 唯一前缀下。
+- **截图资产**：主页截图 `docs/ui/screenshots/home-dark-1512x982.png` / `home-light-1512x982.png`（01/06 合并后外观，1512×982）；ticket 07 计时页截图 `docs/ui/timer-page-dark.png` / `docs/ui/timer-page-light.png`（已按合并后的 01 新外壳在 1512×982 视口重拍，含暗/亮两套主题与最近记录卡）；ticket 08 白噪音真机截图 `docs/ui/screenshots/white-noise-timer-dark-1512x1400.png` / `white-noise-timer-light-1512x1400.png`（真实 Electron、计时进行中 + 用户导入白噪音播放中，含音频列表与音量控制）及对应证据 JSON `docs/ui/white-noise-evidence.json`；ticket 02 个人页截图 `docs/ui/profile-dark-1512x982.png` / `docs/ui/profile-light-1512x982.png`（真实 Electron 44、01 新外壳、1512×982 暗/亮两套主题，含个人资料/外观/模型设置/关于四区）；ticket 09 学习统计截图 `docs/ui/stats-dark.png` / `docs/ui/stats-light.png`（统计页，Electron 44 真机、1512×982 暗/亮）与 `docs/ui/profile-stats-dark.png` / `docs/ui/profile-stats-light.png`（含学习统计卡片的个人页，同尺寸暗/亮）；ticket 03a 备考对话页截图 `docs/ui/screenshots/chat-light-1512x982.png` / `chat-dark-1512x982.png`（真实 Electron 44、01 新外壳、1512×982 暗/亮两套主题，含侧边栏真实线程列表、Mock 流式回答与输入区）；ticket 03b 对话 Markdown/公式截图 `docs/ui/screenshots/chat-markdown-dark-1512x982.png` / `chat-markdown-light-1512x982.png` 及证据 `docs/ui/chat-markdown-evidence.json`（真实 Electron 44、1512×982、固定 Markdown+公式夹具、真实 `.katex` 排版 DOM/字体/可见性与零外部请求）；ticket 04 预设系统真机截图 `docs/ui/screenshots/presets-{home,home-updated,management,management-edit,chat}-{dark,light}-1440x900.png`（9 张，真实 Electron 1440×900 暗/亮）与证据 `docs/ui/presets-evidence.json`（主页置顶、预设管理/编辑表单、对话切换预设保留上下文与重启持久化，23 项检查全通过），`docs/ui/screenshots/` 保留主页截图。
 
 ### 设计令牌与主题
 
 - 所有颜色、渐变、阴影/光晕、圆角、间距、字体排印、过渡与焦点环集中定义在 `src/renderer/styles/tokens.css`：`:root` 放字体、字号、间距、圆角等尺度令牌，`[data-theme='dark']` 与 `[data-theme='light']` 各定义同一组语义令牌（`--color-bg`、`--color-surface`、`--color-text*`、`--color-accent*`、`--gradient-brand`、`--gradient-aurora`、`--gradient-hero`、`--shadow-card`、`--radius-card`、`--titlebar-height` 及 `--timer-*` 计时页、`--color-chart-slice-1..8` 图表扇区语义令牌等）。暗色表面使用提亮后的玻璃层次与描边光晕。
 - 默认暗色：`index.html` 的 `<html lang="zh-CN">` 不预设静态 `data-theme`；preload 在页面脚本执行前通过同步 IPC 读取并写入持久化主题（异常/非法时回退到 `additionalArguments`/`process.argv` 中的 `--workbench-theme` 参数），`App.tsx` 只在拿到真实快照后才同步 `data-theme`（加载/失败态不覆盖 boot 主题），切换主题通过 `window.workbench.setTheme({ theme })` 写入 `settings.json`、同步原生窗口底色并在下次启动/重载恢复。
-- `src/renderer/styles/app.css`、`todo.css`、`timer.css`、`profile.css`、`model-settings.css`、`stats.css`、`chat.css` 与各组件只消费 `var(--...)` 令牌，不硬编码颜色、渐变或阴影字面量；间距、圆角、字号、过渡分别来自 `--space-*`、`--radius-*`、`--text-*`/`--font-*`、`--transition-*` 与 `--focus-ring`。`tests/renderer/design-tokens.test.ts` 会扫描 `src/renderer` 下**全部 CSS**（含 `tokens.css` 以外的 `app.css`、`todo.css`、`timer.css`、`profile.css`、`model-settings.css`、`stats.css`、`chat.css` 及后续页面样式）与 TSX，检查两套主题令牌、`--color-bg` 一致性、所有 `var(--*)` 均有定义、无硬编码颜色/渐变，并按 WCAG 2.1 断言正文/辅助文字、状态色（success/warning/danger）与渐变按钮文字的对比度阈值均不低于 4.5:1。KaTeX 官方样式由 `src/renderer/main.tsx` 从 `node_modules` 引入（不在 `src/renderer` 扫描目录内，字体由 Vite 随产物本地打包）；自定义公式/降级样式位于 `app.css`，仍只消费设计令牌。
+- `src/renderer/styles/app.css`、`todo.css`、`timer.css`、`profile.css`、`model-settings.css`、`stats.css`、`presets.css`、`chat.css` 与各组件只消费 `var(--...)` 令牌，不硬编码颜色、渐变或阴影字面量；间距、圆角、字号、过渡分别来自 `--space-*`、`--radius-*`、`--text-*`/`--font-*`、`--transition-*` 与 `--focus-ring`。`tests/renderer/design-tokens.test.ts` 会扫描 `src/renderer` 下**全部 CSS**（含 `tokens.css` 以外的 `app.css`、`todo.css`、`timer.css`、`profile.css`、`model-settings.css`、`stats.css`、`presets.css`、`chat.css` 及后续页面样式）与 TSX，检查两套主题令牌、`--color-bg` 一致性、所有 `var(--*)` 均有定义、无硬编码颜色/渐变，并按 WCAG 2.1 断言正文/辅助文字、状态色（success/warning/danger）与渐变按钮文字的对比度阈值均不低于 4.5:1。KaTeX 官方样式由 `src/renderer/main.tsx` 从 `node_modules` 引入（不在 `src/renderer` 扫描目录内，字体由 Vite 随产物本地打包）；自定义公式/降级样式位于 `app.css`，仍只消费设计令牌。
 - **首帧主题无闪烁**：主进程维护当前持久化主题，通过独立的同步 IPC 通道 `BOOT_THEME_CHANNEL`（`workbench:get-boot-theme`，`src/shared/contract.ts`；`src/main/backend/ipc.ts` 的 `registerBootThemeIpc`，复用发送方主帧/导航白名单校验，独立于 `IPC_CHANNELS` 的 invoke 通道、不进入 `window.workbench`）向 preload 返回当前主题；preload 用 `ipcRenderer.sendSync` 读取并校验，异常/非法时回退到主进程经 `webPreferences.additionalArguments` 注入、出现在 `process.argv` 中的 `--workbench-theme=<theme>` 参数（`src/shared/theme-bootstrap.ts` 的 `formatThemeArgument` / `parseThemeArgument`）。`applyBootThemeToDocument` 在 `<html>` 一出现时即写入 `data-theme`（MutationObserver + `readystatechange`/`DOMContentLoaded` 兜底），因此亮色重载/冷启动首帧只出现 light，不依赖内联脚本，生产 CSP 仍保持 `script-src 'self'`、`connect-src 'self'`。
 - 运行期切换主题后，后端快照变化经 `onSnapshot` 回调同步原生 `BrowserWindow.setBackgroundColor(WINDOW_BACKGROUND_BY_THEME[theme])`，原生窗口底色与页面主题保持一致。
 - `--color-bg` 必须与主进程 `src/main/window-options.ts` 的 `WINDOW_BACKGROUND_BY_THEME` 严格一致：暗色 `#17151f`、亮色 `#f3f0e8`（首帧窗口底色与页面底色一致）。
@@ -343,12 +355,12 @@ pnpm install
 1. 对照 `docs/ui/home.jpg`（暗色）与 `docs/ui/home-light.jpg`（亮色），确定需要调整的是暗色块还是亮色块。
 2. 只改 `src/renderer/styles/tokens.css` 中 `[data-theme='dark']` / `[data-theme='light']` 内对应语义令牌；新增语义令牌时两套主题都要补齐同名变量，避免组件里写回退颜色，并删除不再引用的令牌。
 3. 若调整了 `--color-bg`，同步修改 `src/main/window-options.ts` 的 `WINDOW_BACKGROUND_BY_THEME`，保持首帧窗口底色与页面一致。
-4. 尽量在 `app.css` / `todo.css` / `timer.css` / `profile.css` / `model-settings.css` / `stats.css` / `chat.css` 中复用现有类与令牌（`stats.css` 内新增类必须保持 `study-stats-*` 唯一前缀）；确需新样式时只引用 `var(--...)`，不写十六进制、`rgb()`/`rgba()`、`hsl()` 或渐变字面量；若改变正文/状态色或渐变按钮文字，请重新跑对比度断言确保 ≥ 4.5:1。
-5. 运行 `pnpm test`（含设计令牌与对比度回归测试）、`pnpm typecheck` 与 `pnpm build`，再用 `node scripts/smoke.mjs` 生成暗/亮截图与基线对照（完整模式同时生成主页与备考对话页截图），并可用 `node scripts/verify-chat-markdown-ui.mjs --skip-build` 重新生成对话 Markdown/公式截图与证据 JSON。
+4. 尽量在 `app.css` / `todo.css` / `timer.css` / `profile.css` / `model-settings.css` / `stats.css` / `presets.css` / `chat.css` 中复用现有类与令牌（`stats.css` 内新增类必须保持 `study-stats-*` 唯一前缀，`presets.css` 使用 `preset-mgmt-*` 前缀）；确需新样式时只引用 `var(--...)`，不写十六进制、`rgb()`/`rgba()`、`hsl()` 或渐变字面量；若改变正文/状态色或渐变按钮文字，请重新跑对比度断言确保 ≥ 4.5:1。
+5. 运行 `pnpm test`（含设计令牌与对比度回归测试）、`pnpm typecheck` 与 `pnpm build`，再用 `node scripts/smoke.mjs` 生成暗/亮截图与基线对照（完整模式同时生成主页与备考对话页截图），并可用 `node scripts/verify-chat-markdown-ui.mjs --skip-build` 重新生成对话 Markdown/公式截图与证据 JSON，用 `node scripts/verify-presets-ui.mjs --out-dir docs/ui/screenshots` 重新生成 ticket 04 预设系统真机截图与证据。
 
 ## 安全边界与架构
 
-- **本地后端运行在 Electron 主进程**：`src/main/main.ts` 启动时打开 `openWorkbenchStore`（`src/main/backend/workbench-store.ts`，默认接入 `KeyringCredentialStore` 与 `createProviderAdapter`，测试可注入内存凭据存储与 mock 提供者）、`openTimerStore`（`src/main/backend/timer-store.ts`）、`openWhiteNoiseStore`（`src/main/backend/white-noise-store.ts`，均为纯 Node、无 Electron 依赖，便于单测）与对话服务 `ChatService`（`src/main/backend/chat-service.ts`，接入 `FileThreadRepository` 与可注入的 `AgentRuntime`，默认 `createMockAgentRuntime()`），并分别通过 `registerWorkbenchIpc`（`src/main/backend/ipc.ts`）、`registerTimerIpc`（`src/main/backend/timer-ipc.ts`）、`registerWhiteNoiseIpc`（`src/main/backend/white-noise-ipc.ts`）与 `registerChatIpc`（`src/main/backend/chat-ipc.ts`）注册固定 IPC 通道；首帧主题由 `registerBootThemeIpc` 单独注册同步读取通道；窗口控制由 `registerWindowControlIpc`（`src/main/window-controls.ts`）单独注册；正常关窗流程由 `src/main/timer-close.ts` 的关窗握手状态机驱动；冒烟启动门闩由 `src/main/startup-gate.ts` 提供（仅在设置 `STUDY_WORKBENCH_SMOKE_START_GATE` 时生效）。
+- **本地后端运行在 Electron 主进程**：`src/main/main.ts` 启动时打开 `openWorkbenchStore`（`src/main/backend/workbench-store.ts`，默认接入 `KeyringCredentialStore` 与 `createProviderAdapter`，测试可注入内存凭据存储与 mock 提供者）、`openTimerStore`（`src/main/backend/timer-store.ts`）、`openWhiteNoiseStore`（`src/main/backend/white-noise-store.ts`，均为纯 Node、无 Electron 依赖，便于单测）、`openPresetStore`（`src/main/backend/preset-store.ts`，`presets.json` 原子持久化与损坏恢复）与对话服务 `ChatService`（`src/main/backend/chat-service.ts`，接入 `FileThreadRepository`、`resolvePreset` 与 `AgentRuntime`，主进程默认 `createAiSdkAgentRuntime()`，测试/harness 可注入 Mock 运行时），并分别通过 `registerWorkbenchIpc`（`src/main/backend/ipc.ts`）、`registerTimerIpc`（`src/main/backend/timer-ipc.ts`）、`registerWhiteNoiseIpc`（`src/main/backend/white-noise-ipc.ts`）、`registerPresetIpc`（`src/main/backend/preset-ipc.ts`）与 `registerChatIpc`（`src/main/backend/chat-ipc.ts`）注册固定 IPC 通道；首帧主题由 `registerBootThemeIpc` 单独注册同步读取通道；窗口控制由 `registerWindowControlIpc`（`src/main/window-controls.ts`）单独注册；正常关窗流程由 `src/main/timer-close.ts` 的关窗握手状态机驱动；冒烟启动门闩由 `src/main/startup-gate.ts` 提供（仅在设置 `STUDY_WORKBENCH_SMOKE_START_GATE` 时生效）。
 - **渲染进程没有 Node 权限**：主窗口 `webPreferences` 设置 `contextIsolation: true`、`sandbox: true`、`nodeIntegration: false`、`nodeIntegrationInSubFrames: false`、`nodeIntegrationInWorker: false`、`webSecurity: true`、`webviewTag: false`、`allowRunningInsecureContent: false`、`backgroundThrottling: false`（最小化窗口时计时不被节流），且仅在开发模式开启 `devTools`（见 `src/main/window-options.ts`）。
 - **Typed preload API（仅主帧）**：`src/preload/preload.ts` 只在 `process.isMainFrame === true` 时通过 `contextBridge.exposeInMainWorld` 暴露两个对象：
   - `window.workbench`（`WorkbenchApi`，方法集合 = 与 `IPC_CHANNELS` 一一对应的白名单 invoke 通道方法 + 固定事件订阅 `onAppCloseRequest` / `onChatStream`；具体数量由契约动态派生，不在此写死）：
@@ -357,10 +369,11 @@ pnpm install
     - 待办（5 个）：`getTodos`、`createTodo`、`updateTodo`、`setTodoCompleted`、`deleteTodo`。
     - 计时/科目（8 个）：`getTimerSnapshot`、`addSubject`、`renameSubject`、`deleteSubject`、`updateTimerSettings`、`saveTimerSession`、`commitTimerRecords`、`confirmAppClose`（对应 `timer:get-snapshot`、`timer:add-subject`、`timer:rename-subject`、`timer:delete-subject`、`timer:update-settings`、`timer:save-session`、`timer:commit-records`、`timer:confirm-close`）。
     - 资料库（10 个）：`getLibrary`、`importLibraryFiles`、`renameLibraryEntry`、`deleteLibraryEntry`、`retryLibraryDigest`、`readLibrarySource`、`readLibraryDigest`、`readLibraryIndex`、`openLibrarySource`、`revealLibrarySource`（对应 `workbench:get-library`、`workbench:import-library-files`、`workbench:rename-library-entry`、`workbench:delete-library-entry`、`workbench:retry-library-digest`、`workbench:read-library-source`、`workbench:read-library-digest`、`workbench:read-library-index`、`workbench:open-library-source`、`workbench:reveal-library-source`）。
-    - 对话（ticket 03a）：`getChatSnapshot`、`createChatThread`、`renameChatThread`、`deleteChatThread`、`selectChatThread`、`sendChatMessage`、`stopChatMessage`、`retryChatMessage`（对应 `workbench:get-chat-snapshot`、`workbench:create-chat-thread`、`workbench:rename-chat-thread`、`workbench:delete-chat-thread`、`workbench:select-chat-thread`、`workbench:send-chat-message`、`workbench:stop-chat-message`、`workbench:retry-chat-message`）。
+    - 对话（ticket 03a/03c/04）：`getChatSnapshot`、`createChatThread`、`renameChatThread`、`deleteChatThread`、`selectChatThread`、`selectChatModel`、`sendChatMessage`、`stopChatMessage`、`retryChatMessage`、`selectChatPreset`（对应 `workbench:get-chat-snapshot`、`workbench:create-chat-thread`、`workbench:rename-chat-thread`、`workbench:delete-chat-thread`、`workbench:select-chat-thread`、`workbench:select-chat-model`、`workbench:send-chat-message`、`workbench:stop-chat-message`、`workbench:retry-chat-message`、`workbench:select-chat-preset`）。
+    - 预设（ticket 04，9 个）：`getPresetSnapshot`、`createPreset`、`updatePreset`、`copyPreset`、`deletePreset`、`restorePreset`、`setPinnedPresets`、`importPreset`、`exportPreset`（对应 `workbench:get-preset-snapshot`、`workbench:create-preset`、`workbench:update-preset`、`workbench:copy-preset`、`workbench:delete-preset`、`workbench:restore-preset`、`workbench:set-pinned-presets`、`workbench:import-preset`、`workbench:export-preset`）。
     - 白噪音（4 个）：`getWhiteNoiseSnapshot`、`importWhiteNoiseFiles`、`deleteWhiteNoiseTrack`、`readWhiteNoiseAudio`（对应 `white-noise:get-snapshot`、`white-noise:import-files`、`white-noise:delete-track`、`white-noise:read-audio`）。
     - `onAppCloseRequest(listener)` 仅监听固定主进程 → 渲染进程事件 `APP_CLOSE_REQUEST_EVENT`（`timer:app-close-request`），返回取消订阅函数，不接受任意通道名；`onChatStream(listener)` 仅监听固定事件 `CHAT_STREAM_EVENT`（`workbench:chat-stream`），接收流式增量与消息终态，同样返回取消订阅函数、不接受任意通道名（两者登记于 `WORKBENCH_EVENT_LISTENERS` 白名单）。
-    - **输入校验与边界**：所有输入由主进程后端运行时校验；重命名/删除/选中必须携带模式并校验工作区归属；昵称/配置名/模型名按码点校验、Base URL 按 A6 约束校验、API Key 只写凭据存储且不进入快照；待办输入由主进程校验并采用临时文件 + 重命名的原子替换；计时相关通道校验科目存在、记录时间/有效秒数与配置上限、活动会话字段一致性与时间戳边界，非法载荷整体拒绝且不改内存/文件；对话通道校验模式与工作区归属/存在性、线程与消息存在性、标题与消息长度上限及重试目标状态，非法载荷整体拒绝且不改内存/文件；资料库通道不接收任意路径，导入时渲染层读取 `File` 字节随请求传给主进程，条目 id 校验安全格式后仅在当前工作区 `library/` 内定位，主进程所有读写都先经 `resolveSafePath` 做词法、`lstat` 符号链接/重解析点与 `realpath` 包含校验，系统打开/定位由主进程解析绝对路径后调用 Electron `shell`；白噪音通道同样不接收任意路径，导入只接收文件名与字节（扩展名白名单 + 魔数、大小与数量校验），id 必须为清单中已存在的安全 id，主进程对 `white-noise/` 目录、`white-noise.json` 与音频文件统一走 `SafeStoreFs` 的 `lstat`/重解析点拒绝与 `realpath` 包含校验，读取前先 `stat` 大小再整文件读入。
+    - **输入校验与边界**：所有输入由主进程后端运行时校验；重命名/删除/选中必须携带模式并校验工作区归属；昵称/配置名/模型名按码点校验、Base URL 按 A6 约束校验、API Key 只写凭据存储且不进入快照；待办输入由主进程校验并采用临时文件 + 重命名的原子替换；计时相关通道校验科目存在、记录时间/有效秒数与配置上限、活动会话字段一致性与时间戳边界，非法载荷整体拒绝且不改内存/文件；对话通道校验模式与工作区归属/存在性、线程与消息存在性、标题与消息长度上限及重试目标状态，非法载荷整体拒绝且不改内存/文件；资料库通道不接收任意路径，导入时渲染层读取 `File` 字节随请求传给主进程，条目 id 校验安全格式后仅在当前工作区 `library/` 内定位，主进程所有读写都先经 `resolveSafePath` 做词法、`lstat` 符号链接/重解析点与 `realpath` 包含校验，系统打开/定位由主进程解析绝对路径后调用 Electron `shell`；白噪音通道同样不接收任意路径，导入只接收文件名与字节（扩展名白名单 + 魔数、大小与数量校验），id 必须为清单中已存在的安全 id，主进程对 `white-noise/` 目录、`white-noise.json` 与音频文件统一走 `SafeStoreFs` 的 `lstat`/重解析点拒绝与 `realpath` 包含校验，读取前先 `stat` 大小再整文件读入；预设通道运行时校验名称/描述/图标码点/提示词/输出约束/工具权限/默认模型 id 与置顶数量（严格 1–3、去重、必须存在），内置预设不可删除但可编辑/恢复默认，导入只接受内容字符串（≤256 KiB，严格校验 `format`/`version`/字段）且始终生成新自定义预设，不接收任意文件路径。
   - `window.windowControls`（`WindowControlsApi`）：`minimize()`、`toggleMaximize()`、`close()`、`getState()`、`onStateChanged(listener)`，状态形状为 `{ maximized: boolean, fullscreen: boolean }`；`onStateChanged` 返回取消订阅函数，preload 会把收到的状态事件归一化为布尔值。
   - 不暴露 `require`、`process`、`Buffer`、`module`、`ipcRenderer`、`electron`、文件系统或任意 IPC；子帧不暴露任何 API、也不注册监听。
 - **首帧主题同步通道**：`BOOT_THEME_CHANNEL`（`workbench:get-boot-theme`）经 `registerBootThemeIpc` 注册，使用 `createIpcSenderGuard` 校验调用帧必须是主帧且 URL 通过导航白名单；不可信来源不返回主题。preload 只使用校验后的 `Theme` 值，非法/缺失/异常时回退到 `webPreferences.additionalArguments` 注入到 `process.argv` 的 `--workbench-theme` 参数或 `dark`。
@@ -369,7 +382,7 @@ pnpm install
 - **对话 IPC 与流事件（ticket 03a）**：`registerChatIpc` 仅注册 `IPC_CHANNELS` 中固定的对话 invoke 通道，全部经 `createIpcSenderGuard` 校验调用帧必须是主帧且地址通过导航白名单，不受信任来源被拒绝且不触发存储/运行；参数由后端运行时校验。主进程只向主窗口 `webContents` 发送固定事件 `CHAT_STREAM_EVENT`（`workbench:chat-stream`），preload 只暴露 `onChatStream` 固定事件订阅；流事件与请求作用域绑定，工作区删除时中止该作用域活跃 run 并等待结算，墓碑阻止已删目录被重建。
 - **退出协调与关窗握手共存**：`src/main/shutdown.ts` 的 `ShutdownCoordinator` 与 `src/main/quit-coordinator.ts` 的 `createQuitCoordinator` 构成唯一 `before-quit` 退出入口（主进程只注册一个 `before-quit` 监听器），首次触发阻止默认退出并执行已注册清理任务后再保底调用 `app.quit()`；当前注册的资料库清理任务 `workbenchStore.dispose()` 带独立 5 秒超时，会中止在途消化并释放资源，对话服务 `chatService.dispose()` 同样作为退出清理任务（独立 5 秒超时，中止所有活跃 run 并等待结算）。正常关闭窗口由标题栏关闭按钮或系统关闭触发 `close` 事件，经 `src/main/timer-close.ts` 的关窗握手阻止默认关闭、通知渲染层暂停计时并落盘，渲染层确认或 1.5 秒超时兜底后销毁窗口；窗口全部关闭后经 `window-all-closed` → `app.quit()` → `before-quit` 才执行资料库与对话服务清理。两条路径职责分离：窗口关窗握手只暂停计时，`before-quit` 只做资料库与对话服务等退出清理，不重复注册或竞争退出监听器；Alt+F4/系统退出等直接调用 `app.quit()` 的路径同样只走 `before-quit` 单入口。
 - **凭据与模型请求边界（ticket 02）**：API Key 仅由主进程 `src/main/backend/credentials.ts` 经 `@napi-rs/keyring` 写入 Windows 凭据管理器（惰性动态导入、构建 external）；`models.json`/`profile.json`/日志/错误信息/快照/界面均不含明文 Key，界面只显示「已保存（不回显）/未设置」。提供者适配层不跟随重定向（`redirect:'manual'`）、限制响应体 64 KiB、丢弃响应体且绝不回显 Key 或响应内容，已保存 Key 的测试只允许发往绑定模板与规范化 Base URL；Base URL 按 A6 限制远程 http、允许回环/局域网私有地址并阻断链路本地/云元数据地址。
-- **IPC 发送方校验与单实例**：工作台（含资料库）、计时、白噪音、对话、首帧主题与窗口控制的通道都经 `createIpcSenderGuard` 检查调用帧必须是主帧且地址通过导航白名单，隔绝后续隔离 HTML 预览等子帧（测试由契约动态派生全部 `IPC_CHANNELS`、对话固定事件通道与 `WORKBENCH_EVENT_LISTENERS` 并逐通道/逐方法验证不受信任来源被拒绝）；主进程使用 `app.requestSingleInstanceLock()` 防止双开覆盖同一数据根。
+- **IPC 发送方校验与单实例**：工作台（含资料库）、计时、白噪音、对话、预设、首帧主题与窗口控制的通道都经 `createIpcSenderGuard` 检查调用帧必须是主帧且地址通过导航白名单，隔绝后续隔离 HTML 预览等子帧（测试由契约动态派生全部 `IPC_CHANNELS`、对话固定事件通道与 `WORKBENCH_EVENT_LISTENERS` 并逐通道/逐方法验证不受信任来源被拒绝）；主进程使用 `app.requestSingleInstanceLock()` 防止双开覆盖同一数据根。
 - **导航与加载限制**：主进程拒绝 `window.open`（`setWindowOpenHandler` 返回 `deny`）；`will-navigate` 只允许当前本地页面（生产为 `dist/renderer/index.html`，开发为 Vite 地址同源）；移除应用菜单。自定义标题栏与无边框窗口不降低上述任何设置。
 - **CSP**：`index.html` 中生产 CSP 为 `default-src 'self'`、`script-src 'self'`、`style-src 'self' 'unsafe-inline'`、`img-src 'self' data: blob:`、`media-src 'self' blob:`、`frame-src 'self' blob:`、`font-src 'self' data:`、`connect-src 'self'`（`blob:` 仅用于本地源文件的图片/音视频/PDF 预览）；开发模式下 Vite 插件仅在 serve 阶段放行内联脚本与本地开发地址（`http://localhost:5173`、`ws://localhost:5173`）以支持热更新与 React Refresh，生产构建保持严格策略。首帧主题走同步 IPC + preload 引导，不需要内联脚本。
 - **路由**：hash 路由（`#/home`、`#/todo`、`#/timer`、`#/stats`、`#/inspiration`、`#/management`、`#/library`、`#/profile`、`#/workspace`），未知地址显示「页面不存在」。
@@ -396,6 +409,10 @@ src/
       chat-run-manager.ts    # 对话 run 调度、流式增量、停止、作用域中止与 dispose
       chat-service.ts        # 对话 API 编排、工作区归属校验、线程 CRUD 与工作区删除联动
       chat-ipc.ts            # 固定对话 IPC 通道注册、发送方守卫与流事件出口
+      preset-domain.ts       # 预设状态解析/规范化、损坏备份判定、恢复默认与唯一命名辅助
+      preset-store.ts        # presets.json 原子持久化（先写盘后发布内存）、内置保护、CRUD、置顶 1–3、导入导出与损坏恢复
+      preset-prompt.ts       # 预设策略/输出约束/工具权限到系统提示词段的纯渲染
+      preset-ipc.ts          # 9 个固定预设 IPC 通道注册与发送方守卫
       agent-runtime.ts       # AgentRuntime 接口、AgentRuntimeError 与中止错误判定
       mock-agent-runtime.ts  # 确定性可注入 Mock 运行时（流式分块、中止、attempt 差异与错误标记）
       thread-repository.ts   # ThreadRepository 接口与 FileThreadRepository（threads.json 原子读写、备份恢复）
@@ -419,7 +436,8 @@ src/
     api.ts                   # typed WorkbenchApi / WindowControlsApi 工厂与状态归一化（含 onChatStream 固定订阅）
   shared/
     domain.ts               # 工作区/个人资料/模型配置领域类型、常量与快照辅助函数
-    chat.ts                 # 对话线程/消息/快照/流事件类型、长度上限与 chatErrorMessage 可读错误文案
+    chat.ts                 # 对话线程/消息/快照/流事件类型、长度上限与 chatErrorMessage 可读错误文案（含线程 presetId）
+    presets.ts              # 预设字段/工具权限/输出约束/快照/导入导出类型、5 个内置预设与共享校验辅助
     providers.ts            # 11 个服务商模板、Base URL 安全规范化与模型/Key 常量
     validation.ts           # 昵称/配置名/模型名共享码点校验
     about.ts                # 产品名/版本（单一来源 package.json）与 12 项开源许可清单
@@ -434,14 +452,20 @@ src/
     theme-bootstrap.ts       # 启动主题参数格式化/解析与首帧 data-theme 写入（MutationObserver + 兜底事件）
     global.d.ts              # window.workbench / window.windowControls 类型声明
   renderer/
-    main.tsx / App.tsx       # React 挂载、TodoProvider/TimerProvider/WhiteNoiseProvider/ChatProvider/快照加载、主题同步、路由与全幅窗口布局
+    main.tsx / App.tsx       # React 挂载、PresetProvider/TodoProvider/TimerProvider/WhiteNoiseProvider/ChatProvider/快照加载、主题同步、路由与全幅窗口布局
     router.ts / useHashRoute.ts / actions.ts / error-message.ts / useModalFocus.ts / clipboard.ts
     file-bytes.ts / dropped-files.ts  # 导入文件读取、拖拽遍历与限制
     audio/
       web-audio.ts           # 共享 Web Audio 辅助：AudioContext 解析、swallow、安全 resume/suspend/close 与节点断开（响铃与白噪音共用）
     chat/
-      ChatProvider.tsx       # 对话作用域状态 Provider、useChat()、流事件合并与动作封装
+      ChatProvider.tsx       # 对话作用域状态 Provider、useChat()、流事件合并与动作封装（含 selectPreset）
       ChatPanel.tsx          # 最小备考对话面板（线程标题/重命名/删除、消息日志、输入发送、流式、停止、重试与错误）
+    presets/
+      PresetProvider.tsx     # App 级预设库 Provider、usePresets() 与 CRUD/置顶/导入导出动作
+      PresetManagementPage.tsx # 预设与技巧管理页（预设/技巧页签、置顶、导入导出与表单入口）
+      PresetForm.tsx         # 预设新建/编辑完整字段表单（工具权限、输出约束、默认模型覆盖）
+      PresetCard.tsx         # 预设卡片展示与编辑/复制/恢复默认/删除/导出/置顶操作
+      preset-file.ts         # 本地文件读取与 JSON 下载触发辅助
     todo/
       TodoProvider.tsx       # 待办状态 Provider 与 useTodos()
     timer/
@@ -486,15 +510,15 @@ src/
         TimerNoticeBanner.tsx # 全局计时提示横幅（role="status"）
         WhiteNoisePanel.tsx  # 计时页白噪音面板：空态/多选导入/拖拽/列表选择/播放暂停/音量/删除/可读错误与重试
     pages/
-      HomePage.tsx           # 主页视觉骨架（待办卡为真实数据，其余卡片占位）
-      home-preview-data.ts   # 主页占位示意数据（不含待办）
+      HomePage.tsx           # 主页视觉骨架（待办卡为真实数据，置顶预设来自预设库展示态，其余卡片占位）
+      home-preview-data.ts   # 主页占位示意数据（不含待办与预设）
       TodoPage.tsx           # 待办页（第 06 张 ticket）
       TimerPage.tsx          # 计时页（第 07 张 ticket）
       StatsPage.tsx          # 学习统计页（第 09 张 ticket：7/30 天趋势、日期科目占比、空态与重试）
       ProfilePage.tsx        # 个人页（第 02 张 ticket 四区 + 第 09 张 ticket 学习统计卡片）
       WorkspacePage.tsx      # 工作区页（第 03a 张 ticket：备考模式为最小对话界面，探索模式保留占位）
       LibraryPage.tsx / NotFoundPage.tsx
-      SimplePlaceholderPage.tsx # 每日灵感/预设与技巧管理占位页
+      SimplePlaceholderPage.tsx # 每日灵感占位页（预设与技巧管理已由 PresetManagementPage 实现）
     styles/
       tokens.css             # 尺度令牌 + [data-theme='dark'] / [data-theme='light'] 语义令牌（含 --timer-*、--color-chart-slice-1..8）
       app.css                # 全幅窗口背景、标题栏、侧边栏、主页卡片、资料库与占位样式（只消费令牌）
@@ -503,6 +527,7 @@ src/
       profile.css            # 个人页卡片/头像/外观/关于与 .profile-stats-* 统计卡样式（只消费令牌）
       model-settings.css     # 模型设置列表/表单/删除对话框样式（只消费令牌）
       chat.css               # 备考对话面板/线程头/消息气泡/输入区样式（只消费令牌）
+      presets.css            # 预设与技巧管理页样式（preset-mgmt-* 唯一前缀，只消费令牌）
       stats.css              # 学习统计页/卡片/折线图/饼图与图例样式（study-stats-* 唯一前缀，只消费令牌）
 scripts/
   build-main.mjs             # esbuild 打包主进程与 preload（electron 与 @napi-rs/keyring external）
@@ -511,15 +536,20 @@ scripts/
   smoke-keyring.mjs          # 真机 Windows 凭据管理器冒烟（Electron 44 + @napi-rs/keyring，隔离数据目录）
   verify-white-noise.mjs     # 白噪音真实 Electron 验收：生成临时 WAV、CDP 导入/播放/音量/切页/最小化/计时并行/删除/重启/截图与证据 JSON
   verify-chat-markdown-ui.mjs # 对话 Markdown + KaTeX 真机验收：固定夹具、1512×982 暗/亮截图、真实排版/字体/可见性/零外部请求证据 JSON
+  verify-presets-ui.mjs      # ticket 04 预设系统真机验收：主页置顶、管理页 CRUD/置顶/导入导出、对话切换预设保留上下文、暗/亮截图与 `docs/ui/presets-evidence.json`
+  lib/preset-verify/         # 预设真机验收阶段模块（probes/ui/pipeline 等）
   lib/electron-harness.mjs   # 冒烟辅助库（参数解析、CDP 客户端、截图、CSP 分析、主题时间线等）
   ticket-worktree.ps1        # 并行施工 worktree 脚本（见 docs/agents/parallel-workflow.md）
 tests/
-  backend/                   # 工作区/待办/计时/个人资料与模型配置/凭据存储/提供者适配器/资料库存储与备份/对话后端（按职责拆分为线程仓库、Mock 运行时、领域/状态存储、运行生命周期、服务与 IPC 测试）、写失败注入、崩溃收敛、结构与 IPC 契约动态派生/全通道信任边界测试
+  backend/                   # 工作区/待办/计时/个人资料与模型配置/凭据存储/提供者适配器/资料库存储与备份/对话后端（按职责拆分为线程仓库、Mock 运行时、领域/状态存储、运行生命周期、服务与 IPC 测试）/预设存储与对话预设（preset-store.test.ts、preset-ipc.test.ts、chat-presets.test.ts）/写失败注入、崩溃收敛、结构与 IPC 契约动态派生/全通道信任边界测试
     personal-settings.test.ts # 个人资料/头像/模型配置/默认模型/凭据存储与 A1/A3/A5/A6/A7 回归
     provider-adapter.test.ts  # 提供者适配器（状态码/超时/重定向/响应校验/Base URL 安全）与 mock 提供者
   shared/                    # 待办与计时领域规则、计时引擎、学习统计聚合（stats.test.ts）、资料库限额、共享校验与提供者规则纯函数测试
   main/                      # 窗口安全、preload 暴露、首帧主题、关窗握手、窗口控制、窗口底色同步、启动门闩、退出协调与退出接线测试
-  renderer/                  # 壳层/主页/待办/计时页与控制器、跨页集成、学习统计页与个人页统计卡片、统计样式隔离、资料库页面/弹窗/剪贴板、个人页、对话流程、设计令牌、标题栏、侧边栏视觉、可访问性与对话框测试
+  renderer/                  # 壳层/主页/待办/计时页与控制器、跨页集成、学习统计页与个人页统计卡片、统计样式隔离、资料库页面/弹窗/剪贴板、个人页、预设管理页/置顶预设/对话预设选择、对话流程、设计令牌、标题栏、侧边栏视觉、可访问性与对话框测试
+    preset-management.test.tsx # 预设管理页（完整字段 CRUD、内置保护/恢复默认、置顶 1–3、导入导出与错误处理）
+    home-pinned-presets.test.tsx # 主页置顶预设与持久化
+    chat-model-selector.test.tsx # 模型与预设选择器、对话切换预设保留上下文与默认模型覆盖
     chat-sidebar.test.tsx     # 侧边栏真实对话线程列表（新建/切换/重命名/删除、模式隔离、探索占位）
     chat-workspace.test.tsx   # 备考工作区对话流程与 ticket 03b 布局（流式、停止、重试、可读错误、重载恢复、探索占位、右栏折叠、Composer 占位）
     chat-rendering.test.tsx   # 对话消息 Markdown 与真实 KaTeX 公式排版（标题/列表/表格/代码/引用、流式/停止/重试、XSS 防护）
@@ -535,7 +565,7 @@ tests/
 docs/
   agents/                    # agent 协作约定（并行施工、术语、tracker 等）
   adr/                       # 架构决策记录
-  ui/                        # 视觉基线图 home.jpg / home-light.jpg；主页、计时页、个人页、学习统计与备考对话页截图（profile-dark/light-1512x982.png、timer-page-dark/light.png、stats-dark/light.png、profile-stats-dark/light.png、screenshots/ 下的 home-*/chat-*-1512x982.png、chat-markdown-*-1512x982.png），白噪音截图与真机证据（screenshots/white-noise-timer-dark/light-1512x1400.png、white-noise-evidence.json），ticket 03b 对话 Markdown/公式真机证据（chat-markdown-evidence.json）
+  ui/                        # 视觉基线图 home.jpg / home-light.jpg；主页、计时页、个人页、学习统计与备考对话页截图（profile-dark/light-1512x982.png、timer-page-dark/light.png、stats-dark/light.png、profile-stats-dark/light.png、screenshots/ 下的 home-*/chat-*-1512x982.png、chat-markdown-*-1512x982.png），白噪音截图与真机证据（screenshots/white-noise-timer-dark/light-1512x1400.png、white-noise-evidence.json），ticket 03b 对话 Markdown/公式真机证据（chat-markdown-evidence.json），ticket 04 预设系统真机截图（screenshots/presets-*-1440x900.png）与证据（presets-evidence.json）
 .scratch/v1-foundation/      # v1 规格、路线图与 22 张施工 tickets
 ```
 

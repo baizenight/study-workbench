@@ -1,4 +1,5 @@
 import { chatErrorMessage, type ChatErrorCode } from '../../shared/chat';
+import type { Preset } from '../../shared/presets';
 import type { ProviderTemplateId } from '../../shared/providers';
 
 export interface AgentRuntimeMessage {
@@ -31,6 +32,8 @@ export interface AgentRuntimeRequest {
   model?: AgentRuntimeModelConfig;
   /** 由系统提示词拼装得到的提示词；Mock 可忽略，真实适配器必用。 */
   systemPrompt?: string;
+  /** 当前线程生效的预设（只读快照），用于运行时按预设约束与工具权限执行。 */
+  preset?: Preset;
 }
 
 /**

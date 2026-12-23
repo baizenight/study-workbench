@@ -33,6 +33,7 @@ export interface ChatActions {
   deleteThread(threadId: string): Promise<ChatSnapshot>;
   selectThread(threadId: string): Promise<ChatSnapshot>;
   selectModel(modelConfigId: string | null): Promise<ChatSnapshot>;
+  selectPreset(presetId: string): Promise<ChatSnapshot>;
   sendMessage(content: string): Promise<ChatSnapshot>;
   stopMessage(): Promise<ChatSnapshot>;
   retryMessage(messageId: string): Promise<ChatSnapshot>;
@@ -280,6 +281,14 @@ export function ChatProvider({
             ...active,
             threadId: activeThreadId(scopeRef.current, chatSnapshot),
             modelConfigId
+          })
+        ),
+      selectPreset: (presetId) =>
+        run((active) =>
+          window.workbench.selectChatPreset({
+            ...active,
+            threadId: activeThreadId(scopeRef.current, chatSnapshot),
+            presetId
           })
         ),
       sendMessage: (content) =>

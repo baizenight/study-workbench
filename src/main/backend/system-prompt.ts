@@ -1,7 +1,9 @@
+import type { Preset } from '../../shared/presets';
+
 /**
  * 对话系统提示词拼装：基础提示词 + 可组合的预设/技能扩展点。
- * 本票只提供扩展端口与占位实现（默认不接入任何扩展），不得自动注入
- * 学习档案、资料库或检索内容；这些内容只能在后续票中通过显式扩展接入。
+ * ChatService 提供 resolvePreset 时默认接入预设扩展点；不自动注入
+ * 学习档案、资料库或检索内容，这些内容只能在后续票中通过显式扩展接入。
  */
 
 export const CHAT_BASE_SYSTEM_PROMPT = [
@@ -12,6 +14,8 @@ export const CHAT_BASE_SYSTEM_PROMPT = [
 
 export interface SystemPromptContext {
   readonly threadId: string;
+  /** 当前线程生效的预设；省略表示本次没有可用预设扩展。 */
+  readonly preset?: Preset;
 }
 
 export interface SystemPromptSection {
@@ -19,14 +23,14 @@ export interface SystemPromptSection {
   readonly content: string;
 }
 
-/** 预设、技能等扩展内容的组合端口；后续票通过实现该端口接入真实内容。 */
+/** 预设、技能等扩展内容的组合端口；由 ChatService 或后续票接入具体内容。 */
 export interface SystemPromptExtensionPoint {
   collect(context: SystemPromptContext): readonly SystemPromptSection[] | Promise<readonly SystemPromptSection[]>;
 }
 
 export interface SystemPromptAssemblerOptions {
   readonly basePrompt?: string;
-  /** 预设扩展点占位；省略表示当前没有可用预设。 */
+  /** 预设扩展点；省略表示本次不接入预设内容。 */
   readonly presets?: SystemPromptExtensionPoint;
   /** 技能扩展点占位；省略表示当前没有可用技能。 */
   readonly skills?: SystemPromptExtensionPoint;
