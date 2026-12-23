@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Snapshot } from '../shared/domain';
 import type { WorkbenchActions } from './actions';
+import { ChatProvider } from './chat/ChatProvider';
 import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
 import { TimerNoticeBanner } from './components/timer/TimerNoticeBanner';
@@ -144,6 +145,7 @@ function WorkbenchShell(): React.JSX.Element {
 
   return (
     <TodoProvider>
+      <ChatProvider snapshot={snapshot}>
       <div className="app-backdrop">
         <div className="window-frame">
           <TitleBar />
@@ -170,6 +172,7 @@ function WorkbenchShell(): React.JSX.Element {
           </div>
         </div>
       </div>
+      </ChatProvider>
     </TodoProvider>
   );
 }

@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   APP_CLOSE_REQUEST_EVENT,
+  CHAT_STREAM_EVENT,
   IPC_CHANNELS,
   WINDOW_CONTROL_CHANNELS,
+  WORKBENCH_EVENT_LISTENERS,
   type WindowControlsApi,
   type WindowState,
   type WorkbenchApi
 } from '../../src/shared/contract';
+import type { ChatStreamEvent } from '../../src/shared/chat';
 
 vi.mock('electron', () => ({
   contextBridge: { exposeInMainWorld: vi.fn() },
@@ -60,11 +63,17 @@ describe('preload 暴露边界', () => {
     expect(Object.keys(exposed)).toEqual(['workbench', 'windowControls']);
 
     const workbench = exposed.workbench as unknown as WorkbenchApi;
-    // 工作台 API 与 IPC_CHANNELS 一一对应，额外仅允许固定事件订阅器 onAppCloseRequest。
+    // 工作台 API 与 IPC_CHANNELS 一一对应，额外仅允许 WORKBENCH_EVENT_LISTENERS 中列出的固定事件订阅器。
+    const eventListenerKeys = Object.keys(WORKBENCH_EVENT_LISTENERS);
     expect(Object.keys(workbench).sort()).toEqual(
-      [...Object.keys(IPC_CHANNELS), 'onAppCloseRequest'].sort()
+      [...Object.keys(IPC_CHANNELS), ...eventListenerKeys].sort()
     );
-    expect(Object.keys(workbench)).toHaveLength(Object.keys(IPC_CHANNELS).length + 1);
+    expect(Object.keys(workbench)).toHaveLength(
+      Object.keys(IPC_CHANNELS).length + eventListenerKeys.length
+    );
+    for (const channel of Object.values(WORKBENCH_EVENT_LISTENERS)) {
+      expect(Object.values(IPC_CHANNELS)).not.toContain(channel);
+    }
 
     const windowControls = exposed.windowControls as unknown as WindowControlsApi;
     // 窗口控制 API 键由 WINDOW_CONTROL_CHANNELS 动态派生，stateChanged 事件映射为 onStateChanged。
@@ -110,6 +119,41 @@ describe('preload 暴露边界', () => {
     expect(typeof unsubscribe).toBe('function');
     unsubscribe();
     expect(electron.ipcRenderer.removeListener).toHaveBeenCalledWith(APP_CLOSE_REQUEST_EVENT, wrapped);
+  });
+
+  it('对话流事件订阅只监听固定事件通道，剥离 event 并返回取消订阅函数', async () => {
+    const electron = (await import('electron')) as unknown as MockElectron;
+    await import('../../src/preload/preload');
+
+    const workbench = exposedApis(electron).workbench as unknown as WorkbenchApi;
+    expect(electron.ipcRenderer.on).not.toHaveBeenCalled();
+
+    const listener = vi.fn<(event: ChatStreamEvent) => void>();
+    const unsubscribe = workbench.onChatStream(listener);
+    expect(electron.ipcRenderer.on).toHaveBeenCalledTimes(1);
+    const [channel, wrapped] = electron.ipcRenderer.on.mock.calls[0] as [
+      string,
+      (event: unknown, ...args: unknown[]) => void
+    ];
+    expect(channel).toBe(CHAT_STREAM_EVENT);
+    expect(WORKBENCH_EVENT_LISTENERS.onChatStream).toBe(CHAT_STREAM_EVENT);
+
+    const event: ChatStreamEvent = {
+      type: 'message-delta',
+      mode: 'exam',
+      workspaceId: 'ws-1',
+      threadId: 't-1',
+      messageId: 'm-1',
+      delta: '片段'
+    };
+    wrapped({ sender: { id: 'event' } }, event);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith(event);
+    expect(listener.mock.calls[0]).toHaveLength(1);
+
+    expect(typeof unsubscribe).toBe('function');
+    unsubscribe();
+    expect(electron.ipcRenderer.removeListener).toHaveBeenCalledWith(CHAT_STREAM_EVENT, wrapped);
   });
 
   it('windowControls 调用映射到固定通道且不带参数，返回的 WindowState 会被规范化', async () => {

@@ -9,8 +9,10 @@ import {
   type Snapshot,
   type Workspace
 } from '../../shared/domain';
+import type { ChatThread } from '../../shared/chat';
 import { summarizeTodoDay } from '../../shared/todo';
 import type { WorkbenchActions } from '../actions';
+import { useChat } from '../chat/ChatProvider';
 import { getUserFacingErrorMessage } from '../error-message';
 import { ROUTES, isMoreRoute, navigate } from '../router';
 import { useTodos } from '../todo/TodoProvider';
@@ -68,17 +70,34 @@ function NavLink({
 
 export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.Element {
   const { todos, today, loading: todosLoading, error: todosError } = useTodos();
+  const {
+    snapshot: chatSnapshot,
+    loading: chatLoading,
+    error: chatError,
+    actions: chatActions
+  } = useChat();
   const pendingTodoCount =
     todosLoading || todosError !== null ? 0 : summarizeTodoDay(todos, today).pending;
   const activeMode = snapshot.settings.activeMode;
   const modeWorkspaces = workspacesInMode(snapshot.workspaces, activeMode);
   const selectedWorkspace = selectedWorkspaceForMode(snapshot, activeMode);
   const selectedId = selectedWorkspace?.id;
+  const chatState =
+    activeMode === 'exam' &&
+    selectedId !== undefined &&
+    chatSnapshot !== null &&
+    chatSnapshot.mode === activeMode &&
+    chatSnapshot.workspaceId === selectedId
+      ? chatSnapshot
+      : null;
+  const threads = chatState?.threads ?? [];
+  const activeThreadId = chatState?.activeThreadId ?? null;
 
   const [moreOpen, setMoreOpen] = useState<boolean>(true);
   const [expandedId, setExpandedId] = useState<string | null>(selectedId ?? null);
   const [sidebarError, setSidebarError] = useState<string | null>(null);
   const [editing, setEditing] = useState<EditingState>(null);
+  const [editingThreadId, setEditingThreadId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Workspace | null>(null);
 
   useEffect(() => {
@@ -90,6 +109,10 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   useEffect(() => {
     setExpandedId(selectedId ?? null);
   }, [selectedId]);
+
+  useEffect(() => {
+    setEditingThreadId(null);
+  }, [selectedId, activeMode]);
 
   const closeEditing = useCallback((): void => {
     setEditing(null);
@@ -170,6 +193,54 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   const handleDelete = async (workspace: Workspace): Promise<void> => {
     await actions.deleteWorkspace({ mode: workspace.mode, id: workspace.id });
     setDeleteTarget(null);
+  };
+
+  const handleCreateThread = async (): Promise<void> => {
+    setSidebarError(null);
+    if (activeMode !== 'exam') {
+      navigate(ROUTES.workspace);
+      return;
+    }
+    try {
+      await chatActions.createThread();
+      setEditingThreadId(null);
+      navigate(ROUTES.workspace);
+    } catch (error) {
+      setSidebarError(getUserFacingErrorMessage(error));
+    }
+  };
+
+  const handleSelectThread = async (thread: ChatThread): Promise<void> => {
+    setSidebarError(null);
+    setEditingThreadId(null);
+    try {
+      if (activeThreadId !== thread.id) {
+        await chatActions.selectThread(thread.id);
+      }
+      navigate(ROUTES.workspace);
+    } catch (error) {
+      setSidebarError(getUserFacingErrorMessage(error));
+    }
+  };
+
+  const beginRenameThread = (threadId: string): void => {
+    setSidebarError(null);
+    setEditingThreadId(threadId);
+  };
+
+  const handleRenameThread = async (threadId: string, title: string): Promise<void> => {
+    await chatActions.renameThread(threadId, title);
+    setEditingThreadId(null);
+  };
+
+  const handleDeleteThread = async (thread: ChatThread): Promise<void> => {
+    setSidebarError(null);
+    try {
+      await chatActions.deleteThread(thread.id);
+      setEditingThreadId((current) => (current === thread.id ? null : current));
+    } catch (error) {
+      setSidebarError(getUserFacingErrorMessage(error));
+    }
   };
 
   const handleToggleTheme = async (): Promise<void> => {
@@ -347,19 +418,95 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
                         </div>
                       </div>
                       {expanded && isSelected ? (
-                        <div className="thread-list">
+                        <div
+                          className="thread-list"
+                          aria-busy={activeMode === 'exam' && chatLoading ? 'true' : undefined}
+                        >
                           <div className="thread-list-header">
                             <span className="thread-list-title">对话线程</span>
                             <button
                               type="button"
                               className="thread-new-button"
-                              onClick={() => navigate(ROUTES.workspace)}
+                              onClick={() => void handleCreateThread()}
                             >
                               <Icon name="message-plus" size={14} />
                               <span>新建对话</span>
                             </button>
                           </div>
-                          <p className="thread-empty">暂无对话线程</p>
+                          {activeMode !== 'exam' ? (
+                            <p className="thread-empty">暂无对话线程</p>
+                          ) : (
+                            <>
+                              {chatError ? (
+                                <p className="form-error" role="alert">
+                                  {chatError}
+                                </p>
+                              ) : null}
+                              {threads.length === 0 ? (
+                                <p className="thread-empty">暂无对话线程</p>
+                              ) : (
+                                <ul className="thread-items" aria-label="对话线程列表">
+                                  {threads.map((thread) => {
+                                    if (editingThreadId === thread.id) {
+                                      return (
+                                        <li key={thread.id} className="thread-item thread-item-editing">
+                                          <div className="thread-item-form">
+                                            <InlineNameForm
+                                              row
+                                              inputLabel="重命名对话线程"
+                                              initialValue={thread.title}
+                                              submitLabel="保存"
+                                              selectOnFocus
+                                              onSubmit={(title) => handleRenameThread(thread.id, title)}
+                                              onCancel={() => setEditingThreadId(null)}
+                                            />
+                                          </div>
+                                        </li>
+                                      );
+                                    }
+
+                                    const active = activeThreadId === thread.id;
+                                    return (
+                                      <li key={thread.id} className="thread-item">
+                                        <div className="thread-item-row">
+                                          <button
+                                            type="button"
+                                            className={`thread-item-button${active ? ' thread-item-active' : ''}`}
+                                            aria-current={active ? 'true' : undefined}
+                                            title={thread.title}
+                                            onClick={() => void handleSelectThread(thread)}
+                                          >
+                                            <Icon name="message-plus" size={14} />
+                                            <span className="thread-item-title">{thread.title}</span>
+                                          </button>
+                                          <div className="thread-item-actions">
+                                            <button
+                                              type="button"
+                                              className="icon-button thread-item-action"
+                                              aria-label={`重命名对话线程 ${thread.title}`}
+                                              title="重命名线程"
+                                              onClick={() => beginRenameThread(thread.id)}
+                                            >
+                                              <Icon name="pencil" size={14} />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              className="icon-button icon-button-danger thread-item-action"
+                                              aria-label={`删除对话线程 ${thread.title}`}
+                                              title="删除线程"
+                                              onClick={() => void handleDeleteThread(thread)}
+                                            >
+                                              <Icon name="trash" size={14} />
+                                            </button>
+                                          </div>
+                                        </div>
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              )}
+                            </>
+                          )}
                         </div>
                       ) : null}
                     </li>

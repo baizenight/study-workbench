@@ -1,0 +1,314 @@
+import type { ChatScope, ChatStreamEvent, ChatMessage, ChatErrorCode } from '../../shared/chat';
+import { chatErrorMessage } from '../../shared/chat';
+import type { AgentRuntime, AgentRuntimeMessage } from './agent-runtime';
+import { AgentRuntimeError, isAbortError } from './agent-runtime';
+import { cloneMessage, cloneState, findThread, formatRunKey, formatScopeKey } from './chat-domain';
+import { ChatStateStore, ScopeDeletedError } from './chat-state-store';
+
+const TERMINAL_SAVE_ERROR_MESSAGE = '回答保存失败，请重试';
+
+export interface ChatRunManagerOptions {
+  store: ChatStateStore;
+  runtime: AgentRuntime;
+  now: () => string;
+  onWarning?: (warning: string) => void;
+}
+
+export interface StartChatRunInput {
+  scope: ChatScope;
+  threadId: string;
+  messageId: string;
+  attempt: number;
+  messages: AgentRuntimeMessage[];
+}
+
+type RunOutcome =
+  | { status: 'complete' }
+  | { status: 'stopped' }
+  | { status: 'error'; errorCode: ChatErrorCode; errorMessage: string };
+
+interface RunRecord {
+  scope: ChatScope;
+  scopeKey: string;
+  runKey: string;
+  controller: AbortController;
+  promise: Promise<void>;
+}
+
+export class ChatRunManager {
+  private readonly store: ChatStateStore;
+  private readonly runtime: AgentRuntime;
+  private readonly now: () => string;
+  private readonly onWarning?: (warning: string) => void;
+  private readonly runs = new Map<string, RunRecord>();
+  private eventSink?: (event: ChatStreamEvent) => void;
+
+  constructor(options: ChatRunManagerOptions) {
+    this.store = options.store;
+    this.runtime = options.runtime;
+    this.now = options.now;
+    this.onWarning = options.onWarning;
+  }
+
+  setEventSink(sink?: (event: ChatStreamEvent) => void): void {
+    this.eventSink = sink;
+  }
+
+  hasActiveRun(scope: ChatScope, threadId: string): boolean {
+    return this.runs.has(formatRunKey(scope, threadId));
+  }
+
+  startRun(input: StartChatRunInput): void {
+    const scopeKey = formatScopeKey(input.scope);
+    if (this.store.isDeleted(input.scope)) return;
+    const runKey = formatRunKey(input.scope, input.threadId);
+    const controller = new AbortController();
+    const run: RunRecord = {
+      scope: input.scope,
+      scopeKey,
+      runKey,
+      controller,
+      promise: Promise.resolve()
+    };
+    const promise = this.execute(run, input).finally(() => {
+      if (this.runs.get(runKey) === run) {
+        this.runs.delete(runKey);
+      }
+    });
+    run.promise = promise;
+    this.runs.set(runKey, run);
+  }
+
+  async stopThread(scope: ChatScope, threadId: string): Promise<void> {
+    const run = this.runs.get(formatRunKey(scope, threadId));
+    if (!run) return;
+    run.controller.abort();
+    await run.promise.catch(() => undefined);
+  }
+
+  /**
+   * 修复无活动 run 的遗留 streaming 消息（例如历史状态或异常写入遗留），
+   * 转为可重试的 stopped 终态并广播 message-updated。
+   */
+  async recoverOrphanStreaming(scope: ChatScope, threadId: string): Promise<void> {
+    if (this.store.isDeleted(scope)) return;
+    try {
+      const result = await this.store.recoverStreaming(scope, {
+        threadId,
+        outcome: { status: 'stopped' },
+        updatedAt: this.now()
+      });
+      this.emitRecoveredMessages(scope, threadId, result.recoveredMessages);
+    } catch (error) {
+      if (this.store.isDeleted(scope) || error instanceof ScopeDeletedError) return;
+      this.warn(`对话线程孤儿流式消息修复失败：${describeError(error)}`);
+    }
+  }
+
+  async abortScope(scope: ChatScope): Promise<void> {
+    const scopeKey = formatScopeKey(scope);
+    const matching = [...this.runs.values()].filter((run) => run.scopeKey === scopeKey);
+    for (const run of matching) {
+      run.controller.abort();
+    }
+    await Promise.all(matching.map((run) => run.promise.catch(() => undefined)));
+  }
+
+  async dispose(): Promise<void> {
+    const all = [...this.runs.values()];
+    for (const run of all) {
+      run.controller.abort();
+    }
+    await Promise.all(all.map((run) => run.promise.catch(() => undefined)));
+  }
+
+  private async execute(run: RunRecord, input: StartChatRunInput): Promise<void> {
+    const { scope, threadId, messageId, attempt, messages } = input;
+    if (this.store.isDeleted(scope)) return;
+
+    const started = await waitForRunStart(run.controller.signal);
+    if (this.store.isDeleted(scope)) return;
+
+    let outcome: RunOutcome;
+    if (!started) {
+      outcome = { status: 'stopped' };
+    } else {
+      outcome = await this.streamToOutcome(run, input);
+    }
+
+    if (this.store.isDeleted(scope)) return;
+    await this.settle(run, { scope, threadId, messageId, attempt, messages }, outcome);
+  }
+
+  private async streamToOutcome(run: RunRecord, input: StartChatRunInput): Promise<RunOutcome> {
+    const { scope, threadId, messageId, attempt, messages } = input;
+    try {
+      for await (const delta of this.runtime.stream({
+        threadId,
+        messages,
+        attempt,
+        signal: run.controller.signal
+      })) {
+        if (run.controller.signal.aborted) break;
+        if (typeof delta !== 'string' || delta.length === 0) continue;
+        const applied = await this.store.applyDelta(scope, threadId, messageId, delta);
+        if (this.store.isDeleted(scope)) return { status: 'stopped' };
+        if (!applied || run.controller.signal.aborted) break;
+        this.emit(
+          {
+            type: 'message-delta',
+            mode: scope.mode,
+            workspaceId: scope.workspaceId,
+            threadId,
+            messageId,
+            delta
+          },
+          scope
+        );
+      }
+      if (run.controller.signal.aborted) {
+        return { status: 'stopped' };
+      }
+      return { status: 'complete' };
+    } catch (error) {
+      if (this.store.isDeleted(scope)) return { status: 'stopped' };
+      if (run.controller.signal.aborted || isAbortError(error)) {
+        return { status: 'stopped' };
+      }
+      if (error instanceof AgentRuntimeError) {
+        return {
+          status: 'error',
+          errorCode: error.code,
+          errorMessage: error.message || chatErrorMessage(error.code)
+        };
+      }
+      return {
+        status: 'error',
+        errorCode: 'unknown',
+        errorMessage: chatErrorMessage('unknown')
+      };
+    }
+  }
+
+  private async settle(run: RunRecord, input: StartChatRunInput, outcome: RunOutcome): Promise<void> {
+    const { scope, threadId, messageId } = input;
+    try {
+      const state = await this.store.mutate(scope, (current) => {
+        const next = cloneState(current);
+        const thread = findThread(next, threadId);
+        const message = thread.messages.find((item) => item.id === messageId);
+        if (!message) throw new Error('消息不存在');
+        message.status = outcome.status;
+        if (outcome.status === 'error') {
+          message.errorCode = outcome.errorCode;
+          message.errorMessage = outcome.errorMessage;
+        } else {
+          delete message.errorCode;
+          delete message.errorMessage;
+        }
+        thread.updatedAt = this.now();
+        return next;
+      });
+      if (this.store.isDeleted(scope)) return;
+      const thread = state.threads.find((item) => item.id === threadId);
+      const message = thread?.messages.find((item) => item.id === messageId);
+      if (message) {
+        this.emit(
+          {
+            type: 'message-updated',
+            mode: scope.mode,
+            workspaceId: scope.workspaceId,
+            threadId,
+            message
+          },
+          scope
+        );
+      }
+    } catch (error) {
+      if (this.store.isDeleted(scope) || error instanceof ScopeDeletedError) return;
+      this.warn(`对话线程终态保存失败：${describeError(error)}`);
+      await this.recoverAfterFailedCommit(scope, threadId, messageId);
+    }
+  }
+
+  private async recoverAfterFailedCommit(
+    scope: ChatScope,
+    threadId: string,
+    messageId: string
+  ): Promise<void> {
+    try {
+      if (this.store.isDeleted(scope)) return;
+      const result = await this.store.recoverStreaming(scope, {
+        threadId,
+        messageId,
+        outcome: {
+          status: 'error',
+          errorCode: 'unknown',
+          errorMessage: TERMINAL_SAVE_ERROR_MESSAGE
+        },
+        updatedAt: this.now()
+      });
+      this.emitRecoveredMessages(scope, threadId, result.recoveredMessages);
+    } catch (error) {
+      if (this.store.isDeleted(scope) || error instanceof ScopeDeletedError) return;
+      this.warn(`对话线程终态恢复失败：${describeError(error)}`);
+    }
+  }
+
+  private emitRecoveredMessages(
+    scope: ChatScope,
+    threadId: string,
+    messages: ChatMessage[]
+  ): void {
+    for (const message of messages) {
+      this.emit(
+        {
+          type: 'message-updated',
+          mode: scope.mode,
+          workspaceId: scope.workspaceId,
+          threadId,
+          message: cloneMessage(message)
+        },
+        scope
+      );
+    }
+  }
+
+  private emit(event: ChatStreamEvent, scope: ChatScope): void {
+    if (this.store.isDeleted(scope)) return;
+    try {
+      this.eventSink?.(event);
+    } catch (error) {
+      this.warn(`对话流事件订阅回调异常：${describeError(error)}`);
+    }
+  }
+
+  private warn(message: string): void {
+    this.onWarning?.(message);
+  }
+}
+
+function waitForRunStart(signal: AbortSignal): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve(false);
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const onAbort = (): void => {
+      if (timer !== undefined) clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+      resolve(false);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+    timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, 0);
+    timer.unref?.();
+  });
+}
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

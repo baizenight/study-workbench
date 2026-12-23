@@ -16,7 +16,16 @@ import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { openWhiteNoiseStore, type WhiteNoiseStore } from '../../src/main/backend/white-noise-store';
 import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
-import type { WorkbenchApi } from '../../src/shared/contract';
+import { CHAT_STREAM_EVENT, type WorkbenchApi } from '../../src/shared/contract';
+import type { ChatStreamEvent } from '../../src/shared/chat';
+import type { AgentRuntime } from '../../src/main/backend/agent-runtime';
+import { createMockAgentRuntime } from '../../src/main/backend/mock-agent-runtime';
+import {
+  FileThreadRepository,
+  type FileThreadRepositoryHooks
+} from '../../src/main/backend/thread-repository';
+import { ChatService } from '../../src/main/backend/chat-service';
+import { registerChatIpc } from '../../src/main/backend/chat-ipc';
 import { createFakeIpcMain } from './fake-ipc';
 import { createTempDir, removeTempDir } from './temp-dir';
 
@@ -35,6 +44,10 @@ export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStor
   libraryHooks?: LibraryFileHooks;
   digestOptions?: DigestPipelineOptions;
   onWarning?: (warning: string) => void;
+  runtime?: AgentRuntime;
+  chatMakeId?: () => string;
+  chatNow?: () => string;
+  chatRepositoryHooks?: FileThreadRepositoryHooks;
 }
 
 export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
@@ -42,6 +55,7 @@ export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InM
   api: WorkbenchApi;
   credentialStore: TCredentialStore;
   providerAdapter: ProviderAdapter;
+  runtime: AgentRuntime;
   shellCalls: WorkbenchShellCall[];
   restart(): Promise<void>;
   dispose(): Promise<void>;
@@ -61,6 +75,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   const dataRoot = existingDataRoot ?? (await createTempDir());
   const credentialStore = (options.credentialStore ?? new InMemoryCredentialStore()) as TCredentialStore;
   const providerAdapter = options.providerAdapter ?? createMockProviderAdapter();
+  const runtime = options.runtime ?? createMockAgentRuntime();
   const shellCalls: WorkbenchShellCall[] = [];
   const shell: WorkbenchShellLike = options.shell ?? {
     openPath: async () => '',
@@ -77,6 +92,8 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     }
   };
 
+  let chatService!: ChatService;
+
   const openOptions = {
     dataRoot,
     credentialStore,
@@ -86,7 +103,13 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     digestOptions: options.digestOptions,
     onWarning: options.onWarning,
     ...(options.makeId ? { makeId: options.makeId } : {}),
-    ...(options.now ? { now: options.now } : {})
+    ...(options.now ? { now: options.now } : {}),
+    beforeWorkspaceDelete: async (workspace: {
+      id: string;
+      mode: 'exam' | 'exploration';
+    }) => {
+      await chatService?.discardWorkspaceScope(workspace.mode, workspace.id);
+    }
   };
 
   let store: WorkbenchStore;
@@ -97,6 +120,25 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   const openStores = async (): Promise<void> => {
     store = await openWorkbenchStore(openOptions);
     timerStore = await openTimerStore({ dataRoot });
+    const repository = new FileThreadRepository({
+      dataRoot,
+      onWarning: options.onWarning,
+      hooks: options.chatRepositoryHooks,
+      ...(options.chatNow ? { now: options.chatNow } : {})
+    });
+    chatService = new ChatService({
+      repository,
+      runtime,
+      resolveWorkspace: async (mode, workspaceId) => {
+        const snapshot = await store.getSnapshot();
+        return snapshot.workspaces.some(
+          (workspace) => workspace.id === workspaceId && workspace.mode === mode
+        );
+      },
+      onWarning: options.onWarning,
+      ...(options.chatMakeId ? { makeId: options.chatMakeId } : {}),
+      ...(options.chatNow ? { now: options.chatNow } : {})
+    });
     whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
   };
 
@@ -107,26 +149,37 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       shell: recordingShell
     });
     registerTimerIpc(ipc.ipcMain, timerStore, { isTrustedSender: () => true });
+    registerChatIpc(ipc.ipcMain, chatService, {
+      isTrustedSender: () => true,
+      sendEvent: (event: ChatStreamEvent) => {
+        ipc.emit(CHAT_STREAM_EVENT, event);
+      }
+    });
     registerWhiteNoiseIpc(ipc.ipcMain, whiteNoiseStore, { isTrustedSender: () => true });
   };
 
   await openStores();
   register();
-  const api = createWorkbenchApi(ipc.invoke);
+  const api = createWorkbenchApi(ipc.invoke, undefined, (listener) =>
+    ipc.subscribe(CHAT_STREAM_EVENT, (payload) => listener(payload as ChatStreamEvent))
+  );
 
   return {
     dataRoot,
     api,
     credentialStore,
     providerAdapter,
+    runtime,
     shellCalls,
     restart: async () => {
+      await chatService.dispose();
       await store.dispose();
       await whiteNoiseStore.dispose();
       await openStores();
       register();
     },
     dispose: async () => {
+      await chatService.dispose();
       await store.dispose();
       await whiteNoiseStore.dispose();
       await removeTempDir(dataRoot);

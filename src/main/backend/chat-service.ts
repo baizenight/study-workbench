@@ -1,0 +1,327 @@
+import { randomUUID } from 'node:crypto';
+import type { ChatMessage, ChatScope, ChatSnapshot, ChatStreamEvent } from '../../shared/chat';
+import { DEFAULT_THREAD_TITLE } from '../../shared/chat';
+import { isMode, type Mode } from '../../shared/domain';
+import type { AgentRuntime, AgentRuntimeMessage } from './agent-runtime';
+import {
+  buildRuntimeMessages,
+  cloneMessage,
+  cloneState,
+  cloneThread,
+  findThread,
+  formatScopeKey,
+  normalizeContent,
+  normalizeCreateTitle,
+  normalizeRenameTitle,
+  parseScope,
+  parseThreadRequest,
+  requireMessageId,
+  requireRecord,
+  resolveRetryTarget,
+  toChatSnapshot
+} from './chat-domain';
+import { ChatRunManager } from './chat-run-manager';
+import { ChatStateStore } from './chat-state-store';
+import type { ThreadRepository } from './thread-repository';
+
+export interface ChatServiceOptions {
+  repository: ThreadRepository;
+  /** 显式注入共享状态存储（组合/测试用）；省略时按 repository 新建。 */
+  store?: ChatStateStore;
+  runtime: AgentRuntime;
+  resolveWorkspace: (mode: Mode, workspaceId: string) => Promise<boolean> | boolean;
+  makeId?: () => string;
+  now?: () => string;
+  onStreamEvent?: (event: ChatStreamEvent) => void;
+  onWarning?: (warning: string) => void;
+}
+
+const ACTIVE_RUN_ERROR = '当前对话正在生成回答，请先停止';
+
+export class ChatService {
+  private readonly resolveWorkspace: ChatServiceOptions['resolveWorkspace'];
+  private readonly makeId: () => string;
+  private readonly now: () => string;
+  private readonly onWarning?: (warning: string) => void;
+  private readonly store: ChatStateStore;
+  private readonly runs: ChatRunManager;
+  private readonly scopeOps = new Map<string, Promise<void>>();
+
+  constructor(options: ChatServiceOptions) {
+    this.resolveWorkspace = options.resolveWorkspace;
+    this.makeId = options.makeId ?? randomUUID;
+    this.now = options.now ?? (() => new Date().toISOString());
+    this.onWarning = options.onWarning;
+    this.store =
+      options.store ??
+      new ChatStateStore({
+        repository: options.repository,
+        ...(options.onWarning ? { onWarning: options.onWarning } : {})
+      });
+    this.runs = new ChatRunManager({
+      store: this.store,
+      runtime: options.runtime,
+      now: this.now,
+      ...(options.onWarning ? { onWarning: options.onWarning } : {})
+    });
+    this.runs.setEventSink(options.onStreamEvent);
+  }
+
+  setEventSink(sink: ((event: ChatStreamEvent) => void) | undefined): void {
+    this.runs.setEventSink(sink);
+  }
+
+  async getSnapshot(input: unknown): Promise<ChatSnapshot> {
+    const scope = await this.resolveScope(parseScope(input));
+    const state = await this.store.get(scope);
+    return toChatSnapshot(scope, state);
+  }
+
+  async createThread(input: unknown): Promise<ChatSnapshot> {
+    const record = requireRecord(input);
+    const title = normalizeCreateTitle(record.title);
+    const scope = await this.resolveScope(parseScope(record));
+    return this.withScopeOp(scope, async () => {
+      const now = this.now();
+      const thread = {
+        id: this.makeId(),
+        title,
+        createdAt: now,
+        updatedAt: now,
+        messages: []
+      };
+      const state = await this.store.mutate(scope, (current) => ({
+        threads: [...current.threads, cloneThread(thread)],
+        activeThreadId: thread.id
+      }));
+      return toChatSnapshot(scope, state);
+    });
+  }
+
+  async renameThread(input: unknown): Promise<ChatSnapshot> {
+    const record = requireRecord(input);
+    const { scope: rawScope, threadId } = parseThreadRequest(record);
+    const title = normalizeRenameTitle(record.title);
+    const scope = await this.resolveScope(rawScope);
+    return this.withScopeOp(scope, async () => {
+      const now = this.now();
+      const state = await this.store.mutate(scope, (current) => {
+        const thread = findThread(current, threadId);
+        const nextThread = { ...cloneThread(thread), title, updatedAt: now };
+        return {
+          threads: current.threads.map((item) => (item.id === threadId ? nextThread : item)),
+          activeThreadId: current.activeThreadId
+        };
+      });
+      return toChatSnapshot(scope, state);
+    });
+  }
+
+  async selectThread(input: unknown): Promise<ChatSnapshot> {
+    const { scope: rawScope, threadId } = parseThreadRequest(requireRecord(input));
+    const scope = await this.resolveScope(rawScope);
+    return this.withScopeOp(scope, async () => {
+      const state = await this.store.mutate(scope, (current) => {
+        findThread(current, threadId);
+        return {
+          threads: current.threads.map((thread) => cloneThread(thread)),
+          activeThreadId: threadId
+        };
+      });
+      return toChatSnapshot(scope, state);
+    });
+  }
+
+  async deleteThread(input: unknown): Promise<ChatSnapshot> {
+    const { scope: rawScope, threadId } = parseThreadRequest(requireRecord(input));
+    const scope = await this.resolveScope(rawScope);
+    return this.withScopeOp(scope, async () => {
+      const current = await this.store.get(scope);
+      findThread(current, threadId);
+      await this.runs.stopThread(scope, threadId);
+      const state = await this.store.mutate(scope, (latest) => {
+        const threads = latest.threads
+          .filter((thread) => thread.id !== threadId)
+          .map((thread) => cloneThread(thread));
+        const activeThreadId =
+          latest.activeThreadId === threadId
+            ? (threads.at(-1)?.id ?? null)
+            : latest.activeThreadId;
+        return { threads, activeThreadId };
+      });
+      return toChatSnapshot(scope, state);
+    });
+  }
+
+  async sendMessage(input: unknown): Promise<ChatSnapshot> {
+    const record = requireRecord(input);
+    const { scope: rawScope, threadId } = parseThreadRequest(record);
+    const content = normalizeContent(record.content);
+    const scope = await this.resolveScope(rawScope);
+    return this.withScopeOp(scope, async () => {
+      this.assertNoActiveRun(scope, threadId);
+      const now = this.now();
+      const userMessage: ChatMessage = {
+        id: this.makeId(),
+        role: 'user',
+        content,
+        status: 'complete',
+        createdAt: now
+      };
+      const assistantMessage: ChatMessage = {
+        id: this.makeId(),
+        role: 'assistant',
+        content: '',
+        status: 'streaming',
+        createdAt: now,
+        attempt: 1,
+        replyToMessageId: userMessage.id
+      };
+      let runtimeMessages: AgentRuntimeMessage[] = [];
+      const state = await this.store.mutate(scope, (current) => {
+        this.assertNoActiveRun(scope, threadId);
+        const thread = findThread(current, threadId);
+        runtimeMessages = buildRuntimeMessages([...thread.messages, userMessage]);
+        const nextMessages = [
+          ...thread.messages.map((message) => cloneMessage(message)),
+          cloneMessage(userMessage),
+          cloneMessage(assistantMessage)
+        ];
+        const nextThread = {
+          ...cloneThread(thread),
+          messages: nextMessages,
+          updatedAt: now
+        };
+        return {
+          threads: current.threads.map((item) => (item.id === threadId ? nextThread : item)),
+          activeThreadId: current.activeThreadId ?? threadId
+        };
+      });
+      this.runs.startRun({
+        scope,
+        threadId,
+        messageId: assistantMessage.id,
+        attempt: 1,
+        messages: runtimeMessages
+      });
+      return toChatSnapshot(scope, state);
+    });
+  }
+
+  async retryMessage(input: unknown): Promise<ChatSnapshot> {
+    const record = requireRecord(input);
+    const { scope: rawScope, threadId } = parseThreadRequest(record);
+    const targetMessageId = requireMessageId(record.messageId);
+    const scope = await this.resolveScope(rawScope);
+    return this.withScopeOp(scope, async () => {
+      this.assertNoActiveRun(scope, threadId);
+      const now = this.now();
+      const newMessageId = this.makeId();
+      let attempt = 1;
+      let runtimeMessages: AgentRuntimeMessage[] = [];
+      const state = await this.store.mutate(scope, (current) => {
+        this.assertNoActiveRun(scope, threadId);
+        const thread = findThread(current, threadId);
+        const resolved = resolveRetryTarget(thread, targetMessageId);
+        attempt = (resolved.target.attempt ?? 1) + 1;
+        runtimeMessages = buildRuntimeMessages(resolved.contextMessages);
+        const assistantMessage: ChatMessage = {
+          id: newMessageId,
+          role: 'assistant',
+          content: '',
+          status: 'streaming',
+          createdAt: now,
+          attempt,
+          replyToMessageId: resolved.userMessage.id
+        };
+        const nextThread = {
+          ...cloneThread(thread),
+          messages: [...thread.messages.map((message) => cloneMessage(message)), assistantMessage],
+          updatedAt: now
+        };
+        return {
+          threads: current.threads.map((item) => (item.id === threadId ? nextThread : item)),
+          activeThreadId: current.activeThreadId ?? threadId
+        };
+      });
+      this.runs.startRun({
+        scope,
+        threadId,
+        messageId: newMessageId,
+        attempt,
+        messages: runtimeMessages
+      });
+      return toChatSnapshot(scope, state);
+    });
+  }
+
+  async stopMessage(input: unknown): Promise<ChatSnapshot> {
+    const { scope: rawScope, threadId } = parseThreadRequest(requireRecord(input));
+    const scope = await this.resolveScope(rawScope);
+    return this.withScopeOp(scope, async () => {
+      const current = await this.store.get(scope);
+      findThread(current, threadId);
+      if (this.runs.hasActiveRun(scope, threadId)) {
+        await this.runs.stopThread(scope, threadId);
+      }
+      await this.runs.recoverOrphanStreaming(scope, threadId);
+      const state = await this.store.get(scope);
+      return toChatSnapshot(scope, state);
+    });
+  }
+
+  async discardWorkspaceScope(mode: Mode, workspaceId: string): Promise<void> {
+    if (!isMode(mode) || typeof workspaceId !== 'string' || workspaceId.length === 0) return;
+    const scope: ChatScope = { mode, workspaceId };
+    const scopeKey = formatScopeKey(scope);
+    this.store.markScopeDeleted(scope);
+    await this.runs.abortScope(scope);
+    const pending = this.scopeOps.get(scopeKey);
+    if (pending) {
+      await pending.catch(() => undefined);
+    }
+    await this.store.waitForIdle(scope);
+    this.scopeOps.delete(scopeKey);
+  }
+
+  async dispose(): Promise<void> {
+    await this.runs.dispose();
+  }
+
+  private assertNoActiveRun(scope: ChatScope, threadId: string): void {
+    if (this.runs.hasActiveRun(scope, threadId)) {
+      throw new Error(ACTIVE_RUN_ERROR);
+    }
+  }
+
+  private async resolveScope(rawScope: ChatScope): Promise<ChatScope> {
+    if (this.store.isDeleted(rawScope)) {
+      throw new Error('工作区不存在');
+    }
+    const exists = await this.resolveWorkspace(rawScope.mode, rawScope.workspaceId);
+    if (!exists || this.store.isDeleted(rawScope)) {
+      throw new Error('工作区不存在');
+    }
+    return rawScope;
+  }
+
+  private async withScopeOp<T>(scope: ChatScope, task: () => Promise<T>): Promise<T> {
+    const key = formatScopeKey(scope);
+    const previous = this.scopeOps.get(key) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.then(() => gate);
+    this.scopeOps.set(key, tail);
+    await previous;
+    try {
+      return await task();
+    } finally {
+      release();
+      if (this.scopeOps.get(key) === tail) {
+        this.scopeOps.delete(key);
+      }
+    }
+  }
+}

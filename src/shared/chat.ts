@@ -1,0 +1,72 @@
+import type { Mode } from './domain';
+
+export const MAX_THREAD_TITLE_LENGTH = 60;
+export const MAX_CHAT_MESSAGE_LENGTH = 20000;
+export const DEFAULT_THREAD_TITLE = '新对话';
+
+export type ChatMessageRole = 'user' | 'assistant';
+export type ChatMessageStatus = 'complete' | 'streaming' | 'stopped' | 'error';
+export type ChatErrorCode = 'network' | 'auth' | 'model-not-found' | 'unknown';
+
+export interface ChatMessage {
+  id: string;
+  role: ChatMessageRole;
+  content: string;
+  status: ChatMessageStatus;
+  createdAt: string;
+  attempt?: number;
+  replyToMessageId?: string;
+  errorCode?: ChatErrorCode;
+  errorMessage?: string;
+}
+
+export interface ChatThread {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  messages: ChatMessage[];
+}
+
+export interface ChatScope {
+  mode: Mode;
+  workspaceId: string;
+}
+
+export interface ChatThreadState {
+  threads: ChatThread[];
+  activeThreadId: string | null;
+}
+
+export interface ChatSnapshot extends ChatThreadState {
+  mode: Mode;
+  workspaceId: string;
+}
+
+export type ChatStreamEvent =
+  | {
+      type: 'message-delta';
+      mode: Mode;
+      workspaceId: string;
+      threadId: string;
+      messageId: string;
+      delta: string;
+    }
+  | {
+      type: 'message-updated';
+      mode: Mode;
+      workspaceId: string;
+      threadId: string;
+      message: ChatMessage;
+    };
+
+const CHAT_ERROR_MESSAGES: Record<ChatErrorCode, string> = {
+  network: '网络连接失败，请检查网络后重试',
+  auth: '鉴权失败，请检查 API Key 或登录状态后重试',
+  'model-not-found': '模型不存在或不可用，请检查模型配置后重试',
+  unknown: '生成回答时出现未知错误，请重试'
+};
+
+export function chatErrorMessage(code: ChatErrorCode): string {
+  return CHAT_ERROR_MESSAGES[code] ?? CHAT_ERROR_MESSAGES.unknown;
+}

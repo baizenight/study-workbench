@@ -1,4 +1,5 @@
 import type { ConnectionTestResult, Mode, Snapshot, Theme } from './domain';
+import type { ChatSnapshot, ChatStreamEvent } from './chat';
 import type {
   LibraryDigestContent,
   LibraryImportFile,
@@ -58,6 +59,14 @@ export const IPC_CHANNELS = {
   saveTimerSession: 'timer:save-session',
   commitTimerRecords: 'timer:commit-records',
   confirmAppClose: 'timer:confirm-close',
+  getChatSnapshot: 'workbench:get-chat-snapshot',
+  createChatThread: 'workbench:create-chat-thread',
+  renameChatThread: 'workbench:rename-chat-thread',
+  deleteChatThread: 'workbench:delete-chat-thread',
+  selectChatThread: 'workbench:select-chat-thread',
+  sendChatMessage: 'workbench:send-chat-message',
+  stopChatMessage: 'workbench:stop-chat-message',
+  retryChatMessage: 'workbench:retry-chat-message',
   getWhiteNoiseSnapshot: 'white-noise:get-snapshot',
   importWhiteNoiseFiles: 'white-noise:import-files',
   deleteWhiteNoiseTrack: 'white-noise:delete-track',
@@ -66,6 +75,15 @@ export const IPC_CHANNELS = {
 
 /** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；请求在关窗前暂停并落盘计时。 */
 export const APP_CLOSE_REQUEST_EVENT = 'timer:app-close-request';
+
+/** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；推送对话流式增量与消息终态。 */
+export const CHAT_STREAM_EVENT = 'workbench:chat-stream';
+
+/** preload 只允许订阅的固定主进程事件，键为 WorkbenchApi 上的监听方法名。 */
+export const WORKBENCH_EVENT_LISTENERS = {
+  onAppCloseRequest: APP_CLOSE_REQUEST_EVENT,
+  onChatStream: CHAT_STREAM_EVENT
+} as const;
 
 /** 主进程同步读取当前持久化主题的专用通道（不放入 IPC_CHANNELS，避免改变工作台 API 集合）。 */
 export const BOOT_THEME_CHANNEL = 'workbench:get-boot-theme';
@@ -186,6 +204,31 @@ export interface RenameLibraryEntryRequest extends LibraryEntryRequest {
   title: string;
 }
 
+export interface ChatScopeRequest {
+  mode: Mode;
+  workspaceId: string;
+}
+
+export interface CreateChatThreadRequest extends ChatScopeRequest {
+  title?: string;
+}
+
+export interface ChatThreadRequest extends ChatScopeRequest {
+  threadId: string;
+}
+
+export interface RenameChatThreadRequest extends ChatThreadRequest {
+  title: string;
+}
+
+export interface SendChatMessageRequest extends ChatThreadRequest {
+  content: string;
+}
+
+export interface RetryChatMessageRequest extends ChatThreadRequest {
+  messageId: string;
+}
+
 export interface AddSubjectRequest {
   name: string;
 }
@@ -258,6 +301,14 @@ export interface WorkbenchApi {
   updateTimerSettings(input: UpdateTimerSettingsRequest): Promise<TimerSnapshot>;
   saveTimerSession(input: SaveTimerSessionRequest): Promise<TimerSnapshot>;
   commitTimerRecords(input: CommitTimerRecordsRequest): Promise<TimerSnapshot>;
+  getChatSnapshot(input: ChatScopeRequest): Promise<ChatSnapshot>;
+  createChatThread(input: CreateChatThreadRequest): Promise<ChatSnapshot>;
+  renameChatThread(input: RenameChatThreadRequest): Promise<ChatSnapshot>;
+  deleteChatThread(input: ChatThreadRequest): Promise<ChatSnapshot>;
+  selectChatThread(input: ChatThreadRequest): Promise<ChatSnapshot>;
+  sendChatMessage(input: SendChatMessageRequest): Promise<ChatSnapshot>;
+  stopChatMessage(input: ChatThreadRequest): Promise<ChatSnapshot>;
+  retryChatMessage(input: RetryChatMessageRequest): Promise<ChatSnapshot>;
   /** 主进程关窗握手：渲染层完成暂停落盘后调用，主进程才销毁窗口。 */
   confirmAppClose(): Promise<void>;
   getWhiteNoiseSnapshot(): Promise<WhiteNoiseSnapshot>;
@@ -269,6 +320,8 @@ export interface WorkbenchApi {
    * 非 Electron 环境（如测试 harness）下为空实现。
    */
   onAppCloseRequest(listener: () => void): () => void;
+  /** 订阅固定对话流事件通道（不接受任意通道名）；返回取消订阅函数。 */
+  onChatStream(listener: (event: ChatStreamEvent) => void): () => void;
 }
 
 export const WINDOW_CONTROL_CHANNELS = {

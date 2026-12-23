@@ -82,7 +82,7 @@ describe('应用骨架与页面路由', () => {
     expect(await screen.findByRole('heading', { level: 1, name: '主页' })).toBeInTheDocument();
   });
 
-  it('左侧边栏显示工作区块的标题、模式切换、新建工作区、工作区列表与对话线程占位', async () => {
+  it('左侧边栏显示工作区块的标题、模式切换、新建工作区、工作区列表与对话线程空态', async () => {
     const user = userEvent.setup();
     render(<App />);
     await screen.findByRole('heading', { level: 1, name: '主页' });
@@ -106,6 +106,6 @@ describe('应用骨架与页面路由', () => {
 
     await user.click(within(sidebar).getByRole('button', { name: '默认工作区' }));
     expect(await screen.findByRole('heading', { level: 1, name: '默认工作区' })).toBeInTheDocument();
-    expect(screen.getByText('备考工作界面')).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: '输入消息' })).toBeInTheDocument();
   });
 });

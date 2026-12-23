@@ -1,11 +1,15 @@
 import type { ConnectionTestResult, Snapshot } from '../shared/domain';
+import type { ChatSnapshot, ChatStreamEvent } from '../shared/chat';
 import type { TimerSnapshot } from '../shared/timer';
 import type { TodoSnapshot } from '../shared/todo';
 import {
   IPC_CHANNELS,
   WINDOW_CONTROL_CHANNELS,
   type AddSubjectRequest,
+  type ChatScopeRequest,
+  type ChatThreadRequest,
   type CommitTimerRecordsRequest,
+  type CreateChatThreadRequest,
   type CreateModelConfigRequest,
   type CreateTodoRequest,
   type CreateWorkspaceRequest,
@@ -16,11 +20,14 @@ import {
   type ImportLibraryFilesRequest,
   type LibraryEntryRequest,
   type LibraryScopeRequest,
+  type RenameChatThreadRequest,
   type RenameLibraryEntryRequest,
   type RenameSubjectRequest,
   type RenameWorkspaceRequest,
+  type RetryChatMessageRequest,
   type SaveTimerSessionRequest,
   type SelectWorkspaceRequest,
+  type SendChatMessageRequest,
   type SetActiveModeRequest,
   type SetDefaultModelRequest,
   type SetProfileAvatarRequest,
@@ -53,9 +60,11 @@ import type {
 
 export type InvokeFn = (channel: string, payload?: unknown) => Promise<unknown>;
 export type SubscribeAppCloseRequestFn = (listener: () => void) => () => void;
+export type SubscribeChatStreamFn = (listener: (event: ChatStreamEvent) => void) => () => void;
 
 /** 非 Electron 环境（如测试 harness）下的空订阅实现。 */
 const noopSubscribeAppCloseRequest: SubscribeAppCloseRequestFn = () => () => undefined;
+const noopSubscribeChatStream: SubscribeChatStreamFn = () => () => undefined;
 
 export type OnFn = (
   channel: string,
@@ -97,7 +106,8 @@ export function createWindowControlsApi(invoke: InvokeFn, on: OnFn): WindowContr
  */
 export function createWorkbenchApi(
   invoke: InvokeFn,
-  subscribeAppCloseRequest: SubscribeAppCloseRequestFn = noopSubscribeAppCloseRequest
+  subscribeAppCloseRequest: SubscribeAppCloseRequestFn = noopSubscribeAppCloseRequest,
+  subscribeChatStream: SubscribeChatStreamFn = noopSubscribeChatStream
 ): WorkbenchApi {
   return {
     getSnapshot: () => invoke(IPC_CHANNELS.getSnapshot) as Promise<Snapshot>,
@@ -170,6 +180,22 @@ export function createWorkbenchApi(
     commitTimerRecords: (input: CommitTimerRecordsRequest) =>
       invoke(IPC_CHANNELS.commitTimerRecords, input) as Promise<TimerSnapshot>,
     confirmAppClose: () => invoke(IPC_CHANNELS.confirmAppClose) as Promise<void>,
+    getChatSnapshot: (input: ChatScopeRequest) =>
+      invoke(IPC_CHANNELS.getChatSnapshot, input) as Promise<ChatSnapshot>,
+    createChatThread: (input: CreateChatThreadRequest) =>
+      invoke(IPC_CHANNELS.createChatThread, input) as Promise<ChatSnapshot>,
+    renameChatThread: (input: RenameChatThreadRequest) =>
+      invoke(IPC_CHANNELS.renameChatThread, input) as Promise<ChatSnapshot>,
+    deleteChatThread: (input: ChatThreadRequest) =>
+      invoke(IPC_CHANNELS.deleteChatThread, input) as Promise<ChatSnapshot>,
+    selectChatThread: (input: ChatThreadRequest) =>
+      invoke(IPC_CHANNELS.selectChatThread, input) as Promise<ChatSnapshot>,
+    sendChatMessage: (input: SendChatMessageRequest) =>
+      invoke(IPC_CHANNELS.sendChatMessage, input) as Promise<ChatSnapshot>,
+    stopChatMessage: (input: ChatThreadRequest) =>
+      invoke(IPC_CHANNELS.stopChatMessage, input) as Promise<ChatSnapshot>,
+    retryChatMessage: (input: RetryChatMessageRequest) =>
+      invoke(IPC_CHANNELS.retryChatMessage, input) as Promise<ChatSnapshot>,
     getWhiteNoiseSnapshot: () =>
       invoke(IPC_CHANNELS.getWhiteNoiseSnapshot) as Promise<WhiteNoiseSnapshot>,
     importWhiteNoiseFiles: (input: ImportWhiteNoiseFilesRequest) =>
@@ -178,6 +204,8 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.deleteWhiteNoiseTrack, input) as Promise<WhiteNoiseSnapshot>,
     readWhiteNoiseAudio: (input: ReadWhiteNoiseAudioRequest) =>
       invoke(IPC_CHANNELS.readWhiteNoiseAudio, input) as Promise<WhiteNoiseAudioContent>,
-    onAppCloseRequest: (listener: () => void) => subscribeAppCloseRequest(listener)
+    onAppCloseRequest: (listener: () => void) => subscribeAppCloseRequest(listener),
+    onChatStream: (listener: (event: ChatStreamEvent) => void) =>
+      subscribeChatStream(listener)
   };
 }
