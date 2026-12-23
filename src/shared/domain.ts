@@ -42,6 +42,14 @@ export interface LocalProfile {
   hasAvatar: boolean;
 }
 
+export const MODEL_CAPABILITIES = ['vision', 'audio'] as const;
+export type ModelCapability = (typeof MODEL_CAPABILITIES)[number];
+
+export const MODEL_CAPABILITY_LABELS: Record<ModelCapability, string> = {
+  vision: '视觉理解',
+  audio: '音频转写'
+};
+
 export interface ModelConfig {
   id: string;
   name: string;
@@ -49,6 +57,8 @@ export interface ModelConfig {
   baseUrl: string;
   model: string;
   hasApiKey: boolean;
+  /** 模型能力声明（ticket 14）：仅勾选的能力允许用于资料消化；旧数据缺省视为 []。 */
+  capabilities?: ModelCapability[];
   createdAt: string;
   updatedAt: string;
 }

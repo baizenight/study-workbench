@@ -4,7 +4,12 @@ import type {
   TestModelConnectionRequest,
   UpdateModelConfigRequest
 } from '../../../../shared/contract';
-import type { ConnectionTestResult, ModelConfig } from '../../../../shared/domain';
+import {
+  MODEL_CAPABILITIES,
+  type ConnectionTestResult,
+  type ModelCapability,
+  type ModelConfig
+} from '../../../../shared/domain';
 import {
   MAX_API_KEY_LENGTH,
   MAX_BASE_URL_LENGTH,
@@ -45,6 +50,9 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
   const [baseUrl, setBaseUrl] = useState(editingConfig?.baseUrl ?? initialTemplate?.defaultBaseUrl ?? '');
   const [model, setModel] = useState(editingConfig?.model ?? initialTemplate?.suggestedModels[0] ?? '');
   const [apiKey, setApiKey] = useState('');
+  const [capabilities, setCapabilities] = useState<readonly ModelCapability[]>(
+    editingConfig?.capabilities ?? []
+  );
   const [clearSavedKey, setClearSavedKey] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [testPending, setTestPending] = useState(false);
@@ -127,6 +135,15 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
     setSubmitError(null);
   };
 
+  const toggleCapability = (capability: ModelCapability, checked: boolean): void => {
+    setCapabilities((current) => {
+      const next = new Set(current);
+      if (checked) next.add(capability);
+      else next.delete(capability);
+      return MODEL_CAPABILITIES.filter((item) => next.has(item));
+    });
+  };
+
   const handleTestConnection = async (): Promise<void> => {
     if (submitting || testPending) return;
     const runId = ++testRunRef.current;
@@ -181,6 +198,7 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
           providerTemplateId,
           baseUrl,
           model,
+          capabilities: [...capabilities],
           ...(trimmedKey.length > 0 ? { apiKey: trimmedKey } : {}),
           ...(clearSavedKey ? { clearApiKey: true } : {})
         };
@@ -191,6 +209,7 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
           providerTemplateId,
           baseUrl,
           model,
+          capabilities: [...capabilities],
           ...(trimmedKey.length > 0 ? { apiKey: trimmedKey } : {})
         };
         await actions.createModelConfig(input);
@@ -366,6 +385,32 @@ export function ModelConfigForm(props: ModelConfigFormProps): React.JSX.Element 
             </label>
           ) : null}
         </div>
+
+        <fieldset className="model-field model-field-wide model-capabilities-fieldset">
+          <legend className="model-field-label">模型能力（用于资料库消化）</legend>
+          <div className="model-capabilities-options">
+            {MODEL_CAPABILITIES.map((capability) => (
+              <label key={capability} className="model-clear-key-toggle model-capability-option">
+                <input
+                  type="checkbox"
+                  checked={capabilities.includes(capability)}
+                  disabled={submitting}
+                  onChange={(event) => {
+                    toggleCapability(capability, event.target.checked);
+                    invalidateTest();
+                    setSubmitError(null);
+                  }}
+                />
+                {capability === 'vision'
+                  ? '视觉理解（图片识别 / 扫描件 OCR）'
+                  : '音频转写（音频 / 视频）'}
+              </label>
+            ))}
+          </div>
+          <p className="model-field-hint">
+            仅勾选模型实际支持的能力；未勾选视觉或音频转写时，对应资料会显示清晰的失败原因，不会发送给模型。
+          </p>
+        </fieldset>
       </div>
 
       {testFeedback ? (

@@ -102,6 +102,8 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     const openedStore = await openWorkbenchStore({
       dataRoot: resolveDataRoot(),
       digestProcessors: createLocalDigestProcessors(),
+      // 启用图片/音视频/扫描 PDF 的模型消化（真实 provider 客户端，凭据来自用户 BYOK 配置）。
+      modelDigest: {},
       beforeWorkspaceDelete: async (workspace) => {
         await chatService?.discardWorkspaceScope(workspace.mode, workspace.id);
       }

@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ModelConfig } from '../../../../shared/domain';
+import {
+  MODEL_CAPABILITIES,
+  MODEL_CAPABILITY_LABELS,
+  type ModelConfig
+} from '../../../../shared/domain';
 import { findProviderTemplate } from '../../../../shared/providers';
 import type { WorkbenchActions } from '../../../actions';
 import { getUserFacingErrorMessage } from '../../../error-message';
@@ -47,6 +51,13 @@ export function ModelConfigItem({
   }, [config.id, config.updatedAt]);
 
   const providerLabel = findProviderTemplate(config.providerTemplateId)?.label ?? config.providerTemplateId;
+  const enabledCapabilities = MODEL_CAPABILITIES.filter((capability) =>
+    (config.capabilities ?? []).includes(capability)
+  );
+  const capabilitySummary =
+    enabledCapabilities.length === 0
+      ? '未启用视觉 / 音频能力'
+      : enabledCapabilities.map((capability) => MODEL_CAPABILITY_LABELS[capability]).join('、');
 
   const handleSetDefault = async (): Promise<void> => {
     if (defaultPending || testPending) return;
@@ -116,6 +127,10 @@ export function ModelConfigItem({
           <div className="model-config-meta-row model-config-meta-row-wide">
             <dt className="model-config-meta-label">Base URL</dt>
             <dd className="model-config-meta-value model-config-url">{config.baseUrl}</dd>
+          </div>
+          <div className="model-config-meta-row model-config-meta-row-wide">
+            <dt className="model-config-meta-label">消化能力</dt>
+            <dd className="model-config-meta-value">{capabilitySummary}</dd>
           </div>
           <div className="model-config-meta-row model-config-meta-row-wide">
             <dt className="model-config-meta-label">凭据状态</dt>

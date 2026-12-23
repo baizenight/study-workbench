@@ -1,8 +1,11 @@
 import { openWorkbenchStore, type WorkbenchStore } from '../../src/main/backend/workbench-store';
+import type { DigestPipelineOptions, DigestProcessorRegistry } from '../../src/main/backend/digest';
+import type { DigestModelClient } from '../../src/main/backend/digest/model-client';
+import { createMockDigestModelClient } from '../../src/main/backend/digest/model-client';
 import type {
-  DigestPipelineOptions,
-  DigestProcessorRegistry
-} from '../../src/main/backend/digest';
+  MediaAudioExtractor,
+  ModelDigestRuntimeOptions
+} from '../../src/main/backend/digest/model-processors';
 import type { LibraryFileHooks } from '../../src/main/backend/library-store';
 import {
   registerWorkbenchIpc,
@@ -40,6 +43,11 @@ export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStor
   makeId?: () => string;
   now?: () => string;
   digestProcessors?: DigestProcessorRegistry;
+  /** 模型驱动消化的可注入客户端；缺省使用离线确定性 mock。 */
+  digestModelClient?: DigestModelClient;
+  mediaExtractor?: MediaAudioExtractor;
+  /** 关闭模型驱动消化（仅保留显式 digestProcessors）。 */
+  disableModelDigest?: boolean;
   shell?: WorkbenchShellLike;
   libraryHooks?: LibraryFileHooks;
   digestOptions?: DigestPipelineOptions;
@@ -92,13 +100,19 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     }
   };
 
+  const modelDigest: ModelDigestRuntimeOptions | undefined = options.disableModelDigest
+    ? undefined
+    : {
+        modelClient: options.digestModelClient ?? createMockDigestModelClient(),
+        mediaExtractor: options.mediaExtractor
+      };
   let chatService!: ChatService;
-
   const openOptions = {
     dataRoot,
     credentialStore,
     providerAdapter,
     digestProcessors: options.digestProcessors,
+    modelDigest,
     libraryHooks: options.libraryHooks,
     digestOptions: options.digestOptions,
     onWarning: options.onWarning,

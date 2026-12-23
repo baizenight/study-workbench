@@ -9,8 +9,12 @@ import {
   cancellationReason,
   throwIfAborted
 } from '../errors';
+import { normalizeOwnedBytes } from '../bytes';
+import { PdfDigestError, type PdfDigestErrorCode } from '../pdf/errors';
+import type { PdfOcrPage } from '../pdf/ocr-images';
 import {
   DEFAULT_WORKER_RESOURCE_LIMITS,
+  type DigestWorkerAckCommand,
   type DigestWorkerKind,
   type DigestWorkerRequest,
   type DigestWorkerResponse,
@@ -20,6 +24,12 @@ import {
 const WORKER_FILE_NAME = 'digest-worker.mjs';
 const CACHE_WORKER_PATH = path.join('node_modules', '.cache', 'study-workbench', WORKER_FILE_NAME);
 const DEFAULT_TIMEOUT_MS = 120_000;
+const PDF_ERROR_CODES: ReadonlySet<string> = new Set([
+  'PDF_INVALID',
+  'PDF_ENCRYPTED',
+  'PDF_NO_TEXT_LAYER',
+  'PDF_PARSE_FAILED'
+]);
 
 export interface ResolveWorkerOptions {
   readonly workerPath?: string;
@@ -54,15 +64,6 @@ export interface RunDigestWorkerOptions {
   readonly resourceLimits?: WorkerResourceLimits;
 }
 
-function ownedBytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
-  if (bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength && bytes.buffer instanceof ArrayBuffer) {
-    return bytes as Uint8Array<ArrayBuffer>;
-  }
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  return copy;
-}
-
 function toError(value: unknown, fallback: string): Error {
   if (value instanceof Error) return value;
   return new Error(typeof value === 'string' && value ? value : fallback);
@@ -81,20 +82,44 @@ function mapWorkerFailure(response: Extract<DigestWorkerResponse, { ok: false }>
   if (response.errorName === 'DigestResourceLimitError') {
     return new DigestResourceLimitError(response.message);
   }
+  if (response.errorName === 'PdfDigestError') {
+    const code: PdfDigestErrorCode =
+      response.errorCode && PDF_ERROR_CODES.has(response.errorCode)
+        ? (response.errorCode as PdfDigestErrorCode)
+        : 'PDF_PARSE_FAILED';
+    return new PdfDigestError(response.message, code);
+  }
   return new Error(response.message || '本地消化失败');
 }
 
-/**
- * 在独立 worker_threads 中执行本地解析：
- * - 解析期间主进程事件循环保持可用，可继续响应 IPC；
- * - 外部取消、超时或 dispose 时立即 terminate worker，不等待同步解析自然结束；
- * - 传递字节时转移所有权，避免额外拷贝；worker 不持有任何文件系统入口。
- */
-export async function runDigestWorker(options: RunDigestWorkerOptions): Promise<string> {
+function resolveResourceLimits(resourceLimits: WorkerResourceLimits | undefined) {
+  return {
+    maxOldGenerationSizeMb:
+      resourceLimits?.maxOldGenerationSizeMb ??
+      DEFAULT_WORKER_RESOURCE_LIMITS.maxOldGenerationSizeMb,
+    maxYoungGenerationSizeMb:
+      resourceLimits?.maxYoungGenerationSizeMb ??
+      DEFAULT_WORKER_RESOURCE_LIMITS.maxYoungGenerationSizeMb,
+    stackSizeMb: resourceLimits?.stackSizeMb ?? DEFAULT_WORKER_RESOURCE_LIMITS.stackSizeMb
+  };
+}
+
+interface WorkerSession<T> {
+  readonly postMessage: (message: unknown) => void;
+  readonly fail: (error: Error) => void;
+  readonly succeed: (value: T) => void;
+  readonly isSettled: () => boolean;
+  readonly timeoutMs: number;
+}
+
+function launchWorkerSession<T>(
+  options: RunDigestWorkerOptions,
+  handleMessage: (message: DigestWorkerResponse, session: WorkerSession<T>) => void | Promise<void>
+): Promise<T> {
   const timeoutMs = Math.max(1, Math.floor(options.timeoutMs ?? DEFAULT_TIMEOUT_MS));
   throwIfAborted(options.signal);
   const workerPath = resolveDigestWorkerPath({ workerPath: options.workerPath });
-  const bytes = ownedBytes(options.bytes);
+  const bytes = normalizeOwnedBytes(options.bytes);
   const request: DigestWorkerRequest = {
     kind: options.kind,
     title: options.title,
@@ -102,23 +127,14 @@ export async function runDigestWorker(options: RunDigestWorkerOptions): Promise<
     bytes,
     timeoutMs
   };
-  const resourceLimits = {
-    maxOldGenerationSizeMb:
-      options.resourceLimits?.maxOldGenerationSizeMb ??
-      DEFAULT_WORKER_RESOURCE_LIMITS.maxOldGenerationSizeMb,
-    maxYoungGenerationSizeMb:
-      options.resourceLimits?.maxYoungGenerationSizeMb ??
-      DEFAULT_WORKER_RESOURCE_LIMITS.maxYoungGenerationSizeMb,
-    stackSizeMb: options.resourceLimits?.stackSizeMb ?? DEFAULT_WORKER_RESOURCE_LIMITS.stackSizeMb
-  };
 
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     let settled = false;
     let timer: NodeJS.Timeout | undefined;
     const worker = new Worker(pathToFileURL(workerPath), {
       workerData: request,
       transferList: [bytes.buffer],
-      resourceLimits
+      resourceLimits: resolveResourceLimits(options.resourceLimits)
     });
 
     const clear = (): void => {
@@ -138,12 +154,20 @@ export async function runDigestWorker(options: RunDigestWorkerOptions): Promise<
       reject(error);
     };
 
-    const succeed = (markdown: string): void => {
+    const succeed = (value: T): void => {
       if (settled) return;
       settled = true;
       clear();
       terminate();
-      resolve(markdown);
+      resolve(value);
+    };
+
+    const session: WorkerSession<T> = {
+      postMessage: (message) => worker.postMessage(message),
+      fail,
+      succeed,
+      isSettled: () => settled,
+      timeoutMs
     };
 
     const onAbort = (): void => {
@@ -151,20 +175,20 @@ export async function runDigestWorker(options: RunDigestWorkerOptions): Promise<
       fail(reason);
     };
 
-    worker.once('message', (message: DigestWorkerResponse) => {
-      if (!message || typeof message !== 'object') {
+    worker.on('message', (raw: DigestWorkerResponse) => {
+      if (settled) return;
+      if (!raw || typeof raw !== 'object') {
         fail(new Error('本地消化工作线程返回了无效结果'));
         return;
       }
-      if (message.ok) {
-        if (typeof message.markdown !== 'string') {
-          fail(new Error('本地消化工作线程返回了无效消化产物'));
-          return;
+      try {
+        const pending = handleMessage(raw, session);
+        if (pending) {
+          pending.catch((error: unknown) => fail(toError(error, '本地消化工作线程返回了无效消化产物')));
         }
-        succeed(message.markdown);
-        return;
+      } catch (error) {
+        fail(toError(error, '本地消化工作线程返回了无效消化产物'));
       }
-      fail(mapWorkerFailure(message, timeoutMs));
     });
 
     worker.once('error', (error) => {
@@ -191,5 +215,54 @@ export async function runDigestWorker(options: RunDigestWorkerOptions): Promise<
       if (options.signal.aborted) onAbort();
       else options.signal.addEventListener('abort', onAbort, { once: true });
     }
+  });
+}
+
+/**
+ * 在独立 worker_threads 中执行本地解析：
+ * - 解析期间主进程事件循环保持可用，可继续响应 IPC；
+ * - 外部取消、超时或 dispose 时立即 terminate worker，不等待同步解析自然结束；
+ * - 传递字节时转移所有权，避免额外拷贝；worker 不持有任何文件系统入口。
+ */
+export async function runDigestWorker(options: RunDigestWorkerOptions): Promise<string> {
+  return launchWorkerSession(options, (message, session) => {
+    if (!message.ok) {
+      session.fail(mapWorkerFailure(message, session.timeoutMs));
+      return;
+    }
+    if (!('markdown' in message) || typeof message.markdown !== 'string') {
+      throw new Error('本地消化工作线程返回了无效消化产物');
+    }
+    session.succeed(message.markdown);
+  });
+}
+
+export type RunPdfOcrPagesWorkerOptions = Omit<RunDigestWorkerOptions, 'kind'> & {
+  readonly onPage: (page: PdfOcrPage) => void | Promise<void>;
+};
+
+/** 在 worker 中按页流式提取扫描 PDF 页面图片（PNG base64）；主线程逐页处理后 ack。 */
+export async function runPdfOcrPagesWorker(
+  options: RunPdfOcrPagesWorkerOptions
+): Promise<{ pageCount: number }> {
+  const { onPage, ...workerOptions } = options;
+  return launchWorkerSession({ ...workerOptions, kind: 'pdf-ocr-images' }, async (message, session) => {
+    if (!message.ok) {
+      session.fail(mapWorkerFailure(message, session.timeoutMs));
+      return;
+    }
+    if ('type' in message && message.type === 'page') {
+      await onPage({ pageNumber: message.pageNumber, images: message.images });
+      if (!session.isSettled()) {
+        const ack: DigestWorkerAckCommand = { type: 'ack' };
+        session.postMessage(ack);
+      }
+      return;
+    }
+    if ('type' in message && message.type === 'done') {
+      session.succeed({ pageCount: message.pageCount });
+      return;
+    }
+    if (!session.isSettled()) session.fail(new Error('扫描 PDF 图片提取返回了无效结果'));
   });
 }
