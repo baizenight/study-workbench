@@ -17,7 +17,7 @@ import {
   validateDrawingSource,
   type DrawingKind
 } from '../../shared/drawings';
-import { isToolPermissionEnabled, normalizeToolPermissions, type ToolPermissions } from '../../shared/tool-permissions';
+import { isToolPermissionEnabled, normalizeTools, type ToolPermissions } from '../../shared/presets';
 import { validateSvgForStorage } from './svg-safety';
 
 export const BUILTIN_TOOL_NAMES = Object.freeze({
@@ -60,7 +60,16 @@ function fenced(language: string, body: string): string {
  */
 function validatedSource(kind: DrawingKind, rawSource: unknown): string {
   const normalized = validateDrawingSource(kind, rawSource);
-  return kind === 'svg' ? validateSvgForStorage(normalized) : normalized;
+  if (kind !== 'svg') return normalized;
+  try {
+    return validateSvgForStorage(normalized);
+  } catch (error) {
+    throw new DrawingInputError(
+      error instanceof Error && error.message.trim().length > 0
+        ? error.message
+        : 'SVG 产物包含不安全或不合法内容'
+    );
+  }
 }
 
 function inputRecord(input: unknown): Record<string, unknown> | null {
@@ -384,7 +393,7 @@ function createSaveArtifactTool(
  * 绘图工具仅在 drawing 开启时提供；产物保存仅在 artifact-write 开启且注入了产物仓库时提供。
  */
 export function createBuiltinTools(options: CreateBuiltinToolsOptions): AgentRuntimeTool[] {
-  const permissions = normalizeToolPermissions(options.permissions);
+  const permissions = normalizeTools(options.permissions);
   const tools: AgentRuntimeTool[] = [];
 
   if (isToolPermissionEnabled(permissions, 'drawing')) {

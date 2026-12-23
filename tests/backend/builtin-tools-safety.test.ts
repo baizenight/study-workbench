@@ -4,7 +4,7 @@ import {
   createBuiltinTools,
   type ArtifactToolStore
 } from '../../src/main/backend/builtin-tools';
-import { ALL_TOOL_PERMISSIONS } from '../../src/shared/tool-permissions';
+import { ALL_TOOL_PERMISSIONS } from '../../src/shared/presets';
 
 const SCOPE = { mode: 'exam', workspaceId: 'workspace-1' } as const;
 

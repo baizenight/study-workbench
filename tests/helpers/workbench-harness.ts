@@ -20,9 +20,18 @@ import { openWhiteNoiseStore, type WhiteNoiseStore } from '../../src/main/backen
 import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
 import { ArtifactService } from '../../src/main/backend/artifact-service';
 import { registerArtifactIpc } from '../../src/main/backend/artifact-ipc';
+import { openPresetStore, type PresetStore } from '../../src/main/backend/preset-store';
+import { registerPresetIpc } from '../../src/main/backend/preset-ipc';
+import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
+import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
-import { CHAT_STREAM_EVENT, type WorkbenchApi } from '../../src/shared/contract';
+import {
+  CHAT_STREAM_EVENT,
+  WORKSPACE_FILES_CHANGED_EVENT,
+  type WorkbenchApi
+} from '../../src/shared/contract';
 import type { ChatStreamEvent } from '../../src/shared/chat';
+import type { WorkspaceFilesChangedEvent } from '../../src/shared/workspace-files';
 import type { AgentRuntime, ChatModelResolver } from '../../src/main/backend/agent-runtime';
 import type { SystemPromptAssembler } from '../../src/main/backend/system-prompt';
 import { createMockAgentRuntime } from '../../src/main/backend/mock-agent-runtime';
@@ -31,7 +40,7 @@ import {
   FileThreadRepository,
   type FileThreadRepositoryHooks
 } from '../../src/main/backend/thread-repository';
-import { ChatService, type ChatServiceOptions } from '../../src/main/backend/chat-service';
+import { ChatService } from '../../src/main/backend/chat-service';
 import { registerChatIpc } from '../../src/main/backend/chat-ipc';
 import { createFakeIpcMain } from './fake-ipc';
 import { createTempDir, removeTempDir } from './temp-dir';
@@ -74,7 +83,6 @@ export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStor
     | string
     | null
     | ((defaultFileName: string) => string | null | Promise<string | null>);
-  resolveToolPermissions?: ChatServiceOptions['resolveToolPermissions'];
 }
 
 export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
@@ -128,6 +136,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
         mediaExtractor: options.mediaExtractor
       };
   let chatService!: ChatService;
+  let workspaceFileService!: WorkspaceFileService;
   const openOptions = {
     dataRoot,
     credentialStore,
@@ -143,12 +152,14 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       id: string;
       mode: 'exam' | 'exploration';
     }) => {
+      workspaceFileService?.releaseScope(workspace.mode, workspace.id);
       await chatService?.discardWorkspaceScope(workspace.mode, workspace.id);
     }
   };
 
   let store: WorkbenchStore;
   let timerStore: TimerStore;
+  let presetStore: PresetStore;
   let whiteNoiseStore: WhiteNoiseStore;
   let artifactService: ArtifactService;
   const ipc = createFakeIpcMain();
@@ -164,8 +175,18 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
 
   const openStores = async (): Promise<void> => {
     store = await openWorkbenchStore(openOptions);
+    workspaceFileService = new WorkspaceFileService({
+      resolveWorkspaceRoot: (scope) => store.resolveWorkspaceRoot(scope),
+      debounceMs: 30,
+      pollIntervalMs: 120,
+      onWarning: options.onWarning
+    });
     timerStore = await openTimerStore({ dataRoot });
     artifactService = new ArtifactService({ dataRoot, resolveWorkspace });
+    presetStore = await openPresetStore({
+      dataRoot,
+      ...(options.onWarning ? { onWarning: options.onWarning } : {})
+    });
     const repository = new FileThreadRepository({
       dataRoot,
       onWarning: options.onWarning,
@@ -181,6 +202,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       resolveWorkspace,
       artifactStore: artifactService,
       ...(resolveModel ? { resolveModel } : {}),
+      resolvePreset: (presetId) => presetStore.getPreset(presetId),
       ...(options.resolveModelFromStore
         ? {
             hasModelConfig: async (configId: string) => {
@@ -191,9 +213,6 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
         : {}),
       ...(options.systemPromptAssembler
         ? { systemPromptAssembler: options.systemPromptAssembler }
-        : {}),
-      ...(options.resolveToolPermissions
-        ? { resolveToolPermissions: options.resolveToolPermissions }
         : {}),
       onWarning: options.onWarning,
       ...(options.chatMakeId ? { makeId: options.chatMakeId } : {}),
@@ -233,12 +252,26 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
         }
       }
     });
+    registerPresetIpc(ipc.ipcMain, presetStore, { isTrustedSender: () => true });
+    registerWorkspaceFilesIpc(ipc.ipcMain, workspaceFileService, {
+      isTrustedSender: () => true,
+      sendEvent: (event: WorkspaceFilesChangedEvent) => {
+        ipc.emit(WORKSPACE_FILES_CHANGED_EVENT, event);
+      }
+    });
   };
 
   await openStores();
   register();
-  const api = createWorkbenchApi(ipc.invoke, undefined, (listener) =>
-    ipc.subscribe(CHAT_STREAM_EVENT, (payload) => listener(payload as ChatStreamEvent))
+  const api = createWorkbenchApi(
+    ipc.invoke,
+    undefined,
+    (listener) =>
+      ipc.subscribe(CHAT_STREAM_EVENT, (payload) => listener(payload as ChatStreamEvent)),
+    (listener) =>
+      ipc.subscribe(WORKSPACE_FILES_CHANGED_EVENT, (payload) =>
+        listener(payload as WorkspaceFilesChangedEvent)
+      )
   );
 
   return {
@@ -250,15 +283,19 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     shellCalls,
     artifactExportCalls,
     restart: async () => {
+      await workspaceFileService.dispose();
       await chatService.dispose();
       await store.dispose();
+      await presetStore.dispose();
       await whiteNoiseStore.dispose();
       await openStores();
       register();
     },
     dispose: async () => {
+      await workspaceFileService.dispose();
       await chatService.dispose();
       await store.dispose();
+      await presetStore.dispose();
       await whiteNoiseStore.dispose();
       await removeTempDir(dataRoot);
     }

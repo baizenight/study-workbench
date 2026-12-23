@@ -646,8 +646,11 @@ describe('备考对话工作区界面', () => {
     );
     const rightPanel = within(main).getByRole('complementary', { name: '右侧栏' });
     expect(rightPanel).toHaveAttribute('id', 'chat-right-panel');
-    expect(rightPanel).toHaveTextContent('右侧栏内容占位');
-    expect(rightPanel).toHaveTextContent('文件与资料预览将在后续版本开放。');
+    expect(
+      await within(rightPanel).findByRole('heading', { level: 2, name: '工作区文件' })
+    ).toBeInTheDocument();
+    expect(await within(rightPanel).findByRole('button', { name: '学习档案.md' })).toBeInTheDocument();
+    expect(rightPanel).not.toHaveTextContent('右侧栏内容占位');
 
     await user.click(within(main).getByRole('button', { name: '收起右侧栏' }));
     expect(within(main).getByRole('button', { name: '展开右侧栏' })).toHaveAttribute(

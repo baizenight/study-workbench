@@ -39,4 +39,5 @@ export function registerChatIpc(
   handle(IPC_CHANNELS.sendChatMessage, (_event, input) => service.sendMessage(input));
   handle(IPC_CHANNELS.stopChatMessage, (_event, input) => service.stopMessage(input));
   handle(IPC_CHANNELS.retryChatMessage, (_event, input) => service.retryMessage(input));
+  handle(IPC_CHANNELS.selectChatPreset, (_event, input) => service.selectPreset(input));
 }

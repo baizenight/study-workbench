@@ -661,12 +661,15 @@ describe('validateDrawingSource', () => {
     expectDrawingError(() => validateDrawingSource('mermaid', 'flowchart TD\nA\u0000B'));
   });
 
-  it('accepts clean SVG documents and rejects unsafe ones', () => {
+  it('accepts structurally valid SVG input and leaves security checks to the shared SVG policy', () => {
     const svg = fixture('sample.svg');
     expect(validateDrawingSource('svg', `\n${svg}\n`)).toBe(svg.trim());
     expect(validateDrawingSource('svg', '<svg viewBox="0 0 10 10"/>')).toContain('<svg');
     expect(validateDrawingSource('svg', '<svg/>')).toBe('<svg/>');
     expect(validateDrawingSource('svg', '<svg viewBox="0 0 1 1"><rect/></svg>')).toContain('<svg');
+    expect(validateDrawingSource('svg', '<svg><text>javascript: 是协议</text></svg>')).toBe(
+      '<svg><text>javascript: 是协议</text></svg>'
+    );
 
     expectDrawingError(() => validateDrawingSource('svg', '   '));
     expectDrawingError(() => validateDrawingSource('svg', null));
@@ -674,15 +677,6 @@ describe('validateDrawingSource', () => {
     expectDrawingError(() => validateDrawingSource('svg', '<svg><rect/>'));
     expectDrawingError(() => validateDrawingSource('svg', '<svg><rect/></sv'));
     expectDrawingError(() => validateDrawingSource('svg', 'text only'));
-    expectDrawingError(() => validateDrawingSource('svg', '<svg><script>alert(1)</script></svg>'));
-    expectDrawingError(() => validateDrawingSource('svg', '<svg><SCRIPT src="x"></SCRIPT></svg>'));
-    expectDrawingError(() => validateDrawingSource('svg', '<svg onload = "alert(1)"></svg>'));
-    expectDrawingError(() => validateDrawingSource('svg', '<svg><rect onclick="x()"/></svg>'));
-    expectDrawingError(() => validateDrawingSource('svg', '<svg><a href="javascript : alert(1)"></a></svg>'));
-    expectDrawingError(() => validateDrawingSource('svg', '<svg><foreignObject><div/></foreignObject></svg>'));
-    expectDrawingError(() => validateDrawingSource('svg', '<svg><iframe src="x"></iframe></svg>'));
-    expectDrawingError(() => validateDrawingSource('svg', '<svg><object data="x"></object></svg>'));
-    expectDrawingError(() => validateDrawingSource('svg', '<svg><embed src="x"></embed></svg>'));
     expectDrawingError(() => validateDrawingSource('svg', `<svg>${'a'.repeat(MAX_DRAWING_SOURCE_LENGTH)}</svg>`));
     expectDrawingError(() => validateDrawingSource('svg', '<svg>\u0000</svg>'));
   });

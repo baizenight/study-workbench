@@ -80,7 +80,7 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     return created;
   }
 
-  it('顶部显示工作区信息与当前线程，右上角按钮折叠/展开空壳右栏时保留聊天状态', async () => {
+  it('顶部显示工作区信息与当前线程，右上角按钮折叠/展开右侧栏时保留聊天状态', async () => {
     await startHarness();
     const user = userEvent.setup();
     await openDefaultWorkspace(user);
@@ -94,8 +94,9 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     expect(toggle).toHaveAttribute('aria-controls', 'chat-right-panel');
     const panel = within(main).getByRole('complementary', { name: '右侧栏' });
     expect(panel).toHaveAttribute('id', 'chat-right-panel');
-    expect(panel).toHaveTextContent('右侧栏内容占位');
-    expect(panel).toHaveTextContent('文件与资料预览将在后续版本开放。');
+    expect(panel).toHaveTextContent('实时预览');
+    expect(panel).not.toHaveTextContent('右侧栏内容占位');
+    expect(await within(panel).findByRole('button', { name: /学习档案\.md/ })).toBeInTheDocument();
 
     await createThread(user);
     await sendMessage(user, '请解释动量守恒定律');
@@ -132,7 +133,7 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     expect(within(main).getByRole('article', { name: '助手消息' })).toHaveTextContent('第1次');
   });
 
-  it('底部 Composer 保留附件与预设占位入口，模型选择器在未配置模型时禁用并给出配置引导', async () => {
+  it('底部 Composer 保留附件占位入口与可用预设选择器，模型选择器在未配置模型时禁用并给出配置引导', async () => {
     await startHarness();
     const user = userEvent.setup();
     await openDefaultWorkspace(user);
@@ -140,15 +141,27 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     const composer = within(getMain()).getByRole('form', { name: '发送消息' });
 
     const attach = within(composer).getByRole('button', { name: '添加附件（即将上线）' });
-    const preset = within(composer).getByRole('button', { name: '预设选择（即将上线）' });
+    const preset = within(composer).getByRole('combobox', { name: '预设选择' });
     const model = within(composer).getByRole('combobox', { name: '模型选择' });
 
+    await waitFor(() => expect(preset).toBeEnabled());
     expect(attach).toBeDisabled();
-    expect(preset).toBeDisabled();
     expect(model).toBeDisabled();
     expect(attach).toHaveAttribute('title', '添加附件（即将上线）');
-    expect(preset).toHaveTextContent('预设（占位）');
-    expect(within(composer).getAllByRole('combobox')).toHaveLength(1);
+    expect(preset).toHaveAttribute('title', '选择预设');
+    expect(preset).toHaveValue('builtin-general');
+    expect(within(preset).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      '通用',
+      '数学',
+      '语言',
+      '计算机',
+      '水课'
+    ]);
+    expect(within(composer).getAllByRole('combobox')).toHaveLength(2);
+    expect(
+      within(composer).queryByRole('button', { name: '预设选择（即将上线）' })
+    ).not.toBeInTheDocument();
+    expect(within(composer).queryByText('预设（占位）')).not.toBeInTheDocument();
     expect(within(model).getByRole('option', { name: '未配置模型' })).toBeInTheDocument();
     expect(
       within(composer).getByText('尚未配置模型，请先在「个人 → 模型设置」中配置模型。')
@@ -165,7 +178,7 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     fireEvent.change(input, { target: { value: '请解释动量定理' } });
     expect(send).toBeEnabled();
     expect(attach).toBeDisabled();
-    expect(preset).toBeDisabled();
+    expect(preset).toBeEnabled();
     expect(model).toBeDisabled();
 
     await user.click(send);
@@ -178,7 +191,9 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
       expect(within(assistant).queryByRole('status')).not.toBeInTheDocument();
     });
     expect(within(composer).getByRole('button', { name: '添加附件（即将上线）' })).toBeDisabled();
-    expect(within(composer).getByRole('button', { name: '预设选择（即将上线）' })).toBeDisabled();
+    await waitFor(() =>
+      expect(within(composer).getByRole('combobox', { name: '预设选择' })).toBeEnabled()
+    );
     expect(within(composer).getByRole('combobox', { name: '模型选择' })).toBeDisabled();
   });
 

@@ -40,142 +40,121 @@ describe('sanitizeSvgMarkup SVG 净化器', () => {
     expect(safe).toContain('标题');
   });
 
-  it('移除 script、内联事件、foreignObject、iframe、object 与 embed', () => {
-    const safe = expectWellFormedSvg(
-      sanitizeSvgMarkup(
-        [
-          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" onload="window.__sanitizeXss = true">',
-          '  <script>window.__sanitizeXss = true</script>',
-          '  <rect width="5" height="5" onmouseover="window.__sanitizeXss = true" onclick="window.__sanitizeXss = true"/>',
-          '  <foreignObject><div xmlns="http://www.w3.org/1999/xhtml">html</div></foreignObject>',
-          '  <iframe src="https://evil.example/frame"></iframe>',
-          '  <object data="https://evil.example/object"></object>',
-          '  <embed src="https://evil.example/embed"/>',
-          '</svg>'
-        ].join('')
-      )
-    );
-
-    expect(safe).not.toMatch(/<script/i);
-    expect(safe).not.toMatch(/\son[a-z]+\s*=/i);
-    expect(safe).not.toMatch(/foreignObject/i);
-    expect(safe).not.toMatch(/<(?:iframe|object|embed|div)\b/i);
-    expect(safe).not.toContain('__sanitizeXss');
-    expect(safe).not.toContain('evil.example');
-    expect(safe).toContain('<rect');
-    expect(safe).toContain('width="5"');
+  it('拒绝含 script、内联事件、foreignObject、iframe、object 与 embed 的 SVG', () => {
+    const malicious = [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" onload="window.__sanitizeXss = true"><rect width="5" height="5"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>window.__sanitizeXss = true</script></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect width="5" height="5" onmouseover="window.__sanitizeXss = true"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><div xmlns="http://www.w3.org/1999/xhtml">html</div></foreignObject></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><iframe src="https://evil.example/frame"></iframe></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><object data="https://evil.example/object"></object></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><embed src="https://evil.example/embed"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><a href="javascript:window.__sanitizeXss = true"><text>可点击</text></a></svg>'
+    ];
+    for (const svg of malicious) {
+      expect(sanitizeSvgMarkup(svg)).toBeNull();
+    }
   });
 
-  it('移除 a 标签、javascript: 协议与外部链接，保留可读文字', () => {
-    const safe = expectWellFormedSvg(
-      sanitizeSvgMarkup(
-        [
-          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20">',
-          '  <a href="javascript:window.__sanitizeXss = true"><text x="1" y="10">可点击</text></a>',
-          '  <a href="https://evil.example/page"><rect width="4" height="4"/></a>',
-          '  <text x="1" y="18">保留文字</text>',
-          '</svg>'
-        ].join('')
-      )
-    );
+  it('拒绝外链 href/xlink:href、远程 image/feImage 与 SVG data 图；保留片段引用与内嵌光栅 data 图', () => {
+    const malicious = [
+      '<svg xmlns="http://www.w3.org/2000/svg"><use href="https://evil.example/a.svg#p"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><textPath xlink:href="https://evil.example/x">外链路径</textPath></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://evil.example/x.png" width="10" height="10"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><feImage href="https://evil.example/z.png"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><image href="data:image/svg+xml;base64,PHN2Zy8+" width="4" height="4"/></svg>'
+    ];
+    for (const svg of malicious) {
+      expect(sanitizeSvgMarkup(svg)).toBeNull();
+    }
 
-    expect(safe).not.toMatch(/<a\b/i);
-    expect(safe).not.toMatch(/javascript:/i);
-    expect(safe).not.toContain('evil.example');
-    expect(safe).toContain('可点击');
-    expect(safe).toContain('保留文字');
-  });
-
-  it('移除外链 href/xlink:href 与远程 image/feImage，保留片段引用与内嵌光栅 data 图', () => {
     const safe = expectWellFormedSvg(
       sanitizeSvgMarkup(
         [
           '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 20 20">',
           '  <defs><path id="p" d="M0 0L5 5"/></defs>',
-          '  <use href="https://evil.example/a.svg#p"/>',
           '  <textPath href="#p">沿路径</textPath>',
           '  <textPath xlink:href="#local">本地路径</textPath>',
-          '  <textPath xlink:href="https://evil.example/x">外链路径</textPath>',
-          '  <image href="https://evil.example/x.png" width="10" height="10"/>',
-          '  <image xlink:href="//evil.example/y.png"/>',
-          '  <feImage href="https://evil.example/z.png"/>',
-          '  <image href="data:image/svg+xml;base64,PHN2Zy8+" width="4" height="4"/>',
           '  <image href="data:image/png;base64,iVBORw0KGgo=" width="4" height="4"/>',
           '</svg>'
         ].join('')
       )
     );
-
-    expect(safe).not.toContain('evil.example');
-    expect(safe).not.toMatch(/<feImage\b/i);
-    expect(safe).not.toMatch(/<use\b/i);
     expect(safe).toContain('href="#p"');
     expect(safe).toContain('xlink:href="#local"');
     expect(safe).toMatch(/xmlns:xlink=/);
-    expect(safe).not.toContain('data:image/svg+xml');
     expect(safe).toContain('data:image/png;base64,iVBORw0KGgo=');
-    expect(safe).toMatch(/<image\b/);
   });
 
-  it('剥离 style 属性中的 url()、@import、expression 等危险写法，保留安全内联样式', () => {
+  it('拒绝危险 style 属性与 style 标签，保留安全内联样式与安全样式表', () => {
+    const malicious = [
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect style="fill:url(https://evil.example/a)" width="4" height="4"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect style="width:expression(window.__sanitizeXss = true)" width="4" height="4"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect style="background:url(#local)" width="4" height="4"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>@import url("https://evil.example/x.css");</style><rect width="4" height="4"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>.x{fill:url(https://evil.example/x)}</style><rect class="x" width="4" height="4"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>.x{width:expression(window.__sanitizeXss = true)}</style><rect width="4" height="4"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>.x{background:url("//evil.example/x")}</style><rect width="4" height="4"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>.x{background:u\\72 l(https://evil.example/x)}</style><rect width="4" height="4"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>.x{behavior:url(https://evil.example/x.htc)}</style><rect width="4" height="4"/></svg>'
+    ];
+    for (const svg of malicious) {
+      expect(sanitizeSvgMarkup(svg)).toBeNull();
+    }
+
     const safe = expectWellFormedSvg(
       sanitizeSvgMarkup(
         [
           '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">',
-          '  <rect width="4" height="4" style="opacity:0.5;fill:currentColor"/>',
-          '  <rect width="4" height="4" style="fill:url(https://evil.example/a)"/>',
-          '  <rect width="4" height="4" style="width:expression(window.__sanitizeXss = true)"/>',
-          '  <rect width="4" height="4" style="background:url(#local)"/>',
+          '  <style>.label{fill:currentColor}</style>',
+          '  <rect width="4" height="4" style="opacity:0.5;fill:currentColor" class="label"/>',
           '</svg>'
         ].join('')
       )
     );
-
-    expect(safe).not.toContain('evil.example');
-    expect(safe).not.toContain('expression');
-    expect(safe).not.toContain('url(');
-    expect(safe).not.toContain('__sanitizeXss');
+    expect(safe).toContain('.label{fill:currentColor}');
     expect(safe).toContain('opacity:0.5');
   });
 
-  it('保留安全 style 标签，整段移除含 @import、外链 url()、expression 或转义混淆的 style 标签', () => {
-    const safeSheet = expectWellFormedSvg(
-      sanitizeSvgMarkup(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>.label{fill:currentColor}</style><text class="label" x="1" y="8">字</text></svg>'
-      )
-    );
-    expect(safeSheet).toContain('.label{fill:currentColor}');
-
-    const dangerousSheets = [
-      '@import url("https://evil.example/x.css");',
-      '.x{fill:url(https://evil.example/x)}',
-      '.x{width:expression(window.__sanitizeXss = true)}',
-      '.x{background:url("//evil.example/x")}',
-      '.x{background:u\\72 l(https://evil.example/x)}',
-      '.x{behavior:url(https://evil.example/x.htc)}'
+  it('拒绝命名空间事件属性与非标准 xmlns:*，保留标准 xmlns 与 xlink 声明', () => {
+    const malicious = [
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><rect xlink:onload="alert(1)"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect foo:action="alert(1)"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" xmlns:foo="urn:foo"><rect width="4" height="4"/></svg>'
     ];
-    for (const css of dangerousSheets) {
-      const output = expectWellFormedSvg(
-        sanitizeSvgMarkup(
-          `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><style>${css}</style><rect class="x" width="2" height="2"/></svg>`
-        )
-      );
-      expect(output).not.toMatch(/@import|expression|evil\.example|url\(/i);
-      expect(output).not.toContain('<style');
-      expect(output).toContain('<rect');
+    for (const svg of malicious) {
+      expect(sanitizeSvgMarkup(svg)).toBeNull();
     }
-  });
 
-  it('移除展示属性中的外部 url() 引用，保留本地片段引用', () => {
     const safe = expectWellFormedSvg(
       sanitizeSvgMarkup(
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><filter id="f"/></defs><rect width="5" height="5" fill="url(https://evil.example/g)" filter="url(#f)"/></svg>'
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"><use xlink:href="#a"/></svg>'
       )
     );
+    expect(safe).toMatch(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    expect(safe).toMatch(/xmlns:xlink="http:\/\/www\.w3\.org\/1999\/xlink"/);
+  });
 
-    expect(safe).not.toContain('evil.example');
-    expect(safe).not.toMatch(/url\(\s*https?:/i);
+  it('移除展示属性中的外部 url() 引用，拒绝含外部引用或 javascript: 文本的输入保持策略一致', () => {
+    const malicious =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><filter id="f"/></defs><rect width="5" height="5" fill="url(https://evil.example/g)" filter="url(#f)"/></svg>';
+    expect(sanitizeSvgMarkup(malicious)).toBeNull();
+
+    const safe = expectWellFormedSvg(
+      sanitizeSvgMarkup(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><filter id="f"/></defs><rect width="5" height="5" filter="url(#f)"/></svg>'
+      )
+    );
     expect(safe).toContain('filter="url(#f)"');
+  });
+
+  it('合法文本中的 javascript: 不被误伤', () => {
+    const safe = expectWellFormedSvg(
+      sanitizeSvgMarkup(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 20"><text x="1" y="14">javascript: 是协议</text></svg>'
+      )
+    );
+    expect(safe).toContain('javascript: 是协议');
   });
 
   it('空串、纯文本与非 SVG 内容返回 null', () => {

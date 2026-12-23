@@ -14,6 +14,10 @@ import { openWhiteNoiseStore } from '../../src/main/backend/white-noise-store';
 import { registerArtifactIpc } from '../../src/main/backend/artifact-ipc';
 import { ArtifactService } from '../../src/main/backend/artifact-service';
 import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
+import { openPresetStore } from '../../src/main/backend/preset-store';
+import { registerPresetIpc } from '../../src/main/backend/preset-ipc';
+import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
+import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import {
   BOOT_THEME_CHANNEL,
@@ -127,6 +131,10 @@ describe('typed IPC 约定与 preload API', () => {
     const chatService = createTestChatService(dataRoot, store);
     const whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
     const artifactService = createTestArtifactService(dataRoot, store);
+    const presetStore = await openPresetStore({ dataRoot });
+    const workspaceFiles = new WorkspaceFileService({
+      resolveWorkspaceRoot: (scope) => store.resolveWorkspaceRoot(scope)
+    });
     const { ipcMain, invoke, channels } = createFakeIpcMain();
     const onAppCloseConfirmed = vi.fn();
     registerWorkbenchIpc(ipcMain, store, TRUST_ALL);
@@ -134,6 +142,8 @@ describe('typed IPC 约定与 preload API', () => {
     registerChatIpc(ipcMain, chatService, { ...TRUST_ALL, sendEvent: () => undefined });
     registerWhiteNoiseIpc(ipcMain, whiteNoiseStore, TRUST_ALL);
     registerArtifactIpc(ipcMain, artifactService, { ...TRUST_ALL, ...ARTIFACT_IPC_DEFAULTS });
+    registerPresetIpc(ipcMain, presetStore, TRUST_ALL);
+    registerWorkspaceFilesIpc(ipcMain, workspaceFiles, TRUST_ALL);
 
     const expectedChannels = Object.values(IPC_CHANNELS);
     const expectedChannelCount = Object.keys(IPC_CHANNELS).length;
@@ -163,6 +173,9 @@ describe('typed IPC 约定与 preload API', () => {
     const unsubscribeChatStream = api.onChatStream(() => undefined);
     expect(typeof unsubscribeChatStream).toBe('function');
     unsubscribeChatStream();
+    const unsubscribeWorkspaceFiles = api.onWorkspaceFilesChanged(() => undefined);
+    expect(typeof unsubscribeWorkspaceFiles).toBe('function');
+    unsubscribeWorkspaceFiles();
 
     const initial = await api.getSnapshot();
     expect(initial.workspaces.filter((workspace) => workspace.mode === 'exam')).toHaveLength(1);
@@ -277,6 +290,23 @@ describe('typed IPC 约定与 preload API', () => {
     await expect(
       api.exportArtifact({ mode: 'exam', workspaceId: exam.id, fileName: '复习笔记.md' })
     ).resolves.toEqual({ exported: false });
+
+    const presetSnapshot = await api.getPresetSnapshot();
+    expect(presetSnapshot.presets.length).toBeGreaterThan(0);
+    const workspaceFilesSnapshot = await api.getWorkspaceFiles({
+      mode: 'exam',
+      workspaceId: exam.id
+    });
+    expect(workspaceFilesSnapshot).toMatchObject({ mode: 'exam', workspaceId: exam.id });
+    expect(Array.isArray(workspaceFilesSnapshot.files)).toBe(true);
+    const watchedSnapshot = await api.watchWorkspaceFiles({
+      mode: 'exam',
+      workspaceId: exam.id
+    });
+    expect(watchedSnapshot.workspaceId).toBe(exam.id);
+    await expect(
+      api.unwatchWorkspaceFiles({ mode: 'exam', workspaceId: exam.id })
+    ).resolves.toBeUndefined();
 
     await expect(api.confirmAppClose()).resolves.toBeUndefined();
     expect(onAppCloseConfirmed).toHaveBeenCalledTimes(1);
@@ -399,6 +429,10 @@ describe('typed IPC 约定与 preload API', () => {
     const chatService = createTestChatService(dataRoot, store);
     const whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
     const artifactService = createTestArtifactService(dataRoot, store);
+    const presetStore = await openPresetStore({ dataRoot });
+    const workspaceFiles = new WorkspaceFileService({
+      resolveWorkspaceRoot: (scope) => store.resolveWorkspaceRoot(scope)
+    });
     const { ipcMain, invoke } = createFakeIpcMain();
     const onAppCloseConfirmed = vi.fn();
     const isTrustedSender = createIpcSenderGuard({
@@ -412,6 +446,8 @@ describe('typed IPC 约定与 preload API', () => {
       isTrustedSender,
       ...ARTIFACT_IPC_DEFAULTS
     });
+    registerPresetIpc(ipcMain, presetStore, { isTrustedSender });
+    registerWorkspaceFilesIpc(ipcMain, workspaceFiles, { isTrustedSender });
     const rejection = '拒绝来自不受信任来源的请求';
 
     const channels = Object.values(IPC_CHANNELS);
@@ -432,6 +468,7 @@ describe('typed IPC 约定与 preload API', () => {
     expect((await store.getSnapshot()).settings.theme).toBe('dark');
     expect(await store.getTodos()).toEqual({ items: [] });
     expect(await timerStore.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
+    await workspaceFiles.dispose();
   });
 
   it('每个成功返回快照的通道都会调用 onSnapshot，失败的调用、待办与非快照通道不调用', async () => {

@@ -7,7 +7,7 @@ import {
 } from '../../src/main/backend/builtin-tools';
 import type { ArtifactKind, ArtifactSummary, SaveArtifactResult } from '../../src/shared/artifacts';
 import type { ChatScope } from '../../src/shared/chat';
-import { ALL_TOOL_PERMISSIONS } from '../../src/shared/tool-permissions';
+import { ALL_TOOL_PERMISSIONS } from '../../src/shared/presets';
 import {
   DrawingInputError,
   parseFunctionGraphSpec,

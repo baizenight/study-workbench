@@ -10,14 +10,6 @@ import {
   type DrawingKind
 } from './types';
 
-const SVG_FORBIDDEN_PATTERNS: ReadonlyArray<{ pattern: RegExp; message: string }> = [
-  { pattern: /<script\b/i, message: 'SVG 源码不能包含 script 标签' },
-  { pattern: /\son[a-z]+\s*=/i, message: 'SVG 源码不能包含事件处理属性' },
-  { pattern: /javascript\s*:/i, message: 'SVG 源码不能包含 javascript 协议' },
-  { pattern: /<foreignObject\b/i, message: 'SVG 源码不能包含 foreignObject 标签' },
-  { pattern: /<(iframe|object|embed)\b/i, message: 'SVG 源码不能包含 iframe、object 或 embed 标签' }
-];
-
 function normalizeTextSource(source: unknown, label: string): string {
   if (typeof source !== 'string') {
     throw new DrawingInputError(`${label}源码必须是文本`);
@@ -37,11 +29,7 @@ function normalizeTextSource(source: unknown, label: string): string {
 
 function validateSvgSource(source: unknown): string {
   const trimmed = normalizeTextSource(source, 'SVG');
-  for (const { pattern, message } of SVG_FORBIDDEN_PATTERNS) {
-    if (pattern.test(trimmed)) {
-      throw new DrawingInputError(message);
-    }
-  }
+  // 仅做基础输入与 <svg> 结构约束；安全判定统一交给共享策略 + 主进程严格解析/渲染端消毒。
   const selfClosing = /<svg(?:\s+[^>]*)?\/>/i.test(trimmed);
   const hasOpenTag = /<svg[\s>]/i.test(trimmed) || selfClosing;
   const hasCloseTag = /<\/svg\s*>/i.test(trimmed);

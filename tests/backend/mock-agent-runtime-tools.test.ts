@@ -9,7 +9,7 @@ import {
   type AgentRuntimeToolEvent
 } from '../../src/main/backend/agent-runtime';
 import type { ChatScope } from '../../src/shared/chat';
-import { ALL_TOOL_PERMISSIONS } from '../../src/shared/tool-permissions';
+import { ALL_TOOL_PERMISSIONS } from '../../src/shared/presets';
 
 const SCOPE: ChatScope = { mode: 'exam', workspaceId: 'workspace-1' };
 const FIXTURES_DIR = path.resolve(process.cwd(), 'tests/fixtures/drawings');

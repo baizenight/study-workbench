@@ -1,6 +1,6 @@
 import { chatErrorMessage, type ChatErrorCode, type ChatScope } from '../../shared/chat';
+import type { Preset, ToolPermissions } from '../../shared/presets';
 import type { ProviderTemplateId } from '../../shared/providers';
-import type { ToolPermissions } from '../../shared/tool-permissions';
 
 export interface AgentRuntimeMessage {
   role: 'user' | 'assistant';
@@ -55,9 +55,11 @@ export interface AgentRuntimeRequest {
   model?: AgentRuntimeModelConfig;
   /** 由系统提示词拼装得到的提示词；Mock 可忽略，真实适配器必用。 */
   systemPrompt?: string;
+  /** 当前线程生效的预设（只读快照），用于运行时按预设约束与工具权限执行。 */
+  preset?: Preset;
   /** 当前对话所属工作区作用域，供应用内工具定位产物文件等资源。 */
   scope?: ChatScope;
-  /** 本次请求生效的预设工具权限（缺省视为全部启用）。 */
+  /** 本次请求生效的预设工具权限；缺省视为全部关闭（fail-closed）。 */
   toolPermissions?: ToolPermissions;
   /** 已按权限过滤、可供本次运行调用的应用内工具。 */
   tools?: readonly AgentRuntimeTool[];

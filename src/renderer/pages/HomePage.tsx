@@ -2,17 +2,21 @@ import { Icon } from '../components/Icon';
 import { TimerRing } from '../components/TimerRing';
 import { TodoCard } from '../components/todo/TodoCard';
 import { TrendChart } from '../components/TrendChart';
+import { usePresets } from '../presets/PresetProvider';
 import {
   HOME_HERO,
   HOME_INSPIRATIONS,
   HOME_INSPIRATION_FOOTER,
-  HOME_PRESETS,
   HOME_STATS,
   HOME_TIMER,
   HOME_TIMER_MODES
 } from './home-preview-data';
 
+const HOME_PRESET_TONES = ['purple', 'warm', 'mint'] as const;
+
 export function HomePage(): React.JSX.Element {
+  const { pinnedPresets } = usePresets();
+
   return (
     <section className="page home-page" aria-labelledby="page-heading">
       <header className="page-header">
@@ -31,14 +35,20 @@ export function HomePage(): React.JSX.Element {
         <Icon name="sparkles" className="hero-sparkles" />
         <div className="hero-actions">
           <div className="hero-presets">
-            {HOME_PRESETS.map((preset) => (
+            {pinnedPresets.map((preset, index) => (
               <button key={preset.id} type="button" className="preset-button" disabled>
-                <span className={`preset-tile preset-tile-${preset.tone}`}>
-                  <span className="preset-icon">{preset.glyph}</span>
+                <span
+                  className={`preset-tile preset-tile-${
+                    HOME_PRESET_TONES[index % HOME_PRESET_TONES.length]
+                  }`}
+                >
+                  <span className="preset-icon">{preset.icon || preset.name.slice(0, 1)}</span>
                 </span>
                 <span className="preset-text">
                   <span className="preset-name">{preset.name}</span>
-                  <span className="preset-meta">{preset.meta}</span>
+                  <span className="preset-meta">
+                    {preset.description || (preset.builtin ? '内置预设' : '自定义预设')}
+                  </span>
                 </span>
               </button>
             ))}

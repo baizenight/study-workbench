@@ -1,7 +1,6 @@
 import type { ChatScope, ChatStreamEvent, ChatMessage, ChatErrorCode } from '../../shared/chat';
+import type { Preset, ToolPermissions } from '../../shared/presets';
 import { chatErrorMessage } from '../../shared/chat';
-import type { ToolPermissions } from '../../shared/tool-permissions';
-import { normalizeToolPermissions } from '../../shared/tool-permissions';
 import type {
   AgentRuntime,
   AgentRuntimeMessage,
@@ -34,9 +33,11 @@ export interface StartChatRunInput {
   modelConfigId?: string | null;
   resolveModel?: ChatModelResolver;
   systemPrompt?: string;
-  /** 本次请求生效的预设工具权限；省略视为全部启用。 */
+  /** 当前线程生效的预设（只读快照），用于运行时按预设约束执行。 */
+  preset?: Preset;
+  /** 本次请求生效的预设工具权限；缺省视为全部关闭（fail-closed）。 */
   toolPermissions?: ToolPermissions;
-  /** 产物文件存储端口；提供时 save_artifact 工具可用（仍受 artifactWrite 权限门控）。 */
+  /** 产物文件存储端口；提供时 save_artifact 工具可用（仍受 artifact-write 权限门控）。 */
   artifactStore?: ArtifactToolStore;
 }
 
@@ -180,7 +181,7 @@ export class ChatRunManager {
       if (run.controller.signal.aborted) return { status: 'stopped' };
     }
 
-    const toolPermissions = normalizeToolPermissions(input.toolPermissions);
+    const toolPermissions = input.toolPermissions ?? [];
     const tools = createBuiltinTools({
       scope,
       permissions: toolPermissions,
@@ -217,6 +218,7 @@ export class ChatRunManager {
         attempt,
         signal: run.controller.signal,
         ...(input.systemPrompt !== undefined ? { systemPrompt: input.systemPrompt } : {}),
+        ...(input.preset !== undefined ? { preset: input.preset } : {}),
         ...(model !== undefined ? { model } : {}),
         scope,
         toolPermissions,

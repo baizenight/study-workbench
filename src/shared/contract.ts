@@ -1,5 +1,6 @@
 import type { ConnectionTestResult, Mode, ModelCapability, Snapshot, Theme } from './domain';
 import type { ChatSnapshot, ChatStreamEvent } from './chat';
+import type { PresetDraft, PresetExportFile, PresetSnapshot } from './presets';
 import type {
   ArtifactContent,
   ArtifactSnapshot,
@@ -26,6 +27,13 @@ import type {
   WhiteNoiseImportResult,
   WhiteNoiseSnapshot
 } from './white-noise';
+import type {
+  ReadWorkspaceFileRequest,
+  WorkspaceFileContent,
+  WorkspaceFilesChangedEvent,
+  WorkspaceFilesScopeRequest,
+  WorkspaceFilesSnapshot
+} from './workspace-files';
 
 export const IPC_CHANNELS = {
   getSnapshot: 'workbench:get-snapshot',
@@ -75,6 +83,7 @@ export const IPC_CHANNELS = {
   sendChatMessage: 'workbench:send-chat-message',
   stopChatMessage: 'workbench:stop-chat-message',
   retryChatMessage: 'workbench:retry-chat-message',
+  selectChatPreset: 'workbench:select-chat-preset',
   getWhiteNoiseSnapshot: 'white-noise:get-snapshot',
   importWhiteNoiseFiles: 'white-noise:import-files',
   deleteWhiteNoiseTrack: 'white-noise:delete-track',
@@ -83,7 +92,20 @@ export const IPC_CHANNELS = {
   saveArtifact: 'workbench:save-artifact',
   readArtifact: 'workbench:read-artifact',
   openArtifact: 'workbench:open-artifact',
-  exportArtifact: 'workbench:export-artifact'
+  exportArtifact: 'workbench:export-artifact',
+  getPresetSnapshot: 'workbench:get-preset-snapshot',
+  createPreset: 'workbench:create-preset',
+  updatePreset: 'workbench:update-preset',
+  copyPreset: 'workbench:copy-preset',
+  deletePreset: 'workbench:delete-preset',
+  restorePreset: 'workbench:restore-preset',
+  setPinnedPresets: 'workbench:set-pinned-presets',
+  importPreset: 'workbench:import-preset',
+  exportPreset: 'workbench:export-preset',
+  getWorkspaceFiles: 'workbench:get-workspace-files',
+  readWorkspaceFile: 'workbench:read-workspace-file',
+  watchWorkspaceFiles: 'workbench:watch-workspace-files',
+  unwatchWorkspaceFiles: 'workbench:unwatch-workspace-files'
 } as const;
 
 /** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；请求在关窗前暂停并落盘计时。 */
@@ -92,10 +114,14 @@ export const APP_CLOSE_REQUEST_EVENT = 'timer:app-close-request';
 /** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；推送对话流式增量与消息终态。 */
 export const CHAT_STREAM_EVENT = 'workbench:chat-stream';
 
+/** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；推送右侧栏工作区文件变化后的最新快照。 */
+export const WORKSPACE_FILES_CHANGED_EVENT = 'workbench:workspace-files-changed';
+
 /** preload 只允许订阅的固定主进程事件，键为 WorkbenchApi 上的监听方法名。 */
 export const WORKBENCH_EVENT_LISTENERS = {
   onAppCloseRequest: APP_CLOSE_REQUEST_EVENT,
-  onChatStream: CHAT_STREAM_EVENT
+  onChatStream: CHAT_STREAM_EVENT,
+  onWorkspaceFilesChanged: WORKSPACE_FILES_CHANGED_EVENT
 } as const;
 
 /** 主进程同步读取当前持久化主题的专用通道（不放入 IPC_CHANNELS，避免改变工作台 API 集合）。 */
@@ -269,6 +295,41 @@ export interface ArtifactFileRequest extends ArtifactScopeRequest {
 
 export interface ExportArtifactRequest extends ArtifactFileRequest {}
 
+export interface SelectChatPresetRequest extends ChatThreadRequest {
+  presetId: string;
+}
+
+export interface CreatePresetRequest extends PresetDraft {}
+
+export interface UpdatePresetRequest extends PresetDraft {
+  id: string;
+}
+
+export interface CopyPresetRequest {
+  id: string;
+}
+
+export interface DeletePresetRequest {
+  id: string;
+}
+
+export interface RestorePresetRequest {
+  id: string;
+}
+
+export interface SetPinnedPresetsRequest {
+  pinnedPresetIds: string[];
+}
+
+export interface ImportPresetRequest {
+  /** 本地预设 JSON 文件内容；由后端校验格式与字段。 */
+  content: string;
+}
+
+export interface ExportPresetRequest {
+  id: string;
+}
+
 export interface AddSubjectRequest {
   name: string;
 }
@@ -347,9 +408,19 @@ export interface WorkbenchApi {
   deleteChatThread(input: ChatThreadRequest): Promise<ChatSnapshot>;
   selectChatThread(input: ChatThreadRequest): Promise<ChatSnapshot>;
   selectChatModel(input: SelectChatModelRequest): Promise<ChatSnapshot>;
+  selectChatPreset(input: SelectChatPresetRequest): Promise<ChatSnapshot>;
   sendChatMessage(input: SendChatMessageRequest): Promise<ChatSnapshot>;
   stopChatMessage(input: ChatThreadRequest): Promise<ChatSnapshot>;
   retryChatMessage(input: RetryChatMessageRequest): Promise<ChatSnapshot>;
+  getPresetSnapshot(): Promise<PresetSnapshot>;
+  createPreset(input: CreatePresetRequest): Promise<PresetSnapshot>;
+  updatePreset(input: UpdatePresetRequest): Promise<PresetSnapshot>;
+  copyPreset(input: CopyPresetRequest): Promise<PresetSnapshot>;
+  deletePreset(input: DeletePresetRequest): Promise<PresetSnapshot>;
+  restorePreset(input: RestorePresetRequest): Promise<PresetSnapshot>;
+  setPinnedPresets(input: SetPinnedPresetsRequest): Promise<PresetSnapshot>;
+  importPreset(input: ImportPresetRequest): Promise<PresetSnapshot>;
+  exportPreset(input: ExportPresetRequest): Promise<PresetExportFile>;
   /** 主进程关窗握手：渲染层完成暂停落盘后调用，主进程才销毁窗口。 */
   confirmAppClose(): Promise<void>;
   getWhiteNoiseSnapshot(): Promise<WhiteNoiseSnapshot>;
@@ -361,6 +432,10 @@ export interface WorkbenchApi {
   readArtifact(input: ArtifactFileRequest): Promise<ArtifactContent>;
   openArtifact(input: ArtifactFileRequest): Promise<void>;
   exportArtifact(input: ExportArtifactRequest): Promise<ExportArtifactResult>;
+  getWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<WorkspaceFilesSnapshot>;
+  readWorkspaceFile(input: ReadWorkspaceFileRequest): Promise<WorkspaceFileContent>;
+  watchWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<WorkspaceFilesSnapshot>;
+  unwatchWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<void>;
   /**
    * 订阅主进程关窗请求事件（仅固定事件通道，不接受任意通道名）；返回取消订阅函数。
    * 非 Electron 环境（如测试 harness）下为空实现。
@@ -368,6 +443,8 @@ export interface WorkbenchApi {
   onAppCloseRequest(listener: () => void): () => void;
   /** 订阅固定对话流事件通道（不接受任意通道名）；返回取消订阅函数。 */
   onChatStream(listener: (event: ChatStreamEvent) => void): () => void;
+  /** 订阅固定工作区文件变化事件通道（不接受任意通道名）；返回取消订阅函数。 */
+  onWorkspaceFilesChanged(listener: (event: WorkspaceFilesChangedEvent) => void): () => void;
 }
 
 export const WINDOW_CONTROL_CHANNELS = {

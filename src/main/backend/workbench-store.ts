@@ -178,6 +178,8 @@ export interface WorkbenchStore {
   readLibraryIndex(input: unknown): Promise<LibraryIndexContent>;
   /** 仅主进程系统集成使用：返回通过校验的资料库内绝对路径。 */
   resolveLibrarySourcePath(input: unknown): Promise<string>;
+  /** 仅主进程文件预览服务使用：校验工作区归属后返回该工作区目录绝对路径。 */
+  resolveWorkspaceRoot(input: unknown): Promise<string>;
   /** 关闭存储并中止/等待在途消化任务，供应用退出与测试清理使用。 */
   dispose(): Promise<void>;
 }
@@ -783,6 +785,15 @@ class FileWorkbenchStore implements WorkbenchStore {
       if (!isRecord(input)) throw new Error('参数无效');
       const { library } = await this.resolveLibraryScope(input);
       return library.getSourcePath(input.entryId);
+    });
+  }
+
+  resolveWorkspaceRoot(input: unknown): Promise<string> {
+    return this.enqueue(async () => {
+      if (!isRecord(input)) throw new Error('参数无效');
+      if (!isMode(input.mode)) throw new Error('工作区模式无效');
+      const workspace = this.findWorkspace(input.workspaceId, input.mode);
+      return this.workspaceDir(workspace.mode, workspace.id);
     });
   }
 

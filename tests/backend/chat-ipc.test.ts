@@ -27,14 +27,15 @@ const CHAT_CHANNELS = [
   IPC_CHANNELS.selectChatModel,
   IPC_CHANNELS.sendChatMessage,
   IPC_CHANNELS.stopChatMessage,
-  IPC_CHANNELS.retryChatMessage
+  IPC_CHANNELS.retryChatMessage,
+  IPC_CHANNELS.selectChatPreset
 ] as const;
 
 const SCOPE = { mode: 'exam', workspaceId: 'ws-1' } as const;
 const TRUST_ALL = { isTrustedSender: () => true };
 
 describe('对话 IPC 注册与信任边界', () => {
-  it('只注册 9 个对话通道，不注册任何非对话通道', () => {
+  it('只注册 10 个对话通道，不注册任何非对话通道', () => {
     const h = createChatHarness();
     const { ipcMain, channels } = createFakeIpcMain();
     registerChatIpc(ipcMain, h.service, { ...TRUST_ALL, sendEvent: () => undefined });

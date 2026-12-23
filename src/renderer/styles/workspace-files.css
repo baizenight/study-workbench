@@ -1,0 +1,309 @@
+/* ---------- 右侧栏：工作区文件实时预览 ---------- */
+
+.workspace-files-sidebar {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
+.workspace-files-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.workspace-files-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.workspace-files-title {
+  margin: 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.workspace-files-live {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-0-5) var(--space-2);
+  border: 1px solid var(--color-accent-soft-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-soft);
+  color: var(--color-nav-active-text);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.workspace-files-live-dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.workspace-files-refresh {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.workspace-files-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: 0;
+}
+
+.workspace-files-list {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  max-height: 34vh;
+  padding-right: var(--space-1);
+  overflow-y: auto;
+}
+
+.workspace-files-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.workspace-files-group-title {
+  margin: 0;
+  padding: 0 var(--space-1);
+  color: var(--color-text-faint);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+}
+
+.workspace-files-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workspace-files-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-1-5) var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.workspace-files-item:hover {
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+}
+
+.workspace-files-item:focus-visible {
+  outline: none;
+  box-shadow: var(--shadow-focus);
+}
+
+.workspace-files-item-selected,
+.workspace-files-item-selected:hover {
+  border-color: var(--color-accent-soft-strong);
+  background: var(--color-accent-soft);
+  color: var(--color-nav-active-text);
+  font-weight: 600;
+}
+
+.workspace-files-item-icon {
+  flex: 0 0 auto;
+  color: var(--color-text-faint);
+}
+
+.workspace-files-item-selected .workspace-files-item-icon {
+  color: var(--color-accent);
+}
+
+.workspace-files-item-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspace-files-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+}
+
+.workspace-files-empty {
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+  text-align: center;
+}
+
+.workspace-files-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-soft);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.workspace-files-error p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-files-preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---------- 单文件预览：Markdown / 文本 / 媒体 / HTML 沙箱 ---------- */
+
+.workspace-file-markdown {
+  min-width: 0;
+  max-height: 56vh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.workspace-file-text {
+  margin: 0;
+  padding: var(--space-3);
+  max-height: 56vh;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.workspace-file-image {
+  display: block;
+  max-width: 100%;
+  max-height: 56vh;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.workspace-file-audio {
+  width: 100%;
+  max-width: 100%;
+}
+
+.workspace-file-video {
+  display: block;
+  width: 100%;
+  max-height: 56vh;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.workspace-file-html {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.workspace-file-html-note {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-raised);
+  font-size: var(--text-xs);
+}
+
+.workspace-file-html-frame {
+  display: block;
+  width: 100%;
+  height: 420px;
+  min-height: 280px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.workspace-file-pdf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.workspace-file-pdf-page {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-pdf-paper);
+  box-shadow: var(--shadow-sm);
+}
+
+@media (max-width: 720px) {
+  .workspace-files-list {
+    max-height: 180px;
+  }
+
+  .workspace-file-html-frame {
+    height: 300px;
+  }
+}

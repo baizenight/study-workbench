@@ -73,6 +73,7 @@
   --color-sidebar: #252835;
   --color-surface: #2f2f3b;
   --color-surface-raised: #383849;
+  --color-pdf-paper: #ffffff;
   --color-surface-hover: #3b3c4e;
   --color-surface-glass: rgba(48, 48, 62, 0.76);
   --color-border: rgba(255, 255, 255, 0.11);
@@ -293,6 +294,7 @@
   --color-sidebar: #f2eee6;
   --color-surface: #ffffff;
   --color-surface-raised: #faf7f1;
+  --color-pdf-paper: #ffffff;
   --color-surface-hover: #f1ede5;
   --color-surface-glass: rgba(255, 253, 249, 0.78);
   --color-border: rgba(60, 48, 32, 0.12);

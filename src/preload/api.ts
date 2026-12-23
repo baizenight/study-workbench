@@ -1,5 +1,6 @@
 import type { ConnectionTestResult, Snapshot } from '../shared/domain';
 import type { ChatSnapshot, ChatStreamEvent } from '../shared/chat';
+import type { PresetExportFile, PresetSnapshot } from '../shared/presets';
 import type { TimerSnapshot } from '../shared/timer';
 import type { TodoSnapshot } from '../shared/todo';
 import {
@@ -11,35 +12,44 @@ import {
   type ChatScopeRequest,
   type ChatThreadRequest,
   type CommitTimerRecordsRequest,
+  type CopyPresetRequest,
   type CreateChatThreadRequest,
   type CreateModelConfigRequest,
+  type CreatePresetRequest,
   type CreateTodoRequest,
   type CreateWorkspaceRequest,
   type DeleteModelConfigRequest,
+  type DeletePresetRequest,
   type DeleteSubjectRequest,
   type DeleteTodoRequest,
   type DeleteWorkspaceRequest,
   type ExportArtifactRequest,
+  type ExportPresetRequest,
   type ImportLibraryFilesRequest,
+  type ImportPresetRequest,
   type LibraryEntryRequest,
   type LibraryScopeRequest,
   type RenameChatThreadRequest,
   type RenameLibraryEntryRequest,
   type RenameSubjectRequest,
   type RenameWorkspaceRequest,
+  type RestorePresetRequest,
   type RetryChatMessageRequest,
   type SaveTimerSessionRequest,
   type SaveArtifactRequest,
   type SelectChatModelRequest,
+  type SelectChatPresetRequest,
   type SelectWorkspaceRequest,
   type SendChatMessageRequest,
   type SetActiveModeRequest,
   type SetDefaultModelRequest,
+  type SetPinnedPresetsRequest,
   type SetProfileAvatarRequest,
   type SetThemeRequest,
   type SetTodoCompletedRequest,
   type TestModelConnectionRequest,
   type UpdateModelConfigRequest,
+  type UpdatePresetRequest,
   type UpdateProfileRequest,
   type UpdateTimerSettingsRequest,
   type UpdateTodoRequest,
@@ -68,14 +78,25 @@ import type {
   WhiteNoiseImportResult,
   WhiteNoiseSnapshot
 } from '../shared/white-noise';
+import type {
+  ReadWorkspaceFileRequest,
+  WorkspaceFileContent,
+  WorkspaceFilesChangedEvent,
+  WorkspaceFilesScopeRequest,
+  WorkspaceFilesSnapshot
+} from '../shared/workspace-files';
 
 export type InvokeFn = (channel: string, payload?: unknown) => Promise<unknown>;
 export type SubscribeAppCloseRequestFn = (listener: () => void) => () => void;
 export type SubscribeChatStreamFn = (listener: (event: ChatStreamEvent) => void) => () => void;
+export type SubscribeWorkspaceFilesChangedFn = (
+  listener: (event: WorkspaceFilesChangedEvent) => void
+) => () => void;
 
 /** 非 Electron 环境（如测试 harness）下的空订阅实现。 */
 const noopSubscribeAppCloseRequest: SubscribeAppCloseRequestFn = () => () => undefined;
 const noopSubscribeChatStream: SubscribeChatStreamFn = () => () => undefined;
+const noopSubscribeWorkspaceFilesChanged: SubscribeWorkspaceFilesChangedFn = () => () => undefined;
 
 export type OnFn = (
   channel: string,
@@ -118,7 +139,8 @@ export function createWindowControlsApi(invoke: InvokeFn, on: OnFn): WindowContr
 export function createWorkbenchApi(
   invoke: InvokeFn,
   subscribeAppCloseRequest: SubscribeAppCloseRequestFn = noopSubscribeAppCloseRequest,
-  subscribeChatStream: SubscribeChatStreamFn = noopSubscribeChatStream
+  subscribeChatStream: SubscribeChatStreamFn = noopSubscribeChatStream,
+  subscribeWorkspaceFilesChanged: SubscribeWorkspaceFilesChangedFn = noopSubscribeWorkspaceFilesChanged
 ): WorkbenchApi {
   return {
     getSnapshot: () => invoke(IPC_CHANNELS.getSnapshot) as Promise<Snapshot>,
@@ -203,12 +225,32 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.selectChatThread, input) as Promise<ChatSnapshot>,
     selectChatModel: (input: SelectChatModelRequest) =>
       invoke(IPC_CHANNELS.selectChatModel, input) as Promise<ChatSnapshot>,
+    selectChatPreset: (input: SelectChatPresetRequest) =>
+      invoke(IPC_CHANNELS.selectChatPreset, input) as Promise<ChatSnapshot>,
     sendChatMessage: (input: SendChatMessageRequest) =>
       invoke(IPC_CHANNELS.sendChatMessage, input) as Promise<ChatSnapshot>,
     stopChatMessage: (input: ChatThreadRequest) =>
       invoke(IPC_CHANNELS.stopChatMessage, input) as Promise<ChatSnapshot>,
     retryChatMessage: (input: RetryChatMessageRequest) =>
       invoke(IPC_CHANNELS.retryChatMessage, input) as Promise<ChatSnapshot>,
+    getPresetSnapshot: () =>
+      invoke(IPC_CHANNELS.getPresetSnapshot) as Promise<PresetSnapshot>,
+    createPreset: (input: CreatePresetRequest) =>
+      invoke(IPC_CHANNELS.createPreset, input) as Promise<PresetSnapshot>,
+    updatePreset: (input: UpdatePresetRequest) =>
+      invoke(IPC_CHANNELS.updatePreset, input) as Promise<PresetSnapshot>,
+    copyPreset: (input: CopyPresetRequest) =>
+      invoke(IPC_CHANNELS.copyPreset, input) as Promise<PresetSnapshot>,
+    deletePreset: (input: DeletePresetRequest) =>
+      invoke(IPC_CHANNELS.deletePreset, input) as Promise<PresetSnapshot>,
+    restorePreset: (input: RestorePresetRequest) =>
+      invoke(IPC_CHANNELS.restorePreset, input) as Promise<PresetSnapshot>,
+    setPinnedPresets: (input: SetPinnedPresetsRequest) =>
+      invoke(IPC_CHANNELS.setPinnedPresets, input) as Promise<PresetSnapshot>,
+    importPreset: (input: ImportPresetRequest) =>
+      invoke(IPC_CHANNELS.importPreset, input) as Promise<PresetSnapshot>,
+    exportPreset: (input: ExportPresetRequest) =>
+      invoke(IPC_CHANNELS.exportPreset, input) as Promise<PresetExportFile>,
     getWhiteNoiseSnapshot: () =>
       invoke(IPC_CHANNELS.getWhiteNoiseSnapshot) as Promise<WhiteNoiseSnapshot>,
     importWhiteNoiseFiles: (input: ImportWhiteNoiseFilesRequest) =>
@@ -227,8 +269,18 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.openArtifact, input) as Promise<void>,
     exportArtifact: (input: ExportArtifactRequest) =>
       invoke(IPC_CHANNELS.exportArtifact, input) as Promise<ExportArtifactResult>,
+    getWorkspaceFiles: (input: WorkspaceFilesScopeRequest) =>
+      invoke(IPC_CHANNELS.getWorkspaceFiles, input) as Promise<WorkspaceFilesSnapshot>,
+    readWorkspaceFile: (input: ReadWorkspaceFileRequest) =>
+      invoke(IPC_CHANNELS.readWorkspaceFile, input) as Promise<WorkspaceFileContent>,
+    watchWorkspaceFiles: (input: WorkspaceFilesScopeRequest) =>
+      invoke(IPC_CHANNELS.watchWorkspaceFiles, input) as Promise<WorkspaceFilesSnapshot>,
+    unwatchWorkspaceFiles: (input: WorkspaceFilesScopeRequest) =>
+      invoke(IPC_CHANNELS.unwatchWorkspaceFiles, input) as Promise<void>,
     onAppCloseRequest: (listener: () => void) => subscribeAppCloseRequest(listener),
     onChatStream: (listener: (event: ChatStreamEvent) => void) =>
-      subscribeChatStream(listener)
+      subscribeChatStream(listener),
+    onWorkspaceFilesChanged: (listener: (event: WorkspaceFilesChangedEvent) => void) =>
+      subscribeWorkspaceFilesChanged(listener)
   };
 }

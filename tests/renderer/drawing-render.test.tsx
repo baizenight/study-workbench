@@ -91,7 +91,7 @@ describe('DrawingView 四类绘图渲染与离线安全', () => {
     expect(container.querySelectorAll('script, iframe, object, embed, link')).toHaveLength(0);
   });
 
-  it('Mermaid：渲染输出经净化后才进入图像，脚本/事件/外链不会执行且不触发网络', async () => {
+  it('Mermaid：渲染输出不符合共享 SVG 安全策略时拒绝进入图像且不触发网络', async () => {
     const dirtyMermaidSvg = [
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" onload="window.__drawingXss = true">',
       '  <script>window.__drawingXss = true</script>',
@@ -105,19 +105,12 @@ describe('DrawingView 四类绘图渲染与离线安全', () => {
     vi.stubGlobal('fetch', fetchSpy);
 
     const { container } = render(<MermaidDiagram source={'flowchart TD\n  A --> B'} />);
-    const image = await screen.findByRole('img', { name: 'Mermaid 图' });
-    const decoded = decodeSvgDataUrl(image.getAttribute('src'));
-
-    expect(decoded).not.toMatch(/<script/i);
-    expect(decoded).not.toMatch(/\son[a-z]+\s*=/i);
-    expect(decoded).not.toMatch(/javascript:/i);
-    expect(decoded).not.toMatch(/<a\b/i);
-    expect(decoded).not.toContain('evil.example');
-    expect(decoded).not.toMatch(/<image\b/i);
-    expect(decoded).toContain('<rect');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Mermaid 图渲染失败');
+    expect(alert).toHaveTextContent('渲染结果未通过 SVG 安全检查');
+    expect(screen.queryByRole('img')).toBeNull();
     expect((window as unknown as { __drawingXss?: boolean }).__drawingXss).toBeUndefined();
-    expect(container.querySelectorAll('img')).toHaveLength(1);
-    expect(image.getAttribute('src')).toMatch(/^data:image\/svg\+xml;charset=utf-8,/);
+    expect(container.querySelectorAll('img, script')).toHaveLength(0);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -175,7 +168,7 @@ describe('DrawingView 四类绘图渲染与离线安全', () => {
     rerender(<SvgDiagram source={handlerSource} />);
     alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('SVG 图无法安全渲染');
-    expect(alert).toHaveTextContent('事件处理');
+    expect(alert).toHaveTextContent('SVG 结构无效或包含不受支持的内容');
     expect(errorSourceText(alert)).toBe(handlerSource);
     expect(screen.queryByRole('img')).toBeNull();
 
@@ -189,16 +182,14 @@ describe('DrawingView 四类绘图渲染与离线安全', () => {
     expect((window as unknown as { __svgXss?: boolean }).__svgXss).toBeUndefined();
   });
 
-  it('SVG：通过源码校验但内嵌远程 image 的外链在净化阶段被剥离', () => {
+  it('SVG：内嵌远程 image 外链不符合共享安全策略时拒绝渲染', () => {
     const source =
       '<svg viewBox="0 0 10 10"><image href="https://evil.example/x.png"/><rect width="4" height="4"/></svg>';
     const { container } = render(<SvgDiagram source={source} />);
 
-    const image = screen.getByRole('img', { name: 'SVG 图' });
-    const decoded = decodeSvgDataUrl(image.getAttribute('src'));
-    expect(decoded).not.toContain('evil.example');
-    expect(decoded).not.toMatch(/<image\b/i);
-    expect(decoded).toContain('<rect');
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('SVG 图无法安全渲染');
+    expect(screen.queryByRole('img')).toBeNull();
     expect(container.querySelectorAll('img[src^="http"]')).toHaveLength(0);
   });
 

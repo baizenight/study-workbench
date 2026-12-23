@@ -1,32 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import {
   ALL_TOOL_PERMISSIONS,
-  TOOL_PERMISSION_IDS,
+  PRESET_TOOL_IDS,
   isToolPermissionEnabled,
-  normalizeToolPermissions,
+  normalizeTools,
   toolPermissionsFromPreset
-} from '../../src/shared/tool-permissions';
+} from '../../src/shared/presets';
 
 describe('预设工具权限语义', () => {
   it('使用与预设系统一致的工具标识，默认启用全部内置工具', () => {
-    expect(TOOL_PERMISSION_IDS).toEqual(['library-search', 'drawing', 'artifact-write']);
+    expect(PRESET_TOOL_IDS).toEqual(['library-search', 'drawing', 'artifact-write']);
     expect(ALL_TOOL_PERMISSIONS).toEqual(['library-search', 'drawing', 'artifact-write']);
   });
 
   it('按启用列表规范化并去重保序', () => {
-    expect(normalizeToolPermissions(undefined)).toEqual([]);
-    expect(normalizeToolPermissions(null)).toEqual([]);
-    expect(normalizeToolPermissions(['artifact-write', 'drawing', 'artifact-write'])).toEqual([
+    expect(normalizeTools(undefined)).toEqual([]);
+    expect(normalizeTools(null)).toEqual([]);
+    expect(normalizeTools(['artifact-write', 'drawing', 'artifact-write'])).toEqual([
       'artifact-write',
       'drawing'
     ]);
   });
 
   it('非法权限输入 fail-closed 抛错而不是放行', () => {
-    expect(() => normalizeToolPermissions({ drawing: false })).toThrow('工具权限无效');
-    expect(() => normalizeToolPermissions('drawing')).toThrow('工具权限无效');
-    expect(() => normalizeToolPermissions(['drawing', 'bogus'])).toThrow('工具权限无效');
-    expect(() => normalizeToolPermissions([true])).toThrow('工具权限无效');
+    expect(() => normalizeTools({ drawing: false })).toThrow('工具权限无效');
+    expect(() => normalizeTools('drawing')).toThrow('工具权限无效');
+    expect(() => normalizeTools(['drawing', 'bogus'])).toThrow('工具权限无效');
+    expect(() => normalizeTools([true])).toThrow('工具权限无效');
   });
 
   it('直接消费预设工具的启用列表字段', () => {
