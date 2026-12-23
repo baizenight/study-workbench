@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { LibraryEntry } from '../../shared/library';
+import { cleanupTempFiles } from './fs-store';
 import { cloneEntry, normalizeStoredEntries } from './library-manifest';
 import {
   LIBRARY_DIGESTED_DIR,
@@ -311,20 +312,18 @@ async function cleanupRootTempFiles(
   emitWarning: (message: string) => void
 ): Promise<void> {
   try {
-    const names = await fs.readdir(safeFs.rootDir);
-    for (const name of names) {
-      if (!name.endsWith('.tmp')) continue;
-      try {
-        const target = path.join(safeFs.rootDir, name);
+    await cleanupTempFiles(safeFs.rootDir, {
+      shouldRemove: async (_name, target) => {
         const stat = await lstatIfExists(target);
-        if (!stat) continue;
-        if (stat.isSymbolicLink() || stat.isFile()) {
-          await safeFs.removeFile(target, 'remove-temp');
-        }
-      } catch (error) {
+        return Boolean(stat && (stat.isSymbolicLink() || stat.isFile()));
+      },
+      remove: async (target) => {
+        await safeFs.removeFile(target, 'remove-temp');
+      },
+      onError: (name, error) => {
         emitWarning(`清理临时文件 ${name} 失败：${describeError(error, '清理失败')}`);
       }
-    }
+    });
   } catch (error) {
     emitWarning(`清理临时文件失败：${describeError(error, '未知错误')}`);
   }

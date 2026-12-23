@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { constants as fsConstants, promises as fs } from 'node:fs';
+import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type {
   AddSubjectRequest,
@@ -26,6 +26,12 @@ import {
   type TimerSettings,
   type TimerSnapshot
 } from '../../shared/timer';
+import {
+  SerialQueue,
+  readTextFileIfExists,
+  writeJsonAtomic,
+  writeUniqueBackup
+} from './fs-store';
 
 const TIMER_FILE = 'timer.json';
 const TIMER_FILE_VERSION = 1;
@@ -524,26 +530,9 @@ function formatBackupTimestamp(date: Date): string {
   return `${day}-${time}`;
 }
 
-async function writeJsonAtomic(
-  file: string,
-  value: unknown,
-  hooks: TimerStoreHooks
-): Promise<void> {
-  await hooks.beforeWrite?.(file);
-  await fs.mkdir(path.dirname(file), { recursive: true });
-  const tempFile = `${file}.${process.pid}.${randomUUID()}.tmp`;
-  try {
-    await fs.writeFile(tempFile, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
-    await fs.rename(tempFile, file);
-  } catch (error) {
-    await fs.rm(tempFile, { force: true }).catch(() => undefined);
-    throw error;
-  }
-}
-
 class FileTimerStore implements TimerStore {
   private state: TimerSnapshot = createEmptyTimerSnapshot();
-  private queue: Promise<unknown> = Promise.resolve();
+  private readonly queue = new SerialQueue();
 
   constructor(
     private readonly dataRoot: string,
@@ -556,15 +545,10 @@ class FileTimerStore implements TimerStore {
     await fs.mkdir(this.dataRoot, { recursive: true });
     const file = this.filePath();
 
-    let rawText: string;
-    try {
-      rawText = await fs.readFile(file, 'utf8');
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        this.state = createEmptyTimerSnapshot();
-        return;
-      }
-      throw error;
+    const rawText = await readTextFileIfExists(file);
+    if (rawText === undefined) {
+      this.state = createEmptyTimerSnapshot();
+      return;
     }
 
     const loaded = parseTimerFile(rawText, () => this.now().getTime());
@@ -770,12 +754,7 @@ class FileTimerStore implements TimerStore {
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.queue.then(operation, operation);
-    this.queue = result.then(
-      () => undefined,
-      () => undefined
-    );
-    return result;
+    return this.queue.enqueue(operation);
   }
 
   private allocateSubjectId(): string {
@@ -805,22 +784,17 @@ class FileTimerStore implements TimerStore {
 
   private async backupOriginal(source: string): Promise<void> {
     const stamp = formatBackupTimestamp(this.now());
-    const base = `${source}.bak-${stamp}`;
     try {
-      for (let attempt = 0; attempt < MAX_BACKUP_NAME_ATTEMPTS; attempt += 1) {
-        const target = attempt === 0 ? base : `${base}-${attempt}`;
-        await this.hooks.beforeBackup?.(source, target);
-        try {
-          await fs.copyFile(source, target, fsConstants.COPYFILE_EXCL);
-          return;
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-            continue;
-          }
-          throw error;
+      await writeUniqueBackup({
+        basePath: `${source}.bak-${stamp}`,
+        sourcePath: source,
+        startIndex: 0,
+        maxAttempts: MAX_BACKUP_NAME_ATTEMPTS,
+        conflictError: '无法生成唯一的备份文件名',
+        beforeAttempt: async (sourcePath, targetPath) => {
+          await this.hooks.beforeBackup?.(sourcePath!, targetPath);
         }
-      }
-      throw new Error('无法生成唯一的备份文件名');
+      });
     } catch {
       throw new Error('计时数据备份失败');
     }
@@ -838,7 +812,7 @@ class FileTimerStore implements TimerStore {
       settings: { ...snapshot.settings },
       activeSession: snapshot.activeSession ? { ...snapshot.activeSession } : null
     };
-    await writeJsonAtomic(this.filePath(), data, this.hooks);
+    await writeJsonAtomic(this.filePath(), data, { beforeWrite: (file) => this.hooks.beforeWrite?.(file) });
   }
 }
 
