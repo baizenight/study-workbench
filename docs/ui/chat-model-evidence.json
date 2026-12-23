@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-23T09:50:09.706Z",
-  "durationMs": 7566,
+  "generatedAt": "2026-12-23T10:43:54.807Z",
+  "durationMs": 10254,
   "script": "scripts/verify-chat-model-ui.mjs",
   "command": "node scripts/verify-chat-model-ui.mjs",
   "viewport": {
@@ -21,15 +21,15 @@
     "composerText": "预设（占位）未配置模型尚未配置模型，请先在「个人 → 模型设置」中配置模型。发送"
   },
   "modelCatalog": {
-    "defaultModelConfigId": "d9d0bdf9-8855-49d0-99c1-ab60c1940d61",
+    "defaultModelConfigId": "5b007bae-25b1-49f6-90ae-6075563727fa",
     "models": [
       {
-        "id": "d9d0bdf9-8855-49d0-99c1-ab60c1940d61",
+        "id": "5b007bae-25b1-49f6-90ae-6075563727fa",
         "name": "本地模拟模型 A",
         "model": "mock-model-a"
       },
       {
-        "id": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+        "id": "e91167ad-c38e-4207-987b-38b05d7797de",
         "name": "本地模拟模型 B",
         "model": "mock-model-b"
       }
@@ -40,11 +40,11 @@
         "label": "默认模型"
       },
       {
-        "value": "d9d0bdf9-8855-49d0-99c1-ab60c1940d61",
+        "value": "5b007bae-25b1-49f6-90ae-6075563727fa",
         "label": "本地模拟模型 A"
       },
       {
-        "value": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+        "value": "e91167ad-c38e-4207-987b-38b05d7797de",
         "label": "本地模拟模型 B"
       }
     ]
@@ -65,7 +65,7 @@
     }
   },
   "restart": {
-    "persistedModelConfigId": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+    "persistedModelConfigId": "e91167ad-c38e-4207-987b-38b05d7797de",
     "requestModel": "mock-model-b",
     "messageCount": 6,
     "hasHistory": true
@@ -81,41 +81,41 @@
     "selector": {
       "ariaLabel": "模型选择",
       "disabled": false,
-      "value": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+      "value": "e91167ad-c38e-4207-987b-38b05d7797de",
       "options": [
         {
           "value": "",
           "label": "默认模型"
         },
         {
-          "value": "d9d0bdf9-8855-49d0-99c1-ab60c1940d61",
+          "value": "5b007bae-25b1-49f6-90ae-6075563727fa",
           "label": "本地模拟模型 A"
         },
         {
-          "value": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+          "value": "e91167ad-c38e-4207-987b-38b05d7797de",
           "label": "本地模拟模型 B"
         }
       ],
       "rect": {
         "x": 447.33,
-        "y": 857.21,
-        "top": 857.21,
+        "y": 858,
+        "top": 858,
         "left": 447.33,
         "width": 120.67,
         "height": 30,
         "right": 568,
-        "bottom": 887.21
+        "bottom": 888
       },
       "borderColor": "rgba(255, 255, 255, 0.11)",
       "backgroundColor": "rgb(47, 47, 59)"
     },
     "composerRect": {
       "x": 300,
-      "y": 844.54,
-      "top": 844.54,
+      "y": 845.33,
+      "top": 845.33,
       "left": 300,
       "width": 860,
-      "height": 124.79,
+      "height": 124,
       "right": 1160,
       "bottom": 969.33
     },
@@ -136,8 +136,8 @@
       "path": "docs/ui/screenshots/chat-model-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 224578,
-      "sha256": "cb9ab7ec7b017e8af1b307312a375a438f3b765cffd94259d85cbac8c301d698"
+      "bytes": 224280,
+      "sha256": "48cd25763179919daf9350dad5251d813752ac5c00026587e0cbf95b7a12a522"
     }
   },
   "light": {
@@ -151,41 +151,41 @@
     "selector": {
       "ariaLabel": "模型选择",
       "disabled": false,
-      "value": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+      "value": "e91167ad-c38e-4207-987b-38b05d7797de",
       "options": [
         {
           "value": "",
           "label": "默认模型"
         },
         {
-          "value": "d9d0bdf9-8855-49d0-99c1-ab60c1940d61",
+          "value": "5b007bae-25b1-49f6-90ae-6075563727fa",
           "label": "本地模拟模型 A"
         },
         {
-          "value": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+          "value": "e91167ad-c38e-4207-987b-38b05d7797de",
           "label": "本地模拟模型 B"
         }
       ],
       "rect": {
         "x": 447.33,
-        "y": 857.21,
-        "top": 857.21,
+        "y": 858,
+        "top": 858,
         "left": 447.33,
         "width": 120.67,
         "height": 30,
         "right": 568,
-        "bottom": 887.21
+        "bottom": 888
       },
       "borderColor": "rgba(60, 48, 32, 0.12)",
       "backgroundColor": "rgb(255, 255, 255)"
     },
     "composerRect": {
       "x": 300,
-      "y": 844.54,
-      "top": 844.54,
+      "y": 845.33,
+      "top": 845.33,
       "left": 300,
       "width": 860,
-      "height": 124.79,
+      "height": 124,
       "right": 1160,
       "bottom": 969.33
     },
@@ -206,8 +206,8 @@
       "path": "docs/ui/screenshots/chat-model-light-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 229099,
-      "sha256": "d1e0bf4c2a9d0efa0d796ee7b0a93002b69a92ed627d503cfbc42c9ac7acfc77"
+      "bytes": 229087,
+      "sha256": "5028c32ed8bce5b5baec64971a73d399b72daa114c21c49bde8168eedadc8106"
     }
   },
   "screenshots": [
@@ -216,30 +216,30 @@
       "path": "docs/ui/screenshots/chat-model-guidance-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 179131,
-      "sha256": "e695e769b4b2ab2ae79bdf39a785576cbee03740b6b0f31b6b8987186ed78bbb"
+      "bytes": 178758,
+      "sha256": "1b04498fd688f4a0079add737537d70aec94cecf4386ff39d018113d6773722c"
     },
     {
       "theme": "dark",
       "path": "docs/ui/screenshots/chat-model-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 224578,
-      "sha256": "cb9ab7ec7b017e8af1b307312a375a438f3b765cffd94259d85cbac8c301d698"
+      "bytes": 224280,
+      "sha256": "48cd25763179919daf9350dad5251d813752ac5c00026587e0cbf95b7a12a522"
     },
     {
       "theme": "light",
       "path": "docs/ui/screenshots/chat-model-light-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 229099,
-      "sha256": "d1e0bf4c2a9d0efa0d796ee7b0a93002b69a92ed627d503cfbc42c9ac7acfc77"
+      "bytes": 229087,
+      "sha256": "5028c32ed8bce5b5baec64971a73d399b72daa114c21c49bde8168eedadc8106"
     }
   ],
   "network": {
     "requestCount": 12,
     "requests": [
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03c-chat-real-runtime-and-model-switching/dist/renderer/assets/index-CKKAtK-W.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03c-chat-real-runtime-and-model-switching/dist/renderer/assets/index-CRIyItMA.js",
       "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03c-chat-real-runtime-and-model-switching/dist/renderer/assets/index-epmZSgxx.css",
       "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03c-chat-real-runtime-and-model-switching/dist/renderer/index.html"
     ],
@@ -292,7 +292,7 @@
     "path": "docs/ui/screenshots/chat-model-guidance-dark-1512x982.png",
     "width": 1512,
     "height": 982,
-    "bytes": 179131,
-    "sha256": "e695e769b4b2ab2ae79bdf39a785576cbee03740b6b0f31b6b8987186ed78bbb"
+    "bytes": 178758,
+    "sha256": "1b04498fd688f4a0079add737537d70aec94cecf4386ff39d018113d6773722c"
   }
 }

@@ -20,6 +20,11 @@ import {
   type AgentRuntimeModelConfig,
   type AgentRuntimeRequest
 } from './agent-runtime';
+import {
+  classifyModelHttpStatus,
+  createNoRedirectFetch,
+  ModelHttpError
+} from './model-http';
 import { CHAT_BASE_SYSTEM_PROMPT } from './system-prompt';
 
 export interface CreateAiSdkAgentRuntimeOptions {
@@ -30,6 +35,9 @@ export interface CreateAiSdkAgentRuntimeOptions {
 }
 
 const AGENT_ID = 'study-workbench-chat';
+
+const REDIRECT_ERROR_MESSAGE =
+  '服务端点返回重定向，请检查 Base URL 后重试（为保护 API Key 不会跟随重定向）';
 
 const NETWORK_ERROR_CODES: ReadonlySet<string> = new Set([
   'ECONNREFUSED',
@@ -115,10 +123,11 @@ function createLanguageModel(
   if (options.createModel) {
     return options.createModel(config);
   }
-  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
-  if (typeof fetchImpl !== 'function') {
+  const baseFetch = options.fetchImpl ?? globalThis.fetch;
+  if (typeof baseFetch !== 'function') {
     throw new AgentRuntimeError('unknown');
   }
+  const fetchImpl = createNoRedirectFetch(baseFetch);
 
   if (resolved.template.protocol === 'anthropic-messages') {
     const baseURL = resolved.baseUrl.endsWith('/v1')
@@ -185,6 +194,16 @@ function isNetworkFailure(node: unknown): boolean {
   return typeof code === 'string' && NETWORK_ERROR_CODES.has(code);
 }
 
+function createRedirectError(): AgentRuntimeError {
+  return new AgentRuntimeError('network', REDIRECT_ERROR_MESSAGE);
+}
+
+function isRedirectFailure(node: unknown): boolean {
+  if (node instanceof ModelHttpError && node.kind === 'redirect') return true;
+  const status = readStatus(node);
+  return status !== undefined && classifyModelHttpStatus(status) === 'redirect';
+}
+
 function classifyNode(node: unknown): AgentRuntimeError | undefined {
   if (LoadAPIKeyError.isInstance(node) || hasErrorName(node, 'AI_LoadAPIKeyError')) {
     return new AgentRuntimeError('model-config');
@@ -195,12 +214,23 @@ function classifyNode(node: unknown): AgentRuntimeError | undefined {
 
   const status = readStatus(node);
   if (status !== undefined) {
-    if (status === 401 || status === 403) return new AgentRuntimeError('auth');
-    if (status === 404) return new AgentRuntimeError('model-not-found');
-    if (status === 408 || status === 429 || (status >= 500 && status <= 599)) {
-      return new AgentRuntimeError('network');
+    switch (classifyModelHttpStatus(status)) {
+      case 'redirect':
+        return createRedirectError();
+      case 'invalid-api-key':
+      case 'forbidden':
+        return new AgentRuntimeError('auth');
+      case 'not-found':
+        return new AgentRuntimeError('model-not-found');
+      case 'timeout':
+      case 'rate-limited':
+      case 'server-error':
+        return new AgentRuntimeError('network');
+      case 'bad-request':
+      case 'payload-too-large':
+      case 'unknown':
+        return new AgentRuntimeError('unknown');
     }
-    return new AgentRuntimeError('unknown');
   }
 
   if (APICallError.isInstance(node) || hasErrorName(node, 'AI_APICallError')) {
@@ -215,8 +245,14 @@ function classifyNode(node: unknown): AgentRuntimeError | undefined {
 /** 始终返回固定中文文案的 AgentRuntimeError 或 AbortError，绝不携带原始错误详情。 */
 function normalizeFailure(error: unknown): Error {
   if (isAbortError(error)) return createAbortError();
-  for (const node of collectErrorNodes(error)) {
+  const nodes = collectErrorNodes(error);
+  for (const node of nodes) {
     if (isAbortError(node)) return createAbortError();
+  }
+  for (const node of nodes) {
+    if (isRedirectFailure(node)) return createRedirectError();
+  }
+  for (const node of nodes) {
     const classified = classifyNode(node);
     if (classified) return classified;
   }

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import {
   AssistantRuntimeProvider,
+  MessageNotSentError,
   useExternalStoreRuntime,
   type AppendMessage,
   type ExternalStoreAdapter,
@@ -46,10 +47,14 @@ export interface ChatContextValue {
   actions: ChatActions;
   modelConfigs: ModelConfig[];
   defaultModelConfigId: string | null;
+  sending: boolean;
+  runtimeError: string | null;
+  clearRuntimeError(): void;
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null);
 const EMPTY_MESSAGES: ChatMessage[] = [];
+const FALLBACK_ACTION_ERROR = '操作失败，请重试';
 
 function scopeKeyOf(scope: ChatScope): string {
   return `${scope.mode}:${scope.workspaceId}`;
@@ -131,20 +136,29 @@ function parseMessageDate(value: string): Date | undefined {
 
 function convertChatMessage(message: ChatMessage): ThreadMessageLike {
   const createdAt = parseMessageDate(message.createdAt);
+  const custom: Record<string, unknown> = { chatStatus: message.status };
+  if (message.errorCode !== undefined) {
+    custom.errorCode = message.errorCode;
+  }
+  if (message.errorMessage !== undefined) {
+    custom.errorMessage = message.errorMessage;
+  }
   if (message.role === 'assistant') {
     return {
       id: message.id,
       role: 'assistant',
       content: message.content,
       ...(createdAt === undefined ? {} : { createdAt }),
-      status: messageStatusOf(message.status)
+      status: messageStatusOf(message.status),
+      metadata: { custom }
     };
   }
   return {
     id: message.id,
     role: 'user',
     content: message.content,
-    ...(createdAt === undefined ? {} : { createdAt })
+    ...(createdAt === undefined ? {} : { createdAt }),
+    metadata: { custom }
   };
 }
 
@@ -176,7 +190,10 @@ export function ChatProvider({
   const [chatSnapshot, setChatSnapshot] = useState<ChatSnapshot | null>(null);
   const [loading, setLoading] = useState<boolean>(scope !== null);
   const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const clearRuntimeError = useCallback(() => setRuntimeError(null), []);
   const scopeRef = useRef<ChatScope | null>(scope);
   scopeRef.current = scope;
 
@@ -307,11 +324,26 @@ export function ChatProvider({
   const handleRuntimeNew = useCallback(async (message: AppendMessage): Promise<void> => {
     const content = appendMessageText(message).trim();
     if (content.length === 0) return;
-    await actionsRef.current?.sendMessage(content);
+    setRuntimeError(null);
+    setSending(true);
+    try {
+      await actionsRef.current?.sendMessage(content);
+    } catch (sendError) {
+      const messageText = getUserFacingErrorMessage(sendError, FALLBACK_ACTION_ERROR);
+      setRuntimeError(messageText);
+      throw new MessageNotSentError(messageText);
+    } finally {
+      setSending(false);
+    }
   }, []);
 
   const handleRuntimeCancel = useCallback(async (): Promise<void> => {
-    await actionsRef.current?.stopMessage();
+    setRuntimeError(null);
+    try {
+      await actionsRef.current?.stopMessage();
+    } catch (stopError) {
+      setRuntimeError(getUserFacingErrorMessage(stopError, FALLBACK_ACTION_ERROR));
+    }
   }, []);
 
   const runtimeAdapter = useMemo<ExternalStoreAdapter<ChatMessage>>(
@@ -336,9 +368,23 @@ export function ChatProvider({
       error,
       actions,
       modelConfigs,
-      defaultModelConfigId
+      defaultModelConfigId,
+      sending,
+      runtimeError,
+      clearRuntimeError
     }),
-    [scope, chatSnapshot, loading, error, actions, modelConfigs, defaultModelConfigId]
+    [
+      scope,
+      chatSnapshot,
+      loading,
+      error,
+      actions,
+      modelConfigs,
+      defaultModelConfigId,
+      sending,
+      runtimeError,
+      clearRuntimeError
+    ]
   );
 
   return (

@@ -77,6 +77,7 @@ export type ModelHttpErrorKind =
   | 'timeout'
   | 'aborted'
   | 'network'
+  | 'redirect'
   | 'response-too-large'
   | 'unexpected-response'
   | 'unknown';
@@ -163,6 +164,22 @@ function discardResponseBody(response: Response): void {
   } catch {
     // 释放连接失败不影响结果
   }
+}
+
+/**
+ * 禁止跟随重定向的模型请求 fetch 包装：强制 redirect: 'manual'，任何 3xx 都立即
+ * 取消/丢弃响应体并抛出类型化 ModelHttpError('redirect')，绝不读取响应体，也不把
+ * 响应体或凭据拼进错误；2xx 响应原样返回，保留流式读取能力。
+ */
+export function createNoRedirectFetch(fetchImpl: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    const response = await fetchImpl(input, { ...init, redirect: 'manual' });
+    if (classifyModelHttpStatus(response.status) === 'redirect') {
+      discardResponseBody(response);
+      throw new ModelHttpError('redirect', undefined, response.status);
+    }
+    return response;
+  };
 }
 
 async function readLimitedText(response: Response, maxBytes: number): Promise<string> {
