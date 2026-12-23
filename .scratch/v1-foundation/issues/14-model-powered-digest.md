@@ -4,7 +4,7 @@
 
 **Blocked by:** 02：个人设置与模型配置（BYOK）；13：本地消化（TXT/MD、PDF 文字层、PPTX）
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] 扫描 PDF 经视觉模型 OCR 得到带页码定位的消化产物
 - [ ] 图片可经模型理解生成消化产物
