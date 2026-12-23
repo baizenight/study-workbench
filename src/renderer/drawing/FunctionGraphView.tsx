@@ -1,5 +1,6 @@
 import { useId, useMemo } from 'react';
 import {
+  MAX_DRAWING_SOURCE_LENGTH,
   buildFunctionGraphScene,
   parseFunctionGraphJson,
   type FunctionGraphScene
@@ -28,6 +29,9 @@ type PreparedFunctionGraph =
   | { ok: false; detail: string };
 
 function prepareFunctionGraph(source: string): PreparedFunctionGraph {
+  if (source.length > MAX_DRAWING_SOURCE_LENGTH) {
+    return { ok: false, detail: '函数图源码不能超过 8000 个字符' };
+  }
   try {
     const spec = parseFunctionGraphJson(source);
     const scene = buildFunctionGraphScene(spec);

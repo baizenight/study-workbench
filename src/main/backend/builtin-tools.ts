@@ -17,7 +17,8 @@ import {
   validateDrawingSource,
   type DrawingKind
 } from '../../shared/drawings';
-import { normalizeToolPermissions, type ToolPermissions } from '../../shared/tool-permissions';
+import { isToolPermissionEnabled, normalizeToolPermissions, type ToolPermissions } from '../../shared/tool-permissions';
+import { validateSvgForStorage } from './svg-safety';
 
 export const BUILTIN_TOOL_NAMES = Object.freeze({
   drawMermaid: 'draw_mermaid',
@@ -58,7 +59,8 @@ function fenced(language: string, body: string): string {
  * 绘图源码统一经共享校验器校验并取回规范化（去除首尾空白）后的源码。
  */
 function validatedSource(kind: DrawingKind, rawSource: unknown): string {
-  return validateDrawingSource(kind, rawSource);
+  const normalized = validateDrawingSource(kind, rawSource);
+  return kind === 'svg' ? validateSvgForStorage(normalized) : normalized;
 }
 
 function inputRecord(input: unknown): Record<string, unknown> | null {
@@ -344,6 +346,9 @@ function createSaveArtifactTool(
       if (typeof rawTitle !== 'string' || rawTitle.trim().length === 0) {
         throw new Error('保存产物文件失败：标题必须是非空字符串');
       }
+      if (rawTitle.trim().length > MAX_ARTIFACT_TITLE_LENGTH) {
+        throw new Error(`保存产物文件失败：标题不能超过 ${MAX_ARTIFACT_TITLE_LENGTH} 个字符`);
+      }
       const rawKind = record.kind;
       if (!isArtifactKind(rawKind)) {
         throw new Error('保存产物文件失败：不支持的产物类型');
@@ -376,13 +381,13 @@ function createSaveArtifactTool(
 
 /**
  * 按归一化后的工具权限组装本次对话可用的内置工具。
- * 绘图工具仅在 drawing 开启时提供；产物保存仅在 artifactWrite 开启且注入了产物仓库时提供。
+ * 绘图工具仅在 drawing 开启时提供；产物保存仅在 artifact-write 开启且注入了产物仓库时提供。
  */
 export function createBuiltinTools(options: CreateBuiltinToolsOptions): AgentRuntimeTool[] {
   const permissions = normalizeToolPermissions(options.permissions);
   const tools: AgentRuntimeTool[] = [];
 
-  if (permissions.drawing) {
+  if (isToolPermissionEnabled(permissions, 'drawing')) {
     tools.push(
       createDrawMermaidTool(),
       createDrawSvgTool(),
@@ -390,7 +395,7 @@ export function createBuiltinTools(options: CreateBuiltinToolsOptions): AgentRun
       createDrawGeometryTool()
     );
   }
-  if (permissions.artifactWrite && options.artifactStore) {
+  if (isToolPermissionEnabled(permissions, 'artifact-write') && options.artifactStore) {
     tools.push(createSaveArtifactTool(options.scope, options.artifactStore));
   }
 

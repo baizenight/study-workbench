@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { AgentRuntimeError } from '../../src/main/backend/agent-runtime';
 import type { ArtifactToolStore } from '../../src/main/backend/builtin-tools';
-import { DEFAULT_TOOL_PERMISSIONS, normalizeToolPermissions } from '../../src/shared/tool-permissions';
+import {
+  ALL_TOOL_PERMISSIONS,
+  toolPermissionsFromPreset,
+  type ToolPermissions
+} from '../../src/shared/tool-permissions';
 import {
   createChatHarness,
   deltaEvents,
@@ -51,13 +55,15 @@ function createFakeArtifactStore(): {
 }
 
 describe('ChatService 应用内工具接入与权限门控', () => {
-  it('默认为全部启用并将绘图工具与作用域注入 AgentRuntime，工具结果显示在助手消息中', async () => {
-    const harness = createChatHarness();
+  it('显式授予全部预设工具权限时向 AgentRuntime 注入绘图工具与作用域，工具结果显示在助手消息中', async () => {
+    const harness = createChatHarness({
+      resolveToolPermissions: () => ALL_TOOL_PERMISSIONS
+    });
     activeHarnesses.push(harness);
     const { threadId, call } = await createThreadAndSend(harness, '帮我画一个学习流程图');
 
     expect(call.request.scope).toEqual(EXAM_SCOPE);
-    expect(call.request.toolPermissions).toEqual(DEFAULT_TOOL_PERMISSIONS);
+    expect(call.request.toolPermissions).toEqual(ALL_TOOL_PERMISSIONS);
     expect(call.request.tools?.map((tool) => tool.name)).toEqual([
       'draw_mermaid',
       'draw_svg',
@@ -95,21 +101,32 @@ describe('ChatService 应用内工具接入与权限门控', () => {
     );
   });
 
-  it('resolveToolPermissions 关闭绘图与产物写入后运行时请求不包含对应工具', async () => {
+  it('未配置预设权限解析器时默认拒绝全部工具（fail-closed）', async () => {
+    const harness = createChatHarness();
+    activeHarnesses.push(harness);
+    const { call } = await createThreadAndSend(harness, '不要使用工具');
+
+    expect(call.request.toolPermissions).toEqual([]);
+    expect(call.request.tools).toEqual([]);
+
+    call.push('仅文本回答。');
+    call.finish();
+    await harness.events.waitFor(
+      (event) => event.type === 'message-updated' && event.message.status === 'complete'
+    );
+  });
+
+  it('resolveToolPermissions 按预设 tools 列表关闭绘图与产物写入后，运行时请求不包含对应工具', async () => {
     const { store } = createFakeArtifactStore();
     const harness = createChatHarness({
       artifactStore: store,
       resolveToolPermissions: () =>
-        normalizeToolPermissions({ drawing: false, artifactWrite: false })
+        toolPermissionsFromPreset({ tools: ['library-search'] })
     });
     activeHarnesses.push(harness);
     const { call } = await createThreadAndSend(harness, '不要调用绘图工具');
 
-    expect(call.request.toolPermissions).toEqual({
-      materialSearch: true,
-      drawing: false,
-      artifactWrite: false
-    });
+    expect(call.request.toolPermissions).toEqual(['library-search']);
     expect(call.request.tools).toEqual([]);
 
     call.push('已按纯文本回答。');
@@ -125,12 +142,12 @@ describe('ChatService 应用内工具接入与权限门控', () => {
     const { store, calls } = createFakeArtifactStore();
     const harness = createChatHarness({
       artifactStore: store,
-      resolveToolPermissions: () =>
-        normalizeToolPermissions({ drawing: false, artifactWrite: true })
+      resolveToolPermissions: () => toolPermissionsFromPreset({ tools: ['artifact-write'] })
     });
     activeHarnesses.push(harness);
     const { call } = await createThreadAndSend(harness, '保存我的笔记');
 
+    expect(call.request.toolPermissions).toEqual(['artifact-write']);
     expect(call.request.tools?.map((tool) => tool.name)).toEqual(['save_artifact']);
     const saveTool = call.request.tools![0]!;
     const result = await saveTool.execute({
@@ -166,7 +183,7 @@ describe('ChatService 应用内工具接入与权限门控', () => {
 
   it('重试时重新解析权限，关闭后的工具不再出现在新请求中', async () => {
     const { store } = createFakeArtifactStore();
-    let permissions = DEFAULT_TOOL_PERMISSIONS;
+    let permissions: ToolPermissions = ALL_TOOL_PERMISSIONS;
     const harness = createChatHarness({
       artifactStore: store,
       resolveToolPermissions: () => permissions
@@ -188,15 +205,11 @@ describe('ChatService 应用内工具接入与权限门控', () => {
     const failedMessageId = failed.type === 'message-updated' ? failed.message.id : '';
     expect(updatedEvents(harness.events.events).map((event) => event.message.status)).toEqual(['error']);
 
-    permissions = normalizeToolPermissions({ drawing: false, artifactWrite: false });
+    permissions = toolPermissionsFromPreset({ tools: ['library-search'] });
     await harness.service.retryMessage({ ...EXAM_SCOPE, threadId, messageId: failedMessageId });
     const retryCall = await harness.runtime.waitForCall(1);
     expect(retryCall.request.attempt).toBe(2);
-    expect(retryCall.request.toolPermissions).toEqual({
-      materialSearch: true,
-      drawing: false,
-      artifactWrite: false
-    });
+    expect(retryCall.request.toolPermissions).toEqual(['library-search']);
     expect(retryCall.request.tools).toEqual([]);
     retryCall.push('重试完成');
     retryCall.finish();

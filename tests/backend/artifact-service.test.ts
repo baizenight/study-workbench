@@ -7,6 +7,7 @@ import {
 } from '../../src/main/backend/artifact-service';
 import {
   MAX_ARTIFACT_FILE_BYTES,
+  MAX_ARTIFACT_TITLE_LENGTH,
   type ArtifactKind
 } from '../../src/shared/artifacts';
 import type { ChatScope } from '../../src/shared/chat';
@@ -257,6 +258,104 @@ describe('ArtifactService 产物持久化', () => {
     ).rejects.toThrow();
     await expect(service.save(SCOPE, null)).rejects.toThrow();
     expect(await pathExists(artifactsDirFor(dataRoot, SCOPE))).toBe(false);
+  });
+
+  it('服务端严格校验 SVG，拒绝实体编码协议、外链资源、危险样式与畸形事件属性，且不落盘', async () => {
+    const { dataRoot, service } = await setup();
+    const maliciousSvgs = [
+      '<svg xmlns="http://www.w3.org/2000/svg"><a href="javascript&#58;alert(1)"><rect width="10" height="10"/></a></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://evil.example/x.png"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><style>@import url("https://evil.example/x.css");</style><rect width="10" height="10"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><animate attributeName="href" to="javascript:alert(1)"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect/onmouseover="alert(1)"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg" /onload="alert(1)"></svg>',
+      '<!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><svg xmlns="http://www.w3.org/2000/svg">&xxe;</svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><div>劫持</div></foreignObject></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect style="background:url(https://evil.example/x)" width="10" height="10"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><rect style="fill:url(#grad)" width="10" height="10"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><set attributeName="href" to="javascript:alert(1)"/></svg>'
+    ];
+
+    for (const [index, content] of maliciousSvgs.entries()) {
+      await expect(
+        service.save(SCOPE, { title: `恶意SVG-${index}`, kind: 'svg', content })
+      ).rejects.toThrow();
+    }
+    expect(await pathExists(artifactsDirFor(dataRoot, SCOPE))).toBe(false);
+  });
+
+  it('接受安全的 SVG 渐变、片段引用、内嵌样式与 base64 位图', async () => {
+    const { dataRoot, service } = await setup();
+    const safeSvg = [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">',
+      '<defs><linearGradient id="g"><stop offset="0%" stop-color="#336699"/></linearGradient>',
+      '<clipPath id="c"><rect width="50" height="50"/></clipPath></defs>',
+      '<style>.safe { fill: url(#g); }</style>',
+      '<g clip-path="url(#c)"><rect class="safe" fill="url(#g)" width="50" height="50"/></g>',
+      '<image href="data:image/png;base64,iVBORw0KGgo=" width="4" height="4"/>',
+      '</svg>'
+    ].join('');
+    const saved = await service.save(SCOPE, { title: '安全图示', kind: 'svg', content: safeSvg });
+    expect(saved.artifact.fileName).toBe('安全图示.svg');
+    expect((await service.read(SCOPE, saved.artifact.fileName)).content).toBe(safeSvg);
+    expect((await fs.readdir(artifactsDirFor(dataRoot, SCOPE))).sort()).toEqual(['安全图示.svg']);
+  });
+
+  it('已落盘的危险 SVG 在读取、解析打开路径与导出时均被拒绝', async () => {
+    const { dataRoot, service } = await setup();
+    const artifactsDir = artifactsDirFor(dataRoot, SCOPE);
+    await fs.mkdir(artifactsDir, { recursive: true });
+    const malicious =
+      '<svg xmlns="http://www.w3.org/2000/svg"><a href="javascript&#58;alert(1)"><rect/></a></svg>';
+    await fs.writeFile(path.join(artifactsDir, '危险.svg'), malicious, 'utf8');
+    const destination = path.join(dataRoot, '危险导出.svg');
+
+    await expect(service.read(SCOPE, '危险.svg')).rejects.toThrow(/SVG/);
+    await expect(service.resolveExistingPath(SCOPE, '危险.svg')).rejects.toThrow(/SVG/);
+    await expect(service.exportTo(SCOPE, '危险.svg', destination)).rejects.toThrow(/SVG/);
+    expect(await pathExists(destination)).toBe(false);
+  });
+
+  it('并发保存同名产物时串行分配文件名且不互相覆盖', async () => {
+    const { dataRoot, service } = await setup();
+    const [first, second] = await Promise.all([
+      service.save(SCOPE, { title: '并行笔记', kind: 'markdown', content: '甲内容' }),
+      service.save(SCOPE, { title: '并行笔记', kind: 'markdown', content: '乙内容' })
+    ]);
+    const fileNames = [first.artifact.fileName, second.artifact.fileName].sort();
+    expect(fileNames).toEqual(['并行笔记-2.md', '并行笔记.md']);
+    expect(new Set(fileNames).size).toBe(2);
+    const contents = await Promise.all([
+      service.read(SCOPE, first.artifact.fileName),
+      service.read(SCOPE, second.artifact.fileName)
+    ]);
+    expect(contents.map((item) => item.content).sort()).toEqual(['乙内容', '甲内容'].sort());
+    expect((await fs.readdir(artifactsDirFor(dataRoot, SCOPE))).sort()).toEqual(fileNames);
+  });
+
+  it('拒绝超过标题上限的产物标题', async () => {
+    const { service } = await setup();
+    await expect(
+      service.save(SCOPE, {
+        title: '标'.repeat(MAX_ARTIFACT_TITLE_LENGTH + 1),
+        kind: 'markdown',
+        content: '内容'
+      })
+    ).rejects.toThrow(/标题/);
+  });
+
+  it('60 字符标题的同名重复保存仍能分配合法后缀文件名', async () => {
+    const { service } = await setup();
+    const title = '图'.repeat(60);
+    const first = await service.save(SCOPE, { title, kind: 'markdown', content: '第一份' });
+    const second = await service.save(SCOPE, { title, kind: 'markdown', content: '第二份' });
+    expect(first.artifact.fileName).toBe(`${title}.md`);
+    expect(second.artifact.fileName).not.toBe(first.artifact.fileName);
+    expect(second.artifact.fileName.endsWith('.md')).toBe(true);
+    expect([...second.artifact.fileName.replace(/\.md$/, '')].length).toBeLessThanOrEqual(60);
+    expect((await service.read(SCOPE, first.artifact.fileName)).content).toBe('第一份');
+    expect((await service.read(SCOPE, second.artifact.fileName)).content).toBe('第二份');
   });
 
   it('拒绝不支持的产物类型与不合法的绘图内容', async () => {

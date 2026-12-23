@@ -2,16 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { ChatMessage, ChatScope, ChatSnapshot, ChatStreamEvent } from '../../shared/chat';
 import { DEFAULT_THREAD_TITLE } from '../../shared/chat';
 import { isMode, type Mode } from '../../shared/domain';
-import {
-  DEFAULT_TOOL_PERMISSIONS,
-  normalizeToolPermissions,
-  type ToolPermissions
-} from '../../shared/tool-permissions';
-import type {
-  AgentRuntime,
-  AgentRuntimeMessage,
-  ChatModelResolver
-} from './agent-runtime';
+import { normalizeToolPermissions, type ToolPermissions } from '../../shared/tool-permissions';
+import type { AgentRuntimeMessage, ChatModelResolver } from './agent-runtime';
 import type { ArtifactToolStore } from './builtin-tools';
 import {
   buildRuntimeMessages,
@@ -33,6 +25,7 @@ import {
 } from './chat-domain';
 import { ChatRunManager } from './chat-run-manager';
 import { ChatStateStore } from './chat-state-store';
+import type { ModeChatRuntime, ModeRuntimeRegistry } from './mode-runtime';
 import {
   createSystemPromptAssembler,
   type SystemPromptAssembler
@@ -43,13 +36,14 @@ export interface ChatServiceOptions {
   repository: ThreadRepository;
   /** 显式注入共享状态存储（组合/测试用）；省略时按 repository 新建。 */
   store?: ChatStateStore;
-  runtime: AgentRuntime;
+  /** 模式能力注册表；对话执行器、基础提示词与预设均按模式从这里解析。 */
+  modes: ModeRuntimeRegistry<Mode>;
   resolveWorkspace: (mode: Mode, workspaceId: string) => Promise<boolean> | boolean;
   /** 主进程模型解析器（读取模型配置与凭据）；省略时真实运行时会报配置缺失。 */
   resolveModel?: ChatModelResolver;
   /** 模型选择校验（可选）；默认只校验 ID 格式，由解析器处理失效配置。 */
   hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
-  /** 系统提示词拼装器；默认为基础提示词 + 空扩展点。 */
+  /** 系统提示词拼装器覆盖（测试用）；省略时按当前模式的基础提示词与预设扩展点拼装。 */
   systemPromptAssembler?: SystemPromptAssembler;
   /** 预设工具权限解析器（04 接入）；省略时使用默认全开权限。 */
   resolveToolPermissions?: (context: {
@@ -70,7 +64,8 @@ export class ChatService {
   private readonly resolveWorkspace: ChatServiceOptions['resolveWorkspace'];
   private readonly resolveModel?: ChatModelResolver;
   private readonly hasModelConfig?: ChatServiceOptions['hasModelConfig'];
-  private readonly systemPromptAssembler: SystemPromptAssembler;
+  private readonly modes: ModeRuntimeRegistry<Mode>;
+  private readonly systemPromptAssembler?: SystemPromptAssembler;
   private readonly resolveToolPermissions?: ChatServiceOptions['resolveToolPermissions'];
   private readonly artifactStore?: ArtifactToolStore;
   private readonly makeId: () => string;
@@ -84,7 +79,8 @@ export class ChatService {
     this.resolveWorkspace = options.resolveWorkspace;
     this.resolveModel = options.resolveModel;
     this.hasModelConfig = options.hasModelConfig;
-    this.systemPromptAssembler = options.systemPromptAssembler ?? createSystemPromptAssembler();
+    this.modes = options.modes;
+    this.systemPromptAssembler = options.systemPromptAssembler;
     this.resolveToolPermissions = options.resolveToolPermissions;
     this.artifactStore = options.artifactStore;
     this.makeId = options.makeId ?? randomUUID;
@@ -98,7 +94,6 @@ export class ChatService {
       });
     this.runs = new ChatRunManager({
       store: this.store,
-      runtime: options.runtime,
       now: this.now,
       ...(options.onWarning ? { onWarning: options.onWarning } : {})
     });
@@ -194,12 +189,12 @@ export class ChatService {
   async selectModel(input: unknown): Promise<ChatSnapshot> {
     const record = requireRecord(input);
     const { scope: rawScope, threadId } = parseThreadRequest(record);
+    const scope = await this.resolveScope(rawScope);
     const modelConfigId = requireModelConfigId(record.modelConfigId);
     if (modelConfigId !== null && this.hasModelConfig) {
       const exists = await this.hasModelConfig(modelConfigId);
       if (!exists) throw new Error('模型配置不存在');
     }
-    const scope = await this.resolveScope(rawScope);
     return this.withScopeOp(scope, async () => {
       this.assertNoActiveRun(scope, threadId);
       const now = this.now();
@@ -228,8 +223,9 @@ export class ChatService {
     const scope = await this.resolveScope(rawScope);
     return this.withScopeOp(scope, async () => {
       this.assertNoActiveRun(scope, threadId);
+      const modeChat = this.modes.requireChat(scope.mode);
       const toolPermissions = await this.loadToolPermissions(scope, threadId);
-      const systemPrompt = await this.systemPromptAssembler({ threadId });
+      const systemPrompt = await this.assembleSystemPrompt(modeChat, { threadId });
       const now = this.now();
       const userMessage: ChatMessage = {
         id: this.makeId(),
@@ -275,6 +271,7 @@ export class ChatService {
         messageId: assistantMessage.id,
         attempt: 1,
         messages: runtimeMessages,
+        executor: modeChat.executor,
         modelConfigId,
         systemPrompt,
         toolPermissions,
@@ -292,8 +289,9 @@ export class ChatService {
     const scope = await this.resolveScope(rawScope);
     return this.withScopeOp(scope, async () => {
       this.assertNoActiveRun(scope, threadId);
+      const modeChat = this.modes.requireChat(scope.mode);
       const toolPermissions = await this.loadToolPermissions(scope, threadId);
-      const systemPrompt = await this.systemPromptAssembler({ threadId });
+      const systemPrompt = await this.assembleSystemPrompt(modeChat, { threadId });
       const now = this.now();
       const newMessageId = this.makeId();
       let attempt = 1;
@@ -331,6 +329,7 @@ export class ChatService {
         messageId: newMessageId,
         attempt,
         messages: runtimeMessages,
+        executor: modeChat.executor,
         modelConfigId,
         systemPrompt,
         toolPermissions,
@@ -381,12 +380,14 @@ export class ChatService {
   }
 
   private async loadToolPermissions(scope: ChatScope, threadId: string): Promise<ToolPermissions> {
-    if (!this.resolveToolPermissions) return DEFAULT_TOOL_PERMISSIONS;
+    // 缺失权限来源时 fail-closed（不提供任何应用内工具）；生产入口必须显式注入解析器。
+    if (!this.resolveToolPermissions) return [];
     const resolved = await this.resolveToolPermissions({ scope, threadId });
     return normalizeToolPermissions(resolved);
   }
 
   private async resolveScope(rawScope: ChatScope): Promise<ChatScope> {
+    this.modes.requireChat(rawScope.mode);
     if (this.store.isDeleted(rawScope)) {
       throw new Error('工作区不存在');
     }
@@ -395,6 +396,21 @@ export class ChatService {
       throw new Error('工作区不存在');
     }
     return rawScope;
+  }
+
+  private assembleSystemPrompt(
+    modeChat: ModeChatRuntime,
+    context: { readonly threadId: string }
+  ): Promise<string> {
+    if (this.systemPromptAssembler) {
+      return this.systemPromptAssembler(context);
+    }
+    const assembler = createSystemPromptAssembler({
+      basePrompt: modeChat.basePrompt,
+      ...(modeChat.presets ? { presets: modeChat.presets } : {}),
+      ...(modeChat.skills ? { skills: modeChat.skills } : {})
+    });
+    return assembler(context);
   }
 
   private async withScopeOp<T>(scope: ChatScope, task: () => Promise<T>): Promise<T> {

@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { APP_CLOSE_REQUEST_EVENT, CHAT_STREAM_EVENT, WINDOW_CONTROL_CHANNELS, type WindowState } from '../shared/contract';
 import type { ChatStreamEvent } from '../shared/chat';
 import type { Mode, Theme } from '../shared/domain';
+import { toolPermissionsFromPreset } from '../shared/tool-permissions';
 import { createLocalDigestProcessors } from './backend/digest/local-processors';
 import {
   createIpcSenderGuard,
@@ -21,6 +22,7 @@ import { registerArtifactIpc } from './backend/artifact-ipc';
 import { ChatService } from './backend/chat-service';
 import { registerChatIpc } from './backend/chat-ipc';
 import { createAiSdkAgentRuntime } from './backend/ai-sdk-agent-runtime';
+import { createDefaultModeRegistry } from './backend/mode-runtime';
 import { FileThreadRepository } from './backend/thread-repository';
 import { appShutdownCoordinator } from './shutdown';
 import { createAppShutdownCoordinator } from './shutdown-coordinator';
@@ -80,6 +82,12 @@ function createWorkspaceResolver(
   };
 }
 
+// 与预设 04 契约同形（Preset.tools：启用的工具标识列表）：内置默认预设启用全部工具。
+// 04 预设选择接入后，由此解析当前对话所选预设的 tools；缺失或关闭的工具不会注入运行时。
+const DEFAULT_BUILTIN_PRESET_TOOLS = {
+  tools: ['library-search', 'drawing', 'artifact-write'] as const
+};
+
 function createChatService(
   workbenchStore: WorkbenchStore,
   artifacts: ArtifactService
@@ -89,13 +97,15 @@ function createChatService(
       dataRoot: resolveDataRoot(),
       onWarning: (warning) => console.warn(warning)
     }),
-    runtime: createAiSdkAgentRuntime(),
+    modes: createDefaultModeRegistry({ examExecutor: createAiSdkAgentRuntime() }),
     resolveModel: (modelConfigId) => workbenchStore.resolveChatModel(modelConfigId),
     hasModelConfig: async (configId) => {
       const snapshot = await workbenchStore.getSnapshot();
       return snapshot.modelConfigs.some((config) => config.id === configId);
     },
     resolveWorkspace: createWorkspaceResolver(workbenchStore),
+    resolveToolPermissions: async () =>
+      toolPermissionsFromPreset(DEFAULT_BUILTIN_PRESET_TOOLS),
     artifactStore: artifacts,
     onWarning: (warning) => console.warn(warning)
   });

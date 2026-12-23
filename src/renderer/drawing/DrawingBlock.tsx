@@ -4,7 +4,7 @@ import { FunctionGraphView } from './FunctionGraphView';
 import { GeometryFigureView } from './GeometryFigureView';
 import { MermaidDiagram } from './MermaidDiagram';
 import { SvgDiagram } from './SvgDiagram';
-import { describeError } from './describe-error';
+import { getUserFacingErrorMessage } from '../error-message';
 
 const KIND_LABELS: Record<DrawingKind, string> = {
   mermaid: 'Mermaid 图',
@@ -79,7 +79,7 @@ export function DrawingBlock({
       setSaveState('saved');
     } catch (error) {
       setSaveState('error');
-      setSaveError(describeError(error));
+      setSaveError(getUserFacingErrorMessage(error, '保存产物文件失败'));
     }
   };
 

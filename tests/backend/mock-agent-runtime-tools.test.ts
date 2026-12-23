@@ -9,6 +9,7 @@ import {
   type AgentRuntimeToolEvent
 } from '../../src/main/backend/agent-runtime';
 import type { ChatScope } from '../../src/shared/chat';
+import { ALL_TOOL_PERMISSIONS } from '../../src/shared/tool-permissions';
 
 const SCOPE: ChatScope = { mode: 'exam', workspaceId: 'workspace-1' };
 const FIXTURES_DIR = path.resolve(process.cwd(), 'tests/fixtures/drawings');
@@ -29,7 +30,7 @@ describe('Mock AgentRuntime 工具调用与权限', () => {
     const mermaid = await readFile(path.join(FIXTURES_DIR, 'mermaid.mmd'), 'utf8');
     const tools = createBuiltinTools({
       scope: SCOPE,
-      permissions: { materialSearch: true, drawing: true, artifactWrite: true }
+      permissions: ALL_TOOL_PERMISSIONS
     });
     const runtime = createMockAgentRuntime({
       chunkDelayMs: 0,
@@ -41,7 +42,7 @@ describe('Mock AgentRuntime 工具调用与权限', () => {
     for await (const chunk of runtime.stream(
       baseRequest({
         tools,
-        toolPermissions: { materialSearch: true, drawing: true, artifactWrite: true },
+        toolPermissions: ALL_TOOL_PERMISSIONS,
         onToolEvent: (event) => {
           events.push(event);
         }
@@ -64,7 +65,7 @@ describe('Mock AgentRuntime 工具调用与权限', () => {
   it('绘图权限关闭时工具列表为空且 Mock 调用明确报工具不可用', async () => {
     const tools = createBuiltinTools({
       scope: SCOPE,
-      permissions: { materialSearch: true, drawing: false, artifactWrite: false }
+      permissions: []
     });
     expect(tools).toEqual([]);
     const runtime = createMockAgentRuntime({

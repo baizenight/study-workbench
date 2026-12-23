@@ -22,17 +22,20 @@ function niceStep(rawStep: number): number {
   const magnitude = 10 ** exponent;
   const fraction = rawStep / magnitude;
   const niceFraction = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
-  return niceFraction * magnitude;
+  const step = niceFraction * magnitude;
+  return Number.isFinite(step) && step > 0 ? step : 1;
 }
 
 export function niceTicks(min: number, max: number, target: number): number[] {
   if (!Number.isFinite(min) || !Number.isFinite(max) || !(min < max)) return [];
   const step = niceStep((max - min) / Math.max(1, target));
   const start = Math.ceil(min / step) * step;
+  if (!Number.isFinite(step) || step <= 0 || !Number.isFinite(start)) return [];
   const epsilon = step / 1000;
   const ticks: number[] = [];
   for (let index = 0; index < 32; index += 1) {
     const value = start + step * index;
+    if (!Number.isFinite(value)) break;
     if (value > max + epsilon) break;
     ticks.push(Math.abs(value) < epsilon ? 0 : Number(value.toFixed(10)));
   }

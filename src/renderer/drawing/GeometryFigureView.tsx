@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import {
+  MAX_DRAWING_SOURCE_LENGTH,
   geometryBounds,
   parseGeometryJson,
   type GeometryBounds,
@@ -32,6 +33,9 @@ interface PreparedGeometry {
 type PreparedGeometryResult = PreparedGeometry | { ok: false; detail: string };
 
 function prepareGeometry(source: string): PreparedGeometryResult {
+  if (source.length > MAX_DRAWING_SOURCE_LENGTH) {
+    return { ok: false, detail: '几何图源码不能超过 8000 个字符' };
+  }
   try {
     const spec = parseGeometryJson(source);
     const bounds = geometryBounds(spec);

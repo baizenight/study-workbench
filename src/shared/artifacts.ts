@@ -65,19 +65,22 @@ export function extensionForArtifactKind(kind: ArtifactKind): string {
   return ARTIFACT_EXTENSIONS[kind];
 }
 
-/** 将任意标题清洗为跨平台安全的基础文件名（不含扩展名）。 */
-export function sanitizeArtifactBaseName(title: unknown): string {
-  if (typeof title !== 'string') return 'artifact';
+function sanitizeBaseNameWithLimit(title: unknown, maxLength: number): string {
+  if (typeof title !== 'string' || maxLength <= 0) return 'artifact';
   const cleaned = title
     .normalize('NFKC')
     .trim()
     .replace(INVALID_TITLE_CHARS, '-')
     .replace(/-+/g, '-')
-    .replace(/^[-_]+|[-_]+$/g, '')
-    .slice(0, MAX_ARTIFACT_BASE_NAME_LENGTH)
-    .replace(/-+$/g, '');
-  if (!cleaned || WINDOWS_RESERVED_NAME.test(cleaned)) return 'artifact';
-  return cleaned;
+    .replace(/^[-_]+|[-_]+$/g, '');
+  const truncated = Array.from(cleaned).slice(0, maxLength).join('').replace(/[-_]+$/g, '');
+  if (!truncated || WINDOWS_RESERVED_NAME.test(truncated)) return 'artifact';
+  return truncated;
+}
+
+/** 将任意标题清洗为跨平台安全的基础文件名（不含扩展名）。 */
+export function sanitizeArtifactBaseName(title: unknown): string {
+  return sanitizeBaseNameWithLimit(title, MAX_ARTIFACT_BASE_NAME_LENGTH);
 }
 
 export function artifactTitleFromFileName(fileName: string): string {
@@ -116,7 +119,8 @@ export function kindFromArtifactFileName(fileName: string): ArtifactKind | null 
 }
 
 export function artifactFileNameFor(kind: ArtifactKind, baseName: string, collisionIndex = 1): string {
-  const safeBase = sanitizeArtifactBaseName(baseName);
   const suffix = collisionIndex > 1 ? `-${collisionIndex}` : '';
+  const baseLimit = Math.max(1, MAX_ARTIFACT_BASE_NAME_LENGTH - suffix.length);
+  const safeBase = sanitizeBaseNameWithLimit(baseName, baseLimit);
   return `${safeBase}${suffix}${extensionForArtifactKind(kind)}`;
 }

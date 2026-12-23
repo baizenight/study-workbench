@@ -7,6 +7,7 @@ import {
   isSafeArtifactFileName,
   kindFromArtifactFileName,
   MAX_ARTIFACT_FILE_BYTES,
+  MAX_ARTIFACT_TITLE_LENGTH,
   sanitizeArtifactBaseName,
   type ArtifactContent,
   type ArtifactKind,
@@ -17,7 +18,9 @@ import {
 import type { ChatScope } from '../../shared/chat';
 import { isMode, type Mode } from '../../shared/domain';
 import { validateDrawingSource } from '../../shared/drawings';
+import { SerialQueue } from './fs-store';
 import { lstatIfExists, SafeStoreFs } from './safe-fs';
+import { validateSvgForStorage } from './svg-safety';
 
 const WORKSPACES_DIR = 'workspaces';
 const ARTIFACTS_DIR = 'artifacts';
@@ -107,6 +110,9 @@ function normalizeSaveInput(input: unknown): NormalizedSaveInput {
   if (typeof title !== 'string' || title.trim().length === 0) {
     throw new Error('产物标题不能为空');
   }
+  if (title.trim().length > MAX_ARTIFACT_TITLE_LENGTH) {
+    throw new Error(`产物标题不能超过 ${MAX_ARTIFACT_TITLE_LENGTH} 个字符`);
+  }
   if (typeof content !== 'string' || content.trim().length === 0) {
     throw new Error('产物内容不能为空');
   }
@@ -116,6 +122,9 @@ function normalizeSaveInput(input: unknown): NormalizedSaveInput {
   let canonicalContent = content;
   if (kind !== 'markdown') {
     canonicalContent = validateDrawingSource(kind, content);
+    if (kind === 'svg') {
+      canonicalContent = validateSvgForStorage(canonicalContent);
+    }
     if (Buffer.byteLength(canonicalContent, 'utf8') > MAX_ARTIFACT_FILE_BYTES) {
       throw new Error('产物文件内容过大');
     }
@@ -132,6 +141,7 @@ function normalizeSaveInput(input: unknown): NormalizedSaveInput {
 export class ArtifactService implements ArtifactStore {
   private readonly dataRoot: string;
   private readonly resolveWorkspace: ArtifactWorkspaceResolver;
+  private readonly saveQueue = new SerialQueue();
 
   constructor(options: ArtifactServiceOptions) {
     this.dataRoot = path.resolve(options.dataRoot);
@@ -214,7 +224,11 @@ export class ArtifactService implements ArtifactStore {
     return this.listFromDir(context, artifactsDir);
   }
 
-  async save(scope: ChatScope, input: unknown): Promise<SaveArtifactResult> {
+  save(scope: ChatScope, input: unknown): Promise<SaveArtifactResult> {
+    return this.saveQueue.enqueue(() => this.saveUnlocked(scope, input));
+  }
+
+  private async saveUnlocked(scope: ChatScope, input: unknown): Promise<SaveArtifactResult> {
     const context = await this.createContext(scope);
     const normalized = normalizeSaveInput(input);
     const artifactsDir = await this.prepareArtifactsDir(context);
@@ -283,12 +297,26 @@ export class ArtifactService implements ArtifactStore {
       sizeBytes: data.byteLength,
       updatedAt: resolved.stat.mtime.toISOString()
     };
-    return { artifact, content: data.toString('utf8') };
+    const content = data.toString('utf8');
+    if (resolved.kind === 'svg') {
+      validateSvgForStorage(content);
+    }
+    return { artifact, content };
   }
 
   async resolveExistingPath(scope: ChatScope, fileName: string): Promise<string> {
     const context = await this.createContext(scope);
     const resolved = await this.resolveFile(context, fileName);
+    if (resolved.kind === 'svg') {
+      if (resolved.stat.size > MAX_ARTIFACT_FILE_BYTES) {
+        throw new Error('产物文件过大');
+      }
+      const data = await fs.readFile(resolved.targetPath);
+      if (data.byteLength > MAX_ARTIFACT_FILE_BYTES) {
+        throw new Error('产物文件过大');
+      }
+      validateSvgForStorage(data.toString('utf8'));
+    }
     return resolved.targetPath;
   }
 
@@ -308,6 +336,9 @@ export class ArtifactService implements ArtifactStore {
     const data = await fs.readFile(resolved.targetPath);
     if (data.byteLength > MAX_ARTIFACT_FILE_BYTES) {
       throw new Error('产物文件过大');
+    }
+    if (resolved.kind === 'svg') {
+      validateSvgForStorage(data.toString('utf8'));
     }
     try {
       await fs.writeFile(destinationPath, data);

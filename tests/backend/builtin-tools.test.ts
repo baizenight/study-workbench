@@ -7,6 +7,7 @@ import {
 } from '../../src/main/backend/builtin-tools';
 import type { ArtifactKind, ArtifactSummary, SaveArtifactResult } from '../../src/shared/artifacts';
 import type { ChatScope } from '../../src/shared/chat';
+import { ALL_TOOL_PERMISSIONS } from '../../src/shared/tool-permissions';
 import {
   DrawingInputError,
   parseFunctionGraphSpec,
@@ -78,7 +79,11 @@ function toolByName(tools: readonly AgentRuntimeTool[], name: string): AgentRunt
 function createTools(
   overrides: Partial<Parameters<typeof createBuiltinTools>[0]> = {}
 ): AgentRuntimeTool[] {
-  return createBuiltinTools({ scope: SCOPE, ...overrides });
+  return createBuiltinTools({
+    scope: SCOPE,
+    permissions: ALL_TOOL_PERMISSIONS,
+    ...overrides
+  });
 }
 
 function displayOf(result: AgentRuntimeToolResult): string {
@@ -168,20 +173,20 @@ describe('createBuiltinTools 权限门控', () => {
     expect(save.description).toContain('产物');
   });
 
-  it('drawing 为 false 时不提供任何绘图工具，仅保留 save_artifact', () => {
+  it('未启用 drawing 时不提供任何绘图工具，仅保留 save_artifact', () => {
     const { store } = createFakeStore();
-    const tools = createTools({ permissions: { drawing: false }, artifactStore: store });
+    const tools = createTools({ permissions: ['artifact-write'], artifactStore: store });
 
     expect(tools.map((tool) => tool.name)).toEqual(['save_artifact']);
   });
 
-  it('drawing 为 false 且未提供产物仓库时返回空数组', () => {
-    expect(createTools({ permissions: { drawing: false } })).toEqual([]);
+  it('未启用 drawing 且未提供产物仓库时返回空数组', () => {
+    expect(createTools({ permissions: ['artifact-write'] })).toEqual([]);
   });
 
-  it('artifactWrite 为 false 时不提供 save_artifact，即使提供了产物仓库', () => {
+  it('未启用 artifact-write 时不提供 save_artifact，即使提供了产物仓库', () => {
     const { store } = createFakeStore();
-    const tools = createTools({ permissions: { artifactWrite: false }, artifactStore: store });
+    const tools = createTools({ permissions: ['drawing'], artifactStore: store });
 
     expect(tools.map((tool) => tool.name)).toEqual([
       'draw_mermaid',
@@ -191,8 +196,8 @@ describe('createBuiltinTools 权限门控', () => {
     ]);
   });
 
-  it('未提供产物仓库时省略 save_artifact，即使 artifactWrite 启用', () => {
-    const tools = createTools();
+  it('未提供产物仓库时省略 save_artifact，即使 artifact-write 启用', () => {
+    const tools = createTools({ permissions: ['drawing', 'artifact-write'] });
 
     expect(tools.map((tool) => tool.name)).toEqual([
       'draw_mermaid',
@@ -202,38 +207,42 @@ describe('createBuiltinTools 权限门控', () => {
     ]);
   });
 
-  it('drawing 与 artifactWrite 均为 false 时返回空数组', () => {
+  it('drawing 与 artifact-write 均未启用时返回空数组', () => {
     const { store } = createFakeStore();
     const tools = createTools({
-      permissions: { drawing: false, artifactWrite: false },
+      permissions: [],
       artifactStore: store
     });
 
     expect(tools).toEqual([]);
   });
 
-  it('非对象或非布尔权限按归一化规则视为启用，materialSearch 不影响内置工具', () => {
+  it('按预设 tools 启用列表门控；缺失列表默认全关，非法权限抛出工具权限无效', () => {
     const { store } = createFakeStore();
     const names = (permissions: unknown) =>
       createTools({ permissions, artifactStore: store }).map((tool) => tool.name);
 
-    expect(names(undefined)).toHaveLength(5);
-    expect(names({ drawing: 'no', artifactWrite: 0 })).toHaveLength(5);
-    expect(names({ materialSearch: false })).toHaveLength(5);
-    expect(names(null)).toHaveLength(5);
-    expect(names({ drawing: false, artifactWrite: true })).toEqual(['save_artifact']);
-    expect(names({ drawing: true, artifactWrite: false })).toEqual([
+    expect(names(undefined)).toEqual([]);
+    expect(names(null)).toEqual([]);
+    expect(names(['library-search'])).toEqual([]);
+    expect(names(['artifact-write'])).toEqual(['save_artifact']);
+    expect(names(['drawing'])).toEqual([
       'draw_mermaid',
       'draw_svg',
       'draw_function',
       'draw_geometry'
     ]);
+    expect(names(['library-search', 'drawing', 'artifact-write'])).toHaveLength(5);
+    expect(() => names({ drawing: 'no', artifactWrite: 0 })).toThrow('工具权限无效');
+    expect(() => names('drawing')).toThrow('工具权限无效');
+    expect(() => names(['unknown-tool'])).toThrow('工具权限无效');
+    expect(() => names([42])).toThrow('工具权限无效');
   });
 });
 
 describe('draw_mermaid', () => {
   function mermaidTool(): AgentRuntimeTool {
-    return toolByName(createTools({ permissions: { artifactWrite: false } }), 'draw_mermaid');
+    return toolByName(createTools({ permissions: ['drawing'] }), 'draw_mermaid');
   }
 
   it('返回 ok 输出与 mermaid 围栏的 displayMarkdown', async () => {
@@ -278,7 +287,7 @@ describe('draw_mermaid', () => {
 
 describe('draw_svg', () => {
   function svgTool(): AgentRuntimeTool {
-    return toolByName(createTools({ permissions: { artifactWrite: false } }), 'draw_svg');
+    return toolByName(createTools({ permissions: ['drawing'] }), 'draw_svg');
   }
 
   it('返回 ok 输出与 svg 围栏的 displayMarkdown', async () => {
@@ -308,7 +317,7 @@ describe('draw_svg', () => {
 
 describe('draw_function', () => {
   function functionTool(): AgentRuntimeTool {
-    return toolByName(createTools({ permissions: { artifactWrite: false } }), 'draw_function');
+    return toolByName(createTools({ permissions: ['drawing'] }), 'draw_function');
   }
 
   it('规范化函数规格并以 function 围栏输出可解析 JSON', async () => {
@@ -350,7 +359,7 @@ describe('draw_function', () => {
 
 describe('draw_geometry', () => {
   function geometryTool(): AgentRuntimeTool {
-    return toolByName(createTools({ permissions: { artifactWrite: false } }), 'draw_geometry');
+    return toolByName(createTools({ permissions: ['drawing'] }), 'draw_geometry');
   }
 
   it('规范化几何规格并以 geometry 围栏输出可解析 JSON', async () => {

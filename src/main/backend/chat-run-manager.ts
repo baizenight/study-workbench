@@ -18,7 +18,6 @@ const TERMINAL_SAVE_ERROR_MESSAGE = '回答保存失败，请重试';
 
 export interface ChatRunManagerOptions {
   store: ChatStateStore;
-  runtime: AgentRuntime;
   now: () => string;
   onWarning?: (warning: string) => void;
 }
@@ -29,6 +28,8 @@ export interface StartChatRunInput {
   messageId: string;
   attempt: number;
   messages: AgentRuntimeMessage[];
+  /** 本次运行所属模式注册的对话执行器。 */
+  executor: AgentRuntime;
   /** 线程选择的模型配置；null/省略表示跟随默认模型。 */
   modelConfigId?: string | null;
   resolveModel?: ChatModelResolver;
@@ -54,7 +55,6 @@ interface RunRecord {
 
 export class ChatRunManager {
   private readonly store: ChatStateStore;
-  private readonly runtime: AgentRuntime;
   private readonly now: () => string;
   private readonly onWarning?: (warning: string) => void;
   private readonly runs = new Map<string, RunRecord>();
@@ -62,7 +62,6 @@ export class ChatRunManager {
 
   constructor(options: ChatRunManagerOptions) {
     this.store = options.store;
-    this.runtime = options.runtime;
     this.now = options.now;
     this.onWarning = options.onWarning;
   }
@@ -154,7 +153,7 @@ export class ChatRunManager {
     }
 
     if (this.store.isDeleted(scope)) return;
-    await this.settle(run, { scope, threadId, messageId, attempt, messages }, outcome);
+    await this.settle(run, { scope, threadId, messageId }, outcome);
   }
 
   private async streamToOutcome(run: RunRecord, input: StartChatRunInput): Promise<RunOutcome> {
@@ -212,7 +211,7 @@ export class ChatRunManager {
     };
 
     try {
-      for await (const delta of this.runtime.stream({
+      for await (const delta of input.executor.stream({
         threadId,
         messages,
         attempt,
@@ -258,7 +257,11 @@ export class ChatRunManager {
     }
   }
 
-  private async settle(run: RunRecord, input: StartChatRunInput, outcome: RunOutcome): Promise<void> {
+  private async settle(
+    run: RunRecord,
+    input: { scope: ChatScope; threadId: string; messageId: string },
+    outcome: RunOutcome
+  ): Promise<void> {
     const { scope, threadId, messageId } = input;
     try {
       const state = await this.store.mutate(scope, (current) => {
