@@ -1,4 +1,6 @@
 // verify-digest-ui.mjs 命令行参数解析与帮助文本（保持既有参数兼容）。
+import { parseArgv } from '../verify-cli.mjs';
+
 export const DEFAULT_OPTIONS = Object.freeze({
   skipBuild: false,
   keepData: false,
@@ -11,34 +13,30 @@ export const DEFAULT_OPTIONS = Object.freeze({
   help: false
 });
 
+function parsePositiveNumber(raw, arg) {
+  const numeric = Number(raw);
+  if (!Number.isFinite(numeric) || numeric <= 0) throw new Error(`${arg} 参数非法：${raw}`);
+  return Math.round(numeric);
+}
+
 export function parseCliArgs(argv) {
-  const options = { ...DEFAULT_OPTIONS };
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
-    if (arg === '--skip-build') options.skipBuild = true;
-    else if (arg === '--keep-data') options.keepData = true;
-    else if (arg === '--json') options.json = true;
-    else if (arg === '--help' || arg === '-h') options.help = true;
-    else if (arg === '--out-dir') {
-      const value = argv[index + 1];
-      if (!value) throw new Error('--out-dir 缺少目录参数');
-      options.outDir = value;
-      index += 1;
-    } else if (arg === '--width' || arg === '--height' || arg === '--timeout' || arg === '--digest-timeout') {
-      const value = argv[index + 1];
-      if (!value) throw new Error(`${arg} 缺少数值参数`);
-      const numeric = Number(value);
-      if (!Number.isFinite(numeric) || numeric <= 0) throw new Error(`${arg} 参数非法：${value}`);
-      index += 1;
-      if (arg === '--width') options.width = Math.round(numeric);
-      else if (arg === '--height') options.height = Math.round(numeric);
-      else if (arg === '--timeout') options.timeoutMs = Math.round(numeric);
-      else options.digestTimeoutMs = Math.round(numeric);
-    } else {
-      throw new Error(`未知参数：${arg}`);
+  return parseArgv(argv, {
+    defaults: DEFAULT_OPTIONS,
+    aliases: { '-h': '--help' },
+    booleanOptions: {
+      '--skip-build': 'skipBuild',
+      '--keep-data': 'keepData',
+      '--json': 'json',
+      '--help': 'help'
+    },
+    valueOptions: {
+      '--out-dir': { key: 'outDir' },
+      '--width': { key: 'width', parse: parsePositiveNumber },
+      '--height': { key: 'height', parse: parsePositiveNumber },
+      '--timeout': { key: 'timeoutMs', parse: parsePositiveNumber },
+      '--digest-timeout': { key: 'digestTimeoutMs', parse: parsePositiveNumber }
     }
-  }
-  return options;
+  });
 }
 
 export function formatHelp() {
