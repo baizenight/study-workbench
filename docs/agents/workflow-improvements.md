@@ -29,16 +29,17 @@
 | 编号 | 事项 | 为什么需要你参与 | 需要你做什么（具体步骤） | 影响 / 紧急度 | 建议时限 | 当前状态 |
 | --- | --- | --- | --- | --- | --- | --- |
 | WF-USER-01 | 清理全局 OpenCode 配置污染并轮换已暴露凭据 | 全局 `C:\Users\Lenovo\.config\opencode\opencode.json` 含明文 API key/token，并把 MathGuard 的 `AGENTS.md` 注入本项目；密钥轮换只能由你在各服务商控制台完成 | 1) 打开全局配置，把明文 key/token 改为环境变量或删除，并轮换已暴露的凭据；2) 把全局 `instructions` 中的 MathGuard 条目移除（或确认是否只保留通用规则）；3) 如愿意，可为本项目单独加项目级 `.opencode/` 配置，PM 可协助起草但不读取/回显你的明文密钥 | 安全高风险；立即 | 今天 | 用户已确认自行立即处理（PM 不读取/不改动全局密钥） |
-| WF-USER-02 | 确认孤儿工作树 `quiet-comet/design/` 的归属 | 该工作树为 detached HEAD @ `61f3a15`，含未跟踪 `design/`，可能是设计素材；PM 不应擅自删除或提交未知素材 | 查看 `C:\Users\Lenovo\.local\share\opencode\worktree\3f1abc\quiet-comet\design\`，告知 PM：a) 素材保留并转移到项目目录（说明目标路径）；b) 无需保留，可删除工作树；c) 先不动 | 工作树卫生；影响 `git worktree list` 作为活跃状态来源 | 本周 | 用户选择先保留，待后续确认归属 |
+| WF-USER-02 | 确认孤儿工作树 `quiet-comet/design/` 的归属 | 该工作树为 detached HEAD @ `61f3a15`，含未跟踪 `design/`，可能是设计素材；PM 不应擅自删除或提交未知素材 | 查看 `C:\Users\Lenovo\.local\share\opencode\worktree\3f1abc\quiet-comet\design\`，告知 PM：a) 素材保留并转移到项目目录（说明目标路径）；b) 无需保留，可删除工作树；c) 先不动 | 工作树卫生；影响 `git worktree list` 作为活跃状态来源 | 本周 | 用户已确认：视觉基线维持当前 `master`，不采纳 `quiet-comet/design/` 新稿；两个孤儿工作树（`calm-panda`、`quiet-comet`）已由 PM 删除（2026-12-23） |
 | WF-USER-03 | 确认 03 切片粒度与验收方式 | 03 是最高风险票，切片与首个工作树会决定后续并行度和验收口径；需要你确认是否符合可演示预期 | 审阅 `.scratch/v1-foundation/issues/03a-*.md`、`03b-*.md`、`03c-*.md` 的范围与验收项，确认是否按 03a → 03b/03c 推进；如希望更小/合并切片直接告知 | 阻塞 03a 施工口径 | 03a 开工前 | 已确认：认可 03a/03b/03c 粒度，按此推进 |
 | WF-USER-04 | 03 运行时技术栈选择 | spec/ADR-0001 写的是 AI SDK 7 `ToolLoopAgent` + assistant-ui，但仓库目前未安装 `ai`/assistant-ui 依赖，真实适配器有版本与 API 风险 | 选择：a) 按 ADR-0001 坚持 AI SDK 7 + assistant-ui（03a 先冻结 `AgentRuntime` 接口，03c 接真实适配器）；b) AI SDK 7 仅用 `ai` 包自建循环、Markdown/公式渲染自绘回退；c) 其他指定方案。请回复选项 | 影响 03c 依赖安装与风险；03a 可先用 mock 不受阻 | 03b/03c 开工前 | 已确认：按 ADR-0001 使用 AI SDK 7 + assistant-ui（遇到阻塞先报告 PM） |
 | WF-USER-05 | 架构债 prefactor 票是否插队 | 报告 P1-3 建议先做共享 `fs-store`、统一 `shutdown-coordinator`、按领域拆 `contract`、拆 store/facade 与 ADR，否则 03 及后续票继续在重复 IO/退出补丁上叠加 | 选择：a) 03a 之后、03b/03c 之前插入 1 张 prefactor 票（推荐先做 `fs-store` + `shutdown-coordinator`）；b) 与 03/08/09/13 并行开 prefactor 票（注意共享热区冲突）；c) 暂不插队，记入 backlog | 影响返工与合并冲突成本；不阻塞 03a 开工 | 本周内 | 已确认：03a 后、03b/03c 前插入 prefactor 票 23（已建票，Blocked by 03a） |
 | WF-USER-06 | 本地门禁启用与 CI 条件 | 仓库无 git remote/CI，只能先靠 `.githooks/pre-push` 与 `finish` 门禁；是否启用 hook 需你确认（也可由 PM 运行 `git config core.hooksPath .githooks`） | 选择：a) 启用本地 pre-push hook（PM 已改 `finish` 强制 `pnpm verify`）；b) 仅保留 `finish` 门禁；c) 后续建远程仓库再接 CI。若选 a 请告知，或自行运行 `git config core.hooksPath .githooks` | 防止机械错误进入 `master` | 本周内 | 已确认：启用本地 hook，已执行 `git config core.hooksPath .githooks` |
 | WF-USER-07 | 交付时间与交付形态确认 | spec 中“两天完成”是计划口径，交付形态（`pnpm dev` 运行 vs 免安装 exe/安装包）会显著影响剩余排期与 22 验收；`risks.md` 标注待讨论 | 告知：a) 两天是否硬截止；b) 最终交付是开发模式运行、便携可执行包还是安装包；c) 是否必须在本机 Windows 真机逐项走查 | 影响排期与 22 号端到端验收范围 | 本周内 | 已确认：时间灵活，最终以开发模式运行验收（不要求安装包） |
-| WF-USER-08 | 视觉基线是否保持冻结 | 01 已按 `docs/ui/home.jpg` / `home-light.jpg` 返工并合并，spec 备注 2026-12-22 已确认；后续 03/08/09/13 都会复用现有令牌与外壳 | 确认是否继续以当前 `master` 的令牌与外壳为视觉基线，不再追加新美术稿；若后续有新稿请尽早提供，避免再次大范围返工 | 影响所有 UI 票 | 开工前 | 默认按当前 `master` 基线执行；如有新稿请及时提供 |
+| WF-USER-08 | 视觉基线是否保持冻结 | 01 已按 `docs/ui/home.jpg` / `home-light.jpg` 返工并合并，spec 备注 2026-12-22 已确认；后续 03/08/09/13 都会复用现有令牌与外壳 | 确认是否继续以当前 `master` 的令牌与外壳为视觉基线，不再追加新美术稿；若后续有新稿请尽早提供，避免再次大范围返工 | 影响所有 UI 票 | 开工前 | 已确认：继续以当前 `master` 的令牌与外壳为视觉基线，不采纳新美术稿；后续新稿需另行确认 |
 
 ## C. 后续波次待办（报告建议中尚未落地、无需用户立即参与）
 
 - 波次复盘时把重复机械问题转成脚本/hook；架构债按 WF-USER-05 决策推进：03a 完成后先做 ticket 23，再开 03b/03c；后续波次再评估 contract 领域拆分与 store/facade 拆分票。
 - 每张票验收时记录真实复审轮次、同步次数与规模（行数/单文件最大行数），用于验证改进是否有效（报告 §5.6 指标）。
-- `03a` 完成后按 `03a → 23 → 03b → 03c` 依赖推进；`04/05` 在 03 整体完成或接口冻结后解锁；`10/11/14/15/...` 继续按 `Blocked by` 动态查询 frontier。
+- 用户 2026-12-23 已确认下一波排期：03c 交付并两轴复审合并后，优先并行推进 04（预设系统，关键路径）、17（右侧栏实时文件查看，工作台/右栏热区 owner）、20（探索模式骨架，注意共享热区）；随后 04 → 05/10/15/21，17 → 18 →（15+18 后）19，10 → 11，最后 22 端到端验收与打磨。共享热区串行、一次只合并一张票，当前 frontier 以 `scripts/ticket-worktree.ps1 status` 为准。
+- 2026-12-23 已创建小票 `24-digest-worker-test-freshness.md`，修复陈旧 `dist-electron` digest worker 导致测试误用旧 worker 的假红线；等待新会话在 `ticket/24-digest-worker-test-freshness` 工作树处理。
