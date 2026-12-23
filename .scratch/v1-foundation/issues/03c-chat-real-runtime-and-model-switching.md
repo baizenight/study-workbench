@@ -4,7 +4,7 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；03b：工作界面渲染与布局骨架
 
-**Status:** needs-rework
+**Status:** ready-to-merge
 
 ## Testing Decisions
 
@@ -24,13 +24,13 @@
 
 ## 验收标准
 
-- [ ] 配置真实模型（OpenAI 兼容与 Anthropic 模板至少各有一条适配路径或等价统一适配）时可流式对话；API Key 只在主进程经凭据存储读取，渲染层/日志/错误中无明文
-- [ ] 对话中切换模型后，后续消息使用新模型且保留之前上下文；线程/会话保存当前模型选择，重启后仍可继续
-- [ ] 系统提示词装配有清晰扩展口（预置基础提示 + 预设/技巧占位扩展可组合），并经 Mock 捕获请求验证进入运行时；不自动注入学习档案或资料库内容
-- [ ] 网络错误、鉴权失败、模型不存在、缺少配置/Key 均显示可读中文信息且可重试；用户停止不显示为错误
-- [ ] 所有模型调用只经 `AgentRuntime`；AI SDK 7 `ToolLoopAgent` 适配器与 Mock 运行时实现同一接口、可互换，测试覆盖两者
-- [ ] 未配置模型时给出配置引导，应用其余部分正常；不影响 03a/03b 的线程持久化、流式、停止、重试与 Markdown/公式渲染
-- [ ] `pnpm verify` 通过；测试覆盖适配器流式/取消/错误分类、模型切换上下文保留、系统提示词装配、模型选择器与配置引导
+- [x] 配置真实模型（OpenAI 兼容与 Anthropic 模板至少各有一条适配路径或等价统一适配）时可流式对话；API Key 只在主进程经凭据存储读取，渲染层/日志/错误中无明文
+- [x] 对话中切换模型后，后续消息使用新模型且保留之前上下文；线程/会话保存当前模型选择，重启后仍可继续
+- [x] 系统提示词装配有清晰扩展口（预置基础提示 + 预设/技巧占位扩展可组合），并经 Mock 捕获请求验证进入运行时；不自动注入学习档案或资料库内容
+- [x] 网络错误、鉴权失败、模型不存在、缺少配置/Key 均显示可读中文信息且可重试；用户停止不显示为错误
+- [x] 所有模型调用只经 `AgentRuntime`；AI SDK 7 `ToolLoopAgent` 适配器与 Mock 运行时实现同一接口、可互换，测试覆盖两者
+- [x] 未配置模型时给出配置引导，应用其余部分正常；不影响 03a/03b 的线程持久化、流式、停止、重试与 Markdown/公式渲染
+- [x] `pnpm verify` 通过；测试覆盖适配器流式/取消/错误分类、模型切换上下文保留、系统提示词装配、模型选择器与配置引导
 
 ## Comments
 
@@ -106,3 +106,34 @@
 - 修复后重跑 `pnpm verify` 与 `node scripts/verify-chat-model-ui.mjs`，并在交付中记录结果与截图/证据是否需要刷新。
 - 其余 P2 全部留作 backlog，本轮不得顺手扩散重构。
 - 状态置为 `needs-rework`，验收项保持未勾选；返工交付通过复审后再更新为 `ready-to-merge` 并合并。
+
+### 返工复审记录（2026-12-23，PM，基点 `3cd1b19..0a7b452`）
+
+**结论：Standards 轴 PASS（无阻塞 P1）；Spec 轴 PASS（无阻塞 P1）；整体通过，可合并。** 上一轮两轴各 1 个阻塞 P1 均已关闭，无新增阻塞项。
+
+#### 验证记录
+
+- 03c 工作树 `pnpm verify`：通过（typecheck、100 个测试文件 / 1142 个测试全部通过、build 成功）。主进程 `main.js` 2.8 MB；渲染层 JS 1,038.95 kB（gzip 314.68 kB，含 >500 kB 提示），未超过上一轮已知量级，记录为非阻塞包体提示。
+- 独立重跑 `node scripts/verify-chat-model-ui.mjs --out-dir <临时目录> --json`：退出码 0，8 项真机检查全部通过；暗/亮/无模型引导三张截图哈希与提交内证据一致，提交的 `docs/ui/chat-model-evidence.json` 中 `ok: true`、三张截图 SHA-256 与文件逐一校验一致、无外部请求与诊断错误。脚本运行后已恢复被改写的证据文件，工作树保持干净。
+- Spec/Standards 两轴子代理分别只读复核 diff、实现、测试与证据；`git diff --check` 无问题，分支仅 11 个文件（实现、2 个新测试、`tests/setup.ts` 的 jsdom `ResizeObserver` 垫片、刷新后的证据与截图），未改票文件、依赖或无关模块。
+
+#### Standards 轴：PASS
+
+- 上一轮 P1（重定向安全边界）关闭：`model-http.ts:169-183` 新增 `createNoRedirectFetch`，强制 `redirect: 'manual'`，3xx 取消/丢弃响应体并抛 `ModelHttpError('redirect')`；`ai-sdk-agent-runtime.ts:126-147` 同时包装 Anthropic 与 OpenAI 路径（含无 Key `stripAuthorizationHeader` 包装顺序正确）；`:197-205, 246-259` 将重定向映射为固定中文可重试错误，不含 Key/响应体；`tests/backend/ai-sdk-agent-runtime-redirect.test.ts:186-267` 覆盖两协议 × 301/302/303/307/308，真实 HTTP 断言不跟随、目标 0 请求、错误及 stack 无密钥、无 `console.error`。
+- assistant-ui 已真正承接消息、Composer 与交互：`ChatPanel.tsx:10-18, 99-151, 291-457` 使用 `ThreadPrimitive`/`MessagePrimitive`/`ComposerPrimitive`/`useAuiState`，Markdown/KaTeX 仍走 `MarkdownErrorBoundary + SafeMarkdown`；`ChatProvider.tsx:324-359, 392` 的 `onNew/onCancel/convertMessage` 被真实消费；`chat-assistant-ui.test.tsx` 以行为断言覆盖发送、流式、停止、重试、IME、失败保留草稿。
+- 新增非阻塞 P2（记入 backlog）：
+  1. `ChatPanel.tsx:64-78, 104-106` 消息状态在 `status` 与 `metadata.custom.chatStatus` 双写，回落分支为死代码，且 `metadata.custom` 无默认值直接强转；建议单一真源并容错。
+  2. `ChatPanel.tsx:172, 184, 198-201` 本地 `actionError` 与 Provider `runtimeError` 合并展示但清理点分散；发送开始未清除旧 `actionError`，可能残留旧错误或遮蔽新的发送错误（Spec 轴同步记录）。
+  3. 测试对 assistant-ui 内部 `data-aui-*` / `data-message-id` 属性有一定耦合；`tests/setup.ts` 的 `ResizeObserver` 空实现使自动滚动在 jsdom 不可验证（真机已覆盖）。
+  4. 重定向测试未单独覆盖无 Key/Ollama 路径（代码确认已包装）；`createModel` 注入接口绕过 fetch 包装，建议注释明确仅测试/调用方自担。
+  5. 上一轮记录的 10 项历史 P2 继续保留 backlog，本轮未处理。
+
+#### Spec 轴：PASS
+
+- 上一轮 P1（assistant-ui 未接入）关闭：消息列表/消息体/Composer 均由 assistant-ui 原语承载，`onNew/onCancel/convertMessage` 被真实消费；测试验证真实发送、流式、停止、重试、IME 与失败保留草稿，且 03b Markdown/公式/布局/令牌测试与截图保持通过，无未经批准的自绘回退。
+- 逐条验收全部通过：真实 OpenAI 兼容 + Anthropic 流式与主进程 Key；模型切换保留上下文并跨重启持久化；提示词扩展口与不自动注入档案/资料库；中文错误可读可重试且停止不算错误；统一经 `AgentRuntime` 且 Mock/真实实现可互换；无模型配置引导不影响其余功能与 03a/03b 回归；`pnpm verify`、定向测试与真机证据齐全。
+- 新增非阻塞 P2：发送路径不经原 `handleSend`，旧 `actionError` 可能残留或遮蔽新的发送错误（与 Standards P2 #2 同一问题）；既有 10 项 P2 继续留 backlog。
+
+#### 验收结论
+
+- 状态置为 `ready-to-merge`，验收项勾选；历史与新增 P2 均不阻塞合并，后续按 backlog 安排。
