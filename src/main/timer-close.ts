@@ -44,13 +44,19 @@ export interface CloseHandshake {
   begin(): void;
   /** 渲染层确认已暂停落盘：取消兜底定时器并销毁窗口。 */
   confirm(): void;
+  /** 渲染层提示需要等待用户确认未保存修改：清除兜底定时器，避免等待期间强制关窗。 */
+  hold(): void;
+  /** 渲染层/用户取消本次关闭：清除定时器并允许窗口保留、后续再次发起关闭。 */
+  cancel(): void;
   isClosing(): boolean;
 }
 
 /**
  * 主进程窗口关闭握手状态机（纯逻辑，便于单测）：
  * - `begin()`：仅一次，发关窗请求并启动兜底定时器；
+ * - `hold()`：渲染层需要展示未保存修改对话框时暂停兜底，等待 confirm/cancel；
  * - `confirm()`：渲染层已暂停落盘，立即销毁窗口；超时/重复确认被忽略；
+ * - `cancel()`：用户取消关闭，恢复未关闭状态且不销毁窗口，下次仍可重新开始握手；
  * - 超时：先尽力暂停 store 再销毁窗口；之后迟到的 confirm 不再重复销毁。
  */
 export function createCloseHandshake(deps: CloseHandshakeDeps): CloseHandshake {
@@ -58,21 +64,26 @@ export function createCloseHandshake(deps: CloseHandshakeDeps): CloseHandshake {
   const pauseStoreTimeoutMs = deps.pauseStoreTimeoutMs ?? PAUSE_STORE_FALLBACK_TIMEOUT_MS;
   let closing = false;
   let finished = false;
+  let held = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
-  const finish = (): void => {
-    if (finished) return;
-    finished = true;
+  const clearFallbackTimer = (): void => {
     if (timer !== null) {
       clearTimeout(timer);
       timer = null;
     }
+  };
+
+  const finish = (): void => {
+    if (finished || !closing) return;
+    finished = true;
+    clearFallbackTimer();
     deps.destroyWindow();
   };
 
   const fallback = async (): Promise<void> => {
     timer = null;
-    if (finished) return;
+    if (finished || held || !closing) return;
     let pauseTimer: ReturnType<typeof setTimeout> | null = null;
     try {
       // 兜底暂停本身再加独立短超时：pauseStore 既不 resolve 也不 reject 时也必须销毁窗口。
@@ -88,14 +99,15 @@ export function createCloseHandshake(deps: CloseHandshakeDeps): CloseHandshake {
       if (pauseTimer !== null) {
         clearTimeout(pauseTimer);
       }
-      finish();
+      if (!held) finish();
     }
   };
 
   return {
     begin() {
-      if (closing) return;
+      if (closing || finished) return;
       closing = true;
+      held = false;
       try {
         deps.sendCloseRequest();
       } catch {
@@ -108,6 +120,17 @@ export function createCloseHandshake(deps: CloseHandshakeDeps): CloseHandshake {
     confirm() {
       if (!closing || finished) return;
       finish();
+    },
+    hold() {
+      if (!closing || finished) return;
+      held = true;
+      clearFallbackTimer();
+    },
+    cancel() {
+      if (!closing || finished) return;
+      clearFallbackTimer();
+      closing = false;
+      held = false;
     },
     isClosing() {
       return closing;

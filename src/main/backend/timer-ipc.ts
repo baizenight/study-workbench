@@ -15,6 +15,10 @@ export interface RegisterTimerIpcOptions {
   isTrustedSender: (event: unknown) => boolean;
   /** 渲染层完成关窗前暂停落盘后确认；主进程据此销毁主窗口。 */
   onAppCloseConfirmed?: () => void;
+  /** 渲染层需要等待用户确认未保存修改时暂停兜底关窗定时器。 */
+  onAppCloseHeld?: () => void;
+  /** 用户取消关闭时取消本次关窗握手。 */
+  onAppCloseCancelled?: () => void;
 }
 
 /**
@@ -49,5 +53,11 @@ export function registerTimerIpc(
   );
   handle(IPC_CHANNELS.confirmAppClose, () => {
     options.onAppCloseConfirmed?.();
+  });
+  handle(IPC_CHANNELS.holdAppClose, () => {
+    options.onAppCloseHeld?.();
+  });
+  handle(IPC_CHANNELS.cancelAppClose, () => {
+    options.onAppCloseCancelled?.();
   });
 }

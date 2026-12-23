@@ -207,7 +207,9 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     registerChatIpc(ipcMain, chatService, { isTrustedSender, sendEvent: sendChatStreamEvent });
     registerTimerIpc(ipcMain, activeTimerStore, {
       isTrustedSender,
-      onAppCloseConfirmed: () => shutdownCoordinator.confirmActiveWindowClose()
+      onAppCloseConfirmed: () => shutdownCoordinator.confirmActiveWindowClose(),
+      onAppCloseHeld: () => shutdownCoordinator.holdActiveWindowClose(),
+      onAppCloseCancelled: () => shutdownCoordinator.cancelActiveWindowClose()
     });
     registerWhiteNoiseIpc(ipcMain, activeWhiteNoiseStore, { isTrustedSender });
     registerPresetIpc(ipcMain, activePresetStore, { isTrustedSender });

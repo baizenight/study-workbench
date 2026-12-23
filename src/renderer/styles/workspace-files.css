@@ -59,9 +59,32 @@
   background: var(--color-accent);
 }
 
-.workspace-files-refresh {
+.workspace-files-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.workspace-files-refresh,
+.workspace-files-new {
   border: 1px solid var(--color-border);
   background: var(--color-surface);
+}
+
+.workspace-files-new {
+  color: var(--color-accent);
+}
+
+.workspace-file-preview-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-2);
+}
+
+.workspace-file-edit-button {
+  border: 1px solid var(--color-accent-soft-strong);
+  background: var(--color-accent-soft);
+  color: var(--color-nav-active-text);
 }
 
 .workspace-files-body {

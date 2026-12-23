@@ -36,6 +36,7 @@ import {
   type TimerAlert
 } from '../../shared/timer-engine';
 import { getUserFacingErrorMessage } from '../error-message';
+import type { UnsavedCloseGuard } from '../unsaved-guard';
 import { playChime } from './chime';
 import type { TimerControllerValue, TimerNotice, TimerNoticeKind } from './types';
 
@@ -50,6 +51,8 @@ export interface TimerProviderProps {
   chime?: () => void;
   /** 运行中表盘刷新与推进会话的间隔（毫秒），默认 250。 */
   tickMs?: number;
+  /** 关窗前询问未保存修改保护（编辑器注册）；未提供或未激活时按原流程直接暂停确认。 */
+  closeGuard?: UnsavedCloseGuard;
 }
 
 const DEFAULT_TICK_MS = 250;
@@ -126,7 +129,8 @@ export function TimerProvider({
   createRecordId = defaultCreateRecordId,
   createNoticeId = defaultCreateNoticeId,
   chime = playChime,
-  tickMs = DEFAULT_TICK_MS
+  tickMs = DEFAULT_TICK_MS,
+  closeGuard
 }: TimerProviderProps): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<TimerSnapshot | null>(null);
   const [ready, setReady] = useState(false);
@@ -151,6 +155,8 @@ export function TimerProvider({
   createNoticeIdRef.current = createNoticeId;
   const chimeRef = useRef(chime);
   chimeRef.current = chime;
+  const closeGuardRef = useRef<UnsavedCloseGuard | undefined>(closeGuard);
+  closeGuardRef.current = closeGuard;
 
   const applySnapshot = useCallback((next: TimerSnapshot): void => {
     snapshotRef.current = next;
@@ -425,6 +431,29 @@ export function TimerProvider({
     closingRef.current = true;
     void enqueue(async () => {
       try {
+        const guard = closeGuardRef.current;
+        if (guard && guard.isActive()) {
+          try {
+            if (typeof api.holdAppClose === 'function') await api.holdAppClose();
+          } catch {
+            // 保持兜底定时器继续运行；用户确认后仍会正常确认或取消关闭。
+          }
+          let allowed = false;
+          try {
+            allowed = await guard.confirmLeave();
+          } catch {
+            allowed = false;
+          }
+          if (!allowed) {
+            closingRef.current = false;
+            try {
+              if (typeof api.cancelAppClose === 'function') await api.cancelAppClose();
+            } catch {
+              // 取消失败时主进程保留窗口（hold 已暂停兜底）；下次关闭仍可重新握手。
+            }
+            return;
+          }
+        }
         const current = snapshotRef.current;
         const session = current?.activeSession ?? null;
         if (session && session.status === 'running') {

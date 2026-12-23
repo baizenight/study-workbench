@@ -21,6 +21,7 @@ import { ROUTES, isKnownRoute } from './router';
 import { TimerProvider } from './timer/TimerContext';
 import { TodoProvider } from './todo/TodoProvider';
 import { useHashRoute } from './useHashRoute';
+import { UnsavedGuardProvider, createUnsavedGuardRegistry } from './unsaved-guard';
 import { WhiteNoiseProvider } from './white-noise/WhiteNoiseContext';
 
 function renderRoute(
@@ -186,11 +187,14 @@ function WorkbenchShell(): React.JSX.Element {
 }
 
 export function App(): React.JSX.Element {
+  const guardRegistry = useMemo(() => createUnsavedGuardRegistry(), []);
   return (
-    <TimerProvider api={window.workbench}>
-      <WhiteNoiseProvider api={window.workbench}>
-        <WorkbenchShell />
-      </WhiteNoiseProvider>
-    </TimerProvider>
+    <UnsavedGuardProvider registry={guardRegistry}>
+      <TimerProvider api={window.workbench} closeGuard={guardRegistry}>
+        <WhiteNoiseProvider api={window.workbench}>
+          <WorkbenchShell />
+        </WhiteNoiseProvider>
+      </TimerProvider>
+    </UnsavedGuardProvider>
   );
 }

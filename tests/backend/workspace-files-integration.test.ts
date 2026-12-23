@@ -311,7 +311,7 @@ describe('右侧栏工作区文件：后端集成', () => {
 });
 
 describe('工作区文件 IPC 契约', () => {
-  it('仅注册四个固定通道并拒绝不受信任发送者（含子帧）的请求', async () => {
+  it('仅注册七个固定通道并拒绝不受信任发送者（含子帧）的请求', async () => {
     const root = await createTempDir('workspace-files-ipc-');
     tempDirs.push(root);
     await writeWorkspaceFile(root, 'artifacts/ipc.md', '# ipc');
@@ -326,8 +326,13 @@ describe('工作区文件 IPC 契约', () => {
         isTrustedSender: (event) => event === trustedEvent, sendEvent: () => undefined
       });
       expect([...channels].sort()).toEqual([
-        IPC_CHANNELS.getWorkspaceFiles, IPC_CHANNELS.readWorkspaceFile,
-        IPC_CHANNELS.watchWorkspaceFiles, IPC_CHANNELS.unwatchWorkspaceFiles
+        IPC_CHANNELS.getWorkspaceFiles,
+        IPC_CHANNELS.readWorkspaceFile,
+        IPC_CHANNELS.watchWorkspaceFiles,
+        IPC_CHANNELS.unwatchWorkspaceFiles,
+        IPC_CHANNELS.readMarkdownFile,
+        IPC_CHANNELS.createMarkdownFile,
+        IPC_CHANNELS.saveMarkdownFile
       ].sort());
 
       const scopeRequest = { mode: EXAM, workspaceId: 'ws-1' };
@@ -335,7 +340,15 @@ describe('工作区文件 IPC 契约', () => {
         [IPC_CHANNELS.getWorkspaceFiles, scopeRequest],
         [IPC_CHANNELS.readWorkspaceFile, { ...scopeRequest, path: 'artifacts/ipc.md' }],
         [IPC_CHANNELS.watchWorkspaceFiles, scopeRequest],
-        [IPC_CHANNELS.unwatchWorkspaceFiles, scopeRequest]
+        [IPC_CHANNELS.unwatchWorkspaceFiles, scopeRequest],
+        [IPC_CHANNELS.readMarkdownFile, { ...scopeRequest, path: 'artifacts/ipc.md' }],
+        [IPC_CHANNELS.createMarkdownFile, { ...scopeRequest, path: 'artifacts/new.md', content: '# new' }],
+        [IPC_CHANNELS.saveMarkdownFile, {
+          ...scopeRequest,
+          path: 'artifacts/ipc.md',
+          content: '# updated',
+          expectedRevision: 'rev'
+        }]
       ];
       for (const [channel, payload] of requests) {
         await expect(invoke(channel, payload, childFrame)).rejects.toThrow('拒绝来自不受信任来源的请求');

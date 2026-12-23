@@ -53,6 +53,10 @@ export interface AppShutdownCoordinator {
   handleWindowClose(event: WindowCloseEventLike): void;
   /** 渲染层确认已暂停落盘后销毁活动窗口。 */
   confirmActiveWindowClose(): void;
+  /** 渲染层需要等待用户决定未保存修改时暂停兜底关窗。 */
+  holdActiveWindowClose(): void;
+  /** 用户取消关闭时取消本次握手并保留窗口。 */
+  cancelActiveWindowClose(): void;
 }
 
 /**
@@ -126,6 +130,12 @@ export function createAppShutdownCoordinator(
     },
     confirmActiveWindowClose(): void {
       activeHandshake?.confirm();
+    },
+    holdActiveWindowClose(): void {
+      activeHandshake?.hold();
+    },
+    cancelActiveWindowClose(): void {
+      activeHandshake?.cancel();
     }
   };
 }

@@ -16,7 +16,17 @@ export interface RegisterWorkspaceFilesIpcOptions {
  */
 export function registerWorkspaceFilesIpc(
   ipcMain: IpcMainLike,
-  service: Pick<WorkspaceFileService, 'getSnapshot' | 'readFile' | 'watch' | 'unwatch' | 'setEventSink'>,
+  service: Pick<
+    WorkspaceFileService,
+    | 'getSnapshot'
+    | 'readFile'
+    | 'watch'
+    | 'unwatch'
+    | 'setEventSink'
+    | 'readMarkdownFile'
+    | 'createMarkdownFile'
+    | 'saveMarkdownFile'
+  >,
   options: RegisterWorkspaceFilesIpcOptions
 ): void {
   service.setEventSink(options.sendEvent ?? null);
@@ -37,4 +47,7 @@ export function registerWorkspaceFilesIpc(
     await service.unwatch(input);
     return undefined;
   });
+  handle(IPC_CHANNELS.readMarkdownFile, (_event, input) => service.readMarkdownFile(input));
+  handle(IPC_CHANNELS.createMarkdownFile, (_event, input) => service.createMarkdownFile(input));
+  handle(IPC_CHANNELS.saveMarkdownFile, (_event, input) => service.saveMarkdownFile(input));
 }

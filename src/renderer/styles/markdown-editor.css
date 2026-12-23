@@ -1,0 +1,444 @@
+/* ---------- 应用内 Markdown 编辑器（全部颜色使用设计令牌） ---------- */
+
+.markdown-editor-panel {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1040px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 auto var(--space-4);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--gradient-card);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+  container-type: inline-size;
+}
+
+.markdown-editor-header {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-glass);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.markdown-editor-heading {
+  display: flex;
+  flex: 1 1 220px;
+  align-items: flex-start;
+  gap: var(--space-2-5);
+  min-width: 0;
+}
+
+.markdown-editor-close {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.markdown-editor-title-group {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.markdown-editor-eyebrow {
+  color: var(--color-accent);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.markdown-editor-title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.markdown-editor-path {
+  overflow: hidden;
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.markdown-editor-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.markdown-editor-view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--color-segmented-bg);
+}
+
+.markdown-editor-view-button {
+  min-width: 44px;
+  padding: 5px var(--space-2-5);
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.markdown-editor-view-button:hover {
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+}
+
+.markdown-editor-view-button-active,
+.markdown-editor-view-button-active:hover {
+  background: var(--color-segmented-active-bg);
+  color: var(--color-segmented-active-text);
+  font-weight: 600;
+}
+
+.markdown-editor-view-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.markdown-editor-save {
+  min-width: 64px;
+}
+
+.markdown-editor-statusbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.markdown-editor-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--color-success);
+  font-weight: 600;
+}
+
+.markdown-editor-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+
+.markdown-editor-status-dirty {
+  color: var(--color-warning);
+}
+
+.markdown-editor-counts {
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+
+.markdown-editor-error {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) var(--space-4) 0;
+  padding: var(--space-2-5) var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-soft);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  line-height: 1.55;
+}
+
+.markdown-editor-error p {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.markdown-editor-state {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 220px;
+  padding: var(--space-6);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+.markdown-editor-state-error p {
+  margin: 0;
+  color: var(--color-danger);
+}
+
+.markdown-editor-state-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.markdown-editor-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.markdown-editor-pane {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.markdown-editor-pane[hidden] {
+  display: none;
+}
+
+.markdown-editor-edit-pane {
+  background: var(--color-surface);
+}
+
+.markdown-editor-preview-pane {
+  border-left: 1px solid var(--color-border-subtle);
+  background: var(--color-main);
+}
+
+.markdown-editor-surface {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.markdown-editor-surface .cm-editor {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.75;
+}
+
+.markdown-editor-surface .cm-editor.cm-focused {
+  outline: none;
+}
+
+.markdown-editor-surface .cm-scroller {
+  overflow: auto;
+  font-family: inherit;
+  line-height: inherit;
+}
+
+.markdown-editor-surface .cm-content {
+  padding: var(--space-4) 0;
+  color: var(--color-text);
+  caret-color: var(--color-accent);
+}
+
+.markdown-editor-surface .cm-line {
+  padding: 0 var(--space-4);
+}
+
+.markdown-editor-surface .cm-gutters {
+  border-right: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+  color: var(--color-text-faint);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.markdown-editor-surface .cm-lineNumbers .cm-gutterElement {
+  padding: 0 var(--space-2) 0 var(--space-3);
+}
+
+.markdown-editor-surface .cm-activeLine {
+  background: var(--color-accent-soft);
+}
+
+.markdown-editor-surface .cm-activeLineGutter {
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+
+.markdown-editor-surface .cm-cursor,
+.markdown-editor-surface .cm-dropCursor {
+  border-left-color: var(--color-accent);
+}
+
+.markdown-editor-surface .cm-editor .cm-selectionBackground,
+.markdown-editor-surface .cm-editor.cm-focused .cm-selectionBackground,
+.markdown-editor-surface .cm-editor ::selection {
+  background: var(--color-accent-soft-strong);
+}
+
+.markdown-editor-surface .cm-matchingBracket {
+  background: var(--color-accent-soft-strong);
+  color: var(--color-text);
+}
+
+.markdown-editor-surface .cm-specialChar {
+  color: var(--color-danger);
+}
+
+.markdown-editor-preview-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface-glass);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.markdown-editor-preview-hint {
+  color: var(--color-text-faint);
+  font-weight: 400;
+}
+
+.library-digest-rendered.markdown-editor-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  overflow: auto;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.markdown-editor-preview .library-digest-markdown {
+  color: var(--color-text);
+}
+
+.markdown-editor-preview .library-md-heading {
+  color: var(--color-text);
+}
+
+.markdown-editor-preview .library-md-blockquote {
+  border-left-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-text-muted);
+}
+
+.markdown-editor-preview .library-md-code,
+.markdown-editor-preview .library-md-table-wrap {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.markdown-editor-preview .library-md-inline-code {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+}
+
+.markdown-editor-preview .library-md-hr {
+  border-color: var(--color-border);
+}
+
+@container (max-width: 640px) {
+  .markdown-editor-view-split .markdown-editor-body {
+    flex-direction: column;
+  }
+
+  .markdown-editor-view-split .markdown-editor-pane {
+    min-height: 200px;
+  }
+
+  .markdown-editor-view-split .markdown-editor-preview-pane {
+    border-top: 1px solid var(--color-border-subtle);
+    border-left: none;
+  }
+}
+
+.markdown-create-dialog {
+  width: min(520px, calc(100vw - 48px));
+  max-width: 520px;
+}
+
+.markdown-create-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: var(--space-3) 0;
+}
+
+.markdown-create-label {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.markdown-unsaved-backdrop {
+  z-index: 90;
+}
+
+.markdown-unsaved-dialog {
+  width: min(480px, calc(100vw - 48px));
+  max-width: 480px;
+}
+
+.markdown-unsaved-actions {
+  flex-wrap: wrap;
+}

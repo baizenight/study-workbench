@@ -16,6 +16,7 @@ import { useChat } from '../chat/ChatProvider';
 import { getUserFacingErrorMessage } from '../error-message';
 import { ROUTES, isMoreRoute, navigate } from '../router';
 import { useTodos } from '../todo/TodoProvider';
+import { useUnsavedGuard } from '../unsaved-guard';
 import { BrandMark } from './BrandMark';
 import { DeleteWorkspaceDialog } from './DeleteWorkspaceDialog';
 import { Icon, type IconName } from './Icon';
@@ -46,6 +47,7 @@ function NavLink({
   sub = false,
   badge
 }: NavLinkProps): React.JSX.Element {
+  const guard = useUnsavedGuard();
   const active = currentRoute === path;
   return (
     <a
@@ -54,7 +56,14 @@ function NavLink({
       aria-current={active ? 'page' : undefined}
       onClick={(event) => {
         event.preventDefault();
-        navigate(path);
+        if (active) return;
+        if (!guard || !guard.isActive()) {
+          navigate(path);
+          return;
+        }
+        void guard.confirmLeave().then((allowed) => {
+          if (allowed) navigate(path);
+        });
       }}
     >
       <Icon name={icon} size={17} />
@@ -69,6 +78,7 @@ function NavLink({
 }
 
 export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.Element {
+  const guard = useUnsavedGuard();
   const { todos, today, loading: todosLoading, error: todosError } = useTodos();
   const {
     snapshot: chatSnapshot,
@@ -135,6 +145,7 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   };
 
   const handleCreate = async (name: string): Promise<void> => {
+    if (guard && guard.isActive() && !(await guard.confirmLeave())) return;
     await actions.createWorkspace({ mode: activeMode, name });
     setEditing(null);
     navigate(ROUTES.workspace);
@@ -148,6 +159,13 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   const handleModeChange = async (event: ChangeEvent<HTMLSelectElement>): Promise<void> => {
     const nextMode = event.target.value;
     if (!isMode(nextMode) || nextMode === activeMode) return;
+    if (guard && guard.isActive()) {
+      const allowed = await guard.confirmLeave();
+      if (!allowed) {
+        event.target.value = activeMode;
+        return;
+      }
+    }
     closeEditing();
     setSidebarError(null);
     try {
@@ -159,6 +177,10 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
 
   const handleOpenWorkspace = async (workspace: Workspace): Promise<void> => {
     setSidebarError(null);
+    if (selectedId !== workspace.id && guard && guard.isActive()) {
+      const allowed = await guard.confirmLeave();
+      if (!allowed) return;
+    }
     try {
       if (selectedId !== workspace.id) {
         await actions.selectWorkspace({ mode: activeMode, id: workspace.id });
@@ -173,6 +195,10 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   const handleToggleThreads = async (workspace: Workspace): Promise<void> => {
     setSidebarError(null);
     if (selectedId !== workspace.id) {
+      if (guard && guard.isActive()) {
+        const allowed = await guard.confirmLeave();
+        if (!allowed) return;
+      }
       try {
         await actions.selectWorkspace({ mode: activeMode, id: workspace.id });
         setExpandedId(workspace.id);
@@ -191,6 +217,11 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   };
 
   const handleDelete = async (workspace: Workspace): Promise<void> => {
+    const isCurrentWorkspace = workspace.mode === activeMode && workspace.id === selectedId;
+    if (isCurrentWorkspace && guard && guard.isActive()) {
+      const allowed = await guard.confirmLeave();
+      if (!allowed) return;
+    }
     await actions.deleteWorkspace({ mode: workspace.mode, id: workspace.id });
     setDeleteTarget(null);
   };
