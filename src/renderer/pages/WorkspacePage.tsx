@@ -3,7 +3,6 @@ import { MODE_LABELS, selectedWorkspaceForMode, type Snapshot } from '../../shar
 import { ChatPanel } from '../chat/ChatPanel';
 import { ComingSoonPanel } from '../components/ComingSoonPanel';
 import { Icon } from '../components/Icon';
-import { PageShell } from '../components/PageShell';
 
 const RIGHT_PANEL_ID = 'chat-right-panel';
 
@@ -11,40 +10,16 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
   const mode = snapshot.settings.activeMode;
   const workspace = selectedWorkspaceForMode(snapshot, mode);
-
-  if (!workspace) {
-    return (
-      <PageShell title="工作区">
-        <ComingSoonPanel
-          icon="folder"
-          title={`${MODE_LABELS[mode]}模式暂无工作区`}
-          description="点击左侧工作区块的「+」新建工作区后开始使用。"
-        />
-      </PageShell>
-    );
-  }
-
-  if (mode === 'exploration') {
-    return (
-      <PageShell title={workspace.name} meta={<span className="context-line">探索模式 · 工作区</span>}>
-        <ComingSoonPanel
-          icon="sparkle"
-          badge="探索模式"
-          title="探索模式 · 即将上线"
-          description="探索模式的工作界面骨架已就位，后续版本将开放自由探索对话与学习能力。"
-        />
-      </PageShell>
-    );
-  }
+  const isExploration = mode === 'exploration';
 
   return (
     <section className="chat-page" aria-labelledby="page-heading">
       <header className="chat-page-topbar">
         <div className="chat-page-heading">
           <h1 id="page-heading" className="chat-page-title">
-            {workspace.name}
+            {workspace?.name ?? '工作区'}
           </h1>
-          <span className="chat-page-meta">备考模式 · 工作区</span>
+          <span className="chat-page-meta">{MODE_LABELS[mode]}模式 · 工作区</span>
         </div>
         <button
           type="button"
@@ -60,7 +35,27 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
       </header>
       <div className="chat-workspace">
         <div className="chat-column">
-          <ChatPanel />
+          {workspace && !isExploration ? (
+            <ChatPanel />
+          ) : (
+            <div className="chat-panel">
+              {workspace ? (
+                <ComingSoonPanel
+                  icon="sparkle"
+                  badge="探索模式"
+                  title="探索模式 · 即将上线"
+                  description="探索模式的工作界面骨架已就位，后续版本将开放自由探索对话与学习能力。"
+                />
+              ) : (
+                <ComingSoonPanel
+                  icon="folder"
+                  badge={isExploration ? '探索模式 · 即将上线' : undefined}
+                  title={`${MODE_LABELS[mode]}模式暂无工作区`}
+                  description="点击左侧工作区块的「+」新建工作区后开始使用。"
+                />
+              )}
+            </div>
+          )}
         </div>
         <aside
           id={RIGHT_PANEL_ID}

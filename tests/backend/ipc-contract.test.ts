@@ -6,6 +6,7 @@ import { createIpcSenderGuard, registerWorkbenchIpc } from '../../src/main/backe
 import { registerChatIpc } from '../../src/main/backend/chat-ipc';
 import { ChatService } from '../../src/main/backend/chat-service';
 import { createMockAgentRuntime } from '../../src/main/backend/mock-agent-runtime';
+import { createDefaultModeRegistry } from '../../src/main/backend/mode-runtime';
 import { FileThreadRepository } from '../../src/main/backend/thread-repository';
 import { openTimerStore } from '../../src/main/backend/timer-store';
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
@@ -44,7 +45,9 @@ async function openTestStore(dataRoot: string) {
 function createTestChatService(dataRoot: string, store: Awaited<ReturnType<typeof openTestStore>>) {
   return new ChatService({
     repository: new FileThreadRepository({ dataRoot }),
-    runtime: createMockAgentRuntime({ chunkDelayMs: 0 }),
+    modes: createDefaultModeRegistry({
+      examExecutor: createMockAgentRuntime({ chunkDelayMs: 0 })
+    }),
     resolveWorkspace: async (mode, workspaceId) => {
       const snapshot = await store.getSnapshot();
       return snapshot.workspaces.some(

@@ -19,6 +19,7 @@ import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-sto
 import { ChatService } from './backend/chat-service';
 import { registerChatIpc } from './backend/chat-ipc';
 import { createAiSdkAgentRuntime } from './backend/ai-sdk-agent-runtime';
+import { createDefaultModeRegistry } from './backend/mode-runtime';
 import { FileThreadRepository } from './backend/thread-repository';
 import { appShutdownCoordinator } from './shutdown';
 import { createAppShutdownCoordinator } from './shutdown-coordinator';
@@ -72,7 +73,7 @@ function createChatService(workbenchStore: WorkbenchStore): ChatService {
       dataRoot: resolveDataRoot(),
       onWarning: (warning) => console.warn(warning)
     }),
-    runtime: createAiSdkAgentRuntime(),
+    modes: createDefaultModeRegistry({ examExecutor: createAiSdkAgentRuntime() }),
     resolveModel: (modelConfigId) => workbenchStore.resolveChatModel(modelConfigId),
     hasModelConfig: async (configId) => {
       const snapshot = await workbenchStore.getSnapshot();
