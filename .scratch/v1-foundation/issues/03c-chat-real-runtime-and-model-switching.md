@@ -36,7 +36,7 @@
 
 ### 审核记录（2026-12-23，PM，审核基点 `master...3cd1b19`）
 
-**结论：Spec 轴通过（仅有非阻塞 P2）；Standards 轴需要返工（1 个阻塞 P1）；整体需要返工，只修阻塞项。**
+**结论：Spec 轴需要返工（1 个阻塞 P1）；Standards 轴需要返工（1 个阻塞 P1）；整体需要返工，只修两轴阻塞项。**
 
 #### 验证记录
 
@@ -68,7 +68,15 @@
 
 #### Spec 轴
 
-**通过（非阻塞 P2 见下）**，逐条对照验收标准：
+**需要返工（1 个阻塞 P1，非阻塞 P2 见下）**。逐条对照验收标准：
+
+**P1（阻塞，必须返工）assistant-ui 仅挂载了未被消费的 Provider，实际界面/交互仍为自绘，且无 PM 批准的回退记录**
+
+- 票面依据：本票第 3 行「按 ADR-0001 的用户确认方案采用 AI SDK 7 + assistant-ui（若 assistant-ui 集成遇到阻塞风险，先报告 PM 再决定回退，不绕过 `AgentRuntime`）」；Out of Scope 第 23 行「按 ADR-0001 接入 AI SDK 7 + assistant-ui（用户已确认）；如集成遇到版本/API 阻塞，先停下报告 PM 决策是否自绘回退，不得绕过 `AgentRuntime` 或破坏 03b 的令牌/布局测试」。ADR-0001:3 明确「前端用 React + AI SDK 7 + assistant-ui」。
+- 证据：AI SDK 7 与 `ToolLoopAgent` 已真实使用（`ai-sdk-agent-runtime.ts:253-291`、`main.ts:75`）；但 assistant-ui 仅在 `ChatProvider.tsx:11-18, 298-327, 344-347` 挂载了 `useExternalStoreRuntime` 与 `<AssistantRuntimeProvider>`。`ChatPanel.tsx:1-7` 无 assistant-ui 引用，消息渲染、流式、停止/重试、Composer、模型选择器全部在 `ChatPanel.tsx:29-79, 227-412` 自绘并直接读取 `useChat()` 快照；全仓仅 `ChatProvider.tsx` 引用 `@assistant-ui` 包。`convertChatMessage`/`onNew`/`onCancel` 未被实际 UI 消费，属无批准的自绘回退。
+- 返工范围：二选一并留记录——(a) 让 assistant-ui 真正承接对话渲染/运行时交互，同时保持 03b 设计令牌、布局与 Markdown/公式渲染测试通过；或 (b) 若集成确有版本/API 阻塞，按票面要求停下向 PM 报告阻塞证据并取得明确的自绘回退批准，获批后再清理/明确定位无实际消费的 assistant-ui 壳层。不得未报告就直接保留自绘回退。
+
+逐条验收：
 
 - 「真实模型 OpenAI 兼容 + Anthropic 可流式对话；Key 只在主进程凭据存储读取」：已实现。`ai-sdk-agent-runtime.ts:123-139` 分别构造 `@ai-sdk/anthropic` `messages` 与 `@ai-sdk/openai` `chat` 并流式产出；`workbench-store.ts:1263-1338` 经 `credentialStore.getSecret` 读取 Key，仅返回主进程运行配置；`main.ts` 接入真实适配器，无 Mock 回退。测试 `ai-sdk-agent-runtime.test.ts` 覆盖 OpenAI/Anthropic 协议与流式；`workbench-chat-model.test.ts` 覆盖配置/Key 解析、凭据失败脱敏及磁盘/快照无明文；渲染层测试与 `chat-model-evidence.json` 确认 DOM/快照无 Key。
 - 「对话中切换模型保留上下文并持久化，重启可继续」：已实现。`chat-service.ts` `selectModel` 校验线程/配置并持久化 `thread.modelConfigId`；`chat-model-switch.test.ts` 覆盖切换、清回默认、重启、文件仓储、生成中拒绝切换；`chat-model-selector.test.tsx` 覆盖选择器展示/切换/重启；真机脚本验证 Electron 重启后仍用模型 B 且携带历史。
@@ -76,18 +84,25 @@
 - 「错误可读中文可重试；停止不算错误」：已实现。`ai-sdk-agent-runtime.ts:180-224` 将 401/403、404、网络/429/5xx、缺配置/Key 等映射为固定中文错误；`chat-run-manager.ts:155-222` 将停止归为 `stopped`、错误保留错误码/信息；`chat-model-switch.test.ts:192-258` 覆盖解析失败后重试成功、未知异常脱敏；`chat-ipc.test.ts` 覆盖错误与停止/重试；UI `ChatPanel.tsx:12-76` 对停止显示「已停止生成」，对最新 error/stopped 提供重试按钮。
 - 「所有模型调用只经 `AgentRuntime`，真实与 Mock 适配器同一接口可互换」：已实现。`main.ts:75` 统一使用 `createAiSdkAgentRuntime()`；两者均实现 `AgentRuntime`，真实适配器使用 AI SDK 7 `ToolLoopAgent`，Mock 运行时保留并在大量对话测试中使用。
 - 「未配置模型引导且不影响其它功能/03a/03b 回归」：已实现。`ChatPanel.tsx:365-371` 未配置模型时显示引导且选择器禁用；`chat-model-selector.test.tsx:149-181` 验证未配置模型时 Mock 对话仍可完成且不泄露密钥；`pnpm verify` 98 文件 / 1129 测试通过，覆盖既有线程持久化、流式、停止、重试与 Markdown/公式渲染。
-- 「`pnpm verify` 通过；测试覆盖适配器流式/取消/错误分类、模型切换上下文、提示词装配、选择器与配置引导」：已满足（见上）。
+- 「`pnpm verify` 通过；测试覆盖适配器流式/取消/错误分类、模型切换上下文、提示词装配、选择器与配置引导」：测试覆盖完整；PM 复审时已在工作树独立执行 `pnpm verify`（98 文件 / 1129 测试，build 成功）并重跑真机脚本（8 项通过），验证证据见上「验证记录」。此项不构成阻塞。
 
 范围检查：分支未修改票文件；依赖为 ADR-0001 所需的精确锁定版本，未升级 Electron/React 等核心依赖；契约仅新增 `model-config`、`ChatThread.modelConfigId`、`SelectChatModelRequest`/IPC/preload 字段，无票外功能混入。
 
 **Spec P2（非阻塞）**：
 
-1. 真机证据仅覆盖无 Key 的 Ollama 模板指向本地 mock OpenAI 兼容服务的路径；Windows 凭据管理器真实取 Key 和 Anthropic 实机路径由单测与既有 `smoke:keyring` 分别覆盖，未在本次真机脚本中串联。建议后续补一条真机/集成证据链。
-2. assistant-ui 目前只是 `ChatProvider` 包装层（同 Standards P2 #6），未真正接管消息渲染/输入，建议后续明确迁移计划。
-3. 已删除模型配置的线程 UI 误导（同 Standards P2 #7）及 README 漂移（同 Standards P2 #10）需随后续改动处理。
+1. 失效模型选择的 UI 回落：线程 `modelConfigId` 指向已删除配置时，`ChatPanel.tsx:97-101` 显示为「默认模型」，但 `:177-191` 的比较逻辑使直接选「默认模型」不触发 change，需先选其它模型再切回默认才能清除（发送时会得到可读 `model-config` 错误，可恢复）；另「默认模型」选项未显示默认配置实际名称（`ChatPanel.tsx:351-358`）。
+2. 真机覆盖缺口：`scripts/lib/chat-model-verify/pipeline.mjs:102-113, 153-209` 只用无 Key 的 `ollama` 模板验证成功路径；未验证真实 Electron + Windows 凭据管理器的带 Key `/Authorization` 头（`mock-openai-server.mjs:54` 记录了 `authorizationPresent` 但未断言）、Anthropic 真机路径、错误/重试/停止及流式渐进展示。后端单元/组件测试与既有 `smoke:keyring` 已分别覆盖。
+3. README 陈旧：分支未改 `README.md`；`:15,287,302` 仍称 03c/AI SDK 适配器未实现，`:293,360` 通道清单缺 `selectChatModel`，`:40-58` 脚本表缺 `verify-chat-model-ui.mjs`，`:282-288,400` 目录树缺新模块，且缺 03c 证据章节。
+4. 模型错误分类边缘：部分 OpenAI 兼容厂商对不存在模型返回 400/422，会被归为 `unknown`（`ai-sdk-agent-runtime.ts:196-204`）；当前仅 404 映射为 `model-not-found`。
+5. 系统提示词扩展口边界：`SystemPromptContext` 仅 `{ threadId }`（`system-prompt.ts:13-15`），尚未携带预设/技巧选中态与优先级语义；本票只要求占位扩展口，04/05 后续需扩展。
+6. 双运行时共享契约测试：无同一套契约用例同时跑 Mock 与真实适配器（目前靠 TypeScript 同一接口、分层测试与真机链路保障），不阻塞。
+7. `pnpm-workspace.yaml` 新增 `minimumReleaseAgeExclude` 放行 `ai@7.1.18` / `@ai-sdk/gateway@4.0.179`，与安装所需相关，无行为风险，备案。
 
 #### 返工范围与后续
 
-- 只修 Standards P1：真实适配器 fetch 重定向安全策略 + 回归测试；修复后重跑 `pnpm verify` 与 `node scripts/verify-chat-model-ui.mjs`。
+- 只修两轴阻塞项：
+  1. Standards P1：真实适配器 fetch 重定向安全策略（`redirect: 'manual'`、拒绝 3xx、不泄露 Key/响应体、可读中文错误）+ 回归测试。
+  2. Spec P1：让 assistant-ui 真正承接渲染/交互并保持 03b 令牌/布局/Markdown 测试通过；若确遇阻塞，先停下向 PM 报告证据并取得明确回退批准，再清理/定位无消费的 assistant-ui 壳层。
+- 修复后重跑 `pnpm verify` 与 `node scripts/verify-chat-model-ui.mjs`，并在交付中记录结果与截图/证据是否需要刷新。
 - 其余 P2 全部留作 backlog，本轮不得顺手扩散重构。
 - 状态置为 `needs-rework`，验收项保持未勾选；返工交付通过复审后再更新为 `ready-to-merge` 并合并。
