@@ -28,6 +28,7 @@ import { InlineNameForm } from '../components/InlineNameForm';
 import { MarkdownErrorBoundary, SafeMarkdown } from '../markdown';
 import { usePresets } from '../presets/PresetProvider';
 import { useChat } from './ChatProvider';
+import { LibraryReferenceSelector, PendingReferenceChips } from './LibraryReferenceSelector';
 
 const FALLBACK_ACTION_ERROR = '操作失败，请重试';
 const FALLBACK_MESSAGE_ERROR = '生成回答时出现未知错误，请重试';
@@ -449,6 +450,7 @@ export function ChatPanel(): React.JSX.Element {
                   <option value="">未配置模型</option>
                 )}
               </select>
+              <LibraryReferenceSelector disabled={textareaDisabled || activeThread === null} />
             </div>
             {hasModelConfigs ? (
               <span className="chat-composer-placeholder-hint">
@@ -460,6 +462,7 @@ export function ChatPanel(): React.JSX.Element {
               </p>
             )}
           </div>
+          <PendingReferenceChips />
           <div className="chat-composer-row">
             <ComposerPrimitive.Input
               className="chat-input"

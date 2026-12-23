@@ -1,5 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import type { ChatMessage, ChatScope, ChatSnapshot, ChatStreamEvent, ChatThread } from '../../shared/chat';
+import type {
+  ChatMessage,
+  ChatReference,
+  ChatScope,
+  ChatSnapshot,
+  ChatStreamEvent,
+  ChatThread
+} from '../../shared/chat';
 import { DEFAULT_THREAD_TITLE } from '../../shared/chat';
 import { isMode, type Mode } from '../../shared/domain';
 import { DEFAULT_PRESET_ID, type Preset } from '../../shared/presets';
@@ -14,6 +21,7 @@ import {
   cloneThread,
   findThread,
   formatScopeKey,
+  normalizeChatReferences,
   normalizeContent,
   normalizeCreateTitle,
   normalizeRenameTitle,
@@ -29,6 +37,13 @@ import {
 import { ChatRunManager } from './chat-run-manager';
 import { ChatStateStore } from './chat-state-store';
 import { buildPresetPromptSections } from './preset-prompt';
+import {
+  createRetrievalTurn,
+  detectReferenceTrigger,
+  LIBRARY_SEARCH_TOOL_PERMISSION,
+  type ChatLibraryResolver,
+  type RetrievalTurn
+} from './reference-retrieval';
 import type { ModeChatRuntime, ModeRuntimeRegistry } from './mode-runtime';
 import {
   createSystemPromptAssembler,
@@ -37,6 +52,10 @@ import {
   type SystemPromptExtensionPoint
 } from './system-prompt';
 import type { ThreadRepository } from './thread-repository';
+
+function describeError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
 
 export type ChatPresetResolver = (
   presetId: string
@@ -57,6 +76,8 @@ export interface ChatServiceOptions {
   resolvePreset?: ChatPresetResolver;
   /** 系统提示词拼装器覆盖（测试用）；省略时按当前模式的基础提示词、模式扩展点与线程预设拼装。 */
   systemPromptAssembler?: SystemPromptAssembler;
+  /** 当前工作区资料库解析器（文件名/标题触发判断与按需检索）；省略时资料检索工具不可用。 */
+  resolveLibrary?: ChatLibraryResolver;
   makeId?: () => string;
   now?: () => string;
   onStreamEvent?: (event: ChatStreamEvent) => void;
@@ -72,6 +93,7 @@ export class ChatService {
   private readonly modes: ModeRuntimeRegistry<Mode>;
   private readonly resolvePreset?: ChatPresetResolver;
   private readonly systemPromptAssembler?: SystemPromptAssembler;
+  private readonly resolveLibrary?: ChatLibraryResolver;
   private readonly makeId: () => string;
   private readonly now: () => string;
   private readonly onWarning?: (warning: string) => void;
@@ -86,6 +108,7 @@ export class ChatService {
     this.modes = options.modes;
     this.resolvePreset = options.resolvePreset;
     this.systemPromptAssembler = options.systemPromptAssembler;
+    this.resolveLibrary = options.resolveLibrary;
     this.makeId = options.makeId ?? randomUUID;
     this.now = options.now ?? (() => new Date().toISOString());
     this.onWarning = options.onWarning;
@@ -249,6 +272,7 @@ export class ChatService {
     const record = requireRecord(input);
     const { scope: rawScope, threadId } = parseThreadRequest(record);
     const content = normalizeContent(record.content);
+    const references = normalizeChatReferences(record.references);
     const scope = await this.resolveScope(rawScope);
     return this.withScopeOp(scope, async () => {
       this.assertNoActiveRun(scope, threadId);
@@ -256,10 +280,14 @@ export class ChatService {
       const currentThreadState = await this.store.get(scope);
       const threadBefore = findThread(currentThreadState, threadId);
       const preset = await this.resolvePresetForThread(threadBefore);
-      const systemPrompt = await this.assembleSystemPrompt(modeChat, {
+      const baseSystemPrompt = await this.assembleSystemPrompt(modeChat, {
         threadId,
         ...(preset ? { preset } : {})
       });
+      const retrieval = await this.prepareRetrieval(scope, content, references, preset);
+      const systemPrompt = retrieval
+        ? `${baseSystemPrompt}\n\n${retrieval.systemPromptSuffix}`
+        : baseSystemPrompt;
       const presetModelConfigId = preset?.defaultModelConfigId ?? null;
       const now = this.now();
       const userMessage: ChatMessage = {
@@ -267,7 +295,8 @@ export class ChatService {
         role: 'user',
         content,
         status: 'complete',
-        createdAt: now
+        createdAt: now,
+        ...(references.length > 0 ? { references } : {})
       };
       const assistantMessage: ChatMessage = {
         id: this.makeId(),
@@ -310,6 +339,9 @@ export class ChatService {
         modelConfigId,
         systemPrompt,
         ...(preset ? { preset } : {}),
+        ...(retrieval
+          ? { tools: retrieval.tools, finalizeAnswer: retrieval.finalizeAnswer }
+          : {}),
         ...(this.resolveModel ? { resolveModel: this.resolveModel } : {})
       });
       return toChatSnapshot(scope, state);
@@ -327,10 +359,21 @@ export class ChatService {
       const currentThreadState = await this.store.get(scope);
       const threadBefore = findThread(currentThreadState, threadId);
       const preset = await this.resolvePresetForThread(threadBefore);
-      const systemPrompt = await this.assembleSystemPrompt(modeChat, {
+      const retryPreview = resolveRetryTarget(threadBefore, targetMessageId);
+      const retryReferences = normalizeChatReferences(retryPreview.userMessage.references);
+      const baseSystemPrompt = await this.assembleSystemPrompt(modeChat, {
         threadId,
         ...(preset ? { preset } : {})
       });
+      const retrieval = await this.prepareRetrieval(
+        scope,
+        retryPreview.userMessage.content,
+        retryReferences,
+        preset
+      );
+      const systemPrompt = retrieval
+        ? `${baseSystemPrompt}\n\n${retrieval.systemPromptSuffix}`
+        : baseSystemPrompt;
       const presetModelConfigId = preset?.defaultModelConfigId ?? null;
       const now = this.now();
       const newMessageId = this.makeId();
@@ -373,6 +416,9 @@ export class ChatService {
         modelConfigId,
         systemPrompt,
         ...(preset ? { preset } : {}),
+        ...(retrieval
+          ? { tools: retrieval.tools, finalizeAnswer: retrieval.finalizeAnswer }
+          : {}),
         ...(this.resolveModel ? { resolveModel: this.resolveModel } : {})
       });
       return toChatSnapshot(scope, state);
@@ -426,6 +472,49 @@ export class ChatService {
       preset = await this.resolvePreset(DEFAULT_PRESET_ID);
     }
     return preset ?? null;
+  }
+
+  private async prepareRetrieval(
+    scope: ChatScope,
+    content: string,
+    references: readonly ChatReference[],
+    preset: Preset | null
+  ): Promise<RetrievalTurn | null> {
+    if (!preset || !preset.tools.includes(LIBRARY_SEARCH_TOOL_PERMISSION)) {
+      return null;
+    }
+    if (!this.resolveLibrary) {
+      if (references.length > 0) throw new Error('引用的资料不存在');
+      return null;
+    }
+    const library = this.resolveLibrary;
+    let entries;
+    try {
+      entries = await library.listEntries(scope);
+    } catch (error) {
+      this.warn(`资料库检索准备失败：${describeError(error)}`);
+      return null;
+    }
+    let trigger;
+    try {
+      trigger = detectReferenceTrigger(content, references, entries);
+    } catch (error) {
+      if (error instanceof Error && error.message === '引用的资料不存在') throw error;
+      this.warn(`资料引用解析失败：${describeError(error)}`);
+      return null;
+    }
+    if (!trigger.triggered) return null;
+    return createRetrievalTurn({
+      entries,
+      trigger,
+      readDigest: (entryId) => library.readDigest(scope, entryId)
+    });
+  }
+
+  private warn(message: string): void {
+    if (this.onWarning) {
+      this.onWarning(message);
+    }
   }
 
   private async resolveScope(rawScope: ChatScope): Promise<ChatScope> {

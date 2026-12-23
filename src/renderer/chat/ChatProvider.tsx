@@ -19,6 +19,7 @@ import {
 } from '@assistant-ui/react';
 import type {
   ChatMessage,
+  ChatReference,
   ChatScope,
   ChatSnapshot,
   ChatStreamEvent,
@@ -34,7 +35,7 @@ export interface ChatActions {
   selectThread(threadId: string): Promise<ChatSnapshot>;
   selectModel(modelConfigId: string | null): Promise<ChatSnapshot>;
   selectPreset(presetId: string): Promise<ChatSnapshot>;
-  sendMessage(content: string): Promise<ChatSnapshot>;
+  sendMessage(content: string, references?: ChatReference[]): Promise<ChatSnapshot>;
   stopMessage(): Promise<ChatSnapshot>;
   retryMessage(messageId: string): Promise<ChatSnapshot>;
   reload(): Promise<void>;
@@ -51,6 +52,12 @@ export interface ChatContextValue {
   sending: boolean;
   runtimeError: string | null;
   clearRuntimeError(): void;
+  /** 本轮待发送的显式资料引用（仅元数据，不含正文）。 */
+  pendingReferences: ChatReference[];
+  /** entryId → 资料标题，仅用于引用标签展示。 */
+  referenceLabels: Record<string, string>;
+  addReference(reference: ChatReference, label?: string): void;
+  removeReference(reference: ChatReference): void;
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null);
@@ -193,10 +200,52 @@ export function ChatProvider({
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
+  const [pendingReferences, setPendingReferences] = useState<ChatReference[]>([]);
+  const [referenceLabels, setReferenceLabels] = useState<Record<string, string>>({});
   const [loadAttempt, setLoadAttempt] = useState(0);
   const clearRuntimeError = useCallback(() => setRuntimeError(null), []);
   const scopeRef = useRef<ChatScope | null>(scope);
   scopeRef.current = scope;
+  const pendingReferencesRef = useRef<ChatReference[]>(pendingReferences);
+  pendingReferencesRef.current = pendingReferences;
+
+  const addReference = useCallback((reference: ChatReference, label?: string) => {
+    if (label && label.trim().length > 0) {
+      setReferenceLabels((previous) =>
+        previous[reference.entryId] === label
+          ? previous
+          : { ...previous, [reference.entryId]: label.trim() }
+      );
+    }
+    setPendingReferences((previous) => {
+      const key = `${reference.entryId}\u0000${reference.locator ?? ''}`;
+      if (
+        previous.length >= 10 ||
+        previous.some((item) => `${item.entryId}\u0000${item.locator ?? ''}` === key)
+      ) {
+        return previous;
+      }
+      const next = reference.locator === undefined
+        ? { entryId: reference.entryId }
+        : { entryId: reference.entryId, locator: reference.locator };
+      return [...previous, next];
+    });
+  }, []);
+
+  const removeReference = useCallback((reference: ChatReference) => {
+    setPendingReferences((previous) =>
+      previous.filter(
+        (item) =>
+          !(item.entryId === reference.entryId && (item.locator ?? '') === (reference.locator ?? ''))
+      )
+    );
+  }, []);
+
+  useEffect(() => {
+    setPendingReferences([]);
+    setReferenceLabels({});
+    setRuntimeError(null);
+  }, [currentScopeKey]);
 
   useEffect(() => {
     if (scope === null) {
@@ -291,12 +340,13 @@ export function ChatProvider({
             presetId
           })
         ),
-      sendMessage: (content) =>
+      sendMessage: (content, references) =>
         run((active) =>
           window.workbench.sendChatMessage({
             ...active,
             threadId: activeThreadId(scopeRef.current, chatSnapshot),
-            content
+            content,
+            ...(references && references.length > 0 ? { references } : {})
           })
         ),
       stopMessage: () =>
@@ -335,8 +385,12 @@ export function ChatProvider({
     if (content.length === 0) return;
     setRuntimeError(null);
     setSending(true);
+    const references = pendingReferencesRef.current;
     try {
-      await actionsRef.current?.sendMessage(content);
+      await actionsRef.current?.sendMessage(content, references);
+      if (references.length > 0) {
+        setPendingReferences((current) => (current === references ? [] : current));
+      }
     } catch (sendError) {
       const messageText = getUserFacingErrorMessage(sendError, FALLBACK_ACTION_ERROR);
       setRuntimeError(messageText);
@@ -380,7 +434,11 @@ export function ChatProvider({
       defaultModelConfigId,
       sending,
       runtimeError,
-      clearRuntimeError
+      clearRuntimeError,
+      pendingReferences,
+      referenceLabels,
+      addReference,
+      removeReference
     }),
     [
       scope,
@@ -392,7 +450,11 @@ export function ChatProvider({
       defaultModelConfigId,
       sending,
       runtimeError,
-      clearRuntimeError
+      clearRuntimeError,
+      pendingReferences,
+      referenceLabels,
+      addReference,
+      removeReference
     ]
   );
 

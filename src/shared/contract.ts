@@ -1,5 +1,5 @@
 import type { ConnectionTestResult, Mode, ModelCapability, Snapshot, Theme } from './domain';
-import type { ChatSnapshot, ChatStreamEvent } from './chat';
+import type { ChatReference, ChatSnapshot, ChatStreamEvent } from './chat';
 import type { PresetDraft, PresetExportFile, PresetSnapshot } from './presets';
 import type {
   LibraryDigestContent,
@@ -254,6 +254,7 @@ export interface RenameChatThreadRequest extends ChatThreadRequest {
 
 export interface SendChatMessageRequest extends ChatThreadRequest {
   content: string;
+  references?: ChatReference[];
 }
 
 export interface RetryChatMessageRequest extends ChatThreadRequest {

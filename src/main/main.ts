@@ -96,6 +96,16 @@ function createChatService(
     modes: createDefaultModeRegistry({ examExecutor: createAiSdkAgentRuntime() }),
     resolveModel: (modelConfigId) => workbenchStore.resolveChatModel(modelConfigId),
     resolvePreset: (presetId) => activePresetStore.getPreset(presetId),
+    resolveLibrary: {
+      listEntries: async (scope) => {
+        const library = await workbenchStore.getLibrary(scope);
+        return library.entries;
+      },
+      readDigest: async (scope, entryId) => {
+        const digest = await workbenchStore.readLibraryDigest({ ...scope, entryId });
+        return digest.markdown;
+      }
+    },
     hasModelConfig: async (configId) => {
       const snapshot = await workbenchStore.getSnapshot();
       return snapshot.modelConfigs.some((config) => config.id === configId);

@@ -182,6 +182,11 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       },
       ...(resolveModel ? { resolveModel } : {}),
       resolvePreset: (presetId) => presetStore.getPreset(presetId),
+      resolveLibrary: {
+        listEntries: async (scope) => (await store.getLibrary(scope)).entries,
+        readDigest: async (scope, entryId) =>
+          (await store.readLibraryDigest({ ...scope, entryId })).markdown
+      },
       ...(options.resolveModelFromStore
         ? {
             hasModelConfig: async (configId: string) => {

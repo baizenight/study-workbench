@@ -22,6 +22,25 @@ export interface AgentRuntimeModelConfig {
 
 export type ChatModelResolver = (modelConfigId: string | null) => Promise<AgentRuntimeModelConfig>;
 
+export interface AgentRuntimeToolExecutionContext {
+  signal?: AbortSignal;
+}
+
+/**
+ * 应用内工具：由主进程执行，资料正文只能作为工具结果返回给模型，
+ * 不得作为系统指令。运行时（AI SDK / Mock）负责在需要时调用。
+ */
+export interface AgentRuntimeTool {
+  name: string;
+  description: string;
+  /** JSON Schema（对象）描述工具参数。 */
+  inputSchema: Record<string, unknown>;
+  execute(
+    input: unknown,
+    context?: AgentRuntimeToolExecutionContext
+  ): Promise<string> | string;
+}
+
 export interface AgentRuntimeRequest {
   threadId: string;
   messages: AgentRuntimeMessage[];
@@ -34,6 +53,8 @@ export interface AgentRuntimeRequest {
   systemPrompt?: string;
   /** 当前线程生效的预设（只读快照），用于运行时按预设约束与工具权限执行。 */
   preset?: Preset;
+  /** 本轮用户显式触发后启用的应用内工具；未触发或权限关闭时省略。 */
+  tools?: readonly AgentRuntimeTool[];
 }
 
 /**

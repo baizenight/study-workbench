@@ -5,8 +5,12 @@ import {
   LoadAPIKeyError,
   NoSuchModelError,
   ToolLoopAgent,
+  isStepCount,
+  jsonSchema,
+  tool,
   type LanguageModel,
-  type ModelMessage
+  type ModelMessage,
+  type ToolSet
 } from 'ai';
 import {
   findProviderTemplate,
@@ -286,10 +290,27 @@ export function createAiSdkAgentRuntime(
         let streamError: unknown;
         let hasStreamError = false;
 
+        let aiTools: ToolSet | undefined;
+        if (request.tools && request.tools.length > 0) {
+          const toolSet: ToolSet = {};
+          for (const appTool of request.tools) {
+            toolSet[appTool.name] = tool({
+              description: appTool.description,
+              inputSchema: jsonSchema<Record<string, unknown>>(appTool.inputSchema as never),
+              execute: async (input, execOptions) => {
+                const signal = execOptions?.abortSignal;
+                return appTool.execute(input, signal ? { signal } : undefined);
+              }
+            });
+          }
+          aiTools = toolSet;
+        }
+
         const agent = new ToolLoopAgent({
           id: AGENT_ID,
           model,
           instructions: request.systemPrompt ?? CHAT_BASE_SYSTEM_PROMPT,
+          ...(aiTools ? { tools: aiTools, stopWhen: isStepCount(5) } : {}),
           maxRetries: 0,
           onError: (event) => {
             if (!hasStreamError) {

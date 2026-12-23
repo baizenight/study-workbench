@@ -5,6 +5,7 @@ import type {
   AgentRuntime,
   AgentRuntimeMessage,
   AgentRuntimeModelConfig,
+  AgentRuntimeTool,
   ChatModelResolver
 } from './agent-runtime';
 import { AgentRuntimeError, isAbortError } from './agent-runtime';
@@ -32,6 +33,10 @@ export interface StartChatRunInput {
   resolveModel?: ChatModelResolver;
   systemPrompt?: string;
   preset?: Preset;
+  /** 本轮由用户显式触发启用的应用内工具。 */
+  tools?: readonly AgentRuntimeTool[];
+  /** 回答完成前补齐缺失出处；返回要追加的后缀。 */
+  finalizeAnswer?: (answer: string) => string;
 }
 
 type RunOutcome =
@@ -174,6 +179,7 @@ export class ChatRunManager {
       if (run.controller.signal.aborted) return { status: 'stopped' };
     }
     try {
+      let answer = '';
       for await (const delta of input.executor.stream({
         threadId,
         messages,
@@ -181,13 +187,15 @@ export class ChatRunManager {
         signal: run.controller.signal,
         ...(input.systemPrompt !== undefined ? { systemPrompt: input.systemPrompt } : {}),
         ...(input.preset !== undefined ? { preset: input.preset } : {}),
-        ...(model !== undefined ? { model } : {})
+        ...(model !== undefined ? { model } : {}),
+        ...(input.tools !== undefined && input.tools.length > 0 ? { tools: input.tools } : {})
       })) {
         if (run.controller.signal.aborted) break;
         if (typeof delta !== 'string' || delta.length === 0) continue;
         const applied = await this.store.applyDelta(scope, threadId, messageId, delta);
         if (this.store.isDeleted(scope)) return { status: 'stopped' };
         if (!applied || run.controller.signal.aborted) break;
+        answer += delta;
         this.emit(
           {
             type: 'message-delta',
@@ -202,6 +210,25 @@ export class ChatRunManager {
       }
       if (run.controller.signal.aborted) {
         return { status: 'stopped' };
+      }
+      const suffix = input.finalizeAnswer ? input.finalizeAnswer(answer) : '';
+      if (suffix.length > 0) {
+        const applied = await this.store.applyDelta(scope, threadId, messageId, suffix);
+        if (this.store.isDeleted(scope)) return { status: 'stopped' };
+        if (run.controller.signal.aborted) return { status: 'stopped' };
+        if (applied) {
+          this.emit(
+            {
+              type: 'message-delta',
+              mode: scope.mode,
+              workspaceId: scope.workspaceId,
+              threadId,
+              messageId,
+              delta: suffix
+            },
+            scope
+          );
+        }
       }
       return { status: 'complete' };
     } catch (error) {
