@@ -119,3 +119,45 @@ export function isAllowedNavigation(targetUrl: string, policy: NavigationPolicy)
 
   return false;
 }
+
+function isAppBlobUrl(targetUrl: string, policy: NavigationPolicy): boolean {
+  if (!targetUrl.startsWith('blob:')) return false;
+  let inner: URL;
+  try {
+    inner = new URL(targetUrl.slice('blob:'.length));
+  } catch {
+    return false;
+  }
+  if (policy.devServerUrl) {
+    try {
+      const devServer = new URL(policy.devServerUrl);
+      return inner.protocol === devServer.protocol && inner.host === devServer.host;
+    } catch {
+      return false;
+    }
+  }
+  if (policy.productionIndexUrl) {
+    try {
+      const production = new URL(policy.productionIndexUrl);
+      if (production.protocol !== 'file:') return inner.origin === production.origin;
+      return inner.protocol === 'file:' && inner.host === '' && /^\/[0-9a-f-]+$/i.test(inner.pathname);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
+ * 子帧仅允许 about:blank / about:srcdoc，以及应用页直接创建的同源 blob: 预览（PDF）。
+ * 外部 URL、本地 file:// 以及嵌套在沙箱 HTML 内的子帧导航一律拒绝。
+ */
+export function isAllowedSubframeNavigation(
+  targetUrl: string,
+  parentFrameUrl: string | null | undefined,
+  policy: NavigationPolicy
+): boolean {
+  if (targetUrl === 'about:blank' || targetUrl === 'about:srcdoc') return true;
+  if (!parentFrameUrl || !isAllowedNavigation(parentFrameUrl, policy)) return false;
+  return isAppBlobUrl(targetUrl, policy);
+}

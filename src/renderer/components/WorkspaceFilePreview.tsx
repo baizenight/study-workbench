@@ -11,6 +11,7 @@ import { getUserFacingErrorMessage } from '../error-message';
 import { MarkdownErrorBoundary } from '../markdown/ErrorBoundary';
 import { parseMarkdown } from '../markdown/parser';
 import { SafeMarkdown } from './SafeMarkdown';
+import { WorkspacePdfPreview } from './WorkspacePdfPreview';
 import { buildSandboxedHtmlDocument } from './workspace-html-sandbox';
 
 interface WorkspaceFilePreviewProps {
@@ -26,7 +27,7 @@ interface PreviewState {
 }
 
 function isBlobPreviewKind(kind: WorkspaceFileEntry['kind']): boolean {
-  return kind === 'image' || kind === 'audio' || kind === 'video' || kind === 'pdf';
+  return kind === 'image' || kind === 'audio' || kind === 'video';
 }
 
 function isTextLikeKind(kind: WorkspaceFileEntry['kind']): boolean {
@@ -232,6 +233,15 @@ export function WorkspaceFilePreview({
       <pre className="workspace-file-text" aria-label={`文本预览：${entry.name}`}>
         {decodedText ?? ''}
       </pre>
+    );
+  }
+
+  if (entry.kind === 'pdf') {
+    return (
+      <WorkspacePdfPreview
+        name={entry.name}
+        bytes={normalizeBytes(preview.content.bytes)}
+      />
     );
   }
 

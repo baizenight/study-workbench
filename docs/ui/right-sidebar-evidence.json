@@ -2,18 +2,17 @@
   "ok": true,
   "ticket": 17,
   "feature": "right-sidebar-file-viewer",
-  "generatedAt": "2026-12-23T11:50:07.732Z",
-  "durationMs": 11405,
+  "generatedAt": "2026-12-23T12:16:40.112Z",
+  "durationMs": 9220,
   "options": {
     "width": 1512,
     "height": 982,
-    "skipBuild": false,
+    "skipBuild": true,
     "timeoutMs": 60000,
     "keepData": false,
     "outDir": "docs/ui/screenshots"
   },
   "dataRetained": false,
-  "evidencePath": "docs/ui/right-sidebar-evidence.json",
   "checks": [
     {
       "name": "右侧栏默认展开并实时监听工作区文件",
@@ -25,6 +24,10 @@
     },
     {
       "name": "HTML 在无脚本、无同源、带 CSP 的沙箱中预览",
+      "ok": true
+    },
+    {
+      "name": "PDF 在右侧栏内嵌预览并完成渲染",
       "ok": true
     },
     {
@@ -54,10 +57,16 @@
   ],
   "screenshots": [
     {
+      "path": "docs/ui/screenshots/right-sidebar-pdf-dark.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 187619
+    },
+    {
       "path": "docs/ui/screenshots/right-sidebar-resized-dark.png",
       "width": 1512,
       "height": 982,
-      "bytes": 193592
+      "bytes": 191073
     },
     {
       "path": "docs/ui/screenshots/right-sidebar-workspace-b-dark.png",
@@ -69,13 +78,13 @@
       "path": "docs/ui/screenshots/right-sidebar-dark.png",
       "width": 1512,
       "height": 982,
-      "bytes": 195096
+      "bytes": 192540
     },
     {
       "path": "docs/ui/screenshots/right-sidebar-light.png",
       "width": 1512,
       "height": 982,
-      "bytes": 199233
+      "bytes": 196759
     }
   ],
   "securityCases": {
@@ -83,15 +92,20 @@
     "htmlNoSrcAttribute": true,
     "htmlCspPresent": true,
     "htmlScriptBlocked": true,
-    "htmlCrossOriginIsolated": true
+    "htmlCrossOriginIsolated": true,
+    "pdfCanvasRendered": true,
+    "pdfCanvasHasPixels": true,
+    "pdfCanvasVisible": true
   },
   "diagnostics": {
     "externalRequests": [],
-    "requestsObserved": 7,
+    "requestsObserved": 8,
     "exceptions": [],
     "consoleErrors": [],
     "logErrors": [],
     "dialogs": []
   },
-  "errors": []
+  "errors": [],
+  "evidencePath": "docs/ui/right-sidebar-evidence.json",
+  "evidenceWritten": true
 }

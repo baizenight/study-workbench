@@ -60,7 +60,7 @@ describe('ChatService 生命周期与事件出口', () => {
   });
 
   it('dispose 中止所有作用域的活动运行、结算落盘，且可重复调用不产生新写入', async () => {
-    const h = createChatHarness();
+    const h = createChatHarness({ explorationChat: true });
     const exam = await h.service.createThread({
       mode: 'exam',
       workspaceId: 'ws-1',

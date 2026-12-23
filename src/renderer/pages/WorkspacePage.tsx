@@ -1,9 +1,15 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent
+} from 'react';
 import { MODE_LABELS, selectedWorkspaceForMode, type Snapshot } from '../../shared/domain';
 import { ChatPanel } from '../chat/ChatPanel';
 import { ComingSoonPanel } from '../components/ComingSoonPanel';
 import { Icon } from '../components/Icon';
-import { PageShell } from '../components/PageShell';
 import { WorkspaceFilesSidebar } from '../components/WorkspaceFilesSidebar';
 
 const RIGHT_PANEL_ID = 'chat-right-panel';
@@ -44,6 +50,7 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
   const [panelWidth, setPanelWidth] = useState(readStoredPanelWidth);
   const dragCleanupRef = useRef<(() => void) | null>(null);
   const mode = snapshot.settings.activeMode;
+  const isExploration = mode === 'exploration';
   const workspace = selectedWorkspaceForMode(snapshot, mode);
 
   useEffect(() => {
@@ -127,31 +134,6 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
     [panelWidth, updatePanelWidth]
   );
 
-  if (!workspace) {
-    return (
-      <PageShell title="工作区">
-        <ComingSoonPanel
-          icon="folder"
-          title={`${MODE_LABELS[mode]}模式暂无工作区`}
-          description="点击左侧工作区块的「+」新建工作区后开始使用。"
-        />
-      </PageShell>
-    );
-  }
-
-  if (mode === 'exploration') {
-    return (
-      <PageShell title={workspace.name} meta={<span className="context-line">探索模式 · 工作区</span>}>
-        <ComingSoonPanel
-          icon="sparkle"
-          badge="探索模式"
-          title="探索模式 · 即将上线"
-          description="探索模式的工作界面骨架已就位，后续版本将开放自由探索对话与学习能力。"
-        />
-      </PageShell>
-    );
-  }
-
   const workspaceStyle = {
     '--chat-right-panel-width': `${panelWidth}px`
   } as CSSProperties;
@@ -161,9 +143,9 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
       <header className="chat-page-topbar">
         <div className="chat-page-heading">
           <h1 id="page-heading" className="chat-page-title">
-            {workspace.name}
+            {workspace?.name ?? '工作区'}
           </h1>
-          <span className="chat-page-meta">备考模式 · 工作区</span>
+          <span className="chat-page-meta">{MODE_LABELS[mode]}模式 · 工作区</span>
         </div>
         <button
           type="button"
@@ -179,7 +161,27 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
       </header>
       <div className="chat-workspace" style={workspaceStyle}>
         <div className="chat-column">
-          <ChatPanel />
+          {workspace && !isExploration ? (
+            <ChatPanel />
+          ) : (
+            <div className="chat-panel">
+              {workspace ? (
+                <ComingSoonPanel
+                  icon="sparkle"
+                  badge="探索模式"
+                  title="探索模式 · 即将上线"
+                  description="探索模式的工作界面骨架已就位，后续版本将开放自由探索对话与学习能力。"
+                />
+              ) : (
+                <ComingSoonPanel
+                  icon="folder"
+                  badge={isExploration ? '探索模式 · 即将上线' : undefined}
+                  title={`${MODE_LABELS[mode]}模式暂无工作区`}
+                  description="点击左侧工作区块的「+」新建工作区后开始使用。"
+                />
+              )}
+            </div>
+          )}
         </div>
         {rightPanelOpen ? (
           <>
@@ -201,11 +203,15 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
                 <span className="chat-right-panel-eyebrow">右侧栏</span>
                 <span className="badge">实时预览</span>
               </div>
-              <WorkspaceFilesSidebar
-                key={`${mode}:${workspace.id}`}
-                mode={mode}
-                workspaceId={workspace.id}
-              />
+              {workspace ? (
+                <WorkspaceFilesSidebar
+                  key={`${mode}:${workspace.id}`}
+                  mode={mode}
+                  workspaceId={workspace.id}
+                />
+              ) : (
+                <p className="chat-right-panel-empty">新建工作区后可在这里预览工作区文件。</p>
+              )}
             </aside>
           </>
         ) : null}

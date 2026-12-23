@@ -28,6 +28,7 @@ import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-sto
 import { ChatService } from './backend/chat-service';
 import { registerChatIpc } from './backend/chat-ipc';
 import { createAiSdkAgentRuntime } from './backend/ai-sdk-agent-runtime';
+import { createDefaultModeRegistry } from './backend/mode-runtime';
 import { FileThreadRepository } from './backend/thread-repository';
 import { appShutdownCoordinator } from './shutdown';
 import { createAppShutdownCoordinator } from './shutdown-coordinator';
@@ -37,7 +38,11 @@ import {
   readWindowState,
   registerWindowControlIpc
 } from './window-controls';
-import { createWindowOptions, isAllowedNavigation } from './window-options';
+import {
+  createWindowOptions,
+  isAllowedNavigation,
+  isAllowedSubframeNavigation
+} from './window-options';
 import { waitForSmokeStartGate } from './startup-gate';
 
 let mainWindow: BrowserWindow | null = null;
@@ -82,7 +87,7 @@ function createChatService(workbenchStore: WorkbenchStore): ChatService {
       dataRoot: resolveDataRoot(),
       onWarning: (warning) => console.warn(warning)
     }),
-    runtime: createAiSdkAgentRuntime(),
+    modes: createDefaultModeRegistry({ examExecutor: createAiSdkAgentRuntime() }),
     resolveModel: (modelConfigId) => workbenchStore.resolveChatModel(modelConfigId),
     hasModelConfig: async (configId) => {
       const snapshot = await workbenchStore.getSnapshot();
@@ -233,11 +238,14 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
       event.preventDefault();
     }
   });
-  // HTML 预览子帧只允许 about:blank / about:srcdoc，禁止 meta refresh 或链接把子帧导航到外部/本地文件。
+  // 子帧只允许 about:blank / about:srcdoc 或应用页直接创建的同源 blob: 预览（PDF），
+  // 禁止沙箱 HTML 的 meta refresh、链接或外部资源把子帧导航到外部/本地文件。
   window.webContents.on('will-frame-navigate', (event) => {
     if (event.isMainFrame) return;
-    if (event.url === 'about:blank' || event.url === 'about:srcdoc') return;
-    event.preventDefault();
+    const parentUrl = event.frame?.parent?.url ?? null;
+    if (!isAllowedSubframeNavigation(event.url, parentUrl, navigationPolicy)) {
+      event.preventDefault();
+    }
   });
 
   // 正常关窗/退出握手：先让渲染层在退出时刻暂停并落盘，确认或超时兜底后再销毁窗口。

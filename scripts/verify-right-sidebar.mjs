@@ -35,9 +35,12 @@ import {
   clickWorkspace,
   createMonitor,
   fileButtonExists,
+  minimalPdfBuffer,
   parseArgs,
   previewTextContains,
-  waitCycle
+  verifyPdfPreview,
+  waitCycle,
+  writePassingEvidence
 } from './lib/right-sidebar-verify/helpers.mjs';
 
 async function main() {
@@ -133,6 +136,7 @@ async function main() {
     );
     await writeFile(path.join(workspaceDir, 'artifacts', '示意图.png'), Buffer.from(PNG_1X1, 'base64'));
     await writeFile(path.join(workspaceDir, 'artifacts', '待删除.md'), '# 待删除\n\n临时文件。\n', 'utf8');
+    await writeFile(path.join(workspaceDir, 'artifacts', 'paper.pdf'), minimalPdfBuffer());
     await writeFile(path.join(workspaceDir, 'library', 'sources', 'demo', '课堂资料.md'), '# 课堂资料\n\n来源资料预览。\n', 'utf8');
     await writeFile(path.join(workspaceDir, 'library', 'digested', 'demo.md'), '# 消化产物\n\n消化结果预览。\n', 'utf8');
     await writeFile(path.join(workspaceDir, 'library', 'INDEX.md'), '# 资料库索引\n\n- 索引专用标记\n', 'utf8');
@@ -232,6 +236,10 @@ async function main() {
         `referrerpolicy 应为 no-referrer，实际 ${inspection.referrerPolicy}`
       );
       await rm(path.join(workspaceDir, 'artifacts', 'sandbox.html'));
+    });
+
+    await runner.check('PDF 在右侧栏内嵌预览并完成渲染', async () => {
+      await verifyPdfPreview({ client, alive, timeoutMs: options.timeoutMs, securityCases, screenshots, capture });
     });
 
     await runner.check('外部修改、重命名、删除自动刷新列表与预览', async () => {
@@ -459,7 +467,6 @@ async function main() {
       outDir: options.outDir
     },
     dataRetained: Boolean(options.keepData),
-    evidencePath: 'docs/ui/right-sidebar-evidence.json',
     checks: runner.checks,
     screenshots: screenshots.map((shot) => ({
       ...shot,
@@ -476,15 +483,9 @@ async function main() {
     },
     errors
   };
-  const evidencePath = path.join(root, 'docs', 'ui', 'right-sidebar-evidence.json');
-  try {
-    await mkdir(path.dirname(evidencePath), { recursive: true });
-    await writeFile(evidencePath, `${JSON.stringify(result, null, 2)}\n`, 'utf8');
-  } catch (error) {
-    errors.push({ stage: 'evidence', message: errorMessage(error) });
-    ok = false;
-    result.ok = false;
-  }
+  const published = await writePassingEvidence(root, result, ok);
+  ok = published.ok;
+  result.ok = ok;
   if (options.json) {
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   } else {
