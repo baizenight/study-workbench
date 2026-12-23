@@ -3,6 +3,7 @@ import { chatErrorMessage, type ChatMessage } from '../../shared/chat';
 import { getUserFacingErrorMessage } from '../error-message';
 import { Icon } from '../components/Icon';
 import { InlineNameForm } from '../components/InlineNameForm';
+import { MarkdownErrorBoundary, SafeMarkdown } from '../markdown';
 import { useChat } from './ChatProvider';
 
 const FALLBACK_ACTION_ERROR = '操作失败，请重试';
@@ -43,7 +44,13 @@ function ChatMessageItem({
       <span className="chat-message-role" aria-hidden="true">
         {isUser ? '你' : '助手'}
       </span>
-      <p className="chat-message-content">{message.content}</p>
+      {message.content.length > 0 ? (
+        <div className="chat-message-content chat-markdown">
+          <MarkdownErrorBoundary>
+            <SafeMarkdown markdown={message.content} />
+          </MarkdownErrorBoundary>
+        </div>
+      ) : null}
       {message.status === 'streaming' ? (
         <span role="status" className="chat-message-status">
           正在生成…
@@ -285,6 +292,40 @@ export function ChatPanel(): React.JSX.Element {
         aria-label="发送消息"
         onSubmit={handleSubmit}
       >
+        <div className="chat-composer-toolbar" role="group" aria-label="输入工具（占位）">
+          <div className="chat-composer-tools">
+            <button
+              type="button"
+              className="chat-tool-button chat-attach-button"
+              aria-label="添加附件（即将上线）"
+              title="添加附件（即将上线）"
+              disabled
+            >
+              <Icon name="plus" size={15} />
+            </button>
+            <button
+              type="button"
+              className="chat-tool-button"
+              aria-label="预设选择（即将上线）"
+              title="预设选择（即将上线）"
+              disabled
+            >
+              <span className="chat-tool-label">预设（占位）</span>
+              <Icon name="chevron-down" size={12} />
+            </button>
+            <button
+              type="button"
+              className="chat-tool-button"
+              aria-label="模型选择（即将上线）"
+              title="模型选择（即将上线）"
+              disabled
+            >
+              <span className="chat-tool-label">模型（占位）</span>
+              <Icon name="chevron-down" size={12} />
+            </button>
+          </div>
+          <span className="chat-composer-placeholder-hint">占位控件将在后续版本接入。</span>
+        </div>
         <div className="chat-composer-row">
           <textarea
             className="chat-input"

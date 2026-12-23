@@ -32,6 +32,7 @@ export type IconName =
   | 'trend-up'
   | 'bar-chart'
   | 'sliders'
+  | 'panel-right'
   | 'clock';
 
 const ICON_PATHS: Record<IconName, ReactNode> = {
@@ -167,6 +168,12 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <circle cx="15.5" cy="12" r="2" />
       <path d="M4.5 17h3M11.5 17h8" />
       <circle cx="9.5" cy="17" r="2" />
+    </>
+  ),
+  'panel-right': (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M14.5 4.5v15" />
     </>
   ),
   clock: (

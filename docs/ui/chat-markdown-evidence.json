@@ -1,0 +1,197 @@
+{
+  "ok": true,
+  "viewport": "1512x982",
+  "fixture": "Chat Markdown + math fixture via real Electron mock runtime",
+  "dark": {
+    "viewport": {
+      "width": 1512,
+      "height": 982
+    },
+    "theme": "dark",
+    "h1": "默认工作区",
+    "heading": "牛顿第二定律",
+    "threadTitle": "新对话",
+    "h2Count": 1,
+    "ulCount": 1,
+    "olCount": 0,
+    "tableCount": 1,
+    "codeCount": 1,
+    "blockquoteCount": 1,
+    "math": [
+      {
+        "text": "F = ma",
+        "label": "行内公式：F = ma",
+        "rect": {
+          "x": 950,
+          "y": -140,
+          "width": 54,
+          "height": 22,
+          "right": 1005,
+          "bottom": -118
+        }
+      },
+      {
+        "text": "m",
+        "label": "行内公式：m",
+        "rect": {
+          "x": 1050,
+          "y": -140,
+          "width": 19,
+          "height": 22,
+          "right": 1069,
+          "bottom": -118
+        }
+      },
+      {
+        "text": "a = \\frac{F}{m}",
+        "label": "块级公式：a = \\frac{F}{m}",
+        "rect": {
+          "x": 821,
+          "y": 189,
+          "width": 309,
+          "height": 47,
+          "right": 1129,
+          "bottom": 237
+        }
+      },
+      {
+        "text": "F = ma",
+        "label": "行内公式：F = ma",
+        "rect": {
+          "x": 447,
+          "y": 398,
+          "width": 54,
+          "height": 22,
+          "right": 501,
+          "bottom": 420
+        }
+      },
+      {
+        "text": "m",
+        "label": "行内公式：m",
+        "rect": {
+          "x": 547,
+          "y": 398,
+          "width": 19,
+          "height": 22,
+          "right": 566,
+          "bottom": 420
+        }
+      },
+      {
+        "text": "a = \\frac{F}{m}",
+        "label": "块级公式：a = \\frac{F}{m}",
+        "rect": {
+          "x": 317,
+          "y": 727,
+          "width": 487,
+          "height": 47,
+          "right": 803,
+          "bottom": 775
+        }
+      }
+    ],
+    "hasDollarText": false,
+    "dangerousCount": 0,
+    "rightPanelVisible": true,
+    "toggleExpanded": "true",
+    "rightPanel": {
+      "x": 1199,
+      "y": 101,
+      "width": 300,
+      "height": 868,
+      "right": 1499,
+      "bottom": 969
+    },
+    "toggle": {
+      "x": 1455,
+      "y": 61,
+      "width": 28,
+      "height": 28,
+      "right": 1483,
+      "bottom": 89
+    },
+    "composer": {
+      "x": 300,
+      "y": 845,
+      "width": 860,
+      "height": 125,
+      "right": 1160,
+      "bottom": 969
+    },
+    "send": {
+      "x": 1105,
+      "y": 923,
+      "width": 55,
+      "height": 34,
+      "right": 1160,
+      "bottom": 957
+    },
+    "toolButtons": [
+      {
+        "label": "添加附件（即将上线）",
+        "disabled": true,
+        "text": ""
+      },
+      {
+        "label": "预设选择（即将上线）",
+        "disabled": true,
+        "text": "预设（占位）"
+      },
+      {
+        "label": "模型选择（即将上线）",
+        "disabled": true,
+        "text": "模型（占位）"
+      }
+    ],
+    "sidebarThreads": [
+      "新建对话",
+      "新对话"
+    ],
+    "bodyScroll": {
+      "scrollWidth": 1512,
+      "clientWidth": 1512,
+      "scrollHeight": 982,
+      "clientHeight": 982
+    },
+    "overflowX": false,
+    "overflowY": false,
+    "darkScreenshot": {
+      "path": "docs/ui/screenshots/chat-markdown-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 223019
+    },
+    "lightScreenshot": {
+      "path": "docs/ui/screenshots/chat-markdown-light-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 226177
+    }
+  },
+  "light": {
+    "theme": "light",
+    "composer": {
+      "x": 300,
+      "y": 845,
+      "width": 860,
+      "height": 125,
+      "right": 1160,
+      "bottom": 969
+    },
+    "send": {
+      "x": 1105,
+      "y": 923,
+      "width": 55,
+      "height": 34,
+      "right": 1160,
+      "bottom": 957
+    },
+    "mathCount": 6,
+    "overflowY": false
+  },
+  "diagnostics": {
+    "errors": [],
+    "ignored": []
+  }
+}
