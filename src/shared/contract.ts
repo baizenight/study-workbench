@@ -2,6 +2,13 @@ import type { ConnectionTestResult, Mode, ModelCapability, Snapshot, Theme } fro
 import type { ChatReference, ChatSnapshot, ChatStreamEvent } from './chat';
 import type { PresetDraft, PresetExportFile, PresetSnapshot } from './presets';
 import type {
+  ArtifactContent,
+  ArtifactSnapshot,
+  ArtifactKind,
+  ExportArtifactResult,
+  SaveArtifactResult
+} from './artifacts';
+import type {
   LibraryDigestContent,
   LibraryImportFile,
   LibraryImportResult,
@@ -81,6 +88,11 @@ export const IPC_CHANNELS = {
   importWhiteNoiseFiles: 'white-noise:import-files',
   deleteWhiteNoiseTrack: 'white-noise:delete-track',
   readWhiteNoiseAudio: 'white-noise:read-audio',
+  listArtifacts: 'workbench:list-artifacts',
+  saveArtifact: 'workbench:save-artifact',
+  readArtifact: 'workbench:read-artifact',
+  openArtifact: 'workbench:open-artifact',
+  exportArtifact: 'workbench:export-artifact',
   getPresetSnapshot: 'workbench:get-preset-snapshot',
   createPreset: 'workbench:create-preset',
   updatePreset: 'workbench:update-preset',
@@ -266,6 +278,24 @@ export interface SelectChatModelRequest extends ChatThreadRequest {
   modelConfigId: string | null;
 }
 
+/** 产物文件操作始终携带模式与工作区标识；文件名由后端校验，绝不接受任意路径。 */
+export interface ArtifactScopeRequest {
+  mode: Mode;
+  workspaceId: string;
+}
+
+export interface SaveArtifactRequest extends ArtifactScopeRequest {
+  title: string;
+  kind: ArtifactKind;
+  content: string;
+}
+
+export interface ArtifactFileRequest extends ArtifactScopeRequest {
+  fileName: string;
+}
+
+export interface ExportArtifactRequest extends ArtifactFileRequest {}
+
 export interface SelectChatPresetRequest extends ChatThreadRequest {
   presetId: string;
 }
@@ -398,6 +428,11 @@ export interface WorkbenchApi {
   importWhiteNoiseFiles(input: ImportWhiteNoiseFilesRequest): Promise<WhiteNoiseImportResult>;
   deleteWhiteNoiseTrack(input: DeleteWhiteNoiseTrackRequest): Promise<WhiteNoiseSnapshot>;
   readWhiteNoiseAudio(input: ReadWhiteNoiseAudioRequest): Promise<WhiteNoiseAudioContent>;
+  listArtifacts(input: ArtifactScopeRequest): Promise<ArtifactSnapshot>;
+  saveArtifact(input: SaveArtifactRequest): Promise<SaveArtifactResult>;
+  readArtifact(input: ArtifactFileRequest): Promise<ArtifactContent>;
+  openArtifact(input: ArtifactFileRequest): Promise<void>;
+  exportArtifact(input: ExportArtifactRequest): Promise<ExportArtifactResult>;
   getWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<WorkspaceFilesSnapshot>;
   readWorkspaceFile(input: ReadWorkspaceFileRequest): Promise<WorkspaceFileContent>;
   watchWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<WorkspaceFilesSnapshot>;

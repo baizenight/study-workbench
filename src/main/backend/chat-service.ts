@@ -9,11 +9,9 @@ import type {
 } from '../../shared/chat';
 import { DEFAULT_THREAD_TITLE } from '../../shared/chat';
 import { isMode, type Mode } from '../../shared/domain';
-import { DEFAULT_PRESET_ID, type Preset } from '../../shared/presets';
-import type {
-  AgentRuntimeMessage,
-  ChatModelResolver
-} from './agent-runtime';
+import { DEFAULT_PRESET_ID, toolPermissionsFromPreset, type Preset } from '../../shared/presets';
+import type { AgentRuntimeMessage, ChatModelResolver } from './agent-runtime';
+import type { ArtifactToolStore } from './builtin-tools';
 import {
   buildRuntimeMessages,
   cloneMessage,
@@ -72,12 +70,17 @@ export interface ChatServiceOptions {
   resolveModel?: ChatModelResolver;
   /** 模型选择校验（可选）；默认只校验 ID 格式，由解析器处理失效配置。 */
   hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
-  /** 预设解析器（读取预设库）；提供后系统提示词自动接入预设策略、输出约束与工具权限。 */
+  /**
+   * 预设解析器（读取预设库）；系统提示词、输出约束、默认模型与工具权限统一来自同一次解析。
+   * 未提供或解析不到预设时工具权限全部关闭（fail-closed）。
+   */
   resolvePreset?: ChatPresetResolver;
   /** 系统提示词拼装器覆盖（测试用）；省略时按当前模式的基础提示词、模式扩展点与线程预设拼装。 */
   systemPromptAssembler?: SystemPromptAssembler;
   /** 当前工作区资料库解析器（文件名/标题触发判断与按需检索）；省略时资料检索工具不可用。 */
   resolveLibrary?: ChatLibraryResolver;
+  /** 工作区产物文件写入端口；提供时 save_artifact 工具可用（仍受 artifact-write 权限控制）。 */
+  artifactStore?: ArtifactToolStore;
   makeId?: () => string;
   now?: () => string;
   onStreamEvent?: (event: ChatStreamEvent) => void;
@@ -94,6 +97,7 @@ export class ChatService {
   private readonly resolvePreset?: ChatPresetResolver;
   private readonly systemPromptAssembler?: SystemPromptAssembler;
   private readonly resolveLibrary?: ChatLibraryResolver;
+  private readonly artifactStore?: ArtifactToolStore;
   private readonly makeId: () => string;
   private readonly now: () => string;
   private readonly onWarning?: (warning: string) => void;
@@ -109,6 +113,7 @@ export class ChatService {
     this.resolvePreset = options.resolvePreset;
     this.systemPromptAssembler = options.systemPromptAssembler;
     this.resolveLibrary = options.resolveLibrary;
+    this.artifactStore = options.artifactStore;
     this.makeId = options.makeId ?? randomUUID;
     this.now = options.now ?? (() => new Date().toISOString());
     this.onWarning = options.onWarning;
@@ -280,6 +285,7 @@ export class ChatService {
       const currentThreadState = await this.store.get(scope);
       const threadBefore = findThread(currentThreadState, threadId);
       const preset = await this.resolvePresetForThread(threadBefore);
+      const toolPermissions = preset ? toolPermissionsFromPreset(preset) : [];
       const baseSystemPrompt = await this.assembleSystemPrompt(modeChat, {
         threadId,
         ...(preset ? { preset } : {})
@@ -339,8 +345,10 @@ export class ChatService {
         modelConfigId,
         systemPrompt,
         ...(preset ? { preset } : {}),
+        toolPermissions,
+        ...(this.artifactStore ? { artifactStore: this.artifactStore } : {}),
         ...(retrieval
-          ? { tools: retrieval.tools, finalizeAnswer: retrieval.finalizeAnswer }
+          ? { extraTools: retrieval.tools, finalizeAnswer: retrieval.finalizeAnswer }
           : {}),
         ...(this.resolveModel ? { resolveModel: this.resolveModel } : {})
       });
@@ -359,6 +367,7 @@ export class ChatService {
       const currentThreadState = await this.store.get(scope);
       const threadBefore = findThread(currentThreadState, threadId);
       const preset = await this.resolvePresetForThread(threadBefore);
+      const toolPermissions = preset ? toolPermissionsFromPreset(preset) : [];
       const retryPreview = resolveRetryTarget(threadBefore, targetMessageId);
       const retryReferences = normalizeChatReferences(retryPreview.userMessage.references);
       const baseSystemPrompt = await this.assembleSystemPrompt(modeChat, {
@@ -416,8 +425,10 @@ export class ChatService {
         modelConfigId,
         systemPrompt,
         ...(preset ? { preset } : {}),
+        toolPermissions,
+        ...(this.artifactStore ? { artifactStore: this.artifactStore } : {}),
         ...(retrieval
-          ? { tools: retrieval.tools, finalizeAnswer: retrieval.finalizeAnswer }
+          ? { extraTools: retrieval.tools, finalizeAnswer: retrieval.finalizeAnswer }
           : {}),
         ...(this.resolveModel ? { resolveModel: this.resolveModel } : {})
       });
@@ -465,6 +476,7 @@ export class ChatService {
   }
 
   private async resolvePresetForThread(thread: ChatThread): Promise<Preset | null> {
+    // 无解析器时返回 null，工具权限全部关闭（fail-closed）；缺失预设回退默认预设。
     if (!this.resolvePreset) return null;
     const requestedId = thread.presetId ?? DEFAULT_PRESET_ID;
     let preset = await this.resolvePreset(requestedId);

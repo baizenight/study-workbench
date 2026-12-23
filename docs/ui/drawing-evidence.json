@@ -1,0 +1,507 @@
+{
+  "ok": true,
+  "ticket": "16-drawing-and-artifacts",
+  "generatedAt": "2026-12-23T13:29:24.156Z",
+  "viewport": {
+    "width": 1512,
+    "height": 982,
+    "devicePixelRatio": 1
+  },
+  "checks": [
+    {
+      "name": "构建主进程与渲染层并校验产物",
+      "ok": true
+    },
+    {
+      "name": "准备隔离数据目录，首次启动 Electron 并解析备考工作区",
+      "ok": true,
+      "detail": {
+        "workspaceId": "2d72b49f-6fe0-4cab-8c6f-c2f80ded3eda",
+        "workspaceName": "默认工作区"
+      }
+    },
+    {
+      "name": "写入包含 Mermaid / SVG / 函数图 / 几何图的 threads.json 夹具",
+      "ok": true,
+      "detail": {
+        "threadsPath": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-16-drawing-DdGv7S/data/workspaces/exam/2d72b49f-6fe0-4cab-8c6f-c2f80ded3eda/threads/threads.json"
+      }
+    },
+    {
+      "name": "二次启动 Electron 并等待四类绘图在对话内完成渲染",
+      "ok": true,
+      "detail": {
+        "kinds": [
+          "mermaid",
+          "svg",
+          "function",
+          "geometry"
+        ],
+        "views": [
+          {
+            "kind": "mermaid",
+            "present": true,
+            "width": 301,
+            "height": 306,
+            "dataUrl": true,
+            "imageComplete": true,
+            "imageNaturalWidth": 148,
+            "svgShapes": 0
+          },
+          {
+            "kind": "svg",
+            "present": true,
+            "width": 301,
+            "height": 137,
+            "dataUrl": true,
+            "imageComplete": true,
+            "imageNaturalWidth": 200,
+            "svgShapes": 0
+          },
+          {
+            "kind": "function",
+            "present": true,
+            "width": 301,
+            "height": 257,
+            "dataUrl": false,
+            "imageComplete": false,
+            "imageNaturalWidth": 0,
+            "svgShapes": 32
+          },
+          {
+            "kind": "geometry",
+            "present": true,
+            "width": 301,
+            "height": 229,
+            "dataUrl": false,
+            "imageComplete": false,
+            "imageNaturalWidth": 0,
+            "svgShapes": 24
+          }
+        ],
+        "saveButtons": 4
+      }
+    },
+    {
+      "name": "切换 dark 主题并截取对话绘图 1512x982 截图",
+      "ok": true,
+      "detail": {
+        "theme": "dark",
+        "kind": "chat-drawings",
+        "path": "docs/ui/screenshots/drawing-dark-1512x982.png",
+        "width": 1512,
+        "height": 982,
+        "bytes": 225060,
+        "sha256": "1d264502d4e83634ca0509517d16c0f2eb89f0738f622e479a5cc0f3a2b93468"
+      }
+    },
+    {
+      "name": "切换 light 主题并截取对话绘图 1512x982 截图",
+      "ok": true,
+      "detail": {
+        "theme": "light",
+        "kind": "chat-drawings",
+        "path": "docs/ui/screenshots/drawing-light-1512x982.png",
+        "width": 1512,
+        "height": 982,
+        "bytes": 227753,
+        "sha256": "e3126ebac6398533e26553a79f78e6f3c09abd18ef0ebe11e4fae910edfa448a"
+      }
+    },
+    {
+      "name": "通过对话绘图按钮将四类绘图保存为工作区产物文件",
+      "ok": true,
+      "detail": {
+        "artifacts": [
+          "几何图形.geometry.json",
+          "函数图像.function.json",
+          "SVG-图.svg",
+          "Mermaid-图.mmd"
+        ]
+      }
+    },
+    {
+      "name": "打开产物文件面板并从磁盘重新读取渲染函数图产物",
+      "ok": true,
+      "detail": {
+        "theme": "dark",
+        "kind": "artifact-panel",
+        "preview": "function",
+        "path": "docs/ui/screenshots/drawing-artifacts-panel-dark-1512x982.png",
+        "width": 1512,
+        "height": 982,
+        "bytes": 162506,
+        "sha256": "f28b1b9f5cd9bb98b0fcaca4a760d8271daf474a8bec14a63b15f0dbccf4024c"
+      }
+    },
+    {
+      "name": "联网边界：渲染与产物预览期间无外部网络请求",
+      "ok": true,
+      "detail": {
+        "requestCount": 153,
+        "externalRequests": 0,
+        "externalResources": 0
+      }
+    },
+    {
+      "name": "关闭 Electron 后复用同一数据目录重启",
+      "ok": true
+    },
+    {
+      "name": "重启后产物仍存在且可重新打开渲染（暗色截图）",
+      "ok": true,
+      "detail": {
+        "theme": "dark",
+        "kind": "artifact-restart",
+        "preview": "function",
+        "path": "docs/ui/screenshots/drawing-artifact-restart-dark-1512x982.png",
+        "width": 1512,
+        "height": 982,
+        "bytes": 162695,
+        "sha256": "e4222dfa2ad5ec8da0052810738be249b41f230ce033d624522e1ecc2fc1c807"
+      }
+    },
+    {
+      "name": "重启后渲染无外部网络请求",
+      "ok": true,
+      "detail": {
+        "requestCount": 36,
+        "externalRequests": 0
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "theme": "dark",
+      "kind": "chat-drawings",
+      "path": "docs/ui/screenshots/drawing-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 225060,
+      "sha256": "1d264502d4e83634ca0509517d16c0f2eb89f0738f622e479a5cc0f3a2b93468"
+    },
+    {
+      "theme": "light",
+      "kind": "chat-drawings",
+      "path": "docs/ui/screenshots/drawing-light-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 227753,
+      "sha256": "e3126ebac6398533e26553a79f78e6f3c09abd18ef0ebe11e4fae910edfa448a"
+    },
+    {
+      "theme": "dark",
+      "kind": "artifact-panel",
+      "preview": "function",
+      "path": "docs/ui/screenshots/drawing-artifacts-panel-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 162506,
+      "sha256": "f28b1b9f5cd9bb98b0fcaca4a760d8271daf474a8bec14a63b15f0dbccf4024c"
+    },
+    {
+      "theme": "dark",
+      "kind": "artifact-restart",
+      "preview": "function",
+      "path": "docs/ui/screenshots/drawing-artifact-restart-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 162695,
+      "sha256": "e4222dfa2ad5ec8da0052810738be249b41f230ce033d624522e1ecc2fc1c807"
+    }
+  ],
+  "fixtures": {
+    "threadId": "thread-drawing-16",
+    "workspaceId": "2d72b49f-6fe0-4cab-8c6f-c2f80ded3eda",
+    "kinds": [
+      "mermaid",
+      "svg",
+      "function",
+      "geometry"
+    ],
+    "files": [
+      "mermaid.mmd",
+      "sample.svg",
+      "function.json",
+      "geometry.json"
+    ]
+  },
+  "artifacts": {
+    "savedByUi": [
+      {
+        "fileName": "几何图形.geometry.json",
+        "title": "几何图形",
+        "kind": "geometry",
+        "sizeBytes": 277,
+        "updatedAt": "2026-12-23T13:29:30.716Z"
+      },
+      {
+        "fileName": "函数图像.function.json",
+        "title": "函数图像",
+        "kind": "function",
+        "sizeBytes": 124,
+        "updatedAt": "2026-12-23T13:29:30.530Z"
+      },
+      {
+        "fileName": "SVG-图.svg",
+        "title": "SVG-图",
+        "kind": "svg",
+        "sizeBytes": 378,
+        "updatedAt": "2026-12-23T13:29:30.349Z"
+      },
+      {
+        "fileName": "Mermaid-图.mmd",
+        "title": "Mermaid-图",
+        "kind": "mermaid",
+        "sizeBytes": 107,
+        "updatedAt": "2026-12-23T13:29:30.176Z"
+      }
+    ],
+    "afterRestart": [
+      {
+        "fileName": "几何图形.geometry.json",
+        "title": "几何图形",
+        "kind": "geometry",
+        "sizeBytes": 277,
+        "updatedAt": "2026-12-23T13:29:30.716Z"
+      },
+      {
+        "fileName": "函数图像.function.json",
+        "title": "函数图像",
+        "kind": "function",
+        "sizeBytes": 124,
+        "updatedAt": "2026-12-23T13:29:30.530Z"
+      },
+      {
+        "fileName": "SVG-图.svg",
+        "title": "SVG-图",
+        "kind": "svg",
+        "sizeBytes": 378,
+        "updatedAt": "2026-12-23T13:29:30.349Z"
+      },
+      {
+        "fileName": "Mermaid-图.mmd",
+        "title": "Mermaid-图",
+        "kind": "mermaid",
+        "sizeBytes": 107,
+        "updatedAt": "2026-12-23T13:29:30.176Z"
+      }
+    ]
+  },
+  "network": {
+    "requests": [
+      "data:image/svg+xml;charset=utf-8,%3Csvg%20viewBox%3D%220%200%20200%20120%22%20width%3D%22200%22%20height%3D%22120%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%20%20%3Crect%20x%3D%2216%22%20y%3D%2218%22%20width%3D%2272%22%20height%3D%2246%22%20fill%3D%22%23e0f2fe%22%20stroke%3D%22%230369a1%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%22142%22%20cy%3D%2241%22%20r%3D%2223%22%20fill%3D%22%23fde68a%22%20stroke%3D%22%23b45309%22%2F%3E%0A%20%20%3Cline%20x1%3D%2220%22%20y1%3D%2288%22%20x2%3D%22180%22%20y2%3D%2288%22%20stroke%3D%22%23334155%22%20stroke-width%3D%222%22%2F%3E%0A%20%20%3Ctext%20x%3D%22100%22%20y%3D%22110%22%20text-anchor%3D%22middle%22%20font-size%3D%2212%22%20fill%3D%22%23334155%22%3E%E7%A4%BA%E4%BE%8B%E5%9B%BE%E5%BD%A2%3C%2Ftext%3E%0A%3C%2Fsvg%3E",
+      "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20id%3D%22drawing-mermaid-1%22%20class%3D%22mermaid%20mermaid-flowchart%22%20viewBox%3D%220%200%20426%20433%22%20width%3D%22100%25%22%20aria-roledescription%3D%22flowchart%22%20data-mermaid-version%3D%2213.0.0%22%20style%3D%22max-width%3A426px%3B--_ff%3Avar(--mermaid-fontFamily%2C%26quot%3BSegoe%20UI%20Variable%20Text%26quot%3B%2C%20%26quot%3BSegoe%20UI%26quot%3B%2C%20%26quot%3BPingFang%20SC%26quot%3B%2C%20%26quot%3BMicrosoft%20YaHei%20UI%26quot%3B%2C%20%26quot%3BMicrosoft%20YaHei%26quot%3B%2C%20system-ui%2C%20sans-serif)%3B--_fs%3Avar(--mermaid-fontSize%2C16px)%3B--_mb%3Avar(--mermaid-mainBkg%2C%23383849)%3B--_nb%3Avar(--mermaid-nodeBorder%2C%23b9a6ff)%3B--_nt%3Avar(--mermaid-nodeTextColor%2Ccolor(from%20color(from%20var(--_mb)%20srgb-linear%20clamp(0%2C((0.2126*r%20%2B%200.7152*g%20%2B%200.0722*b)%20-%200.227904)*1e9%2C1)%200%200%20%2F%201)%20srgb%20calc(0.968627%20%2B%20-0.784314*r)%20calc(0.960784%20%2B%20-0.776471*r)%20calc(0.988235%20%2B%20-0.756863*r)))%3B--_sw%3Avar(--mermaid-strokeWidth%2C1px)%3B--_l%3Avar(--mermaid-lineColor%2C%23b9a6ff)%3B--_ah%3Avar(--mermaid-arrowheadColor%2Cvar(--_l))%3B--_feb%3Avar(--mermaid-flowchartEdgeLabelBackground%2Cvar(--_el))%3B--_el%3Avar(--mermaid-edgeLabelBackground%2C%232f2f3b)%3B--_fel%3Avar(--mermaid-flowchartEdgeLabelColor%2Ccolor(from%20color(from%20var(--_feb)%20srgb-linear%20clamp(0%2C((0.2126*r%20%2B%200.7152*g%20%2B%200.0722*b)%20-%200.165794)*1e9%2C1)%20clamp(0%2C((0.2126*r%20%2B%200.7152*g%20%2B%200.0722*b)%20-%200.175)*1e9%2C1)%200%20%2F%201)%20srgb%20calc(0.968627%20%2B%200.031373*r%20%2B%20-1*g)%20calc(0.960784%20%2B%200.039216*r%20%2B%20-1*g)%20calc(0.988235%20%2B%200.011765*r%20%2B%20-1*g)))%22%20font-family%3D%22var(--_ff)%22%20font-size%3D%22var(--_fs)%22%3E%3Cg%20class%3D%22edgePaths%22%20fill%3D%22none%22%20stroke%3D%22var(--_l)%22%20stroke-width%3D%22var(--_sw)%22%20stroke-linecap%3D%22round%22%3E%3Cg%20class%3D%22edge%20flowchart-link%20edge-thickness-normal%20edge-pattern-solid%22%20data-id%3D%22L_A_B_0%22%20data-ast%3D%22e%3AA%26gt%3BB%22%3E%3Cpath%20d%3D%22M213%2C59L213%2C102%22%20fill%3D%22none%22%2F%3E%3Cpath%20class%3D%22marker%22%20d%3D%22M213%2C109L209%2C101L217%2C101Z%22%20fill%3D%22var(--_ah)%22%20stroke%3D%22none%22%2F%3E%3C%2Fg%3E%3Cg%20class%3D%22edge%20flowchart-link%20edge-thickness-normal%20edge-pattern-solid%22%20data-id%3D%22L_B_C_0%22%20data-ast%3D%22e%3AB%26gt%3BC%22%3E%3Cpath%20d%3D%22M201.7%2C268.7L201.7%2C293A5%2C5%200%200%2C1%20196.7%2C298L103%2C298A5%2C5%200%200%2C0%2098%2C303L98%2C366.5%22%20fill%3D%22none%22%2F%3E%3Cpath%20class%3D%22marker%22%20d%3D%22M98%2C373.5L94%2C365.5L102%2C365.5Z%22%20fill%3D%22var(--_ah)%22%20stroke%3D%22none%22%2F%3E%3C%2Fg%3E%3Cg%20class%3D%22edge%20flowchart-link%20edge-thickness-normal%20edge-pattern-solid%22%20data-id%3D%22L_B_D_0%22%20data-ast%3D%22e%3AB%26gt%3BD%22%3E%3Cpath%20d%3D%22M224.3%2C268.7L224.3%2C293A5%2C5%200%200%2C0%20229.3%2C298L323%2C298A5%2C5%200%200%2C1%20328%2C303L328%2C366.5%22%20fill%3D%22none%22%2F%3E%3Cpath%20class%3D%22marker%22%20d%3D%22M328%2C373.5L324%2C365.5L332%2C365.5Z%22%20fill%3D%22var(--_ah)%22%20stroke%3D%22none%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3Cg%20class%3D%22edgeLabels%22%3E%3Cg%20class%3D%22edgeLabel%22%20data-id%3D%22L_B_C_0%22%3E%3Crect%20x%3D%2282%22%20y%3D%22316%22%20width%3D%2232%22%20height%3D%2229%22%20rx%3D%226%22%20fill%3D%22var(--_feb)%22%20stroke%3D%22var(--_l)%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20fill%3D%22var(--_fel)%22%20x%3D%2298%22%20y%3D%22337%22%20text-anchor%3D%22middle%22%3E%E6%98%AF%3C%2Ftext%3E%3C%2Fg%3E%3Cg%20class%3D%22edgeLabel%22%20data-id%3D%22L_B_D_0%22%3E%3Crect%20x%3D%22312%22%20y%3D%22316%22%20width%3D%2232%22%20height%3D%2229%22%20rx%3D%226%22%20fill%3D%22var(--_feb)%22%20stroke%3D%22var(--_l)%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20fill%3D%22var(--_fel)%22%20x%3D%22328%22%20y%3D%22337%22%20text-anchor%3D%22middle%22%3E%E5%90%A6%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fg%3E%3Cg%20class%3D%22nodes%22%20fill%3D%22var(--_nt)%22%3E%3Cg%20class%3D%22node%20default%22%20data-id%3D%22A%22%20data-ast%3D%22n%3AA%22%20transform%3D%22translate(213%2C33.5)%22%3E%3Crect%20x%3D%22-90%22%20y%3D%22-25.5%22%20width%3D%22180%22%20height%3D%2251%22%20fill%3D%22var(--_mb)%22%20stroke%3D%22var(--_nb)%22%20stroke-width%3D%22var(--_sw)%22%2F%3E%3Ctext%20x%3D%220%22%20y%3D%226.5%22%20text-anchor%3D%22middle%22%3E%E5%BC%80%E5%A7%8B%3C%2Ftext%3E%3C%2Fg%3E%3Cg%20class%3D%22node%20default%22%20data-id%3D%22B%22%20data-ast%3D%22n%3AB%22%20transform%3D%22translate(213%2C194.5)%22%3E%3Cpolygon%20points%3D%220%2C-85.5%2085.5%2C0%200%2C85.5%20-85.5%2C0%22%20fill%3D%22var(--_mb)%22%20stroke%3D%22var(--_nb)%22%20stroke-width%3D%22var(--_sw)%22%2F%3E%3Ctext%20x%3D%220%22%20y%3D%226.5%22%20text-anchor%3D%22middle%22%3E%E6%98%AF%E5%90%A6%E7%90%86%E8%A7%A3%3F%3C%2Ftext%3E%3C%2Fg%3E%3Cg%20class%3D%22node%20default%22%20data-id%3D%22C%22%20data-ast%3D%22n%3AC%22%20transform%3D%22translate(98%2C399)%22%3E%3Crect%20x%3D%22-90%22%20y%3D%22-25.5%22%20width%3D%22180%22%20height%3D%2251%22%20fill%3D%22var(--_mb)%22%20stroke%3D%22var(--_nb)%22%20stroke-width%3D%22var(--_sw)%22%2F%3E%3Ctext%20x%3D%220%22%20y%3D%226.5%22%20text-anchor%3D%22middle%22%3E%E7%BB%A7%E7%BB%AD%E7%BB%83%E4%B9%A0%3C%2Ftext%3E%3C%2Fg%3E%3Cg%20class%3D%22node%20default%22%20data-id%3D%22D%22%20data-ast%3D%22n%3AD%22%20transform%3D%22translate(328%2C399)%22%3E%3Crect%20x%3D%22-90%22%20y%3D%22-25.5%22%20width%3D%22180%22%20height%3D%2251%22%20fill%3D%22var(--_mb)%22%20stroke%3D%22var(--_nb)%22%20stroke-width%3D%22var(--_sw)%22%2F%3E%3Ctext%20x%3D%220%22%20y%3D%226.5%22%20text-anchor%3D%22middle%22%3E%E5%A4%8D%E4%B9%A0%E7%AC%94%E8%AE%B0%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20id%3D%22drawing-mermaid-1%22%20class%3D%22mermaid%20mermaid-flowchart%22%20viewBox%3D%220%200%20426%20433%22%20width%3D%22100%25%22%20aria-roledescription%3D%22flowchart%22%20data-mermaid-version%3D%2213.0.0%22%20style%3D%22max-width%3A426px%3B--_ff%3Avar(--mermaid-fontFamily%2C%26quot%3BSegoe%20UI%20Variable%20Text%26quot%3B%2C%20%26quot%3BSegoe%20UI%26quot%3B%2C%20%26quot%3BPingFang%20SC%26quot%3B%2C%20%26quot%3BMicrosoft%20YaHei%20UI%26quot%3B%2C%20%26quot%3BMicrosoft%20YaHei%26quot%3B%2C%20system-ui%2C%20sans-serif)%3B--_fs%3Avar(--mermaid-fontSize%2C16px)%3B--_mb%3Avar(--mermaid-mainBkg%2C%23faf7f1)%3B--_nb%3Avar(--mermaid-nodeBorder%2C%235f44d8)%3B--_nt%3Avar(--mermaid-nodeTextColor%2Ccolor(from%20color(from%20var(--_mb)%20srgb-linear%20clamp(0%2C((0.2126*r%20%2B%200.7152*g%20%2B%200.0722*b)%20-%200.21399)*1e9%2C1)%200%200%20%2F%201)%20srgb%20calc(1%20%2B%20-0.858824*r)%20calc(1%20%2B%20-0.870588*r)%20calc(1%20%2B%20-0.831373*r)))%3B--_sw%3Avar(--mermaid-strokeWidth%2C1px)%3B--_l%3Avar(--mermaid-lineColor%2C%235f44d8)%3B--_ah%3Avar(--mermaid-arrowheadColor%2Cvar(--_l))%3B--_feb%3Avar(--mermaid-flowchartEdgeLabelBackground%2Cvar(--_el))%3B--_el%3Avar(--mermaid-edgeLabelBackground%2C%23ffffff)%3B--_fel%3Avar(--mermaid-flowchartEdgeLabelColor%2Ccolor(from%20color(from%20var(--_feb)%20srgb-linear%20clamp(0%2C((0.2126*r%20%2B%200.7152*g%20%2B%200.0722*b)%20-%200.175)*1e9%2C1)%20clamp(0%2C((0.2126*r%20%2B%200.7152*g%20%2B%200.0722*b)%20-%200.248674)*1e9%2C1)%200%20%2F%201)%20srgb%20calc(1%20%2B%20-1*r%20%2B%200.141176*g)%20calc(1%20%2B%20-1*r%20%2B%200.129412*g)%20calc(1%20%2B%20-1*r%20%2B%200.168627*g)))%22%20font-family%3D%22var(--_ff)%22%20font-size%3D%22var(--_fs)%22%3E%3Cg%20class%3D%22edgePaths%22%20fill%3D%22none%22%20stroke%3D%22var(--_l)%22%20stroke-width%3D%22var(--_sw)%22%20stroke-linecap%3D%22round%22%3E%3Cg%20class%3D%22edge%20flowchart-link%20edge-thickness-normal%20edge-pattern-solid%22%20data-id%3D%22L_A_B_0%22%20data-ast%3D%22e%3AA%26gt%3BB%22%3E%3Cpath%20d%3D%22M213%2C59L213%2C102%22%20fill%3D%22none%22%2F%3E%3Cpath%20class%3D%22marker%22%20d%3D%22M213%2C109L209%2C101L217%2C101Z%22%20fill%3D%22var(--_ah)%22%20stroke%3D%22none%22%2F%3E%3C%2Fg%3E%3Cg%20class%3D%22edge%20flowchart-link%20edge-thickness-normal%20edge-pattern-solid%22%20data-id%3D%22L_B_C_0%22%20data-ast%3D%22e%3AB%26gt%3BC%22%3E%3Cpath%20d%3D%22M201.7%2C268.7L201.7%2C293A5%2C5%200%200%2C1%20196.7%2C298L103%2C298A5%2C5%200%200%2C0%2098%2C303L98%2C366.5%22%20fill%3D%22none%22%2F%3E%3Cpath%20class%3D%22marker%22%20d%3D%22M98%2C373.5L94%2C365.5L102%2C365.5Z%22%20fill%3D%22var(--_ah)%22%20stroke%3D%22none%22%2F%3E%3C%2Fg%3E%3Cg%20class%3D%22edge%20flowchart-link%20edge-thickness-normal%20edge-pattern-solid%22%20data-id%3D%22L_B_D_0%22%20data-ast%3D%22e%3AB%26gt%3BD%22%3E%3Cpath%20d%3D%22M224.3%2C268.7L224.3%2C293A5%2C5%200%200%2C0%20229.3%2C298L323%2C298A5%2C5%200%200%2C1%20328%2C303L328%2C366.5%22%20fill%3D%22none%22%2F%3E%3Cpath%20class%3D%22marker%22%20d%3D%22M328%2C373.5L324%2C365.5L332%2C365.5Z%22%20fill%3D%22var(--_ah)%22%20stroke%3D%22none%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3Cg%20class%3D%22edgeLabels%22%3E%3Cg%20class%3D%22edgeLabel%22%20data-id%3D%22L_B_C_0%22%3E%3Crect%20x%3D%2282%22%20y%3D%22316%22%20width%3D%2232%22%20height%3D%2229%22%20rx%3D%226%22%20fill%3D%22var(--_feb)%22%20stroke%3D%22var(--_l)%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20fill%3D%22var(--_fel)%22%20x%3D%2298%22%20y%3D%22337%22%20text-anchor%3D%22middle%22%3E%E6%98%AF%3C%2Ftext%3E%3C%2Fg%3E%3Cg%20class%3D%22edgeLabel%22%20data-id%3D%22L_B_D_0%22%3E%3Crect%20x%3D%22312%22%20y%3D%22316%22%20width%3D%2232%22%20height%3D%2229%22%20rx%3D%226%22%20fill%3D%22var(--_feb)%22%20stroke%3D%22var(--_l)%22%20stroke-width%3D%221%22%2F%3E%3Ctext%20fill%3D%22var(--_fel)%22%20x%3D%22328%22%20y%3D%22337%22%20text-anchor%3D%22middle%22%3E%E5%90%A6%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fg%3E%3Cg%20class%3D%22nodes%22%20fill%3D%22var(--_nt)%22%3E%3Cg%20class%3D%22node%20default%22%20data-id%3D%22A%22%20data-ast%3D%22n%3AA%22%20transform%3D%22translate(213%2C33.5)%22%3E%3Crect%20x%3D%22-90%22%20y%3D%22-25.5%22%20width%3D%22180%22%20height%3D%2251%22%20fill%3D%22var(--_mb)%22%20stroke%3D%22var(--_nb)%22%20stroke-width%3D%22var(--_sw)%22%2F%3E%3Ctext%20x%3D%220%22%20y%3D%226.5%22%20text-anchor%3D%22middle%22%3E%E5%BC%80%E5%A7%8B%3C%2Ftext%3E%3C%2Fg%3E%3Cg%20class%3D%22node%20default%22%20data-id%3D%22B%22%20data-ast%3D%22n%3AB%22%20transform%3D%22translate(213%2C194.5)%22%3E%3Cpolygon%20points%3D%220%2C-85.5%2085.5%2C0%200%2C85.5%20-85.5%2C0%22%20fill%3D%22var(--_mb)%22%20stroke%3D%22var(--_nb)%22%20stroke-width%3D%22var(--_sw)%22%2F%3E%3Ctext%20x%3D%220%22%20y%3D%226.5%22%20text-anchor%3D%22middle%22%3E%E6%98%AF%E5%90%A6%E7%90%86%E8%A7%A3%3F%3C%2Ftext%3E%3C%2Fg%3E%3Cg%20class%3D%22node%20default%22%20data-id%3D%22C%22%20data-ast%3D%22n%3AC%22%20transform%3D%22translate(98%2C399)%22%3E%3Crect%20x%3D%22-90%22%20y%3D%22-25.5%22%20width%3D%22180%22%20height%3D%2251%22%20fill%3D%22var(--_mb)%22%20stroke%3D%22var(--_nb)%22%20stroke-width%3D%22var(--_sw)%22%2F%3E%3Ctext%20x%3D%220%22%20y%3D%226.5%22%20text-anchor%3D%22middle%22%3E%E7%BB%A7%E7%BB%AD%E7%BB%83%E4%B9%A0%3C%2Ftext%3E%3C%2Fg%3E%3Cg%20class%3D%22node%20default%22%20data-id%3D%22D%22%20data-ast%3D%22n%3AD%22%20transform%3D%22translate(328%2C399)%22%3E%3Crect%20x%3D%22-90%22%20y%3D%22-25.5%22%20width%3D%22180%22%20height%3D%2251%22%20fill%3D%22var(--_mb)%22%20stroke%3D%22var(--_nb)%22%20stroke-width%3D%22var(--_sw)%22%2F%3E%3Ctext%20x%3D%220%22%20y%3D%226.5%22%20text-anchor%3D%22middle%22%3E%E5%A4%8D%E4%B9%A0%E7%AC%94%E8%AE%B0%3C%2Ftext%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/arrowheads-DDJrQaDS.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/base-DBtBulPN.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/basic-2VWUqkq0.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/chars-CgzF5iR3.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/classic-geometry-CxOraMm9.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/cursor-CkZmkt_S.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/declarations-BfkvxewX.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/dist-BdPYVUe2.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/document-Dms135TO.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/drop-D-2c1WqC.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/embed-block-fcbygmdm.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/entities-CCCnlQJS.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/expected-CpV8tuDQ.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/flow-parser-iSokz8Vs.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/flow-tables-CZ04Z8js.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/font-size-ZFVXy_sZ.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/framed-Cht-Bh5d.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/graph-BCilnK6k.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/graph-tKtE6QIn.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/group-title-position-DVNQ-x3H.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/index-2gUDYLxl.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/index-CyxsmJIH.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/kit-ORrLUTSd.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/markdown-warning-DYqzxaYy.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/node-paint-DWWDIeKJ.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/outline-D1H-m786.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/pin-CeVl9cas.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/render-VUA8B2Oh.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/route-BSFHQz7R.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/source-view-DuiC079Q.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/state-lexer-CxV59F1q.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/support-iMUWDwSb.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/tags-only-DuInMaTP.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/tokens-Bc14oQ9D.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/view-BKvFtG11.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/assets/web-fonts-iiAJjtzO.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/16-drawing-and-artifacts/dist/renderer/index.html"
+    ],
+    "externalRequests": [],
+    "requestCount": 153,
+    "externalResources": []
+  },
+  "console": {
+    "exceptions": [],
+    "consoleErrors": [],
+    "logErrors": []
+  },
+  "drawingDom": {
+    "chat": {
+      "views": [
+        {
+          "kind": "mermaid",
+          "present": true,
+          "width": 301,
+          "height": 306,
+          "dataUrl": true,
+          "imageComplete": true,
+          "imageNaturalWidth": 148,
+          "svgShapes": 0
+        },
+        {
+          "kind": "svg",
+          "present": true,
+          "width": 301,
+          "height": 137,
+          "dataUrl": true,
+          "imageComplete": true,
+          "imageNaturalWidth": 200,
+          "svgShapes": 0
+        },
+        {
+          "kind": "function",
+          "present": true,
+          "width": 301,
+          "height": 257,
+          "dataUrl": false,
+          "imageComplete": false,
+          "imageNaturalWidth": 0,
+          "svgShapes": 32
+        },
+        {
+          "kind": "geometry",
+          "present": true,
+          "width": 301,
+          "height": 229,
+          "dataUrl": false,
+          "imageComplete": false,
+          "imageNaturalWidth": 0,
+          "svgShapes": 24
+        }
+      ],
+      "saveButtons": 4,
+      "drawingErrors": 0,
+      "loading": 0,
+      "panelOpen": false,
+      "imageSources": []
+    },
+    "dark": {
+      "views": [
+        {
+          "kind": "mermaid",
+          "present": true,
+          "width": 301,
+          "height": 306,
+          "dataUrl": true,
+          "imageComplete": true,
+          "imageNaturalWidth": 148,
+          "svgShapes": 0
+        },
+        {
+          "kind": "svg",
+          "present": true,
+          "width": 301,
+          "height": 137,
+          "dataUrl": true,
+          "imageComplete": true,
+          "imageNaturalWidth": 200,
+          "svgShapes": 0
+        },
+        {
+          "kind": "function",
+          "present": true,
+          "width": 301,
+          "height": 257,
+          "dataUrl": false,
+          "imageComplete": false,
+          "imageNaturalWidth": 0,
+          "svgShapes": 32
+        },
+        {
+          "kind": "geometry",
+          "present": true,
+          "width": 301,
+          "height": 229,
+          "dataUrl": false,
+          "imageComplete": false,
+          "imageNaturalWidth": 0,
+          "svgShapes": 24
+        }
+      ],
+      "saveButtons": 4,
+      "drawingErrors": 0,
+      "loading": 0,
+      "panelOpen": false,
+      "imageSources": []
+    },
+    "light": {
+      "views": [
+        {
+          "kind": "mermaid",
+          "present": true,
+          "width": 301,
+          "height": 306,
+          "dataUrl": true,
+          "imageComplete": true,
+          "imageNaturalWidth": 148,
+          "svgShapes": 0
+        },
+        {
+          "kind": "svg",
+          "present": true,
+          "width": 301,
+          "height": 137,
+          "dataUrl": true,
+          "imageComplete": true,
+          "imageNaturalWidth": 200,
+          "svgShapes": 0
+        },
+        {
+          "kind": "function",
+          "present": true,
+          "width": 301,
+          "height": 257,
+          "dataUrl": false,
+          "imageComplete": false,
+          "imageNaturalWidth": 0,
+          "svgShapes": 32
+        },
+        {
+          "kind": "geometry",
+          "present": true,
+          "width": 301,
+          "height": 229,
+          "dataUrl": false,
+          "imageComplete": false,
+          "imageNaturalWidth": 0,
+          "svgShapes": 24
+        }
+      ],
+      "saveButtons": 4,
+      "drawingErrors": 0,
+      "loading": 0,
+      "panelOpen": false,
+      "imageSources": []
+    }
+  },
+  "artifactPanel": {
+    "open": true,
+    "label": "产物文件",
+    "items": [
+      "几何图形（几何图）",
+      "函数图像（函数图）",
+      "SVG-图（SVG 图）",
+      "Mermaid-图（Mermaid 图）"
+    ],
+    "previewView": "function"
+  },
+  "restartNetwork": {
+    "requestCount": 36,
+    "externalRequests": 0
+  }
+}

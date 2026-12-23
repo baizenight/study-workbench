@@ -5,8 +5,8 @@ import {
   LoadAPIKeyError,
   NoSuchModelError,
   ToolLoopAgent,
-  isStepCount,
   jsonSchema,
+  stepCountIs,
   tool,
   type LanguageModel,
   type ModelMessage,
@@ -263,6 +263,35 @@ function normalizeFailure(error: unknown): Error {
   return new AgentRuntimeError('unknown');
 }
 
+/** 仅当本次请求提供了应用内工具时才注入 AI SDK tools，保持无工具请求体不变。 */
+function createAiSdkTools(request: AgentRuntimeRequest): ToolSet | undefined {
+  const definitions = request.tools ?? [];
+  if (definitions.length === 0) return undefined;
+  const tools: ToolSet = {};
+  for (const definition of definitions) {
+    tools[definition.name] = tool({
+      description: definition.description,
+      inputSchema: jsonSchema(definition.inputSchema as Parameters<typeof jsonSchema>[0]),
+      execute: async (input, options) => {
+        const result = await definition.execute(input);
+        if (request.onToolEvent) {
+          await request.onToolEvent({
+            type: 'tool-result',
+            toolName: definition.name,
+            toolCallId: options.toolCallId,
+            output: result.output,
+            ...(result.displayMarkdown !== undefined
+              ? { displayMarkdown: result.displayMarkdown }
+              : {})
+          });
+        }
+        return result.output;
+      }
+    });
+  }
+  return tools;
+}
+
 export function createAiSdkAgentRuntime(
   options: CreateAiSdkAgentRuntimeOptions = {}
 ): AgentRuntime {
@@ -289,29 +318,14 @@ export function createAiSdkAgentRuntime(
         const model = createLanguageModel(modelConfig, resolved, options);
         let streamError: unknown;
         let hasStreamError = false;
-
-        let aiTools: ToolSet | undefined;
-        if (request.tools && request.tools.length > 0) {
-          const toolSet: ToolSet = {};
-          for (const appTool of request.tools) {
-            toolSet[appTool.name] = tool({
-              description: appTool.description,
-              inputSchema: jsonSchema<Record<string, unknown>>(appTool.inputSchema as never),
-              execute: async (input, execOptions) => {
-                const signal = execOptions?.abortSignal;
-                return appTool.execute(input, signal ? { signal } : undefined);
-              }
-            });
-          }
-          aiTools = toolSet;
-        }
+        const tools = createAiSdkTools(request);
 
         const agent = new ToolLoopAgent({
           id: AGENT_ID,
           model,
           instructions: request.systemPrompt ?? CHAT_BASE_SYSTEM_PROMPT,
-          ...(aiTools ? { tools: aiTools, stopWhen: isStepCount(5) } : {}),
           maxRetries: 0,
+          ...(tools ? { tools, stopWhen: stepCountIs(8) } : {}),
           onError: (event) => {
             if (!hasStreamError) {
               hasStreamError = true;

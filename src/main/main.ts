@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -9,8 +9,8 @@ import {
   type WindowState
 } from '../shared/contract';
 import type { ChatStreamEvent } from '../shared/chat';
+import type { Mode, Theme } from '../shared/domain';
 import type { WorkspaceFilesChangedEvent } from '../shared/workspace-files';
-import type { Theme } from '../shared/domain';
 import { createLocalDigestProcessors } from './backend/digest/local-processors';
 import {
   createIpcSenderGuard,
@@ -25,6 +25,8 @@ import { openWhiteNoiseStore, type WhiteNoiseStore } from './backend/white-noise
 import { WorkspaceFileService } from './backend/workspace-files';
 import { registerWorkspaceFilesIpc } from './backend/workspace-files-ipc';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
+import { ArtifactService } from './backend/artifact-service';
+import { registerArtifactIpc } from './backend/artifact-ipc';
 import { openPresetStore, type PresetStore } from './backend/preset-store';
 import { registerPresetIpc } from './backend/preset-ipc';
 import { ChatService } from './backend/chat-service';
@@ -51,6 +53,7 @@ let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
 let timerStore: TimerStore | null = null;
 let chatService: ChatService | null = null;
+let artifactService: ArtifactService | null = null;
 let presetStore: PresetStore | null = null;
 let whiteNoiseStore: WhiteNoiseStore | null = null;
 let workspaceFileService: WorkspaceFileService | null = null;
@@ -84,9 +87,21 @@ function resolveDataRoot(): string {
   return path.join(app.getPath('userData'), 'workbench-data');
 }
 
+function createWorkspaceResolver(
+  workbenchStore: WorkbenchStore
+): (mode: Mode, workspaceId: string) => Promise<boolean> {
+  return async (mode, workspaceId) => {
+    const snapshot = await workbenchStore.getSnapshot();
+    return snapshot.workspaces.some(
+      (workspace) => workspace.id === workspaceId && workspace.mode === mode
+    );
+  };
+}
+
 function createChatService(
   workbenchStore: WorkbenchStore,
-  activePresetStore: PresetStore
+  activePresetStore: PresetStore,
+  artifacts: ArtifactService
 ): ChatService {
   const service = new ChatService({
     repository: new FileThreadRepository({
@@ -110,12 +125,8 @@ function createChatService(
       const snapshot = await workbenchStore.getSnapshot();
       return snapshot.modelConfigs.some((config) => config.id === configId);
     },
-    resolveWorkspace: async (mode, workspaceId) => {
-      const snapshot = await workbenchStore.getSnapshot();
-      return snapshot.workspaces.some(
-        (workspace) => workspace.id === workspaceId && workspace.mode === mode
-      );
-    },
+    resolveWorkspace: createWorkspaceResolver(workbenchStore),
+    artifactStore: artifacts,
     onWarning: (warning) => console.warn(warning)
   });
   shutdownCoordinator.register({
@@ -183,8 +194,14 @@ async function ensureBackend(): Promise<WorkbenchStore> {
       timeoutMs: 5000
     });
   }
+  if (!artifactService) {
+    artifactService = new ArtifactService({
+      dataRoot: resolveDataRoot(),
+      resolveWorkspace: createWorkspaceResolver(workbenchStore)
+    });
+  }
   if (!chatService) {
-    chatService = createChatService(workbenchStore, activePresetStore);
+    chatService = createChatService(workbenchStore, activePresetStore, artifactService);
   }
   if (!activeTimerStore) {
     activeTimerStore = await openTimerStore({ dataRoot: resolveDataRoot() });
@@ -220,6 +237,20 @@ async function ensureBackend(): Promise<WorkbenchStore> {
       onAppCloseConfirmed: () => shutdownCoordinator.confirmActiveWindowClose()
     });
     registerWhiteNoiseIpc(ipcMain, activeWhiteNoiseStore, { isTrustedSender });
+    registerArtifactIpc(ipcMain, artifactService, {
+      isTrustedSender,
+      shell: { openPath: (filePath) => shell.openPath(filePath) },
+      exportDialog: {
+        chooseExportPath: async (defaultFileName) => {
+          const result = await dialog.showSaveDialog({
+            title: '导出产物文件',
+            defaultPath: path.join(app.getPath('documents'), defaultFileName),
+            filters: [{ name: '产物文件', extensions: ['md', 'mmd', 'svg', 'json'] }]
+          });
+          return result.canceled || !result.filePath ? null : result.filePath;
+        }
+      }
+    });
     registerPresetIpc(ipcMain, activePresetStore, { isTrustedSender });
     if (workspaceFileService) {
       registerWorkspaceFilesIpc(ipcMain, workspaceFileService, {

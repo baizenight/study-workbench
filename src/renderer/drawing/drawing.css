@@ -1,0 +1,360 @@
+/* ==========================================================================
+   16 绘图与产物渲染：仅消费 tokens.css 语义令牌，随 data-theme 自动适配。
+   隔离图像（Mermaid / SVG）统一显示为 data: URL <img>，图表为内联 SVG。
+   ========================================================================== */
+
+.drawing-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: var(--space-3) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.drawing-block-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.drawing-block-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.drawing-kind-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.drawing-block-title {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.drawing-block-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.drawing-save-button {
+  padding: var(--space-1-5) var(--space-3);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.drawing-save-button:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft-strong);
+}
+
+.drawing-save-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.drawing-save-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.drawing-save-status {
+  color: var(--color-success);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.drawing-save-error {
+  color: var(--color-danger);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.drawing-block-body {
+  min-width: 0;
+}
+
+.drawing-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.drawing-caption {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.drawing-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.drawing-mermaid-image,
+.drawing-svg-image {
+  padding: var(--space-2);
+}
+
+.drawing-loading {
+  padding: var(--space-4);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.drawing-error {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-md);
+  background: var(--color-danger-soft);
+  color: var(--color-text);
+}
+
+.drawing-error-title {
+  margin: 0;
+  color: var(--color-danger);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.drawing-error-detail {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.drawing-error-source {
+  margin: 0;
+  max-height: 180px;
+  overflow: auto;
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.drawing-error-source code {
+  font-family: inherit;
+}
+
+/* ---------- 函数图 / 几何图内联 SVG ---------- */
+
+.drawing-chart {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  font-family: var(--font-sans);
+}
+
+.drawing-plot-bg {
+  fill: var(--color-surface);
+  stroke: var(--color-border-subtle);
+  stroke-width: 1;
+}
+
+.drawing-grid {
+  stroke: var(--color-chart-grid);
+  stroke-width: 1;
+}
+
+.drawing-axis {
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+}
+
+.drawing-tick {
+  fill: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: 10px;
+}
+
+.drawing-curve {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.drawing-curve-point {
+  fill: currentColor;
+  stroke: none;
+}
+
+.drawing-curve-0 {
+  stroke: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.drawing-curve-1 {
+  stroke: var(--color-chart-slice-2);
+  color: var(--color-chart-slice-2);
+}
+
+.drawing-curve-2 {
+  stroke: var(--color-chart-slice-3);
+  color: var(--color-chart-slice-3);
+}
+
+.drawing-curve-3 {
+  stroke: var(--color-chart-slice-4);
+  color: var(--color-chart-slice-4);
+}
+
+.drawing-curve-4 {
+  stroke: var(--color-chart-slice-5);
+  color: var(--color-chart-slice-5);
+}
+
+.drawing-curve-5 {
+  stroke: var(--color-chart-slice-6);
+  color: var(--color-chart-slice-6);
+}
+
+.drawing-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drawing-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.drawing-legend-swatch {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background-color: currentColor;
+}
+
+.drawing-legend-code {
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.drawing-empty {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.drawing-shape {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.drawing-shape-dashed {
+  stroke-dasharray: 7 5;
+}
+
+.drawing-circle {
+  stroke: var(--color-chart-slice-5);
+}
+
+.drawing-point {
+  fill: var(--color-accent);
+  stroke: var(--color-surface);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.drawing-label {
+  fill: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--color-surface);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.drawing-point-label {
+  fill: var(--color-text);
+}

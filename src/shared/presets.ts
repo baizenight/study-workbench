@@ -11,6 +11,12 @@ export const MAX_PRESET_IMPORT_LENGTH = 256 * 1024;
 export const PRESET_TOOL_IDS = ['library-search', 'drawing', 'artifact-write'] as const;
 export type PresetToolId = (typeof PRESET_TOOL_IDS)[number];
 
+/** 已启用的工具标识列表（有序、去重）；缺省/空数组表示全部关闭（fail-closed）。 */
+export type ToolPermissions = readonly PresetToolId[];
+
+/** 全部内置工具均启用（仅用于显式策略，不用于缺失预设解析器时的兜底）。 */
+export const ALL_TOOL_PERMISSIONS: ToolPermissions = Object.freeze([...PRESET_TOOL_IDS]);
+
 export const PRESET_TOOL_LABELS: Record<PresetToolId, string> = {
   'library-search': '资料检索',
   drawing: '绘图',
@@ -306,7 +312,7 @@ function normalizeIcon(value: unknown): string {
   return trimmed;
 }
 
-function normalizeTools(value: unknown): PresetToolId[] {
+export function normalizeTools(value: unknown): PresetToolId[] {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) throw new Error('工具权限无效');
   const tools: PresetToolId[] = [];
@@ -315,6 +321,20 @@ function normalizeTools(value: unknown): PresetToolId[] {
     if (!tools.includes(item)) tools.push(item);
   }
   return tools;
+}
+
+/** 从预设形状解析启用的工具；缺失预设或 tools 时返回空列表（全部关闭）。 */
+export function toolPermissionsFromPreset(
+  preset: { readonly tools?: unknown } | null | undefined
+): ToolPermissions {
+  return normalizeTools(preset?.tools);
+}
+
+export function isToolPermissionEnabled(
+  permissions: ToolPermissions,
+  id: PresetToolId
+): boolean {
+  return permissions.includes(id);
 }
 
 function normalizeItemList(value: unknown, label: string): string[] {

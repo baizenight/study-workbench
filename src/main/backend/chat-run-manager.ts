@@ -1,14 +1,16 @@
 import type { ChatScope, ChatStreamEvent, ChatMessage, ChatErrorCode } from '../../shared/chat';
-import type { Preset } from '../../shared/presets';
+import type { Preset, ToolPermissions } from '../../shared/presets';
 import { chatErrorMessage } from '../../shared/chat';
 import type {
   AgentRuntime,
   AgentRuntimeMessage,
   AgentRuntimeModelConfig,
   AgentRuntimeTool,
+  AgentRuntimeToolEvent,
   ChatModelResolver
 } from './agent-runtime';
 import { AgentRuntimeError, isAbortError } from './agent-runtime';
+import { createBuiltinTools, type ArtifactToolStore } from './builtin-tools';
 import { cloneMessage, cloneState, findThread, formatRunKey, formatScopeKey } from './chat-domain';
 import { ChatStateStore, ScopeDeletedError } from './chat-state-store';
 
@@ -32,9 +34,14 @@ export interface StartChatRunInput {
   modelConfigId?: string | null;
   resolveModel?: ChatModelResolver;
   systemPrompt?: string;
+  /** 当前线程生效的预设（只读快照），用于运行时按预设约束执行。 */
   preset?: Preset;
-  /** 本轮由用户显式触发启用的应用内工具。 */
-  tools?: readonly AgentRuntimeTool[];
+  /** 本次请求生效的预设工具权限；缺省视为全部关闭（fail-closed）。 */
+  toolPermissions?: ToolPermissions;
+  /** 产物文件存储端口；提供时 save_artifact 工具可用（仍受 artifact-write 权限门控）。 */
+  artifactStore?: ArtifactToolStore;
+  /** 本轮由用户显式触发启用的应用内工具（如资料检索）。 */
+  extraTools?: readonly AgentRuntimeTool[];
   /** 回答完成前补齐缺失出处；返回要追加的后缀。 */
   finalizeAnswer?: (answer: string) => string;
 }
@@ -178,6 +185,38 @@ export class ChatRunManager {
       }
       if (run.controller.signal.aborted) return { status: 'stopped' };
     }
+
+    const toolPermissions = input.toolPermissions ?? [];
+    const builtinTools = createBuiltinTools({
+      scope,
+      permissions: toolPermissions,
+      ...(input.artifactStore ? { artifactStore: input.artifactStore } : {})
+    });
+    const tools = [...builtinTools, ...(input.extraTools ?? [])];
+    const appendDelta = async (delta: string): Promise<boolean> => {
+      if (run.controller.signal.aborted || this.store.isDeleted(scope)) return false;
+      const applied = await this.store.applyDelta(scope, threadId, messageId, delta);
+      if (this.store.isDeleted(scope) || !applied || run.controller.signal.aborted) {
+        return false;
+      }
+      this.emit(
+        {
+          type: 'message-delta',
+          mode: scope.mode,
+          workspaceId: scope.workspaceId,
+          threadId,
+          messageId,
+          delta
+        },
+        scope
+      );
+      return true;
+    };
+    const onToolEvent = async (event: AgentRuntimeToolEvent): Promise<void> => {
+      if (!event.displayMarkdown) return;
+      await appendDelta(event.displayMarkdown);
+    };
+
     try {
       let answer = '';
       for await (const delta of input.executor.stream({
@@ -188,46 +227,30 @@ export class ChatRunManager {
         ...(input.systemPrompt !== undefined ? { systemPrompt: input.systemPrompt } : {}),
         ...(input.preset !== undefined ? { preset: input.preset } : {}),
         ...(model !== undefined ? { model } : {}),
-        ...(input.tools !== undefined && input.tools.length > 0 ? { tools: input.tools } : {})
+        scope,
+        toolPermissions,
+        tools,
+        onToolEvent
       })) {
         if (run.controller.signal.aborted) break;
         if (typeof delta !== 'string' || delta.length === 0) continue;
-        const applied = await this.store.applyDelta(scope, threadId, messageId, delta);
-        if (this.store.isDeleted(scope)) return { status: 'stopped' };
-        if (!applied || run.controller.signal.aborted) break;
+        const applied = await appendDelta(delta);
+        if (!applied) {
+          if (run.controller.signal.aborted || this.store.isDeleted(scope)) {
+            return { status: 'stopped' };
+          }
+          break;
+        }
         answer += delta;
-        this.emit(
-          {
-            type: 'message-delta',
-            mode: scope.mode,
-            workspaceId: scope.workspaceId,
-            threadId,
-            messageId,
-            delta
-          },
-          scope
-        );
       }
       if (run.controller.signal.aborted) {
         return { status: 'stopped' };
       }
       const suffix = input.finalizeAnswer ? input.finalizeAnswer(answer) : '';
       if (suffix.length > 0) {
-        const applied = await this.store.applyDelta(scope, threadId, messageId, suffix);
-        if (this.store.isDeleted(scope)) return { status: 'stopped' };
-        if (run.controller.signal.aborted) return { status: 'stopped' };
-        if (applied) {
-          this.emit(
-            {
-              type: 'message-delta',
-              mode: scope.mode,
-              workspaceId: scope.workspaceId,
-              threadId,
-              messageId,
-              delta: suffix
-            },
-            scope
-          );
+        const applied = await appendDelta(suffix);
+        if (!applied && (run.controller.signal.aborted || this.store.isDeleted(scope))) {
+          return { status: 'stopped' };
         }
       }
       return { status: 'complete' };

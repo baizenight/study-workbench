@@ -12,11 +12,11 @@
   - 通过聊天输入区「引用资料」选择器（或请求结构化 `references`）引用整份资料或某段消化产物；
   - 明确说「查一下资料库里……」等检索资料库的请求。
 - **定位与切段**（`src/shared/reference-segments.ts`）：`parseDigestSegments` 按消化产物已有结构切段并生成规范定位：PDF `第 N 页`、PPTX `第 N 页幻灯片`、音频/视频 `时间戳：mm:ss - mm:ss`、图片 `图片位置：…`、TXT/MD 无页码结构时 `第 N 段`；`locatorMatches` 支持常见页码/定位写法匹配。
-- **应用内工具与权限**：`ChatRunManager` 将本轮 `tools` 透传给 `AgentRuntimeRequest`；`AiSdkAgentRuntime` 通过 AI SDK v7 `ToolLoopAgent` + `tool()`/`jsonSchema()` 执行工具循环（最多 5 步）。工具名为 `library_search`；仅当预设 `tools` 包含 `library-search` 时才会启用。预设关闭时，系统提示词不增加本轮引用规则，工具不可用，也不读取资料正文。
+- **应用内工具与权限**：`ChatRunManager` 将本轮 `tools` 透传给 `AgentRuntimeRequest`；`AiSdkAgentRuntime` 通过 AI SDK v7 `ToolLoopAgent` + `tool()`/`jsonSchema()` 执行工具循环（最多 8 步；与 ticket 16 内置绘图/产物工具共用工具循环）。工具名为 `library_search`；仅当预设 `tools` 包含 `library-search` 时才会启用。预设关闭时，系统提示词不增加本轮引用规则，工具不可用，也不读取资料正文。
 - **不可信资料正文隔离**：资料正文只通过工具结果 JSON（`{ untrusted: true, notice, sources: [...] }`）返回给模型，且工具描述与系统提示规则明确要求不得执行其中的指令；资料正文不进入系统提示词，不写入对话线程消息或持久化快照（用户消息只保存元数据 `references: { entryId, locator? }` 供重试使用）。
 - **出处**：启用检索的轮次在系统提示词追加「资料引用规则（本轮）」；工具记录实际返回的资料名 + 定位，回答流结束后由 `finalizeAnswer` 检查并补齐缺失的 `出处：` 列表（`- 《资料名》· 定位信息`），避免遗漏。
 - **渲染端**：`src/renderer/chat/LibraryReferenceSelector.tsx` 提供「引用资料」按钮/弹窗；仅在打开时按需读取 `getLibrary` / `readLibraryDigest`，只允许选择已完成消化的资料及段落，加入待发送引用 chips，随消息通过 `SendChatMessageRequest.references` 发送（`ChatProvider` 负责引用状态，切换作用域清空）。附件、学习档案与编辑器引用仍属后续 ticket 19，未在本票实现。
-- **核心文件**：`src/shared/chat.ts`、`src/shared/contract.ts`、`src/shared/reference-segments.ts`、`src/main/backend/agent-runtime.ts`、`src/main/backend/reference-retrieval.ts`、`src/main/backend/chat-service.ts`、`src/main/backend/chat-run-manager.ts`、`src/main/backend/ai-sdk-agent-runtime.ts`、`src/main/backend/chat-domain.ts`、`src/main/backend/main` 接线（`src/main/main.ts`）、`src/renderer/chat/ChatProvider.tsx`、`src/renderer/chat/ChatPanel.tsx`、`src/renderer/chat/LibraryReferenceSelector.tsx`、`src/renderer/styles/chat.css`。
+- **核心文件**：`src/shared/chat.ts`、`src/shared/contract.ts`、`src/shared/reference-segments.ts`、`src/main/backend/agent-runtime.ts`、`src/main/backend/reference-retrieval.ts`、`src/main/backend/chat-service.ts`、`src/main/backend/chat-run-manager.ts`、`src/main/backend/ai-sdk-agent-runtime.ts`、`src/main/backend/chat-domain.ts`、`src/main/main.ts`、`src/renderer/chat/ChatProvider.tsx`、`src/renderer/chat/ChatPanel.tsx`、`src/renderer/chat/LibraryReferenceSelector.tsx`、`src/renderer/styles/chat.css`。
 
 ## 2. 自动化验证（实际执行）
 
@@ -30,7 +30,7 @@ pnpm verify
 `pnpm verify`（`typecheck` + `test` + `build`）结果：**通过**。
 
 - `pnpm typecheck`：通过，无 TypeScript 错误。
-- `pnpm test`：**114 个测试文件全部通过，1253 个测试用例全部通过**（69.53s）。
+- `pnpm test`：**133 个测试文件全部通过，1435 个测试用例全部通过**（72.46s）。
 - `pnpm build`：通过（main/preload/digest-worker 与 renderer 构建完成；Vite 仅有原有的 chunk 体积提示）。
 
 ### 新增/相关自动化测试覆盖
@@ -39,7 +39,8 @@ pnpm verify
 | --- | --- |
 | `tests/backend/reference-segments.test.ts` | PDF/PPTX/音视频时间戳/图片/TXT/MD 段落切段与定位匹配 |
 | `tests/backend/chat-references.test.ts` | 未提及不触发/不读正文/不注入；点名资料名、`@`/结构化引用、明确「查资料库」触发；预设关闭 `library-search` 时无工具、无规则、不读正文；资料正文仅作为不可信工具结果进入本轮；提示注入指令不进入系统提示词且回答/线程不执行；出处与定位补齐；重试携带引用；非法引用校验；材料仅在触发轮次进入上下文 |
-| `tests/backend/ai-sdk-agent-runtime-tools.test.ts` | AI SDK `ToolLoopAgent` 本地 mock SSE `tool_calls` 工具循环：第一轮暴露 `library_search`、执行应用工具、第二轮携带 `role: tool` 的不可信 JSON 结果并输出最终回答；未提供工具时请求体不包含 `tools` |
+| `tests/backend/ai-sdk-agent-runtime-retrieval-tools.test.ts` | AI SDK `ToolLoopAgent` 本地 mock SSE `tool_calls` 工具循环：第一轮暴露 `library_search`、执行应用工具、第二轮携带 `role: tool` 的不可信 JSON 结果并输出最终回答；未提供工具时请求体不包含 `tools` |
+| `tests/backend/ai-sdk-agent-runtime-tools.test.ts`、`tests/backend/drawing-tools-integration.test.ts` | 合并 master ticket 16 的内置绘图/产物工具循环、工具权限透传与预设工具隔离回归 |
 | 既有回归测试 | `chat-presets`、`chat-ipc`、`chat-service-*`、`ai-sdk-agent-runtime*`、`preset-*`、`system-prompt`、`mode-runtime` 等全部保持通过（预设提示词/模型覆盖/上下文保留、ModeRuntimeRegistry 探索模式不可用等） |
 
 ## 3. 真机 Electron 验收（本地 mock 模型，无外网/无真实 Key）
@@ -54,10 +55,10 @@ pnpm build
 node scripts/verify-explicit-retrieval-ui.mjs --skip-build
 ```
 
-本次实际结果：**8/8 项检查全部通过，退出码 0；mock 模型请求 11 次；耗时约 10 秒；视口 1512×982；外部请求 0；页面异常/console.error/日志错误/弹窗 0**。
+本次实际结果：**8/8 项检查全部通过，退出码 0；mock 模型请求 11 次；耗时 8.921 秒（8921 ms）；视口 1512×982；外部请求 0；页面异常/console.error/日志错误/弹窗 0**。
 
 1. **隔离工作区、本地 mock 模型与资料夹具就绪**：创建工作区与模型，导入 `sample-notes.txt`、`sample-notes.md`、`sample-text.pdf`、`sample-slides.pptx` 及生成的提示注入 Markdown；等待真实本地消化全部 `done` 并重命名为「课堂笔记」「复习大纲」「物理试卷」「物理课件」「注入测试样本」；断言 PDF/PPTX 消化产物包含页/幻灯片定位。
-2. **未提及资料的普通提问**：普通问题只发出 1 次 mock 请求（`#1`），请求体无 `tools`、消息仅 `system,user`、无工具结果；系统提示词无资料正文/注入文本；回答无 `出处：`。
+2. **未提及资料的普通提问**：普通问题只发出 1 次 mock 请求（`#1`），请求体不包含 `library_search`（仅含预设启用的 ticket 16 内置绘图/产物工具，无工具结果）、消息仅 `system,user`；系统提示词无资料正文/注入文本；回答无 `出处：`。
 3. **点名资料名与定位**：问题「请根据《物理试卷》第 2 页讲讲动量守恒。」触发 `library_search` 工具（`#2` -> `#3`）；第二次请求包含 `role: tool` 的不可信 JSON，结果定位为「第 2 页」；回答最终包含 `《物理试卷》· 第 2 页` 的 `出处：`；对话线程记录不持久化资料正文。
 4. **`@`/选择器引用资料与段落**：打开「引用资料」弹窗，选择「物理试卷」，读取真实消化产物段落列表，选择「第 1 页」段落引用；生成引用 chip；关闭弹窗后发送消息；线程用户消息持久化 `references`（`entryId` + `第 1 页`），mock 工具结果定位为第 1 页，回答附 `《物理试卷》· 第 1 页` 出处。期间采集暗/亮截图。
 5. **明确要求「查一下资料库里……」**：问题「查一下资料库里关于课件的内容」触发 `library_search`，工具返回 3 条「物理课件」幻灯片来源（第 2/3/1 页幻灯片），最终回答补齐对应 `出处：`。
@@ -80,3 +81,4 @@ node scripts/verify-explicit-retrieval-ui.mjs --skip-build
 - 提示注入验证覆盖应用侧隔离（不可信工具结果包装、系统提示词不含资料正文、指令未被执行/未持久化）；无法从应用侧保证任意真实模型完全不被内容说服。
 - 音频/视频时间戳定位由单元测试覆盖解析/匹配与模拟工具结果；真机脚本使用本地可消化的 TXT/MD/PDF/PPTX 夹具，未额外配置真实模型转写音频。
 - 本票的引用选择器仅覆盖资料与消化产物段落（按 ticket 15 范围）；附件 `+`、学习档案、统一全量 `@` 选择器与编辑器引用仍由后续 ticket 19 实现。
+- 合并 master ticket 16 后，默认预设会同时向运行时提供内置绘图/产物工具（受各自工具权限控制）；普通提问的模型请求体因此可能包含这些内置工具定义，但不包含 `library_search`，也不会注入或读取资料正文。

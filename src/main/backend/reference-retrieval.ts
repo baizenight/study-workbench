@@ -459,7 +459,7 @@ export function createRetrievalTurn(input: {
       },
       additionalProperties: false
     },
-    execute: async (toolInput) => search(toolInput)
+    execute: async (toolInput) => ({ output: await search(toolInput) })
   };
 
   return {
