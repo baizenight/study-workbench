@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { formatInspirationSource } from '../../shared/inspiration';
 import { Icon } from '../components/Icon';
+import '../styles/inspiration.css';
 import { useInspiration } from './InspirationProvider';
 
 /**

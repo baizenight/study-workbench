@@ -71,7 +71,7 @@ export function createEmptyInspirationSnapshot(dateKey: string): InspirationSnap
 }
 
 export function formatInspirationSource(source: InspirationSource | null): string {
-  if (!source) return '取自最近 7 天计时科目';
+  if (!source) return '取材来源未知';
   switch (source.kind) {
     case 'timer-subjects':
       return `取自最近 7 天计时科目：${source.labels.join('、')}`;

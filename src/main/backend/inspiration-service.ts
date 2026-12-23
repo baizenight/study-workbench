@@ -1,8 +1,10 @@
 import path from 'node:path';
 import {
+  DAILY_INSPIRATION_EXPLANATION_MAX_LENGTH,
   DAILY_INSPIRATION_MAX_ITEMS,
   DAILY_INSPIRATION_MIN_ITEMS,
   DAILY_INSPIRATION_SOURCE_KINDS,
+  DAILY_INSPIRATION_TERM_MAX_LENGTH,
   createEmptyInspirationSnapshot,
   type InspirationErrorCode,
   type InspirationItem,
@@ -53,6 +55,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function isValidDateKey(value: string): boolean {
+  if (!DATE_KEY_PATTERN.test(value)) return false;
+  const [yearText, monthText, dayText] = value.split('-');
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  const date = new Date(year, month - 1, day, 12);
+  return (
+    date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+  );
+}
+
+function codePointLength(value: string): number {
+  return Array.from(value).length;
+}
+
 function parseSource(value: unknown): InspirationSource | null {
   if (!isRecord(value)) return null;
   if (
@@ -64,25 +83,43 @@ function parseSource(value: unknown): InspirationSource | null {
   if (!Array.isArray(value.labels) || value.labels.length === 0) return null;
   const labels: string[] = [];
   for (const label of value.labels) {
-    if (typeof label !== 'string' || !label.trim()) return null;
-    labels.push(label.trim());
+    if (typeof label !== 'string') return null;
+    const trimmed = label.trim();
+    if (!trimmed || codePointLength(trimmed) > 200) return null;
+    labels.push(trimmed);
   }
   if (value.detail !== undefined && typeof value.detail !== 'string') return null;
   const source: InspirationSource = {
     kind: value.kind as InspirationSource['kind'],
     labels
   };
-  if (typeof value.detail === 'string' && value.detail.trim()) {
-    source.detail = value.detail.trim();
+  if (typeof value.detail === 'string') {
+    const detail = value.detail.trim();
+    if (detail) {
+      if (codePointLength(detail) > 500) return null;
+      source.detail = detail;
+    }
   }
   return source;
 }
 
 function parseCachedSnapshot(value: unknown): InspirationSnapshot | null {
   if (!isRecord(value) || value.version !== CACHE_VERSION) return null;
-  if (typeof value.dateKey !== 'string' || !DATE_KEY_PATTERN.test(value.dateKey)) return null;
-  if (typeof value.generatedAt !== 'string' || !value.generatedAt.trim()) return null;
-  if (typeof value.modelName !== 'string' || !value.modelName.trim()) return null;
+  if (typeof value.dateKey !== 'string' || !isValidDateKey(value.dateKey)) return null;
+  if (
+    typeof value.generatedAt !== 'string' ||
+    !value.generatedAt.trim() ||
+    !Number.isFinite(Date.parse(value.generatedAt))
+  ) {
+    return null;
+  }
+  if (
+    typeof value.modelName !== 'string' ||
+    !value.modelName.trim() ||
+    codePointLength(value.modelName.trim()) > 200
+  ) {
+    return null;
+  }
   if (!Array.isArray(value.items)) return null;
   if (
     value.items.length < DAILY_INSPIRATION_MIN_ITEMS ||
@@ -90,12 +127,20 @@ function parseCachedSnapshot(value: unknown): InspirationSnapshot | null {
   ) {
     return null;
   }
+  const seenTerms = new Set<string>();
   const items: InspirationItem[] = [];
   for (const item of value.items) {
     if (!isRecord(item)) return null;
-    if (typeof item.term !== 'string' || !item.term.trim()) return null;
-    if (typeof item.explanation !== 'string' || !item.explanation.trim()) return null;
-    items.push({ term: item.term.trim(), explanation: item.explanation.trim() });
+    if (typeof item.term !== 'string' || typeof item.explanation !== 'string') return null;
+    const term = item.term.trim();
+    const explanation = item.explanation.trim();
+    if (!term || !explanation) return null;
+    if (codePointLength(term) > DAILY_INSPIRATION_TERM_MAX_LENGTH) return null;
+    if (codePointLength(explanation) > DAILY_INSPIRATION_EXPLANATION_MAX_LENGTH) return null;
+    const termKey = term.toLocaleLowerCase();
+    if (seenTerms.has(termKey)) return null;
+    seenTerms.add(termKey);
+    items.push({ term, explanation });
   }
   const source = parseSource(value.source);
   if (!source) return null;
@@ -104,7 +149,7 @@ function parseCachedSnapshot(value: unknown): InspirationSnapshot | null {
     items,
     source,
     generatedAt: value.generatedAt,
-    modelName: value.modelName
+    modelName: value.modelName.trim()
   };
 }
 
@@ -166,8 +211,11 @@ export async function openInspirationService(
   const cachePath = path.join(options.dataRoot, CACHE_FILE_NAME);
   let cache: InspirationSnapshot | null = null;
   let disposed = false;
-  let inFlight: { controller: AbortController; promise: Promise<InspirationResponse> } | null =
-    null;
+  let inFlight: {
+    controller: AbortController;
+    promise: Promise<InspirationResponse>;
+    dateKey: string;
+  } | null = null;
 
   try {
     const loaded = await readJsonFile(cachePath);
@@ -190,78 +238,98 @@ export async function openInspirationService(
   const todaySnapshot = (dateKey: string): InspirationSnapshot | null =>
     cache && cache.dateKey === dateKey ? cache : null;
 
+  const generateItems = async (
+    dateKey: string,
+    existingToday: InspirationSnapshot | null,
+    controller: AbortController
+  ): Promise<InspirationResponse> => {
+    try {
+      const modelResolution = await options.resolveModel();
+      if (controller.signal.aborted) {
+        return errorResponse(existingToday, 'cancelled', '生成已取消，请重试');
+      }
+      if (modelResolution.status === 'unavailable') {
+        return {
+          status: 'needs-model',
+          snapshot: cloneSnapshot(existingToday ?? createEmptyInspirationSnapshot(dateKey)),
+          message: modelResolution.message
+        };
+      }
+      const source = await options.resolveSource();
+      if (controller.signal.aborted) {
+        return errorResponse(existingToday, 'cancelled', '生成已取消，请重试');
+      }
+      const prompt = buildInspirationPrompt(source);
+      const rawText = await raceWithCancellation(
+        options.modelClient.generate({
+          config: modelResolution.model,
+          systemPrompt: prompt.system,
+          userPrompt: prompt.user,
+          signal: controller.signal
+        }),
+        controller.signal
+      );
+      if (controller.signal.aborted) {
+        return errorResponse(existingToday, 'cancelled', '生成已取消，请重试');
+      }
+      const items = parseInspirationItems(rawText);
+      const snapshot: InspirationSnapshot = {
+        dateKey,
+        items,
+        source,
+        generatedAt: now().toISOString(),
+        modelName: modelResolution.model.name
+      };
+      try {
+        await writeJsonAtomic(
+          cachePath,
+          { version: CACHE_VERSION, ...snapshot },
+          options.hooks?.beforeWrite ? { beforeWrite: options.hooks.beforeWrite } : {}
+        );
+      } catch (error) {
+        options.onWarning?.(
+          `写入每日灵感缓存失败：${error instanceof Error ? error.message : String(error)}`
+        );
+        return errorResponse(
+          existingToday,
+          'write-failed',
+          '每日灵感已生成，但写入本地缓存失败，请检查磁盘权限后重试'
+        );
+      }
+      // 写盘期间即使收到取消也不回滚已提交的缓存，避免返回「已取消」但文件已更新。
+      cache = snapshot;
+      return { status: 'ready', snapshot: cloneSnapshot(snapshot) };
+    } catch (error) {
+      if (controller.signal.aborted) {
+        return errorResponse(existingToday, 'cancelled', '生成已取消，请重试');
+      }
+      if (error instanceof InspirationError) {
+        return errorResponse(existingToday, error.code, error.message);
+      }
+      return errorResponse(existingToday, 'unknown', '生成每日灵感失败，请重试');
+    }
+  };
+
   const startGeneration = (dateKey: string): Promise<InspirationResponse> => {
     const existingToday = todaySnapshot(dateKey);
     const controller = new AbortController();
-    const promise = (async (): Promise<InspirationResponse> => {
-      try {
-        const modelResolution = await options.resolveModel();
-        if (controller.signal.aborted) {
-          return errorResponse(existingToday, 'cancelled', '生成已取消，请重试');
-        }
-        if (modelResolution.status === 'unavailable') {
-          return {
-            status: 'needs-model',
-            snapshot: cloneSnapshot(existingToday ?? createEmptyInspirationSnapshot(dateKey)),
-            message: modelResolution.message
-          };
-        }
-        const source = await options.resolveSource();
-        if (controller.signal.aborted) {
-          return errorResponse(existingToday, 'cancelled', '生成已取消，请重试');
-        }
-        const prompt = buildInspirationPrompt(source);
-        const rawText = await raceWithCancellation(
-          options.modelClient.generate({
-            config: modelResolution.model,
-            systemPrompt: prompt.system,
-            userPrompt: prompt.user,
-            signal: controller.signal
-          }),
-          controller.signal
-        );
-        if (controller.signal.aborted) {
-          return errorResponse(existingToday, 'cancelled', '生成已取消，请重试');
-        }
-        const items = parseInspirationItems(rawText);
-        const snapshot: InspirationSnapshot = {
-          dateKey,
-          items,
-          source,
-          generatedAt: now().toISOString(),
-          modelName: modelResolution.model.name
-        };
-        try {
-          await writeJsonAtomic(
-            cachePath,
-            { version: CACHE_VERSION, ...snapshot },
-            options.hooks?.beforeWrite ? { beforeWrite: options.hooks.beforeWrite } : {}
-          );
-        } catch (error) {
-          options.onWarning?.(
-            `写入每日灵感缓存失败：${error instanceof Error ? error.message : String(error)}`
-          );
-          return errorResponse(
-            existingToday,
-            'write-failed',
-            '每日灵感已生成，但写入本地缓存失败，请检查磁盘权限后重试'
-          );
-        }
-        cache = snapshot;
-        return { status: 'ready', snapshot: cloneSnapshot(snapshot) };
-      } catch (error) {
-        if (controller.signal.aborted) {
-          return errorResponse(existingToday, 'cancelled', '生成已取消，请重试');
-        }
-        if (error instanceof InspirationError) {
-          return errorResponse(existingToday, error.code, error.message);
-        }
-        return errorResponse(existingToday, 'unknown', '生成每日灵感失败，请重试');
-      } finally {
-        if (inFlight?.controller === controller) inFlight = null;
-      }
-    })();
-    inFlight = { controller, promise };
+    let resolveEntry: ((response: InspirationResponse) => void) | null = null;
+    const promise = new Promise<InspirationResponse>((resolve) => {
+      resolveEntry = resolve;
+    });
+    const entry = { controller, promise, dateKey };
+    // 先登记 inFlight 再启动异步任务，避免解析器同步抛出时残留失败的 inFlight。
+    inFlight = entry;
+    const finish = (response: InspirationResponse): void => {
+      if (inFlight === entry) inFlight = null;
+      resolveEntry?.(response);
+    };
+    void generateItems(dateKey, existingToday, controller).then(finish, (error: unknown) => {
+      options.onWarning?.(
+        `生成每日灵感时出现未预期错误：${error instanceof Error ? error.message : String(error)}`
+      );
+      finish(errorResponse(existingToday, 'unknown', '生成每日灵感失败，请重试'));
+    });
     return promise;
   };
 
@@ -270,11 +338,23 @@ export async function openInspirationService(
       ? errorResponse(todaySnapshot(dateKey), 'unknown', '应用正在退出，无法生成每日灵感')
       : null;
 
+  /** 跨午夜时中止并等待上一个日期的在途生成，避免旧日期结果阻塞当天内容。 */
+  const waitForStaleFlight = async (dateKey: string): Promise<void> => {
+    while (inFlight && inFlight.dateKey !== dateKey) {
+      const stale = inFlight;
+      stale.controller.abort();
+      await stale.promise.catch(() => undefined);
+    }
+  };
+
   return {
     async getDailyInspiration() {
       const dateKey = toLocalDateKey(now());
-      const inactive = ensureActive(dateKey);
-      if (inactive) return inactive;
+      const inactiveBefore = ensureActive(dateKey);
+      if (inactiveBefore) return inactiveBefore;
+      await waitForStaleFlight(dateKey);
+      const inactiveAfter = ensureActive(dateKey);
+      if (inactiveAfter) return inactiveAfter;
       const cached = todaySnapshot(dateKey);
       if (cached) return { status: 'ready', snapshot: cloneSnapshot(cached) };
       if (inFlight) return inFlight.promise;
@@ -283,8 +363,11 @@ export async function openInspirationService(
 
     async refreshDailyInspiration() {
       const dateKey = toLocalDateKey(now());
-      const inactive = ensureActive(dateKey);
-      if (inactive) return inactive;
+      const inactiveBefore = ensureActive(dateKey);
+      if (inactiveBefore) return inactiveBefore;
+      await waitForStaleFlight(dateKey);
+      const inactiveAfter = ensureActive(dateKey);
+      if (inactiveAfter) return inactiveAfter;
       if (inFlight) return inFlight.promise;
       return startGeneration(dateKey);
     },

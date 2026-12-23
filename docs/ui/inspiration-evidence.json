@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-23T13:33:19.362Z",
-  "durationMs": 14603,
+  "generatedAt": "2026-12-23T14:01:19.178Z",
+  "durationMs": 13971,
   "script": "scripts/verify-inspiration-ui.mjs",
   "command": "node scripts/verify-inspiration-ui.mjs --out-dir docs/ui/screenshots",
   "viewport": {
@@ -10,7 +10,7 @@
     "devicePixelRatio": 1
   },
   "inspiration": {
-    "dataRoot": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-10-inspiration-iwZdSN/data",
+    "dataRoot": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-10-inspiration-SCSWws/data",
     "guidance": {
       "homeText": "尚未配置默认模型，请先在「个人 → 模型设置」中添加并配置默认模型去配置模型",
       "homeLink": "#/profile",
@@ -21,13 +21,13 @@
       "cacheFileExists": false
     },
     "modelConfig": {
-      "id": "a72220f1-1cf9-4d76-a140-0b335de02820",
+      "id": "54981863-84ab-4402-9f09-aa9e68d582d1",
       "name": "本地灵感验收模型",
       "providerTemplateId": "ollama",
-      "baseUrl": "http://127.0.0.1:54385/v1",
+      "baseUrl": "http://127.0.0.1:59082/v1",
       "model": "mock-inspiration-model",
       "hasApiKey": false,
-      "defaultModelConfigId": "a72220f1-1cf9-4d76-a140-0b335de02820"
+      "defaultModelConfigId": "54981863-84ab-4402-9f09-aa9e68d582d1"
     },
     "background": {
       "requestCountOnProfile": 0,
@@ -36,7 +36,7 @@
     },
     "firstGeneration": {
       "dateKey": "2026-12-23",
-      "generatedAt": "2026-12-23T13:33:08.759Z",
+      "generatedAt": "2026-12-23T14:01:09.006Z",
       "modelRequestCount": 1,
       "requestUserPrompt": "请围绕以下取材来源生成今日灵感：\n最近使用的备考预设：通用\n预设说明：均衡通用，按问题类型灵活调整讲解方式",
       "requestSystemPromptLength": 248,
@@ -101,12 +101,12 @@
           "explanation": "面对同样数量的收益和损失时，损失带来的痛感通常更强。"
         }
       ],
-      "cacheGeneratedAt": "2026-12-23T13:33:10.587Z"
+      "cacheGeneratedAt": "2026-12-23T14:01:10.834Z"
     },
     "recentPreset": {
       "threadSetup": {
-        "workspaceId": "04d46135-40be-412e-9c7f-6ae8fe23277a",
-        "threadId": "2c9fdd0a-c08d-46a2-8bbf-37097d24f98b"
+        "workspaceId": "85423aaa-b2f6-48f2-b6ab-576f6c62c5d3",
+        "threadId": "b5425f9b-0aaf-4dff-8112-c1b3058da0da"
       },
       "modelRequestCount": 3,
       "requestUserPrompt": "请围绕以下取材来源生成今日灵感：\n最近使用的备考预设：数学\n预设说明：定义与公式先行，完整推导与例题不跳步",
@@ -120,18 +120,18 @@
     },
     "timerSubjects": {
       "subject": {
-        "id": "sub_eda27305-20b4-468f-a876-13e76a6e0f2b",
+        "id": "sub_2319c479-741a-4233-b44c-9cb03fe82df5",
         "name": "高等数学",
-        "createdAt": "2026-12-23T13:33:11.067Z",
-        "updatedAt": "2026-12-23T13:33:11.067Z"
+        "createdAt": "2026-12-23T14:01:11.316Z",
+        "updatedAt": "2026-12-23T14:01:11.316Z"
       },
       "record": {
         "id": "rec-inspiration-verify-1",
-        "subjectId": "sub_eda27305-20b4-468f-a876-13e76a6e0f2b",
+        "subjectId": "sub_2319c479-741a-4233-b44c-9cb03fe82df5",
         "subjectName": "高等数学",
         "mode": "stopwatch",
-        "startedAt": "2026-12-23T13:23:11.070Z",
-        "endedAt": "2026-12-23T13:33:11.070Z",
+        "startedAt": "2026-12-23T13:51:11.321Z",
+        "endedAt": "2026-12-23T14:01:11.321Z",
         "effectiveSeconds": 600,
         "date": "2026-12-23"
       },
@@ -307,8 +307,8 @@
       "path": "docs/ui/screenshots/inspiration-home-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 441435,
-      "sha256": "661c58cd8529f2edc40b3a61a59100b4fe60a7139432d3e3c8accdc380cd5287"
+      "bytes": 441431,
+      "sha256": "afa59722989bda56e82153a34905f60b4608149270a32fc662f262831c5e8e1a"
     },
     {
       "name": "inspiration-page-dark",
@@ -367,15 +367,15 @@
       "path": "docs/ui/screenshots/inspiration-home-restart-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 442059,
-      "sha256": "8cb7180f6339d82610a79b1c2a23e486952efb9b39711b9a66e19079bfb153d7"
+      "bytes": 442064,
+      "sha256": "88746831b23b156693068363e5d03d06b9e052f12bfaf4888497198e900816a0"
     }
   ],
   "network": {
     "requestCount": 3,
     "requests": [
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/10-daily-inspiration/dist/renderer/assets/index-DUovfFos.css",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/10-daily-inspiration/dist/renderer/assets/index-DY-17nCm.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/10-daily-inspiration/dist/renderer/assets/index-C3jY5oIe.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/10-daily-inspiration/dist/renderer/assets/index-CzewduQo.js",
       "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/10-daily-inspiration/dist/renderer/index.html"
     ],
     "externalRequests": [],

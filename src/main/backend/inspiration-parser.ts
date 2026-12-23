@@ -34,25 +34,58 @@ function parseModelJson(text: string): unknown {
   if (unfenced !== trimmed) candidates.push(unfenced);
   for (const candidate of candidates) {
     const parsed = tryParseJson(candidate);
-    if (parsed.ok) return parsed.value;
+    if (!parsed.ok) continue;
+    if (hasInspirationShape(parsed.value)) return parsed.value;
+    throw new InspirationError('invalid-response', '模型返回内容不是有效的灵感格式，请重试');
   }
-  // 兼容模型在 JSON 前后附带说明文字的情况：仅提取最外层数组或对象片段。
+  // 兼容模型在 JSON 前后附带说明文字的情况：按括号配对提取片段，跳过说明文字里的方括号。
   const sources = [unfenced, trimmed];
   for (const source of sources) {
-    const arrayStart = source.indexOf('[');
-    const arrayEnd = source.lastIndexOf(']');
-    if (arrayStart >= 0 && arrayEnd > arrayStart) {
-      const parsed = tryParseJson(source.slice(arrayStart, arrayEnd + 1));
-      if (parsed.ok) return parsed.value;
-    }
-    const objectStart = source.indexOf('{');
-    const objectEnd = source.lastIndexOf('}');
-    if (objectStart >= 0 && objectEnd > objectStart) {
-      const parsed = tryParseJson(source.slice(objectStart, objectEnd + 1));
-      if (parsed.ok) return parsed.value;
+    for (let start = 0; start < source.length; start += 1) {
+      const character = source[start];
+      if (character !== '[' && character !== '{') continue;
+      const segment = extractBalancedJson(source, start);
+      if (!segment) continue;
+      const parsed = tryParseJson(segment);
+      if (parsed.ok && hasInspirationShape(parsed.value)) return parsed.value;
     }
   }
   throw new InspirationError('invalid-response', '模型返回内容不是有效的灵感格式，请重试');
+}
+
+function hasInspirationShape(value: unknown): boolean {
+  return Array.isArray(value) || (isRecord(value) && Array.isArray(value.items));
+}
+
+/** 从 start 处的 [ 或 { 起提取括号配对且字符串感知的 JSON 片段。 */
+function extractBalancedJson(source: string, start: number): string | null {
+  const stack: string[] = [];
+  let inString = false;
+  let escaped = false;
+  for (let index = start; index < source.length; index += 1) {
+    const character = source[index];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (character === '\\') {
+        escaped = true;
+      } else if (character === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (character === '"') {
+      inString = true;
+    } else if (character === '[') {
+      stack.push(']');
+    } else if (character === '{') {
+      stack.push('}');
+    } else if (character === ']' || character === '}') {
+      if (stack.pop() !== character) return null;
+      if (stack.length === 0) return source.slice(start, index + 1);
+    }
+  }
+  return null;
 }
 
 function extractRawItems(value: unknown): unknown[] {
@@ -63,7 +96,8 @@ function extractRawItems(value: unknown): unknown[] {
 
 function normalizeText(value: unknown, maxLength: number): string {
   if (typeof value !== 'string') return '';
-  return value.replace(/\s+/g, ' ').trim().slice(0, maxLength);
+  const normalized = value.replace(/\s+/g, ' ').trim();
+  return Array.from(normalized).slice(0, maxLength).join('');
 }
 
 /**

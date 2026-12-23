@@ -57,18 +57,18 @@ interface ExamThreadSummary {
   updatedAt: string;
 }
 
-async function readRecentExamPresetId(
+async function readRecentExamPresetCandidates(
   dataRoot: string,
   onWarning?: (warning: string) => void
-): Promise<{ found: boolean; presetId: string | null }> {
+): Promise<string[]> {
   const examRoot = path.join(dataRoot, 'workspaces', 'exam');
   let entries: Array<{ name: string; isDirectory: () => boolean }>;
   try {
     entries = await fs.readdir(examRoot, { withFileTypes: true });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { found: false, presetId: null };
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     onWarning?.(`读取最近备考预设失败：${error instanceof Error ? error.message : String(error)}`);
-    return { found: false, presetId: null };
+    return [];
   }
   const threads: ExamThreadSummary[] = [];
   for (const entry of entries) {
@@ -98,17 +98,23 @@ async function readRecentExamPresetId(
       }
     }
   }
-  if (threads.length === 0) return { found: false, presetId: null };
+  if (threads.length === 0) return [];
   threads.sort((left, right) => {
     if (right.updatedAtMs !== left.updatedAtMs) return right.updatedAtMs - left.updatedAtMs;
     return right.updatedAt.localeCompare(left.updatedAt);
   });
-  return { found: true, presetId: threads[0]?.presetId ?? null };
+  const candidates: string[] = [];
+  for (const thread of threads) {
+    if (thread.presetId && !candidates.includes(thread.presetId)) {
+      candidates.push(thread.presetId);
+    }
+  }
+  return candidates;
 }
 
 /**
  * 取材规则：优先取最近 7 天计时记录中出现过的科目（按最近使用顺序去重）；
- * 没有计时记录时取最近使用过的备考预设（按考试工作区会话最近更新时间），
+ * 没有计时记录时按考试工作区会话最近更新时间倒序，取第一个仍可解析的备考预设；
  * 再没有则回退默认备考预设。
  */
 export async function resolveInspirationSource(
@@ -121,9 +127,12 @@ export async function resolveInspirationSource(
     return { kind: 'timer-subjects', labels: subjectLabels };
   }
 
-  const recent = await readRecentExamPresetId(options.dataRoot, options.onWarning);
-  if (recent.found) {
-    const preset = recent.presetId ? await options.getPreset(recent.presetId) : null;
+  const presetCandidates = await readRecentExamPresetCandidates(
+    options.dataRoot,
+    options.onWarning
+  );
+  for (const presetId of presetCandidates) {
+    const preset = await options.getPreset(presetId);
     if (preset) {
       return {
         kind: 'recent-preset',

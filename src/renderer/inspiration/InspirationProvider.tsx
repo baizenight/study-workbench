@@ -43,7 +43,6 @@ export function InspirationProvider({ children }: { children: ReactNode }): Reac
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
   const loadedDateKeyRef = useRef<string | null>(null);
-  const snapshotRef = useRef<InspirationSnapshot | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -53,7 +52,6 @@ export function InspirationProvider({ children }: { children: ReactNode }): Reac
   }, []);
 
   const applyResponse = useCallback((response: InspirationResponse): void => {
-    snapshotRef.current = response.snapshot;
     setSnapshot(response.snapshot);
     if (response.status === 'ready') {
       loadedDateKeyRef.current = response.snapshot.dateKey;
