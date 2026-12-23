@@ -1,5 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import katex from 'katex';
+import { drawingKindFromLanguage, type DrawingKind } from '../../shared/drawings';
+import { DrawingBlock } from '../drawing';
 import { isDangerousUrl } from './inline';
 import { MATH_LIMITS, MATH_LIMIT_NOTICES } from './limits';
 import type {
@@ -13,6 +15,13 @@ import type {
 
 type MathRejection = 'too-long' | 'budget' | null;
 type MathFallbackReason = Exclude<MathRejection, null> | 'render-failed';
+
+export interface RenderMarkdownOptions {
+  /** 启用显式绘图代码块（mermaid/svg/function/geometry）；默认关闭以保持普通 Markdown 行为不变。 */
+  drawings?: boolean;
+  /** 绘图代码块的“保存为产物”回调；提供后绘图块显示保存按钮。 */
+  onSaveDrawing?: (kind: DrawingKind, source: string) => void | Promise<void>;
+}
 
 interface MathBudget {
   used: number;
@@ -240,20 +249,26 @@ function alignmentClass(alignment: TableAlignment | undefined): string | undefin
 function renderListItems(
   items: readonly MarkdownListItem[],
   keyPrefix: string,
-  budget: MathBudget
+  budget: MathBudget,
+  options: RenderMarkdownOptions
 ): ReactNode[] {
   return items.map((item, index) => {
     const key = `${keyPrefix}-li${index}`;
     return (
       <li key={key}>
         {renderInline(item.children, key, budget)}
-        {item.nested.length > 0 ? renderBlocks(item.nested, key, budget) : null}
+        {item.nested.length > 0 ? renderBlocks(item.nested, key, budget, options) : null}
       </li>
     );
   });
 }
 
-function renderBlock(block: MarkdownBlockNode, key: string, budget: MathBudget): ReactNode {
+function renderBlock(
+  block: MarkdownBlockNode,
+  key: string,
+  budget: MathBudget,
+  options: RenderMarkdownOptions
+): ReactNode {
   switch (block.type) {
     case 'heading':
       return renderHeading(block.level, renderInline(block.children, key, budget), key);
@@ -263,7 +278,19 @@ function renderBlock(block: MarkdownBlockNode, key: string, budget: MathBudget):
           {renderInline(block.children, key, budget)}
         </p>
       );
-    case 'code':
+    case 'code': {
+      const drawingKind = options.drawings ? drawingKindFromLanguage(block.language) : null;
+      if (drawingKind) {
+        return (
+          <DrawingBlock
+            key={key}
+            kind={drawingKind}
+            source={block.value}
+            canSave={Boolean(options.onSaveDrawing)}
+            {...(options.onSaveDrawing ? { onSave: options.onSaveDrawing } : {})}
+          />
+        );
+      }
       return (
         <pre key={key} className="library-md-code">
           <code className={block.language ? `language-${block.language}` : undefined}>
@@ -271,6 +298,7 @@ function renderBlock(block: MarkdownBlockNode, key: string, budget: MathBudget):
           </code>
         </pre>
       );
+    }
     case 'math': {
       const rejection = reserveMathFormula(budget, block.value);
       return (
@@ -289,7 +317,7 @@ function renderBlock(block: MarkdownBlockNode, key: string, budget: MathBudget):
     case 'blockquote':
       return (
         <blockquote key={key} className="library-md-blockquote">
-          {renderBlocks(block.children, key, budget)}
+          {renderBlocks(block.children, key, budget, options)}
         </blockquote>
       );
     case 'list':
@@ -300,13 +328,13 @@ function renderBlock(block: MarkdownBlockNode, key: string, budget: MathBudget):
             className="library-md-list"
             start={block.start !== 1 ? block.start : undefined}
           >
-            {renderListItems(block.items, key, budget)}
+            {renderListItems(block.items, key, budget, options)}
           </ol>
         );
       }
       return (
         <ul key={key} className="library-md-list">
-          {renderListItems(block.items, key, budget)}
+          {renderListItems(block.items, key, budget, options)}
         </ul>
       );
     case 'table':
@@ -357,16 +385,22 @@ function renderBlock(block: MarkdownBlockNode, key: string, budget: MathBudget):
 function renderBlocks(
   blocks: readonly MarkdownBlockNode[],
   keyPrefix: string,
-  budget: MathBudget
+  budget: MathBudget,
+  options: RenderMarkdownOptions
 ): ReactNode[] {
-  return blocks.map((block, index) => renderBlock(block, `${keyPrefix}-b${index}`, budget));
+  return blocks.map((block, index) =>
+    renderBlock(block, `${keyPrefix}-b${index}`, budget, options)
+  );
 }
 
-export function renderMarkdown(document: MarkdownDocument): React.JSX.Element {
+export function renderMarkdown(
+  document: MarkdownDocument,
+  options: RenderMarkdownOptions = {}
+): React.JSX.Element {
   const budget = createMathBudget();
   return (
     <div className="library-digest-markdown">
-      {renderBlocks(document.blocks, 'safe-markdown', budget)}
+      {renderBlocks(document.blocks, 'safe-markdown', budget, options)}
     </div>
   );
 }

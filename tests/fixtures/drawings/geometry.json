@@ -1,0 +1,1 @@
+{"title":"三角形与圆","points":[{"id":"A","x":0,"y":0,"label":"A"},{"id":"B","x":4,"y":0,"label":"B"},{"id":"C","x":2,"y":3,"label":"C"}],"segments":[{"from":"A","to":"B"},{"from":"B","to":"C"},{"from":"C","to":"A"}],"circles":[{"center":"A","radius":1.2,"label":"圆A"}]}

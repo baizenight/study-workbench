@@ -2,8 +2,8 @@
   "ok": true,
   "ticket": 18,
   "feature": "markdown-editor",
-  "generatedAt": "2026-12-23T13:37:51.131Z",
-  "durationMs": 16852,
+  "generatedAt": "2026-12-23T13:43:54.938Z",
+  "durationMs": 15467,
   "options": {
     "width": 1512,
     "height": 982,
@@ -60,13 +60,13 @@
       "path": "docs/ui/screenshots/markdown-editor-dark.png",
       "width": 1512,
       "height": 982,
-      "bytes": 220837
+      "bytes": 220835
     },
     {
       "path": "docs/ui/screenshots/markdown-editor-unsaved-dark.png",
       "width": 1512,
       "height": 982,
-      "bytes": 166156
+      "bytes": 165818
     },
     {
       "path": "docs/ui/screenshots/markdown-editor-light.png",
