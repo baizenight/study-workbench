@@ -4,7 +4,7 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；03b：工作界面渲染与布局骨架；03c：真实运行时与模型切换
 
-**Status:** ready-to-merge
+**Status:** done
 
 - [x] 可生成并在对话中渲染 Mermaid、SVG、函数图、几何图
 - [x] 可将绘图/生成内容保存为工作区产物文件，重新打开可渲染，重启后仍在
