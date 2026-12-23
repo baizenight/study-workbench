@@ -4,7 +4,7 @@
 
 **Blocked by:** 01：应用骨架与工作区；02：个人设置与模型配置（BYOK）
 
-**Status:** ready-to-merge
+**Status:** done
 
 ## Testing Decisions
 
