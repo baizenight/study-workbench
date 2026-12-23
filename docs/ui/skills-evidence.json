@@ -1,0 +1,552 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-23T13:43:21.081Z",
+  "durationMs": 13478,
+  "script": "scripts/verify-skills-ui.mjs",
+  "command": "node scripts/verify-skills-ui.mjs --rebuild",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "devicePixelRatio": 1
+  },
+  "skills": {
+    "initial": {
+      "count": 10,
+      "names": [
+        "讲解与推导",
+        "苏格拉底提问",
+        "费曼复述",
+        "出题机（出题+批改）",
+        "错题归因",
+        "对比表",
+        "思维导图",
+        "一页纸速记",
+        "双语精读",
+        "作文批改"
+      ],
+      "triggers": {
+        "讲解与推导": "自动触发",
+        "苏格拉底提问": "自动触发",
+        "费曼复述": "自动触发",
+        "出题机（出题+批改）": "自动触发",
+        "错题归因": "自动触发",
+        "对比表": "手动触发",
+        "思维导图": "手动触发",
+        "一页纸速记": "手动触发",
+        "双语精读": "手动触发",
+        "作文批改": "手动触发"
+      },
+      "summary": "共 10 个技巧 · 已启用 10 个"
+    },
+    "toggles": {
+      "firstDisabledSummary": "共 10 个技巧 · 已启用 9 个",
+      "restoredSummary": "共 10 个技巧 · 已启用 10 个",
+      "finalDisabled": [
+        "对比表",
+        "费曼复述"
+      ]
+    },
+    "customSkill": {
+      "created": {
+        "id": "skill-0b2416cd-efee-409a-b4e0-24fb311fa3be",
+        "name": "自定义手动技巧",
+        "trigger": "manual"
+      },
+      "edited": {
+        "id": "skill-0b2416cd-efee-409a-b4e0-24fb311fa3be",
+        "name": "自定义自动技巧",
+        "trigger": "auto"
+      },
+      "deleted": true
+    },
+    "export": {
+      "fileName": "思维导图.skill.json",
+      "pathInDownloadDir": "思维导图.skill.json",
+      "bytes": 690,
+      "sha256": "2dd56cdc9e147f6e5e9c719b84cc23efc9dfb5f6b658d2a1130812f0d83ec5c0",
+      "format": "study-workbench-skill",
+      "version": 1,
+      "matchesExportIpc": true,
+      "downloadBehaviorMethod": "Browser.setDownloadBehavior"
+    },
+    "import": {
+      "sourceFile": "思维导图.skill.json",
+      "importedId": "skill-5a89954f-0cd6-4212-a792-13c9bb8d566b",
+      "importedName": "思维导图（导入）",
+      "duplicateNameSuffixApplied": true,
+      "trigger": "manual",
+      "enabled": true,
+      "summary": "共 11 个技巧 · 已启用 9 个"
+    }
+  },
+  "management": {
+    "page": {
+      "present": true,
+      "cards": [
+        {
+          "name": "讲解与推导",
+          "badges": [
+            "内置",
+            "自动触发",
+            "已启用"
+          ],
+          "trigger": "自动触发",
+          "state": "已启用",
+          "enabled": true,
+          "buttons": [
+            "编辑 讲解与推导",
+            "恢复默认 讲解与推导",
+            "导出 讲解与推导"
+          ]
+        },
+        {
+          "name": "苏格拉底提问",
+          "badges": [
+            "内置",
+            "自动触发",
+            "已启用"
+          ],
+          "trigger": "自动触发",
+          "state": "已启用",
+          "enabled": true,
+          "buttons": [
+            "编辑 苏格拉底提问",
+            "恢复默认 苏格拉底提问",
+            "导出 苏格拉底提问"
+          ]
+        },
+        {
+          "name": "费曼复述",
+          "badges": [
+            "内置",
+            "自动触发",
+            "已启用"
+          ],
+          "trigger": "自动触发",
+          "state": "已启用",
+          "enabled": true,
+          "buttons": [
+            "编辑 费曼复述",
+            "恢复默认 费曼复述",
+            "导出 费曼复述"
+          ]
+        },
+        {
+          "name": "出题机（出题+批改）",
+          "badges": [
+            "内置",
+            "自动触发",
+            "已启用"
+          ],
+          "trigger": "自动触发",
+          "state": "已启用",
+          "enabled": true,
+          "buttons": [
+            "编辑 出题机（出题+批改）",
+            "恢复默认 出题机（出题+批改）",
+            "导出 出题机（出题+批改）"
+          ]
+        },
+        {
+          "name": "错题归因",
+          "badges": [
+            "内置",
+            "自动触发",
+            "已启用"
+          ],
+          "trigger": "自动触发",
+          "state": "已启用",
+          "enabled": true,
+          "buttons": [
+            "编辑 错题归因",
+            "恢复默认 错题归因",
+            "导出 错题归因"
+          ]
+        },
+        {
+          "name": "对比表",
+          "badges": [
+            "内置",
+            "手动触发",
+            "已启用"
+          ],
+          "trigger": "手动触发",
+          "state": "已启用",
+          "enabled": true,
+          "buttons": [
+            "编辑 对比表",
+            "恢复默认 对比表",
+            "导出 对比表"
+          ]
+        },
+        {
+          "name": "思维导图",
+          "badges": [
+            "内置",
+            "手动触发",
+            "已启用"
+          ],
+          "trigger": "手动触发",
+          "state": "已启用",
+          "enabled": true,
+          "buttons": [
+            "编辑 思维导图",
+            "恢复默认 思维导图",
+            "导出 思维导图"
+          ]
+        },
+        {
+          "name": "一页纸速记",
+          "badges": [
+            "内置",
+            "手动触发",
+            "已启用"
+          ],
+          "trigger": "手动触发",
+          "state": "已启用",
+          "enabled": true,
+          "buttons": [
+            "编辑 一页纸速记",
+            "恢复默认 一页纸速记",
+            "导出 一页纸速记"
+          ]
+        },
+        {
+          "name": "双语精读",
+          "badges": [
+            "内置",
+            "手动触发",
+            "已启用"
+          ],
+          "trigger": "手动触发",
+          "state": "已启用",
+          "enabled": true,
+          "buttons": [
+            "编辑 双语精读",
+            "恢复默认 双语精读",
+            "导出 双语精读"
+          ]
+        },
+        {
+          "name": "作文批改",
+          "badges": [
+            "内置",
+            "手动触发",
+            "已启用"
+          ],
+          "trigger": "手动触发",
+          "state": "已启用",
+          "enabled": true,
+          "buttons": [
+            "编辑 作文批改",
+            "恢复默认 作文批改",
+            "导出 作文批改"
+          ]
+        }
+      ],
+      "summary": "共 10 个技巧 · 已启用 10 个",
+      "notice": null,
+      "alert": null,
+      "placeholder": null,
+      "importInput": true,
+      "formOpen": false
+    },
+    "screenshots": {
+      "dark": {
+        "name": "skills-management-dark",
+        "view": "management",
+        "theme": "dark",
+        "path": "docs/ui/screenshots/skills-management-dark-1440x900.png",
+        "width": 1440,
+        "height": 900,
+        "bytes": 300799,
+        "sha256": "dcd770c77ef037abf95c0de8f8f9901ceb681fb708bca45de2b3cec8e501fc2f"
+      },
+      "light": {
+        "name": "skills-management-light",
+        "view": "management",
+        "theme": "light",
+        "path": "docs/ui/screenshots/skills-management-light-1440x900.png",
+        "width": 1440,
+        "height": 900,
+        "bytes": 315453,
+        "sha256": "f7cfa6431292983891259c9153989267192f1f22bb1e0af443d4cb3deb5df92a"
+      }
+    }
+  },
+  "chat": {
+    "manualSkill": {
+      "selectedSkillId": "builtin-bilingual",
+      "optionLabels": [
+        "不使用技巧",
+        "思维导图",
+        "一页纸速记",
+        "双语精读",
+        "作文批改",
+        "思维导图（导入）"
+      ],
+      "systemPromptHasSkillSection": true,
+      "systemPromptHasSkillInstruction": true,
+      "systemPromptHasPrecedenceRule": true,
+      "systemPromptHasPreset": true,
+      "toolNames": [
+        "builtin-error-analysis",
+        "builtin-explain",
+        "builtin-quiz",
+        "builtin-socratic"
+      ],
+      "assistantText": "已按手动技巧完成回答。"
+    },
+    "autoTool": {
+      "firstRequestToolNames": [
+        "builtin-error-analysis",
+        "builtin-explain",
+        "builtin-quiz",
+        "builtin-socratic"
+      ],
+      "explainToolDescriptionHasNameAndPrecedence": true,
+      "manualSkillNotExposedAsTool": true,
+      "disabledSkillExcludedFromTools": true,
+      "toolResult": {
+        "toolName": "builtin-explain",
+        "hasInstruction": true,
+        "hasPrecedenceRule": true,
+        "hasPresetPriority": true
+      },
+      "followUpHasToolResult": true,
+      "assistantText": "已按讲解与推导技巧完成回答。"
+    },
+    "composer": {
+      "title": "选择手动触发技巧",
+      "optionLabels": [
+        "不使用技巧",
+        "思维导图",
+        "一页纸速记",
+        "双语精读",
+        "作文批改",
+        "思维导图（导入）"
+      ],
+      "disabled": false,
+      "excluded": [
+        "对比表",
+        "讲解与推导",
+        "苏格拉底提问",
+        "费曼复述",
+        "出题机（出题+批改）",
+        "错题归因"
+      ]
+    },
+    "screenshots": {
+      "dark": {
+        "name": "skills-chat-dark",
+        "view": "chat",
+        "theme": "dark",
+        "path": "docs/ui/screenshots/skills-chat-dark-1440x900.png",
+        "width": 1440,
+        "height": 900,
+        "bytes": 205261,
+        "sha256": "423965785d9fe200a97f82e6319ae12d4425ed8f522d86b3918d4daa338f1ef4"
+      }
+    }
+  },
+  "restart": {
+    "skillsJson": {
+      "relativePath": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-skills-verify-Y4lrAF/data/skills.json",
+      "bytes": 9670,
+      "sha256": "e3b550e5a54ee1dcfda856ab9d117e6cff8b62dc560ff6f4c5643e4aba586c9b",
+      "version": 1,
+      "skillCount": 11
+    },
+    "snapshotSkillCount": 11,
+    "summary": "共 11 个技巧 · 已启用 9 个",
+    "importedSkillPersisted": true,
+    "disabledFlagsPersisted": [
+      "对比表",
+      "费曼复述"
+    ]
+  },
+  "themes": {
+    "samples": [
+      {
+        "view": "management",
+        "expectedTheme": "light",
+        "dataTheme": "light",
+        "bodyBackground": "rgb(243, 240, 232)",
+        "ok": true
+      },
+      {
+        "view": "management",
+        "expectedTheme": "dark",
+        "dataTheme": "dark",
+        "bodyBackground": "rgb(23, 21, 31)",
+        "ok": true
+      }
+    ]
+  },
+  "screenshots": [
+    {
+      "name": "skills-management-dark",
+      "view": "management",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/skills-management-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 300799,
+      "sha256": "dcd770c77ef037abf95c0de8f8f9901ceb681fb708bca45de2b3cec8e501fc2f"
+    },
+    {
+      "name": "skills-management-light",
+      "view": "management",
+      "theme": "light",
+      "path": "docs/ui/screenshots/skills-management-light-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 315453,
+      "sha256": "f7cfa6431292983891259c9153989267192f1f22bb1e0af443d4cb3deb5df92a"
+    },
+    {
+      "name": "skills-chat-dark",
+      "view": "chat",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/skills-chat-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 205261,
+      "sha256": "423965785d9fe200a97f82e6319ae12d4425ed8f522d86b3918d4daa338f1ef4"
+    }
+  ],
+  "network": {
+    "requestCount": 3,
+    "requests": [
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/index.html",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-CjBYXBdG.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-DqbLw_4N.css"
+    ],
+    "externalRequests": [],
+    "mockModelRequestCount": 3,
+    "mockRequests": [
+      {
+        "index": 0,
+        "path": "/v1/chat/completions",
+        "model": "gpt-4o-mini",
+        "stream": true,
+        "messageCount": 2,
+        "roles": [
+          "system",
+          "user"
+        ],
+        "toolNames": [
+          "builtin-explain",
+          "builtin-socratic",
+          "builtin-quiz",
+          "builtin-error-analysis"
+        ],
+        "authorizationPresent": false,
+        "systemPromptLength": 719,
+        "systemHasPresetSection": true,
+        "systemHasManualSkill": true,
+        "hasToolResult": false
+      },
+      {
+        "index": 1,
+        "path": "/v1/chat/completions",
+        "model": "gpt-4o-mini",
+        "stream": true,
+        "messageCount": 4,
+        "roles": [
+          "system",
+          "user",
+          "assistant",
+          "user"
+        ],
+        "toolNames": [
+          "builtin-explain",
+          "builtin-socratic",
+          "builtin-quiz",
+          "builtin-error-analysis"
+        ],
+        "authorizationPresent": false,
+        "systemPromptLength": 454,
+        "systemHasPresetSection": true,
+        "systemHasManualSkill": false,
+        "hasToolResult": false
+      },
+      {
+        "index": 2,
+        "path": "/v1/chat/completions",
+        "model": "gpt-4o-mini",
+        "stream": true,
+        "messageCount": 6,
+        "roles": [
+          "system",
+          "user",
+          "assistant",
+          "user",
+          "assistant",
+          "tool"
+        ],
+        "toolNames": [
+          "builtin-explain",
+          "builtin-socratic",
+          "builtin-quiz",
+          "builtin-error-analysis"
+        ],
+        "authorizationPresent": false,
+        "systemPromptLength": 454,
+        "systemHasPresetSection": true,
+        "systemHasManualSkill": false,
+        "hasToolResult": true
+      }
+    ]
+  },
+  "diagnostics": {
+    "exceptions": [],
+    "consoleErrors": [],
+    "logErrors": [],
+    "dialogs": [],
+    "errors": []
+  },
+  "bugs": [],
+  "cleanup": {
+    "keptData": false,
+    "tempRemoved": true,
+    "state1Cleaned": true,
+    "state2Cleaned": true,
+    "mockServerClosed": true,
+    "errors": []
+  },
+  "checks": [
+    {
+      "name": "启动后创建隔离模型配置并载入应用",
+      "ok": true
+    },
+    {
+      "name": "技巧页签展示 10 个内置技巧（覆盖自动/手动触发）与导入入口",
+      "ok": true
+    },
+    {
+      "name": "技巧可启停，停用与启用状态持久化到快照",
+      "ok": true
+    },
+    {
+      "name": "可新建、编辑（切换触发方式）并删除自定义技巧",
+      "ok": true
+    },
+    {
+      "name": "可导出技巧文件并通过文件输入导入（重名自动加导入后缀）",
+      "ok": true
+    },
+    {
+      "name": "输入框技巧入口仅列出已启用手动技巧，手动调用注入本次请求系统提示词",
+      "ok": true
+    },
+    {
+      "name": "自动触发技巧作为工具提供给模型，调用后指令生效；预设约束优先",
+      "ok": true
+    },
+    {
+      "name": "重启后技巧数据、禁用状态与导入技巧持久化",
+      "ok": true
+    }
+  ]
+}

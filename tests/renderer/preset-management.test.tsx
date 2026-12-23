@@ -13,6 +13,7 @@ import {
 } from '../../src/shared/presets';
 import { PresetManagementPage } from '../../src/renderer/presets/PresetManagementPage';
 import { PresetProvider } from '../../src/renderer/presets/PresetProvider';
+import { SkillProvider } from '../../src/renderer/skills/SkillProvider';
 import { createWorkbenchHarness, type WorkbenchHarness } from '../helpers/workbench-harness';
 
 let harness: WorkbenchHarness;
@@ -22,7 +23,9 @@ const BUILTIN_NAMES = ['通用', '数学', '语言', '计算机', '水课'] as c
 function renderPage(): ReturnType<typeof render> {
   return render(
     <PresetProvider>
-      <PresetManagementPage />
+      <SkillProvider>
+        <PresetManagementPage />
+      </SkillProvider>
     </PresetProvider>
   );
 }
@@ -127,7 +130,7 @@ describe('预设与技巧管理页', () => {
     await harness.dispose();
   });
 
-  it('载入 5 个内置预设，展示内置徽标、约束摘要与默认置顶；技巧页仅显示占位', async () => {
+  it('载入 5 个内置预设，展示内置徽标、约束摘要与默认置顶；技巧页展示 10 个内置技巧', async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -181,19 +184,41 @@ describe('预设与技巧管理页', () => {
     expect(screen.getByRole('tab', { name: '技巧' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: '预设' })).toHaveAttribute('aria-selected', 'false');
     const skillsPanel = screen.getByRole('tabpanel', { name: '技巧' });
-    expect(within(skillsPanel).getByText('技巧管理将在后续版本开放。')).toBeInTheDocument();
-    expect(within(skillsPanel).queryByRole('article')).not.toBeInTheDocument();
-    expect(screen.queryByRole('article')).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '新建预设' })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('导入预设文件')).not.toBeInTheDocument();
+    const skillNames = [
+      '讲解与推导',
+      '苏格拉底提问',
+      '费曼复述',
+      '出题机（出题+批改）',
+      '错题归因',
+      '对比表',
+      '思维导图',
+      '一页纸速记',
+      '双语精读',
+      '作文批改'
+    ];
+    expect(within(skillsPanel).getAllByRole('article')).toHaveLength(10);
+    expect(within(skillsPanel).getByText('共 10 个技巧 · 已启用 10 个')).toBeInTheDocument();
+    expect(within(skillsPanel).getByRole('button', { name: '新建技巧' })).toBeInTheDocument();
+    expect(within(skillsPanel).getByLabelText('导入技巧文件')).toBeInTheDocument();
+    for (const name of skillNames) {
+      const card = within(skillsPanel).getByRole('article', { name });
+      expect(within(card).getByRole('heading', { level: 3, name })).toBeInTheDocument();
+      expect(within(card).getByText('内置')).toBeInTheDocument();
+      expect(within(card).getByRole('checkbox', { name: `启用 ${name}` })).toBeChecked();
+      expect(within(card).getByRole('button', { name: `编辑 ${name}` })).toBeInTheDocument();
+      expect(within(card).getByRole('button', { name: `恢复默认 ${name}` })).toBeInTheDocument();
+      expect(within(card).getByRole('button', { name: `导出 ${name}` })).toBeInTheDocument();
+      expect(within(card).queryByRole('button', { name: `删除 ${name}` })).not.toBeInTheDocument();
+    }
+    expect(within(skillsPanel).queryByRole('button', { name: '新建预设' })).not.toBeInTheDocument();
+    expect(within(skillsPanel).queryByLabelText('导入预设文件')).not.toBeInTheDocument();
 
     screen.getByRole('tab', { name: '技巧' }).focus();
     await user.keyboard('{ArrowLeft}');
     expect(screen.getByRole('tab', { name: '预设' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: '预设' })).toHaveFocus();
-    expect(screen.getByRole('tabpanel', { name: '预设' })).toBeInTheDocument();
-    expect(screen.getAllByRole('article')).toHaveLength(5);
+    const presetPanel = screen.getByRole('tabpanel', { name: '预设' });
+    expect(within(presetPanel).getAllByRole('article')).toHaveLength(5);
   });
 
   it('新建预设保存全部字段，编辑全部字段并跨重启持久化，清空默认模型回退为跟随全局', async () => {

@@ -14,6 +14,8 @@ import { openWhiteNoiseStore } from '../../src/main/backend/white-noise-store';
 import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
 import { openPresetStore } from '../../src/main/backend/preset-store';
 import { registerPresetIpc } from '../../src/main/backend/preset-ipc';
+import { openSkillStore } from '../../src/main/backend/skill-store';
+import { registerSkillIpc } from '../../src/main/backend/skill-ipc';
 import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
 import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
@@ -112,6 +114,7 @@ describe('typed IPC 约定与 preload API', () => {
     const chatService = createTestChatService(dataRoot, store);
     const whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
     const presetStore = await openPresetStore({ dataRoot });
+    const skillStore = await openSkillStore({ dataRoot });
     const workspaceFiles = new WorkspaceFileService({
       resolveWorkspaceRoot: (scope) => store.resolveWorkspaceRoot(scope)
     });
@@ -122,6 +125,7 @@ describe('typed IPC 约定与 preload API', () => {
     registerChatIpc(ipcMain, chatService, { ...TRUST_ALL, sendEvent: () => undefined });
     registerWhiteNoiseIpc(ipcMain, whiteNoiseStore, TRUST_ALL);
     registerPresetIpc(ipcMain, presetStore, TRUST_ALL);
+    registerSkillIpc(ipcMain, skillStore, TRUST_ALL);
     registerWorkspaceFilesIpc(ipcMain, workspaceFiles, TRUST_ALL);
 
     const expectedChannels = Object.values(IPC_CHANNELS);
@@ -370,6 +374,7 @@ describe('typed IPC 约定与 preload API', () => {
     const chatService = createTestChatService(dataRoot, store);
     const whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
     const presetStore = await openPresetStore({ dataRoot });
+    const skillStore = await openSkillStore({ dataRoot });
     const workspaceFiles = new WorkspaceFileService({
       resolveWorkspaceRoot: (scope) => store.resolveWorkspaceRoot(scope)
     });
@@ -383,6 +388,7 @@ describe('typed IPC 约定与 preload API', () => {
     registerChatIpc(ipcMain, chatService, { isTrustedSender, sendEvent: () => undefined });
     registerWhiteNoiseIpc(ipcMain, whiteNoiseStore, { isTrustedSender });
     registerPresetIpc(ipcMain, presetStore, { isTrustedSender });
+    registerSkillIpc(ipcMain, skillStore, { isTrustedSender });
     registerWorkspaceFilesIpc(ipcMain, workspaceFiles, { isTrustedSender });
     const rejection = '拒绝来自不受信任来源的请求';
 

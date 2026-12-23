@@ -20,6 +20,8 @@ import { openWhiteNoiseStore, type WhiteNoiseStore } from '../../src/main/backen
 import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
 import { openPresetStore, type PresetStore } from '../../src/main/backend/preset-store';
 import { registerPresetIpc } from '../../src/main/backend/preset-ipc';
+import { openSkillStore, type SkillStore } from '../../src/main/backend/skill-store';
+import { registerSkillIpc } from '../../src/main/backend/skill-ipc';
 import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
 import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
@@ -146,6 +148,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   let store: WorkbenchStore;
   let timerStore: TimerStore;
   let presetStore: PresetStore;
+  let skillStore: SkillStore;
   let whiteNoiseStore: WhiteNoiseStore;
   const ipc = createFakeIpcMain();
 
@@ -159,6 +162,10 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     });
     timerStore = await openTimerStore({ dataRoot });
     presetStore = await openPresetStore({
+      dataRoot,
+      ...(options.onWarning ? { onWarning: options.onWarning } : {})
+    });
+    skillStore = await openSkillStore({
       dataRoot,
       ...(options.onWarning ? { onWarning: options.onWarning } : {})
     });
@@ -182,6 +189,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       },
       ...(resolveModel ? { resolveModel } : {}),
       resolvePreset: (presetId) => presetStore.getPreset(presetId),
+      resolveSkills: async () => (await skillStore.getSnapshot()).skills,
       ...(options.resolveModelFromStore
         ? {
             hasModelConfig: async (configId: string) => {
@@ -215,6 +223,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     });
     registerWhiteNoiseIpc(ipc.ipcMain, whiteNoiseStore, { isTrustedSender: () => true });
     registerPresetIpc(ipc.ipcMain, presetStore, { isTrustedSender: () => true });
+    registerSkillIpc(ipc.ipcMain, skillStore, { isTrustedSender: () => true });
     registerWorkspaceFilesIpc(ipc.ipcMain, workspaceFileService, {
       isTrustedSender: () => true,
       sendEvent: (event: WorkspaceFilesChangedEvent) => {
@@ -248,6 +257,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       await chatService.dispose();
       await store.dispose();
       await presetStore.dispose();
+      await skillStore.dispose();
       await whiteNoiseStore.dispose();
       await openStores();
       register();
@@ -257,6 +267,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       await chatService.dispose();
       await store.dispose();
       await presetStore.dispose();
+      await skillStore.dispose();
       await whiteNoiseStore.dispose();
       await removeTempDir(dataRoot);
     }

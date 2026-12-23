@@ -143,8 +143,21 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     const attach = within(composer).getByRole('button', { name: '添加附件（即将上线）' });
     const preset = within(composer).getByRole('combobox', { name: '预设选择' });
     const model = within(composer).getByRole('combobox', { name: '模型选择' });
+    const skill = within(composer).getByRole('combobox', { name: '技巧选择' });
 
     await waitFor(() => expect(preset).toBeEnabled());
+    expect(skill).toBeEnabled();
+    expect(skill).toHaveAttribute('title', '选择手动触发技巧');
+    expect(skill).toHaveValue('');
+    expect(within(skill).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      '不使用技巧',
+      '对比表',
+      '思维导图',
+      '一页纸速记',
+      '双语精读',
+      '作文批改'
+    ]);
+    expect(within(skill).queryByRole('option', { name: '讲解与推导' })).not.toBeInTheDocument();
     expect(attach).toBeDisabled();
     expect(model).toBeDisabled();
     expect(attach).toHaveAttribute('title', '添加附件（即将上线）');
@@ -157,7 +170,7 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
       '计算机',
       '水课'
     ]);
-    expect(within(composer).getAllByRole('combobox')).toHaveLength(2);
+    expect(within(composer).getAllByRole('combobox')).toHaveLength(3);
     expect(
       within(composer).queryByRole('button', { name: '预设选择（即将上线）' })
     ).not.toBeInTheDocument();
@@ -194,6 +207,7 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     await waitFor(() =>
       expect(within(composer).getByRole('combobox', { name: '预设选择' })).toBeEnabled()
     );
+    expect(within(composer).getByRole('combobox', { name: '技巧选择' })).toBeEnabled();
     expect(within(composer).getByRole('combobox', { name: '模型选择' })).toBeDisabled();
   });
 

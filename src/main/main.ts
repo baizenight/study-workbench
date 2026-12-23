@@ -27,6 +27,8 @@ import { registerWorkspaceFilesIpc } from './backend/workspace-files-ipc';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
 import { openPresetStore, type PresetStore } from './backend/preset-store';
 import { registerPresetIpc } from './backend/preset-ipc';
+import { openSkillStore, type SkillStore } from './backend/skill-store';
+import { registerSkillIpc } from './backend/skill-ipc';
 import { ChatService } from './backend/chat-service';
 import { registerChatIpc } from './backend/chat-ipc';
 import { createAiSdkAgentRuntime } from './backend/ai-sdk-agent-runtime';
@@ -52,6 +54,7 @@ let store: WorkbenchStore | null = null;
 let timerStore: TimerStore | null = null;
 let chatService: ChatService | null = null;
 let presetStore: PresetStore | null = null;
+let skillStore: SkillStore | null = null;
 let whiteNoiseStore: WhiteNoiseStore | null = null;
 let workspaceFileService: WorkspaceFileService | null = null;
 let ipcRegistered = false;
@@ -86,7 +89,8 @@ function resolveDataRoot(): string {
 
 function createChatService(
   workbenchStore: WorkbenchStore,
-  activePresetStore: PresetStore
+  activePresetStore: PresetStore,
+  activeSkillStore: SkillStore
 ): ChatService {
   const service = new ChatService({
     repository: new FileThreadRepository({
@@ -96,6 +100,7 @@ function createChatService(
     modes: createDefaultModeRegistry({ examExecutor: createAiSdkAgentRuntime() }),
     resolveModel: (modelConfigId) => workbenchStore.resolveChatModel(modelConfigId),
     resolvePreset: (presetId) => activePresetStore.getPreset(presetId),
+    resolveSkills: async () => (await activeSkillStore.getSnapshot()).skills,
     hasModelConfig: async (configId) => {
       const snapshot = await workbenchStore.getSnapshot();
       return snapshot.modelConfigs.some((config) => config.id === configId);
@@ -130,6 +135,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
   let workbenchStore = store;
   let activeTimerStore = timerStore;
   let activePresetStore = presetStore;
+  let activeSkillStore = skillStore;
   let activeWhiteNoiseStore = whiteNoiseStore;
   if (!workbenchStore) {
     const openedStore = await openWorkbenchStore({
@@ -173,8 +179,21 @@ async function ensureBackend(): Promise<WorkbenchStore> {
       timeoutMs: 5000
     });
   }
+  if (!activeSkillStore) {
+    const openedSkillStore = await openSkillStore({
+      dataRoot: resolveDataRoot(),
+      onWarning: (warning) => console.warn(warning)
+    });
+    activeSkillStore = openedSkillStore;
+    skillStore = openedSkillStore;
+    shutdownCoordinator.register({
+      name: 'skill-store-dispose',
+      run: () => openedSkillStore.dispose(),
+      timeoutMs: 5000
+    });
+  }
   if (!chatService) {
-    chatService = createChatService(workbenchStore, activePresetStore);
+    chatService = createChatService(workbenchStore, activePresetStore, activeSkillStore);
   }
   if (!activeTimerStore) {
     activeTimerStore = await openTimerStore({ dataRoot: resolveDataRoot() });
@@ -211,6 +230,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     });
     registerWhiteNoiseIpc(ipcMain, activeWhiteNoiseStore, { isTrustedSender });
     registerPresetIpc(ipcMain, activePresetStore, { isTrustedSender });
+    registerSkillIpc(ipcMain, activeSkillStore, { isTrustedSender });
     if (workspaceFileService) {
       registerWorkspaceFilesIpc(ipcMain, workspaceFileService, {
         isTrustedSender,

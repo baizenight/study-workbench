@@ -1,5 +1,6 @@
 import type { ChatScope, ChatStreamEvent, ChatMessage, ChatErrorCode } from '../../shared/chat';
 import type { Preset } from '../../shared/presets';
+import type { Skill } from '../../shared/skills';
 import { chatErrorMessage } from '../../shared/chat';
 import type {
   AgentRuntime,
@@ -32,6 +33,10 @@ export interface StartChatRunInput {
   resolveModel?: ChatModelResolver;
   systemPrompt?: string;
   preset?: Preset;
+  /** 本次请求提供给模型的已启用自动触发技巧工具。 */
+  autoSkills?: Skill[];
+  /** 本次请求由用户手动调用的已启用技巧。 */
+  invokedSkill?: Skill | null;
 }
 
 type RunOutcome =
@@ -181,6 +186,8 @@ export class ChatRunManager {
         signal: run.controller.signal,
         ...(input.systemPrompt !== undefined ? { systemPrompt: input.systemPrompt } : {}),
         ...(input.preset !== undefined ? { preset: input.preset } : {}),
+        ...(input.autoSkills !== undefined ? { autoSkills: input.autoSkills } : {}),
+        ...(input.invokedSkill !== undefined ? { invokedSkill: input.invokedSkill } : {}),
         ...(model !== undefined ? { model } : {})
       })) {
         if (run.controller.signal.aborted) break;

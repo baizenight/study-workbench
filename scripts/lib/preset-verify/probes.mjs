@@ -44,7 +44,7 @@ export const HOME_READY_EXPRESSION = String.raw`(() => {
 
 export const MANAGEMENT_PAGE_EXPRESSION = String.raw`(() => {
   const textOf = (node) => String(node?.textContent || '').replace(/\s+/g, ' ').trim();
-  const cards = Array.from(document.querySelectorAll('.preset-mgmt-card')).map((card) => {
+  const cards = Array.from(document.querySelectorAll('.preset-mgmt-card:not(.skill-mgmt-card)')).map((card) => {
     const pinInput = card.querySelector('input[type="checkbox"]');
     const meta = {};
     for (const row of Array.from(card.querySelectorAll('.preset-mgmt-meta-row'))) {
@@ -74,6 +74,14 @@ export const MANAGEMENT_PAGE_EXPRESSION = String.raw`(() => {
       }))
     };
   });
+  const skillCards = Array.from(document.querySelectorAll('#preset-mgmt-panel-skills .skill-mgmt-card')).map((card) => ({
+    name: textOf(card.querySelector('.preset-mgmt-card-title')),
+    badges: Array.from(card.querySelectorAll('.skill-mgmt-badges .badge')).map(textOf),
+    state: textOf(card.querySelector('.skill-mgmt-state-badge')),
+    enabled: Boolean(card.querySelector('input[type="checkbox"]')?.checked),
+    buttons: Array.from(card.querySelectorAll('.preset-mgmt-actions button')).map((button) => button.getAttribute('aria-label') || textOf(button))
+  }));
+  const skillsPanel = document.querySelector('#preset-mgmt-panel-skills');
   const form = document.querySelector('form.preset-mgmt-form');
   return {
     hash: window.location.hash,
@@ -89,6 +97,10 @@ export const MANAGEMENT_PAGE_EXPRESSION = String.raw`(() => {
     alert: textOf(document.querySelector('.preset-mgmt-alert')) || null,
     placeholder: textOf(document.querySelector('.preset-mgmt-placeholder')) || null,
     cards,
+    skillCards,
+    skillsPlaceholder: textOf(skillsPanel?.querySelector('.preset-mgmt-placeholder')) || null,
+    skillsStatus: textOf(skillsPanel?.querySelector('.preset-mgmt-pin-summary')) || null,
+    skillsHasImportInput: Boolean(document.querySelector('input[type="file"][aria-label="导入技巧文件"]')),
     formOpen: Boolean(form),
     formTitle: textOf(document.querySelector('#preset-mgmt-form-title')) || null,
     loading: Boolean(document.querySelector('.preset-mgmt-loading')),

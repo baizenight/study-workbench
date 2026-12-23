@@ -1,5 +1,6 @@
 import { chatErrorMessage, type ChatErrorCode } from '../../shared/chat';
 import type { Preset } from '../../shared/presets';
+import type { Skill } from '../../shared/skills';
 import type { ProviderTemplateId } from '../../shared/providers';
 
 export interface AgentRuntimeMessage {
@@ -34,6 +35,10 @@ export interface AgentRuntimeRequest {
   systemPrompt?: string;
   /** 当前线程生效的预设（只读快照），用于运行时按预设约束与工具权限执行。 */
   preset?: Preset;
+  /** 已启用且允许模型自动触发的技巧；仅这些技巧以工具形式提供给模型。 */
+  autoSkills?: Skill[];
+  /** 用户本次手动调用的已启用技巧；其指令注入系统提示词，不进入自动工具列表。 */
+  invokedSkill?: Skill | null;
 }
 
 /**
