@@ -18,9 +18,16 @@ import { openTimerStore, type TimerStore } from '../../src/main/backend/timer-st
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { openWhiteNoiseStore, type WhiteNoiseStore } from '../../src/main/backend/white-noise-store';
 import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
+import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
+import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
-import { CHAT_STREAM_EVENT, type WorkbenchApi } from '../../src/shared/contract';
+import {
+  CHAT_STREAM_EVENT,
+  WORKSPACE_FILES_CHANGED_EVENT,
+  type WorkbenchApi
+} from '../../src/shared/contract';
 import type { ChatStreamEvent } from '../../src/shared/chat';
+import type { WorkspaceFilesChangedEvent } from '../../src/shared/workspace-files';
 import type { AgentRuntime, ChatModelResolver } from '../../src/main/backend/agent-runtime';
 import type { SystemPromptAssembler } from '../../src/main/backend/system-prompt';
 import { createMockAgentRuntime } from '../../src/main/backend/mock-agent-runtime';
@@ -112,6 +119,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
         mediaExtractor: options.mediaExtractor
       };
   let chatService!: ChatService;
+  let workspaceFileService!: WorkspaceFileService;
   const openOptions = {
     dataRoot,
     credentialStore,
@@ -127,6 +135,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       id: string;
       mode: 'exam' | 'exploration';
     }) => {
+      workspaceFileService?.releaseScope(workspace.mode, workspace.id);
       await chatService?.discardWorkspaceScope(workspace.mode, workspace.id);
     }
   };
@@ -138,6 +147,12 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
 
   const openStores = async (): Promise<void> => {
     store = await openWorkbenchStore(openOptions);
+    workspaceFileService = new WorkspaceFileService({
+      resolveWorkspaceRoot: (scope) => store.resolveWorkspaceRoot(scope),
+      debounceMs: 30,
+      pollIntervalMs: 120,
+      onWarning: options.onWarning
+    });
     timerStore = await openTimerStore({ dataRoot });
     const repository = new FileThreadRepository({
       dataRoot,
@@ -190,12 +205,25 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       }
     });
     registerWhiteNoiseIpc(ipc.ipcMain, whiteNoiseStore, { isTrustedSender: () => true });
+    registerWorkspaceFilesIpc(ipc.ipcMain, workspaceFileService, {
+      isTrustedSender: () => true,
+      sendEvent: (event: WorkspaceFilesChangedEvent) => {
+        ipc.emit(WORKSPACE_FILES_CHANGED_EVENT, event);
+      }
+    });
   };
 
   await openStores();
   register();
-  const api = createWorkbenchApi(ipc.invoke, undefined, (listener) =>
-    ipc.subscribe(CHAT_STREAM_EVENT, (payload) => listener(payload as ChatStreamEvent))
+  const api = createWorkbenchApi(
+    ipc.invoke,
+    undefined,
+    (listener) =>
+      ipc.subscribe(CHAT_STREAM_EVENT, (payload) => listener(payload as ChatStreamEvent)),
+    (listener) =>
+      ipc.subscribe(WORKSPACE_FILES_CHANGED_EVENT, (payload) =>
+        listener(payload as WorkspaceFilesChangedEvent)
+      )
   );
 
   return {
@@ -206,6 +234,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     runtime,
     shellCalls,
     restart: async () => {
+      await workspaceFileService.dispose();
       await chatService.dispose();
       await store.dispose();
       await whiteNoiseStore.dispose();
@@ -213,6 +242,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       register();
     },
     dispose: async () => {
+      await workspaceFileService.dispose();
       await chatService.dispose();
       await store.dispose();
       await whiteNoiseStore.dispose();

@@ -5,6 +5,7 @@ import 'katex/dist/katex.min.css';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/chat.css';
+import './styles/workspace-files.css';
 import './styles/todo.css';
 
 const container = document.getElementById('root');

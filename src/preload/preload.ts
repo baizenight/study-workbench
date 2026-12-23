@@ -3,9 +3,11 @@ import {
   APP_CLOSE_REQUEST_EVENT,
   BOOT_THEME_CHANNEL,
   CHAT_STREAM_EVENT,
+  WORKSPACE_FILES_CHANGED_EVENT,
   type WorkbenchApi
 } from '../shared/contract';
 import type { ChatStreamEvent } from '../shared/chat';
+import type { WorkspaceFilesChangedEvent } from '../shared/workspace-files';
 import { isTheme } from '../shared/domain';
 import { applyBootThemeToDocument, parseThemeArgument } from '../shared/theme-bootstrap';
 import { createWindowControlsApi, createWorkbenchApi, type OnFn } from './api';
@@ -43,6 +45,14 @@ if (preloadProcess.isMainFrame === true) {
       ipcRenderer.on(CHAT_STREAM_EVENT, wrapped);
       return () => {
         ipcRenderer.removeListener(CHAT_STREAM_EVENT, wrapped);
+      };
+    },
+    (listener) => {
+      const wrapped = (_event: unknown, payload: WorkspaceFilesChangedEvent): void =>
+        listener(payload);
+      ipcRenderer.on(WORKSPACE_FILES_CHANGED_EVENT, wrapped);
+      return () => {
+        ipcRenderer.removeListener(WORKSPACE_FILES_CHANGED_EVENT, wrapped);
       };
     }
   );
