@@ -73,9 +73,6 @@ export interface FakeAudioContextOptions {
   suspendImpl?: () => Promise<void> | void;
   closeImpl?: () => Promise<void> | void;
   decodeImpl?: (data: ArrayBuffer) => Promise<FakeAudioBuffer> | FakeAudioBuffer;
-  createBufferSourceImpl?: () => FakeAudioBufferSourceNode;
-  createGainImpl?: () => FakeGainNode;
-  createOscillatorImpl?: () => FakeOscillatorNode;
 }
 
 type FakeAudioEventListener = (event: Event | { type: string }) => void;
@@ -107,25 +104,19 @@ export class FakeAudioContext {
   }
 
   createGain(): FakeGainNode {
-    const gain = this.options.createGainImpl
-      ? this.options.createGainImpl()
-      : new FakeGainNode();
+    const gain = new FakeGainNode();
     this.gains.push(gain);
     return gain;
   }
 
   createOscillator(): FakeOscillatorNode {
-    const oscillator = this.options.createOscillatorImpl
-      ? this.options.createOscillatorImpl()
-      : new FakeOscillatorNode();
+    const oscillator = new FakeOscillatorNode();
     this.oscillators.push(oscillator);
     return oscillator;
   }
 
   createBufferSource(): FakeAudioBufferSourceNode {
-    const source = this.options.createBufferSourceImpl
-      ? this.options.createBufferSourceImpl()
-      : new FakeAudioBufferSourceNode();
+    const source = new FakeAudioBufferSourceNode();
     this.bufferSources.push(source);
     return source;
   }

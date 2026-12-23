@@ -89,21 +89,57 @@ export const WHITE_NOISE_IMPORT_MESSAGES = {
   unreadableFile: '无法读取文件内容'
 } as const;
 
+const WHITE_NOISE_FILE_NAME_MAX_LENGTH = 200;
+
+function isUnsafeFileNameCodeUnit(codeUnit: number): boolean {
+  if (codeUnit <= 0x1f || codeUnit === 0x7f) return true;
+  switch (codeUnit) {
+    // HTML/脚本注入与 Windows 文件名危险字符：" ' * : < > ? ` |
+    case 0x22:
+    case 0x27:
+    case 0x2a:
+    case 0x3a:
+    case 0x3c:
+    case 0x3e:
+    case 0x3f:
+    case 0x60:
+    case 0x7c:
+      return true;
+    default:
+      return false;
+  }
+}
+
+function supportedExtensionForFileName(fileName: string): WhiteNoiseExtension | null {
+  const lower = fileName.toLowerCase();
+  for (const extension of WHITE_NOISE_EXTENSIONS) {
+    if (lower.endsWith(extension)) return extension;
+  }
+  return null;
+}
+
 export function normalizeWhiteNoiseFileName(rawName: unknown): string {
   if (typeof rawName !== 'string') return '';
   const withoutPath = rawName.replace(/\\/g, '/').split('/').pop() ?? '';
-  return withoutPath
-    .replace(/[\u0000-\u001f\u007f]/g, '')
-    .trim()
-    .slice(0, 200);
+  let cleaned = '';
+  for (let index = 0; index < withoutPath.length; index += 1) {
+    if (!isUnsafeFileNameCodeUnit(withoutPath.charCodeAt(index))) {
+      cleaned += withoutPath.charAt(index);
+    }
+  }
+  cleaned = cleaned.trim();
+  if (cleaned.length <= WHITE_NOISE_FILE_NAME_MAX_LENGTH) return cleaned;
+
+  const extension = supportedExtensionForFileName(cleaned);
+  if (!extension) return cleaned.slice(0, WHITE_NOISE_FILE_NAME_MAX_LENGTH);
+
+  const suffix = cleaned.slice(cleaned.length - extension.length);
+  const base = cleaned.slice(0, WHITE_NOISE_FILE_NAME_MAX_LENGTH - suffix.length).trimEnd();
+  return `${base}${suffix}`;
 }
 
 export function extensionForWhiteNoiseFileName(fileName: string): WhiteNoiseExtension | null {
-  const normalized = normalizeWhiteNoiseFileName(fileName).toLowerCase();
-  for (const extension of WHITE_NOISE_EXTENSIONS) {
-    if (normalized.endsWith(extension)) return extension;
-  }
-  return null;
+  return supportedExtensionForFileName(normalizeWhiteNoiseFileName(fileName));
 }
 
 export function isWhiteNoiseExtension(value: unknown): value is WhiteNoiseExtension {

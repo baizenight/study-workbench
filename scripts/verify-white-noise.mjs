@@ -39,6 +39,10 @@ const ROOT = resolveRootFromMetaUrl(import.meta.url);
 const WIDTH = 1512;
 const VIEWPORT_HEIGHT = 1400;
 
+function toRepoRelativePosixPath(targetPath) {
+  return path.relative(ROOT, targetPath).split(path.sep).join('/');
+}
+
 function parseCli(argv) {
   const options = {
     skipBuild: false,
@@ -428,6 +432,19 @@ async function waitForMinimized(client, pid, timeoutMs = 5000) {
   return last;
 }
 
+async function waitForWindowRestored(client, pid, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  let last = { native: null, hidden: false };
+  while (Date.now() < deadline) {
+    const hidden = Boolean(await evalPage(client, 'document.hidden || document.visibilityState === "hidden"'));
+    const native = isWindowMinimized(pid);
+    last = { native, hidden };
+    if (native !== true && !hidden) return last;
+    await sleep(150);
+  }
+  return last;
+}
+
 // ---------------------------------------------------------------------------
 // 主流程
 // ---------------------------------------------------------------------------
@@ -715,7 +732,7 @@ async function main() {
       assert(ui.noiseRect && ui.noiseRect.top >= 0 && ui.noiseRect.bottom <= ui.viewportHeight, `截图视口未完整包含白噪音面板：${JSON.stringify(ui.noiseRect)}`);
       const filePath = path.join(options.outDir, `white-noise-timer-dark-${WIDTH}x${ui.viewportHeight}.png`);
       const shot = await captureScreenshot(client, { filePath, width: WIDTH, height: ui.viewportHeight });
-      evidence.screenshots.push({ theme: 'dark', ...shot });
+      evidence.screenshots.push({ theme: 'dark', ...shot, path: toRepoRelativePosixPath(filePath) });
       return {};
     });
 
@@ -748,15 +765,18 @@ async function main() {
       return {};
     });
 
-    await record('真实最小化不中断：点击最小化按钮并通过第二实例恢复，播放与计时保持', async () => {
+    await record('真实最小化后计时持续推进、播放与音量保持：点击最小化按钮并通过第二实例恢复', async () => {
       const before = await probeSummary(client);
+      const timerBeforeMinimize = (await uiSummary(client)).timerText;
+      assert(timerBeforeMinimize.length > 0, '最小化前未找到计时器展示');
       const minimizedClick = await clickByAriaLabel(client, '最小化窗口');
       assert(minimizedClick, '点击最小化窗口按钮失败');
       const minimized = await waitForMinimized(client, state.child.pid);
       evidence.minimize = {
         nativeMinimized: minimized.native,
         documentHidden: minimized.hidden,
-        hiddenAfterClick: minimized.hidden
+        hiddenAfterClick: minimized.hidden,
+        timerBefore: timerBeforeMinimize
       };
       if (minimized.native === true || minimized.hidden) {
         await sleep(700);
@@ -775,20 +795,31 @@ async function main() {
         if (!exited && second.exitCode === null) await killProcessTree(second.pid).catch(() => {});
       });
       await sleep(900);
-      let restoredMinimized = isWindowMinimized(state.child.pid);
-      const restoreDeadline = Date.now() + 4000;
-      while (restoredMinimized === true && Date.now() < restoreDeadline) {
-        await sleep(150);
-        restoredMinimized = isWindowMinimized(state.child.pid);
-      }
-      evidence.minimize.restoredNativeMinimized = restoredMinimized;
+      const restored = await waitForWindowRestored(client, state.child.pid);
+      evidence.minimize.restoredNativeMinimized = restored.native;
+      evidence.minimize.restoredDocumentHidden = restored.hidden;
+      assert(
+        restored.native !== true && !restored.hidden,
+        `第二实例触发后窗口未恢复：nativeMinimized=${restored.native}，documentHidden=${restored.hidden}`
+      );
       const during = await probeSummary(client);
       assertEqual(during.sources.filter((item) => item.started && !item.stopped).length, 1, '最小化后活动音频源数量');
       assert(during.contexts.every((item) => !item.closed), '最小化不应关闭 AudioContext');
-      const ui = await uiSummary(client);
+      let ui = await uiSummary(client);
+      const timerDeadline = Date.now() + 6000;
+      while (Date.now() < timerDeadline && (ui.timerText.length === 0 || ui.timerText === timerBeforeMinimize)) {
+        await sleep(150);
+        ui = await uiSummary(client);
+      }
+      assert(
+        ui.timerText.length > 0 && ui.timerText !== timerBeforeMinimize,
+        `真实最小化恢复后计时器应持续推进：最小化前 ${timerBeforeMinimize}，恢复后 ${ui.timerText || '（空）'}`
+      );
       assertEqual(ui.playLabel, '暂停白噪音', '最小化恢复后播放按钮标签');
       assertEqual(ui.volumeText, '45%', '最小化恢复后音量显示');
-      evidence.probe.afterMinimize = during;
+      evidence.minimize.timerAfter = ui.timerText;
+      evidence.minimize.timerAdvanced = true;
+      evidence.probe.afterMinimize = { ...during, timerText: ui.timerText };
       return {};
     });
 
@@ -845,7 +876,7 @@ async function main() {
       assert(ready.noiseRect && ready.noiseRect.bottom <= ready.viewportHeight, '亮色截图未完整包含白噪音面板');
       const filePath = path.join(options.outDir, `white-noise-timer-light-${WIDTH}x${ready.viewportHeight}.png`);
       const shot = await captureScreenshot(client, { filePath, width: WIDTH, height: ready.viewportHeight });
-      evidence.screenshots.push({ theme: 'light', ...shot });
+      evidence.screenshots.push({ theme: 'light', ...shot, path: toRepoRelativePosixPath(filePath) });
 
       await closeSession(state, { graceful: true });
       const restartProfile = path.join(tempRoot, 'profile-restart');

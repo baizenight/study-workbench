@@ -1,6 +1,6 @@
 {
   "script": "scripts/verify-white-noise.mjs",
-  "generatedAt": "2026-12-22T14:12:30.328Z",
+  "generatedAt": "2026-12-23T04:54:37.180Z",
   "audibleListening": false,
   "audibleNote": "本脚本仅验证真实 Electron 中的 Web Audio 节点、解码、状态与界面行为，不包含人工听测，可听性未由脚本验证。",
   "checks": [
@@ -37,7 +37,7 @@
       "ok": true
     },
     {
-      "name": "真实最小化不中断：点击最小化按钮并通过第二实例恢复，播放与计时保持",
+      "name": "真实最小化后计时持续推进、播放与音量保持：点击最小化按钮并通过第二实例恢复",
       "ok": true
     },
     {
@@ -60,17 +60,17 @@
   "screenshots": [
     {
       "theme": "dark",
-      "path": "D:\\A资源\\AI智能开发\\超级备考学习系统-worktrees\\08-white-noise\\docs\\ui\\screenshots\\white-noise-timer-dark-1512x1400.png",
+      "path": "docs/ui/screenshots/white-noise-timer-dark-1512x1400.png",
       "width": 1512,
       "height": 1400,
-      "bytes": 542444
+      "bytes": 542459
     },
     {
       "theme": "light",
-      "path": "D:\\A资源\\AI智能开发\\超级备考学习系统-worktrees\\08-white-noise\\docs\\ui\\screenshots\\white-noise-timer-light-1512x1400.png",
+      "path": "docs/ui/screenshots/white-noise-timer-light-1512x1400.png",
       "width": 1512,
       "height": 1400,
-      "bytes": 611059
+      "bytes": 611064
     }
   ],
   "probe": {
@@ -88,21 +88,21 @@
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948751543,
-          "stopAt": 1797948752107
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752111,
-          "stopAt": 1797948752266
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
         },
         {
           "started": true,
           "stopped": false,
           "loop": true,
-          "startAt": 1797948752266,
+          "startAt": 1798001679783,
           "stopAt": null
         }
       ],
@@ -130,21 +130,21 @@
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948751543,
-          "stopAt": 1797948752107
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752111,
-          "stopAt": 1797948752266
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
         },
         {
           "started": true,
           "stopped": false,
           "loop": true,
-          "startAt": 1797948752266,
+          "startAt": 1798001679783,
           "stopAt": null
         }
       ],
@@ -172,21 +172,21 @@
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948751543,
-          "stopAt": 1797948752107
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752111,
-          "stopAt": 1797948752266
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
         },
         {
           "started": true,
           "stopped": false,
           "loop": true,
-          "startAt": 1797948752266,
+          "startAt": 1798001679783,
           "stopAt": null
         }
       ],
@@ -216,22 +216,22 @@
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948751543,
-          "stopAt": 1797948752107
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752111,
-          "stopAt": 1797948752266
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752266,
-          "stopAt": 1797948752284
+          "startAt": 1798001679783,
+          "stopAt": 1798001679799
         }
       ],
       "gains": [
@@ -261,28 +261,28 @@
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948751543,
-          "stopAt": 1797948752107
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752111,
-          "stopAt": 1797948752266
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752266,
-          "stopAt": 1797948752284
+          "startAt": 1798001679783,
+          "stopAt": 1798001679799
         },
         {
           "started": true,
           "stopped": false,
           "loop": true,
-          "startAt": 1797948752307,
+          "startAt": 1798001679822,
           "stopAt": null
         }
       ],
@@ -315,29 +315,29 @@
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948751543,
-          "stopAt": 1797948752107
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752111,
-          "stopAt": 1797948752266
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752266,
-          "stopAt": 1797948752284
+          "startAt": 1798001679783,
+          "stopAt": 1798001679799
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752307,
-          "stopAt": 1797948752454
+          "startAt": 1798001679822,
+          "stopAt": 1798001679971
         }
       ],
       "gains": [
@@ -370,35 +370,35 @@
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948751543,
-          "stopAt": 1797948752107
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752111,
-          "stopAt": 1797948752266
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752266,
-          "stopAt": 1797948752284
+          "startAt": 1798001679783,
+          "stopAt": 1798001679799
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752307,
-          "stopAt": 1797948752454
+          "startAt": 1798001679822,
+          "stopAt": 1798001679971
         },
         {
           "started": true,
           "stopped": false,
           "loop": true,
-          "startAt": 1797948752803,
+          "startAt": 1798001680317,
           "stopAt": null
         }
       ],
@@ -433,35 +433,35 @@
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948751543,
-          "stopAt": 1797948752107
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752111,
-          "stopAt": 1797948752266
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752266,
-          "stopAt": 1797948752284
+          "startAt": 1798001679783,
+          "stopAt": 1798001679799
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752307,
-          "stopAt": 1797948752454
+          "startAt": 1798001679822,
+          "stopAt": 1798001679971
         },
         {
           "started": true,
           "stopped": false,
           "loop": true,
-          "startAt": 1797948752803,
+          "startAt": 1798001680317,
           "stopAt": null
         }
       ],
@@ -475,7 +475,8 @@
       "decodeCalls": 4,
       "resumeCalls": 2,
       "suspendCalls": 2,
-      "closeCalls": 0
+      "closeCalls": 0,
+      "timerText": "00:06"
     },
     "afterDelete": {
       "contexts": [
@@ -497,36 +498,36 @@
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948751543,
-          "stopAt": 1797948752107
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752111,
-          "stopAt": 1797948752266
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752266,
-          "stopAt": 1797948752284
+          "startAt": 1798001679783,
+          "stopAt": 1798001679799
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752307,
-          "stopAt": 1797948752454
+          "startAt": 1798001679822,
+          "stopAt": 1798001679971
         },
         {
           "started": true,
           "stopped": true,
           "loop": true,
-          "startAt": 1797948752803,
-          "stopAt": 1797948757711
+          "startAt": 1798001680317,
+          "stopAt": 1798001685240
         }
       ],
       "gains": [
@@ -548,35 +549,35 @@
         "version": 1,
         "tracks": [
           {
-            "id": "wn_fbfdd7fc-3e11-41ff-ad98-fa74bc804149",
+            "id": "wn_77f2609c-33e7-44a5-b6e3-811bf24f37ef",
             "name": "雨声测试.wav",
             "extension": ".wav",
             "mimeType": "audio/wav",
             "size": 176444,
-            "importedAt": "2026-12-22T14:12:31.052Z"
+            "importedAt": "2026-12-23T04:54:38.575Z"
           },
           {
-            "id": "wn_2bc55d54-0ea1-478b-ae02-91ad6cf15f0e",
+            "id": "wn_b91d352a-2eb4-4a4b-ac25-6b0b516a87e9",
             "name": "海浪测试.wav",
             "extension": ".wav",
             "mimeType": "audio/wav",
             "size": 176444,
-            "importedAt": "2026-12-22T14:12:31.055Z"
+            "importedAt": "2026-12-23T04:54:38.578Z"
           },
           {
-            "id": "wn_d8194db6-e614-4318-8821-0cf4828f0d89",
+            "id": "wn_45cbd29e-636b-42ca-bdaf-55007b420176",
             "name": "坏文件.wav",
             "extension": ".wav",
             "mimeType": "audio/wav",
             "size": 4096,
-            "importedAt": "2026-12-22T14:12:31.058Z"
+            "importedAt": "2026-12-23T04:54:38.580Z"
           }
         ]
       },
       "audioFiles": [
-        "wn_2bc55d54-0ea1-478b-ae02-91ad6cf15f0e.wav",
-        "wn_d8194db6-e614-4318-8821-0cf4828f0d89.wav",
-        "wn_fbfdd7fc-3e11-41ff-ad98-fa74bc804149.wav"
+        "wn_45cbd29e-636b-42ca-bdaf-55007b420176.wav",
+        "wn_77f2609c-33e7-44a5-b6e3-811bf24f37ef.wav",
+        "wn_b91d352a-2eb4-4a4b-ac25-6b0b516a87e9.wav"
       ]
     },
     "afterRestart": {
@@ -584,26 +585,26 @@
         "version": 1,
         "tracks": [
           {
-            "id": "wn_2bc55d54-0ea1-478b-ae02-91ad6cf15f0e",
+            "id": "wn_b91d352a-2eb4-4a4b-ac25-6b0b516a87e9",
             "name": "海浪测试.wav",
             "extension": ".wav",
             "mimeType": "audio/wav",
             "size": 176444,
-            "importedAt": "2026-12-22T14:12:31.055Z"
+            "importedAt": "2026-12-23T04:54:38.578Z"
           },
           {
-            "id": "wn_d8194db6-e614-4318-8821-0cf4828f0d89",
+            "id": "wn_45cbd29e-636b-42ca-bdaf-55007b420176",
             "name": "坏文件.wav",
             "extension": ".wav",
             "mimeType": "audio/wav",
             "size": 4096,
-            "importedAt": "2026-12-22T14:12:31.058Z"
+            "importedAt": "2026-12-23T04:54:38.580Z"
           }
         ]
       },
       "audioFiles": [
-        "wn_2bc55d54-0ea1-478b-ae02-91ad6cf15f0e.wav",
-        "wn_d8194db6-e614-4318-8821-0cf4828f0d89.wav"
+        "wn_45cbd29e-636b-42ca-bdaf-55007b420176.wav",
+        "wn_b91d352a-2eb4-4a4b-ac25-6b0b516a87e9.wav"
       ]
     },
     "final": {
@@ -618,7 +619,11 @@
     "nativeMinimized": true,
     "documentHidden": false,
     "hiddenAfterClick": false,
-    "restoredNativeMinimized": false
+    "timerBefore": "00:03",
+    "restoredNativeMinimized": false,
+    "restoredDocumentHidden": false,
+    "timerAfter": "00:06",
+    "timerAdvanced": true
   },
   "network": {
     "requestCount": 0,

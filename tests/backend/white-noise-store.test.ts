@@ -57,6 +57,20 @@ async function writeManifest(dataRoot: string, value: unknown): Promise<void> {
   const pathToWrite = path.join(dataRoot, 'white-noise.json');
   await fs.writeFile(pathToWrite, `${JSON.stringify(value, null, 2)}\n`);
 }
+async function writeAudio(dataRoot: string, name: string, bytes: Uint8Array): Promise<string> {
+  const target = path.join(dataRoot, 'white-noise', name);
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, bytes);
+  return target;
+}
+async function readBytes(filePath: string): Promise<Uint8Array> {
+  return new Uint8Array(await fs.readFile(filePath));
+}
+async function recoveredFiles(dataRoot: string): Promise<{ dir: string; names: string[] }[]> {
+  const audioDir = path.join(dataRoot, 'white-noise');
+  const dirs = (await fs.readdir(audioDir)).filter((name) => name.startsWith('recovered-')).sort();
+  return Promise.all(dirs.map(async (dir) => ({ dir, names: (await fs.readdir(path.join(audioDir, dir))).sort() })));
+}
 async function removeDirLink(linkPath: string): Promise<void> {
   try {
     await fs.rmdir(linkPath);
@@ -79,6 +93,7 @@ describe('白噪音存储与 IPC', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     for (const store of stores) await store.dispose().catch(() => undefined);
     for (const link of links) await removeDirLink(link);
     for (const dir of outsideDirs) await removeTempDir(dir);
@@ -519,9 +534,141 @@ describe('白噪音存储与 IPC', () => {
     expect(await pathExists(path.join(dataRoot, 'evil.wav'))).toBe(true);
   });
 
-  it('备份失败或规范化写回失败时拒绝启动且不覆盖原清单', async () => {
-    const manifestPath = path.join(dataRoot, 'white-noise.json');
-    const broken = 'not json at all';
+  it('损坏 JSON 恢复时备份并规范化清单，但已有音频被隔离保留且重启后仍完整', async () => {
+    const audioDir = path.join(dataRoot, 'white-noise'), dirName = 'recovered-2026-12-22T080000000Z';
+    const savedBytes = makeWavBytes('saved');
+    await writeAudio(dataRoot, 'wn_saved.wav', savedBytes);
+    await fs.writeFile(path.join(audioDir, 'stray.tmp'), 'temp');
+    const manifestPath = path.join(dataRoot, 'white-noise.json'), broken = '{not valid json';
+    await fs.writeFile(manifestPath, broken);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const store = await openStore({ now: () => new Date(FIXED_NOW) });
+    expect(await store.getWhiteNoiseSnapshot()).toEqual({ tracks: [] });
+    expect(await fs.readFile(path.join(dataRoot, backupName(1)), 'utf8')).toBe(broken);
+    expect(JSON.parse(await fs.readFile(manifestPath, 'utf8'))).toEqual({ version: 1, tracks: [] });
+    expect(await recoveredFiles(dataRoot)).toEqual([{ dir: dirName, names: ['wn_saved.wav'] }]);
+    expect(await pathExists(path.join(audioDir, 'wn_saved.wav'))).toBe(false);
+    expect(await readBytes(path.join(audioDir, dirName, 'wn_saved.wav'))).toEqual(savedBytes);
+    expect(warn.mock.calls.flat().join(' ')).toContain(dirName);
+    await store.dispose();
+    const reopened = await openStore({ now: () => new Date(FIXED_NOW) });
+    expect(await reopened.getWhiteNoiseSnapshot()).toEqual({ tracks: [] });
+    expect(await readBytes(path.join(audioDir, dirName, 'wn_saved.wav'))).toEqual(savedBytes);
+    expect((await fs.readdir(audioDir)).sort()).toEqual([dirName]);
+  });
+
+  it.each([
+    ['未知版本', JSON.stringify({ version: 2, tracks: [] })],
+    ['结构非法', '{"version":1,"tracks":{}}']
+  ])('%s 清单恢复时隔离已有音频并记录告警', async (_label, raw) => {
+    const bytes = makeOggBytes('kept');
+    await writeAudio(dataRoot, 'wn_old.ogg', bytes);
+    await fs.writeFile(path.join(dataRoot, 'white-noise.json'), raw);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const store = await openStore({ now: () => new Date(FIXED_NOW) });
+    expect(await store.getWhiteNoiseSnapshot()).toEqual({ tracks: [] });
+    expect(await fs.readFile(path.join(dataRoot, backupName(1)), 'utf8')).toBe(raw);
+    expect(JSON.parse(await fs.readFile(path.join(dataRoot, 'white-noise.json'), 'utf8'))).toEqual({ version: 1, tracks: [] });
+    const recovered = await recoveredFiles(dataRoot);
+    expect(recovered).toHaveLength(1);
+    expect(recovered[0]!.names).toEqual(['wn_old.ogg']);
+    expect(await readBytes(path.join(dataRoot, 'white-noise', recovered[0]!.dir, 'wn_old.ogg'))).toEqual(bytes);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('部分非法与重复条目恢复时合法音频留在 active，非法/重复/孤儿音频进入 recovered 且重启后保留', async () => {
+    const validBytes = makeWavBytes('valid'), dupBytes = makeOggBytes('dup');
+    const badBytes = makeWavBytes('bad'), orphanBytes = makeWavBytes('orphan');
+    const audioFiles: [string, Uint8Array][] = [
+      ['wn_valid.wav', validBytes], ['wn_valid.ogg', dupBytes], ['wn_bad_name.wav', badBytes], ['wn_orphan.wav', orphanBytes]
+    ];
+    for (const [name, bytes] of audioFiles) await writeAudio(dataRoot, name, bytes);
+    const validTrack: WhiteNoiseTrack = {
+      id: 'wn_valid', name: 'valid.wav', extension: '.wav',
+      mimeType: 'audio/wav', size: validBytes.byteLength, importedAt: FIXED_NOW
+    };
+    const polluted = [validTrack, { ...validTrack, extension: '.ogg', mimeType: 'audio/ogg' }, { ...validTrack, id: 'wn_bad_name', name: '   ' }];
+    const raw = `${JSON.stringify({ version: 1, tracks: polluted }, null, 2)}\n`;
+    await fs.writeFile(path.join(dataRoot, 'white-noise.json'), raw);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const store = await openStore({ now: () => new Date(FIXED_NOW) });
+    expect(await store.getWhiteNoiseSnapshot()).toEqual({ tracks: [validTrack] });
+    expect(await fs.readFile(path.join(dataRoot, backupName(1)), 'utf8')).toBe(raw);
+    expect(JSON.parse(await fs.readFile(path.join(dataRoot, 'white-noise.json'), 'utf8'))).toEqual({ version: 1, tracks: [validTrack] });
+    expect(await readBytes(path.join(dataRoot, 'white-noise', 'wn_valid.wav'))).toEqual(validBytes);
+    const recovered = await recoveredFiles(dataRoot);
+    expect(recovered).toHaveLength(1);
+    expect(recovered[0]!.names).toEqual(['wn_bad_name.wav', 'wn_orphan.wav', 'wn_valid.ogg']);
+    for (const [name, bytes] of [['wn_valid.ogg', dupBytes], ['wn_bad_name.wav', badBytes], ['wn_orphan.wav', orphanBytes]] as const) {
+      expect(await readBytes(path.join(dataRoot, 'white-noise', recovered[0]!.dir, name))).toEqual(bytes);
+    }
+    expect(warn).toHaveBeenCalled();
+    await store.dispose();
+    const reopened = await openStore({ now: () => new Date(FIXED_NOW) });
+    expect(await reopened.getWhiteNoiseSnapshot()).toEqual({ tracks: [validTrack] });
+    expect((await reopened.readWhiteNoiseAudio({ id: 'wn_valid' })).bytes).toEqual(validBytes);
+    expect(await recoveredFiles(dataRoot)).toEqual(recovered);
+  });
+
+  it('清单缺失但已有音频时不创建清单、不删除并隔离保留，后续导入重启后旧音频仍在', async () => {
+    const oldBytes = makeWavBytes('legacy'), manifestPath = path.join(dataRoot, 'white-noise.json');
+    await writeAudio(dataRoot, 'wn_legacy.wav', oldBytes);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const store = await openStore({ now: () => new Date(FIXED_NOW) });
+    expect(await store.getWhiteNoiseSnapshot()).toEqual({ tracks: [] });
+    expect(await pathExists(manifestPath)).toBe(false);
+    expect(await pathExists(path.join(dataRoot, 'white-noise', 'wn_legacy.wav'))).toBe(false);
+    const recovered = await recoveredFiles(dataRoot);
+    expect(recovered).toHaveLength(1);
+    const recoveredPath = path.join(dataRoot, 'white-noise', recovered[0]!.dir, 'wn_legacy.wav');
+    expect(await readBytes(recoveredPath)).toEqual(oldBytes);
+    expect(warn).toHaveBeenCalled();
+    await store.dispose();
+    const reopened = await openStore({ now: () => new Date(FIXED_NOW) });
+    expect(await pathExists(manifestPath)).toBe(false);
+    expect(await recoveredFiles(dataRoot)).toEqual(recovered);
+    const imported = await reopened.importWhiteNoiseFiles({ files: [{ name: 'new.wav', bytes: makeWavBytes('new') }] });
+    await reopened.dispose();
+
+    const finalStore = await openStore({ now: () => new Date(FIXED_NOW) });
+    expect(await finalStore.getWhiteNoiseSnapshot()).toEqual(imported.snapshot);
+    expect((await finalStore.readWhiteNoiseAudio({ id: imported.importedIds[0]! })).bytes).toEqual(makeWavBytes('new'));
+    expect(await recoveredFiles(dataRoot)).toEqual(recovered);
+    expect(await readBytes(recoveredPath)).toEqual(oldBytes);
+  });
+
+  it('隔离重命名失败时拒绝启动且不删除原音频，解除故障后重试成功隔离', async () => {
+    const bytes = makeWavBytes('saved');
+    const originalPath = await writeAudio(dataRoot, 'wn_saved.wav', bytes);
+    const manifestPath = path.join(dataRoot, 'white-noise.json'), broken = '{broken';
+    await fs.writeFile(manifestPath, broken);
+    const realRename = fs.rename.bind(fs);
+    let failQuarantine = true;
+    const renameSpy = vi.spyOn(fs, 'rename').mockImplementation(((from: unknown, to: unknown) => {
+      if (failQuarantine && typeof to === 'string' && to.includes('recovered-')) {
+        failQuarantine = false;
+        return Promise.reject(new Error('注入隔离移动失败'));
+      }
+      return realRename(from as string, to as string);
+    }) as typeof fs.rename);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await expect(openStore({ now: () => new Date(FIXED_NOW) })).rejects.toThrow(/隔离.*注入隔离移动失败/);
+    expect(await readBytes(originalPath)).toEqual(bytes);
+    expect(await fs.readFile(manifestPath, 'utf8')).toBe(broken);
+    const store = await openStore({ now: () => new Date(FIXED_NOW) });
+    expect(await store.getWhiteNoiseSnapshot()).toEqual({ tracks: [] });
+    expect(JSON.parse(await fs.readFile(manifestPath, 'utf8'))).toEqual({ version: 1, tracks: [] });
+    expect(await pathExists(originalPath)).toBe(false);
+    const recovered = await recoveredFiles(dataRoot);
+    const withFile = recovered.find((entry) => entry.names.includes('wn_saved.wav'));
+    expect(withFile).toBeDefined();
+    expect(await readBytes(path.join(dataRoot, 'white-noise', withFile!.dir, 'wn_saved.wav'))).toEqual(bytes);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('备份失败或规范化写回失败时拒绝启动、不覆盖原清单且不删除已隔离音频', async () => {
+    const manifestPath = path.join(dataRoot, 'white-noise.json'), broken = 'not json at all';
+    const audioPath = await writeAudio(dataRoot, 'wn_audio.wav', makeWavBytes('x'));
     await fs.writeFile(manifestPath, broken);
     const backupHook: WhiteNoiseStoreHooks = {
       beforeBackup() {
@@ -533,7 +680,7 @@ describe('白噪音存储与 IPC', () => {
     ).rejects.toThrow(/无法备份白噪音清单.*注入备份失败/);
     expect(await fs.readFile(manifestPath, 'utf8')).toBe(broken);
     expect((await fs.readdir(dataRoot)).filter((name) => name.includes('.bak-'))).toEqual([]);
-
+    expect(await pathExists(audioPath)).toBe(true);
     const writeHook: WhiteNoiseStoreHooks = {
       beforeWrite(kind) {
         if (kind === 'manifest') throw new Error('注入清单写失败');
@@ -544,6 +691,8 @@ describe('白噪音存储与 IPC', () => {
     ).rejects.toThrow('注入清单写失败');
     expect(await fs.readFile(manifestPath, 'utf8')).toBe(broken);
     expect(await fs.readFile(path.join(dataRoot, backupName(1)), 'utf8')).toBe(broken);
+    expect(await pathExists(audioPath)).toBe(false);
+    expect((await recoveredFiles(dataRoot)).some((entry) => entry.names.includes('wn_audio.wav'))).toBe(true);
   });
 
   it('备份名 100 次冲突时抛出可读错误且原清单不变', async () => {
@@ -564,7 +713,7 @@ describe('白噪音存储与 IPC', () => {
     ).toHaveLength(100);
   });
 
-  it('启动对账清理孤儿音频与残留临时文件，保留清单引用文件', async () => {
+  it('启动对账清理孤儿音频与残留临时文件，保留清单引用文件与 recovered 隔离目录', async () => {
     const audioDir = path.join(dataRoot, 'white-noise');
     await fs.mkdir(audioDir, { recursive: true });
     const keepBytes = makeWavBytes('keep');
@@ -573,14 +722,17 @@ describe('白噪音存储与 IPC', () => {
     await fs.writeFile(path.join(audioDir, 'wn_keep.wav.123.456.abcd.tmp'), 'temp');
     await fs.writeFile(path.join(audioDir, 'stray.tmp'), 'temp2');
     await fs.writeFile(path.join(audioDir, 'notes.txt'), 'keep unrelated');
+    const recoveredBytes = makeWavBytes('recovered');
+    await writeAudio(dataRoot, 'recovered-old/wn_saved.wav', recoveredBytes);
     const track: WhiteNoiseTrack = {
       id: 'wn_keep', name: 'keep.wav', extension: '.wav',
       mimeType: 'audio/wav', size: keepBytes.byteLength, importedAt: FIXED_NOW
     };
     await writeManifest(dataRoot, { version: 1, tracks: [track] });
     const store = await openStore({ now: () => new Date(FIXED_NOW) });
-    expect((await fs.readdir(audioDir)).sort()).toEqual(['notes.txt', 'wn_keep.wav']);
-    expect((await store.readWhiteNoiseAudio({ id: 'wn_keep' })).bytes).toEqual(keepBytes);
+    expect((await fs.readdir(audioDir)).sort()).toEqual(['notes.txt', 'recovered-old', 'wn_keep.wav']);
+    expect(await store.readWhiteNoiseAudio({ id: 'wn_keep' })).toMatchObject({ bytes: keepBytes });
+    expect(await readBytes(path.join(audioDir, 'recovered-old', 'wn_saved.wav'))).toEqual(recoveredBytes);
   });
 
   it('white-noise 目录为符号链接/junction 时拒绝打开且不触碰外部目录', async () => {
@@ -602,7 +754,6 @@ describe('白噪音存储与 IPC', () => {
     await expect(openStore()).rejects.toThrow(/符号链接|重解析点/);
     expect(await fs.readFile(victim, 'utf8')).toBe('outside');
     expect((await fs.readdir(dataRoot)).filter((name) => name.includes('.bak-'))).toEqual([]);
-
     await fs.rmdir(manifestPath);
     const store = await openStore({ makeId: sequentialIds(), now: () => new Date(FIXED_NOW) });
     await makeDirLink(outside, manifestPath);
