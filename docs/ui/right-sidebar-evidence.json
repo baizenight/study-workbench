@@ -1,0 +1,111 @@
+{
+  "ok": true,
+  "ticket": 17,
+  "feature": "right-sidebar-file-viewer",
+  "generatedAt": "2026-12-23T12:16:40.112Z",
+  "durationMs": 9220,
+  "options": {
+    "width": 1512,
+    "height": 982,
+    "skipBuild": true,
+    "timeoutMs": 60000,
+    "keepData": false,
+    "outDir": "docs/ui/screenshots"
+  },
+  "dataRetained": false,
+  "checks": [
+    {
+      "name": "右侧栏默认展开并实时监听工作区文件",
+      "ok": true
+    },
+    {
+      "name": "Markdown / 图片 / 资料库来源与消化产物预览",
+      "ok": true
+    },
+    {
+      "name": "HTML 在无脚本、无同源、带 CSP 的沙箱中预览",
+      "ok": true
+    },
+    {
+      "name": "PDF 在右侧栏内嵌预览并完成渲染",
+      "ok": true
+    },
+    {
+      "name": "外部修改、重命名、删除自动刷新列表与预览",
+      "ok": true
+    },
+    {
+      "name": "应用内导入资料后右侧栏实时出现资料库来源",
+      "ok": true
+    },
+    {
+      "name": "右侧栏支持键盘与指针调整宽度",
+      "ok": true
+    },
+    {
+      "name": "切换工作区后右侧栏只显示当前工作区文件",
+      "ok": true
+    },
+    {
+      "name": "暗色与亮色主题右侧栏截图与无横向溢出",
+      "ok": true
+    },
+    {
+      "name": "运行期无未捕获异常、外网请求或对话框",
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "docs/ui/screenshots/right-sidebar-pdf-dark.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 187619
+    },
+    {
+      "path": "docs/ui/screenshots/right-sidebar-resized-dark.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 191073
+    },
+    {
+      "path": "docs/ui/screenshots/right-sidebar-workspace-b-dark.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 181693
+    },
+    {
+      "path": "docs/ui/screenshots/right-sidebar-dark.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 192540
+    },
+    {
+      "path": "docs/ui/screenshots/right-sidebar-light.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 196759
+    }
+  ],
+  "securityCases": {
+    "htmlSandboxAttributeEmpty": true,
+    "htmlNoSrcAttribute": true,
+    "htmlCspPresent": true,
+    "htmlScriptBlocked": true,
+    "htmlCrossOriginIsolated": true,
+    "pdfCanvasRendered": true,
+    "pdfCanvasHasPixels": true,
+    "pdfCanvasVisible": true
+  },
+  "diagnostics": {
+    "externalRequests": [],
+    "requestsObserved": 8,
+    "exceptions": [],
+    "consoleErrors": [],
+    "logErrors": [],
+    "dialogs": []
+  },
+  "errors": [],
+  "evidencePath": "docs/ui/right-sidebar-evidence.json",
+  "evidenceWritten": true
+}

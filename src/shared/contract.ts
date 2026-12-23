@@ -19,6 +19,13 @@ import type {
   WhiteNoiseImportResult,
   WhiteNoiseSnapshot
 } from './white-noise';
+import type {
+  ReadWorkspaceFileRequest,
+  WorkspaceFileContent,
+  WorkspaceFilesChangedEvent,
+  WorkspaceFilesScopeRequest,
+  WorkspaceFilesSnapshot
+} from './workspace-files';
 
 export const IPC_CHANNELS = {
   getSnapshot: 'workbench:get-snapshot',
@@ -71,7 +78,11 @@ export const IPC_CHANNELS = {
   getWhiteNoiseSnapshot: 'white-noise:get-snapshot',
   importWhiteNoiseFiles: 'white-noise:import-files',
   deleteWhiteNoiseTrack: 'white-noise:delete-track',
-  readWhiteNoiseAudio: 'white-noise:read-audio'
+  readWhiteNoiseAudio: 'white-noise:read-audio',
+  getWorkspaceFiles: 'workbench:get-workspace-files',
+  readWorkspaceFile: 'workbench:read-workspace-file',
+  watchWorkspaceFiles: 'workbench:watch-workspace-files',
+  unwatchWorkspaceFiles: 'workbench:unwatch-workspace-files'
 } as const;
 
 /** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；请求在关窗前暂停并落盘计时。 */
@@ -80,10 +91,14 @@ export const APP_CLOSE_REQUEST_EVENT = 'timer:app-close-request';
 /** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；推送对话流式增量与消息终态。 */
 export const CHAT_STREAM_EVENT = 'workbench:chat-stream';
 
+/** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；推送右侧栏工作区文件变化后的最新快照。 */
+export const WORKSPACE_FILES_CHANGED_EVENT = 'workbench:workspace-files-changed';
+
 /** preload 只允许订阅的固定主进程事件，键为 WorkbenchApi 上的监听方法名。 */
 export const WORKBENCH_EVENT_LISTENERS = {
   onAppCloseRequest: APP_CLOSE_REQUEST_EVENT,
-  onChatStream: CHAT_STREAM_EVENT
+  onChatStream: CHAT_STREAM_EVENT,
+  onWorkspaceFilesChanged: WORKSPACE_FILES_CHANGED_EVENT
 } as const;
 
 /** 主进程同步读取当前持久化主题的专用通道（不放入 IPC_CHANNELS，避免改变工作台 API 集合）。 */
@@ -326,6 +341,10 @@ export interface WorkbenchApi {
   importWhiteNoiseFiles(input: ImportWhiteNoiseFilesRequest): Promise<WhiteNoiseImportResult>;
   deleteWhiteNoiseTrack(input: DeleteWhiteNoiseTrackRequest): Promise<WhiteNoiseSnapshot>;
   readWhiteNoiseAudio(input: ReadWhiteNoiseAudioRequest): Promise<WhiteNoiseAudioContent>;
+  getWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<WorkspaceFilesSnapshot>;
+  readWorkspaceFile(input: ReadWorkspaceFileRequest): Promise<WorkspaceFileContent>;
+  watchWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<WorkspaceFilesSnapshot>;
+  unwatchWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<void>;
   /**
    * 订阅主进程关窗请求事件（仅固定事件通道，不接受任意通道名）；返回取消订阅函数。
    * 非 Electron 环境（如测试 harness）下为空实现。
@@ -333,6 +352,8 @@ export interface WorkbenchApi {
   onAppCloseRequest(listener: () => void): () => void;
   /** 订阅固定对话流事件通道（不接受任意通道名）；返回取消订阅函数。 */
   onChatStream(listener: (event: ChatStreamEvent) => void): () => void;
+  /** 订阅固定工作区文件变化事件通道（不接受任意通道名）；返回取消订阅函数。 */
+  onWorkspaceFilesChanged(listener: (event: WorkspaceFilesChangedEvent) => void): () => void;
 }
 
 export const WINDOW_CONTROL_CHANNELS = {

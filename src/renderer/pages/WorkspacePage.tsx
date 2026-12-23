@@ -1,16 +1,142 @@
-import { useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent
+} from 'react';
 import { MODE_LABELS, selectedWorkspaceForMode, type Snapshot } from '../../shared/domain';
 import { ChatPanel } from '../chat/ChatPanel';
 import { ComingSoonPanel } from '../components/ComingSoonPanel';
 import { Icon } from '../components/Icon';
+import { WorkspaceFilesSidebar } from '../components/WorkspaceFilesSidebar';
 
 const RIGHT_PANEL_ID = 'chat-right-panel';
+const PANEL_WIDTH_STORAGE_KEY = 'study-workbench:right-panel-width';
+const PANEL_DEFAULT_WIDTH = 340;
+const PANEL_MIN_WIDTH = 280;
+const PANEL_MAX_WIDTH = 640;
+const PANEL_KEYBOARD_STEP = 24;
+
+function clampPanelWidth(width: number): number {
+  if (!Number.isFinite(width)) return PANEL_DEFAULT_WIDTH;
+  return Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, Math.round(width)));
+}
+
+function readStoredPanelWidth(): number {
+  try {
+    const stored = window.localStorage.getItem(PANEL_WIDTH_STORAGE_KEY);
+    if (stored !== null) {
+      const parsed = Number.parseFloat(stored);
+      if (Number.isFinite(parsed)) return clampPanelWidth(parsed);
+    }
+  } catch {
+    // localStorage 不可用时退回默认宽度。
+  }
+  return PANEL_DEFAULT_WIDTH;
+}
+
+function persistPanelWidth(width: number): void {
+  try {
+    window.localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(width));
+  } catch {
+    // localStorage 不可用时仅在本次会话内生效。
+  }
+}
 
 export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.Element {
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
+  const [panelWidth, setPanelWidth] = useState(readStoredPanelWidth);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
   const mode = snapshot.settings.activeMode;
-  const workspace = selectedWorkspaceForMode(snapshot, mode);
   const isExploration = mode === 'exploration';
+  const workspace = selectedWorkspaceForMode(snapshot, mode);
+
+  useEffect(() => {
+    persistPanelWidth(panelWidth);
+  }, [panelWidth]);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (rightPanelOpen) return;
+    dragCleanupRef.current?.();
+    dragCleanupRef.current = null;
+  }, [rightPanelOpen]);
+
+  const updatePanelWidth = useCallback((width: number) => {
+    setPanelWidth(clampPanelWidth(width));
+  }, []);
+
+  const handleResizeStart = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      event.preventDefault();
+      dragCleanupRef.current?.();
+      const startX = event.clientX;
+      const startWidth = panelWidth;
+      const pointerId = event.pointerId;
+      const captureElement = event.currentTarget;
+      try {
+        captureElement.setPointerCapture?.(pointerId);
+      } catch {
+        // 某些环境（测试/旧浏览器）不支持指针捕获，仍由 window 监听兜底。
+      }
+      const handlePointerMove = (moveEvent: globalThis.PointerEvent): void => {
+        if (moveEvent.pointerId !== pointerId) return;
+        const delta = startX - moveEvent.clientX;
+        setPanelWidth(clampPanelWidth(startWidth + delta));
+      };
+      function stopDragging(stopEvent?: globalThis.PointerEvent): void {
+        if (stopEvent && stopEvent.pointerId !== pointerId) return;
+        window.removeEventListener('pointermove', handlePointerMove);
+        window.removeEventListener('pointerup', stopDragging);
+        window.removeEventListener('pointercancel', stopDragging);
+        window.removeEventListener('blur', handleWindowBlur);
+        try {
+          if (captureElement.hasPointerCapture?.(pointerId)) {
+            captureElement.releasePointerCapture(pointerId);
+          }
+        } catch {
+          // 释放捕获失败不影响监听器清理。
+        }
+        dragCleanupRef.current = null;
+      }
+      function handleWindowBlur(): void {
+        stopDragging();
+      }
+      window.addEventListener('pointermove', handlePointerMove);
+      window.addEventListener('pointerup', stopDragging);
+      window.addEventListener('pointercancel', stopDragging);
+      window.addEventListener('blur', handleWindowBlur);
+      dragCleanupRef.current = () => stopDragging();
+    },
+    [panelWidth]
+  );
+
+  const handleResizeKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      let nextWidth: number | null = null;
+      if (event.key === 'ArrowLeft') nextWidth = panelWidth + PANEL_KEYBOARD_STEP;
+      if (event.key === 'ArrowRight') nextWidth = panelWidth - PANEL_KEYBOARD_STEP;
+      if (event.key === 'Home') nextWidth = PANEL_MIN_WIDTH;
+      if (event.key === 'End') nextWidth = PANEL_MAX_WIDTH;
+      if (nextWidth === null) return;
+      event.preventDefault();
+      updatePanelWidth(nextWidth);
+    },
+    [panelWidth, updatePanelWidth]
+  );
+
+  const workspaceStyle = {
+    '--chat-right-panel-width': `${panelWidth}px`
+  } as CSSProperties;
 
   return (
     <section className="chat-page" aria-labelledby="page-heading">
@@ -33,7 +159,7 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
           <Icon name="panel-right" size={17} />
         </button>
       </header>
-      <div className="chat-workspace">
+      <div className="chat-workspace" style={workspaceStyle}>
         <div className="chat-column">
           {workspace && !isExploration ? (
             <ChatPanel />
@@ -57,24 +183,38 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
             </div>
           )}
         </div>
-        <aside
-          id={RIGHT_PANEL_ID}
-          className="chat-right-panel"
-          aria-label="右侧栏"
-          hidden={!rightPanelOpen}
-        >
-          <div className="chat-right-panel-header">
-            <span className="chat-right-panel-eyebrow">右侧栏</span>
-            <span className="badge">即将上线</span>
-          </div>
-          <div className="chat-right-panel-empty">
-            <span className="chat-right-panel-icon" aria-hidden="true">
-              <Icon name="folder" size={22} />
-            </span>
-            <p className="chat-right-panel-title">右侧栏内容占位</p>
-            <p className="chat-right-panel-description">文件与资料预览将在后续版本开放。</p>
-          </div>
-        </aside>
+        {rightPanelOpen ? (
+          <>
+            <div
+              className="chat-right-panel-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="调整右侧栏宽度"
+              aria-valuemin={PANEL_MIN_WIDTH}
+              aria-valuemax={PANEL_MAX_WIDTH}
+              aria-valuenow={panelWidth}
+              tabIndex={0}
+              title="拖动或使用方向键调整右侧栏宽度"
+              onPointerDown={handleResizeStart}
+              onKeyDown={handleResizeKeyDown}
+            />
+            <aside id={RIGHT_PANEL_ID} className="chat-right-panel" aria-label="右侧栏">
+              <div className="chat-right-panel-header">
+                <span className="chat-right-panel-eyebrow">右侧栏</span>
+                <span className="badge">实时预览</span>
+              </div>
+              {workspace ? (
+                <WorkspaceFilesSidebar
+                  key={`${mode}:${workspace.id}`}
+                  mode={mode}
+                  workspaceId={workspace.id}
+                />
+              ) : (
+                <p className="chat-right-panel-empty">新建工作区后可在这里预览工作区文件。</p>
+              )}
+            </aside>
+          </>
+        ) : null}
       </div>
     </section>
   );

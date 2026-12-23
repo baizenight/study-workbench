@@ -1,7 +1,7 @@
 {
   "script": "scripts/verify-exploration-ui.mjs",
   "ticket": "20-exploration-mode-skeleton",
-  "generatedAt": "2026-12-23T11:32:54.268Z",
+  "generatedAt": "2026-12-23T12:14:06.492Z",
   "viewport": {
     "width": 1512,
     "height": 982
@@ -11,8 +11,8 @@
     {
       "name": "备考模式初始数据就绪：默认工作区、创建「备考资料」工作区并新建对话线程",
       "ok": true,
-      "examWorkspaceId": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
-      "examThreadId": "c1ddc525-4ca7-4289-a286-e4a8960b51c4"
+      "examWorkspaceId": "fcfc764a-62ab-456b-a8f8-f74b7cfae502",
+      "examThreadId": "0d1b11a9-6170-496c-bc96-a501a066daba"
     },
     {
       "name": "切到探索模式：空状态「探索模式 · 即将上线」、探索工作区列表独立、含右栏壳且无对话/预设/策略入口",
@@ -26,12 +26,12 @@
         "activeMode": "exploration",
         "title": "工作区",
         "meta": "探索模式 · 工作区",
-        "mainText": "工作区探索模式 · 工作区探索模式 · 即将上线探索模式暂无工作区点击左侧工作区块的「+」新建工作区后开始使用。右侧栏即将上线右侧栏内容占位文件与资料预览将在后续版本开放。",
+        "mainText": "工作区探索模式 · 工作区探索模式 · 即将上线探索模式暂无工作区点击左侧工作区块的「+」新建工作区后开始使用。右侧栏实时预览新建工作区后可在这里预览工作区文件。",
         "rightPanelPresent": true,
         "rightPanelVisible": true,
         "rightPanelId": "chat-right-panel",
         "rightPanelLabel": "右侧栏",
-        "rightPanelText": "右侧栏即将上线右侧栏内容占位文件与资料预览将在后续版本开放。",
+        "rightPanelText": "右侧栏实时预览新建工作区后可在这里预览工作区文件。",
         "rightToggleLabel": "收起右侧栏",
         "rightToggleExpanded": "true",
         "hasComposerInput": false,
@@ -47,7 +47,7 @@
     {
       "name": "探索工作区 CRUD：新建两个、切换、重命名、删除一个，界面保持空状态与右栏壳",
       "ok": true,
-      "explorationWorkspaceId": "4ee92e88-c69b-465d-9e55-8c41c3bed7dd"
+      "explorationWorkspaceId": "fbc08282-b34d-4ad1-81d2-0a961d5af5ec"
     },
     {
       "name": "后端边界：经真实 preload/IPC 在探索模式发起对话相关请求全部被拒绝，不产生线程数据",
@@ -57,8 +57,8 @@
     {
       "name": "删光探索工作区回到探索空状态，切回备考模式后原工作区与对话线程完整、输入框恢复",
       "ok": true,
-      "examWorkspaceId": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
-      "examThreadId": "c1ddc525-4ca7-4289-a286-e4a8960b51c4"
+      "examWorkspaceId": "fcfc764a-62ab-456b-a8f8-f74b7cfae502",
+      "examThreadId": "0d1b11a9-6170-496c-bc96-a501a066daba"
     }
   ],
   "screenshots": [
@@ -68,7 +68,7 @@
       "path": "docs/ui/screenshots/exploration-empty-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 226181
+      "bytes": 221056
     },
     {
       "name": "exploration-workspace-dark-1512x982.png",
@@ -76,7 +76,7 @@
       "path": "docs/ui/screenshots/exploration-workspace-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 235095
+      "bytes": 234788
     },
     {
       "name": "exploration-workspace-light-1512x982.png",
@@ -84,7 +84,7 @@
       "path": "docs/ui/screenshots/exploration-workspace-light-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 259857
+      "bytes": 258231
     },
     {
       "name": "exam-restored-dark-1512x982.png",
@@ -92,11 +92,11 @@
       "path": "docs/ui/screenshots/exam-restored-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 207822
+      "bytes": 208008
     }
   ],
   "boundary": {
-    "workspaceId": "4ee92e88-c69b-465d-9e55-8c41c3bed7dd",
+    "workspaceId": "fbc08282-b34d-4ad1-81d2-0a961d5af5ec",
     "results": {
       "getChatSnapshot": {
         "blocked": true,
@@ -140,16 +140,16 @@
     "initial": {
       "activeMode": "exam",
       "selectedWorkspaceByMode": {
-        "exam": "e018a494-ddc2-4a6e-a21e-f6e519361a42"
+        "exam": "fcfc764a-62ab-456b-a8f8-f74b7cfae502"
       },
       "workspaces": [
         {
-          "id": "a27cd083-eb12-48b3-ba9b-fe59f25fdfbf",
+          "id": "bea2c61e-61af-430c-a147-f0f5086befcc",
           "name": "默认工作区",
           "mode": "exam"
         },
         {
-          "id": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+          "id": "fcfc764a-62ab-456b-a8f8-f74b7cfae502",
           "name": "备考资料",
           "mode": "exam"
         }
@@ -157,11 +157,11 @@
     },
     "examBefore": {
       "mode": "exam",
-      "workspaceId": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
-      "activeThreadId": "c1ddc525-4ca7-4289-a286-e4a8960b51c4",
+      "workspaceId": "fcfc764a-62ab-456b-a8f8-f74b7cfae502",
+      "activeThreadId": "0d1b11a9-6170-496c-bc96-a501a066daba",
       "threads": [
         {
-          "id": "c1ddc525-4ca7-4289-a286-e4a8960b51c4",
+          "id": "0d1b11a9-6170-496c-bc96-a501a066daba",
           "title": "新对话",
           "messages": 0
         }
@@ -170,16 +170,16 @@
     "explorationEmpty": {
       "activeMode": "exploration",
       "selectedWorkspaceByMode": {
-        "exam": "e018a494-ddc2-4a6e-a21e-f6e519361a42"
+        "exam": "fcfc764a-62ab-456b-a8f8-f74b7cfae502"
       },
       "workspaces": [
         {
-          "id": "a27cd083-eb12-48b3-ba9b-fe59f25fdfbf",
+          "id": "bea2c61e-61af-430c-a147-f0f5086befcc",
           "name": "默认工作区",
           "mode": "exam"
         },
         {
-          "id": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+          "id": "fcfc764a-62ab-456b-a8f8-f74b7cfae502",
           "name": "备考资料",
           "mode": "exam"
         }
@@ -188,27 +188,27 @@
     "explorationWorkspaces": {
       "activeMode": "exploration",
       "selectedWorkspaceByMode": {
-        "exam": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
-        "exploration": "4ee92e88-c69b-465d-9e55-8c41c3bed7dd"
+        "exam": "fcfc764a-62ab-456b-a8f8-f74b7cfae502",
+        "exploration": "fbc08282-b34d-4ad1-81d2-0a961d5af5ec"
       },
       "workspaces": [
         {
-          "id": "a27cd083-eb12-48b3-ba9b-fe59f25fdfbf",
+          "id": "bea2c61e-61af-430c-a147-f0f5086befcc",
           "name": "默认工作区",
           "mode": "exam"
         },
         {
-          "id": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+          "id": "fcfc764a-62ab-456b-a8f8-f74b7cfae502",
           "name": "备考资料",
           "mode": "exam"
         },
         {
-          "id": "4ee92e88-c69b-465d-9e55-8c41c3bed7dd",
+          "id": "fbc08282-b34d-4ad1-81d2-0a961d5af5ec",
           "name": "文献精读",
           "mode": "exploration"
         },
         {
-          "id": "88bdb8f8-2428-4aec-93d5-a9f3078fc769",
+          "id": "56804e1d-396f-4c8b-8f42-c477d327c56f",
           "name": "论文选题",
           "mode": "exploration"
         }
@@ -217,22 +217,22 @@
     "explorationAfterDelete": {
       "activeMode": "exploration",
       "selectedWorkspaceByMode": {
-        "exam": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
-        "exploration": "4ee92e88-c69b-465d-9e55-8c41c3bed7dd"
+        "exam": "fcfc764a-62ab-456b-a8f8-f74b7cfae502",
+        "exploration": "fbc08282-b34d-4ad1-81d2-0a961d5af5ec"
       },
       "workspaces": [
         {
-          "id": "a27cd083-eb12-48b3-ba9b-fe59f25fdfbf",
+          "id": "bea2c61e-61af-430c-a147-f0f5086befcc",
           "name": "默认工作区",
           "mode": "exam"
         },
         {
-          "id": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+          "id": "fcfc764a-62ab-456b-a8f8-f74b7cfae502",
           "name": "备考资料",
           "mode": "exam"
         },
         {
-          "id": "4ee92e88-c69b-465d-9e55-8c41c3bed7dd",
+          "id": "fbc08282-b34d-4ad1-81d2-0a961d5af5ec",
           "name": "文献精读",
           "mode": "exploration"
         }
@@ -240,11 +240,11 @@
     },
     "examAfter": {
       "mode": "exam",
-      "workspaceId": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
-      "activeThreadId": "c1ddc525-4ca7-4289-a286-e4a8960b51c4",
+      "workspaceId": "fcfc764a-62ab-456b-a8f8-f74b7cfae502",
+      "activeThreadId": "0d1b11a9-6170-496c-bc96-a501a066daba",
       "threads": [
         {
-          "id": "c1ddc525-4ca7-4289-a286-e4a8960b51c4",
+          "id": "0d1b11a9-6170-496c-bc96-a501a066daba",
           "title": "新对话",
           "messages": 0
         }
@@ -253,16 +253,16 @@
     "final": {
       "activeMode": "exam",
       "selectedWorkspaceByMode": {
-        "exam": "e018a494-ddc2-4a6e-a21e-f6e519361a42"
+        "exam": "fcfc764a-62ab-456b-a8f8-f74b7cfae502"
       },
       "workspaces": [
         {
-          "id": "a27cd083-eb12-48b3-ba9b-fe59f25fdfbf",
+          "id": "bea2c61e-61af-430c-a147-f0f5086befcc",
           "name": "默认工作区",
           "mode": "exam"
         },
         {
-          "id": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+          "id": "fcfc764a-62ab-456b-a8f8-f74b7cfae502",
           "name": "备考资料",
           "mode": "exam"
         }
@@ -279,9 +279,9 @@
     "totalRequests": 3,
     "externalRequests": [],
     "urlsSample": [
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/20-exploration-mode-skeleton/dist/renderer/index.html",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/20-exploration-mode-skeleton/dist/renderer/assets/index-DpYHAhgo.js",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/20-exploration-mode-skeleton/dist/renderer/assets/index-epmZSgxx.css"
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/17-right-sidebar-file-viewer/dist/renderer/index.html",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/17-right-sidebar-file-viewer/dist/renderer/assets/index-DGaR1Mfn.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/17-right-sidebar-file-viewer/dist/renderer/assets/index-CVVR2K2_.css"
     ]
   },
   "diagnostics": {

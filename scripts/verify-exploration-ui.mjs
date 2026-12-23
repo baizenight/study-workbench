@@ -559,13 +559,13 @@ async function main() {
       assert(await clickByAriaLabel(client, '收起右侧栏'), '点击收起右侧栏失败');
       await waitForEval(
         client,
-        "document.querySelector('main .chat-right-panel-toggle')?.getAttribute('aria-label') === '展开右侧栏' && document.querySelector('#chat-right-panel')?.hidden === true",
+        "document.querySelector('main .chat-right-panel-toggle')?.getAttribute('aria-label') === '展开右侧栏' && document.querySelector('#chat-right-panel') === null",
         { timeoutMs: 6000, description: '右栏收起' }
       );
       assert(await clickByAriaLabel(client, '展开右侧栏'), '点击展开右侧栏失败');
       await waitForEval(
         client,
-        "document.querySelector('main .chat-right-panel-toggle')?.getAttribute('aria-label') === '收起右侧栏' && document.querySelector('#chat-right-panel')?.hidden === false",
+        "document.querySelector('main .chat-right-panel-toggle')?.getAttribute('aria-label') === '收起右侧栏' && Boolean(document.querySelector('#chat-right-panel'))",
         { timeoutMs: 6000, description: '右栏展开' }
       );
 
@@ -607,7 +607,7 @@ async function main() {
       assertEqual(ui.title, EXPLORATION_RENAMED, '重命名后标题');
       assertEqual(ui.meta, '探索模式 · 工作区', '探索工作区顶栏元信息');
       assert(ui.mainText.includes(EXPLORATION_TITLE), '探索工作区缺少即将上线空状态');
-      assert(ui.mainText.includes('右侧栏内容占位'), '探索工作区缺少右栏壳内容');
+      assert(ui.mainText.includes('工作区文件'), '探索工作区缺少右栏工作区文件预览区');
       assert(ui.rightPanelPresent && ui.rightPanelVisible, '探索工作区缺少右栏壳');
       assert(ui.sidebarNames.includes(EXPLORATION_TWO), '第二个探索工作区应保留');
       assert(!ui.hasComposerInput && !ui.hasComposerForm && !ui.hasChatLog && !ui.hasSendButton, '探索工作区不应渲染可用对话');
