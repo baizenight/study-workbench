@@ -1,10 +1,13 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { Mode } from '../../shared/domain';
-import type { MarkdownEditorFile } from '../../shared/markdown-editor';
+import {
+  MARKDOWN_EDITOR_ERRORS,
+  normalizeMarkdownLineEndings
+} from '../../shared/markdown-editor';
 import { getUserFacingErrorMessage } from '../error-message';
 import { MarkdownErrorBoundary } from '../markdown/ErrorBoundary';
 import { SafeMarkdown } from '../components/SafeMarkdown';
-import { useUnsavedGuard } from '../unsaved-guard';
+import { useUnsavedGuard, type UnsavedLeaveReason } from '../unsaved-guard';
 import { MarkdownEditorSurface } from './MarkdownEditorSurface';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
@@ -16,7 +19,6 @@ interface MarkdownEditorPanelProps {
   workspaceId: string;
   path: string;
   onClose: () => void;
-  onSaved?: (doc: MarkdownEditorFile) => void;
 }
 
 const VIEW_MODE_LABELS: Record<ViewMode, string> = {
@@ -24,8 +26,6 @@ const VIEW_MODE_LABELS: Record<ViewMode, string> = {
   edit: '编辑',
   preview: '预览'
 };
-
-const CONFLICT_MESSAGE = '文件已在磁盘上被修改，请重新载入后再保存';
 
 /**
  * 应用内 Markdown 编辑器：CodeMirror 6 编辑 + 复用聊天 Markdown/数学渲染预览，
@@ -35,8 +35,7 @@ export function MarkdownEditorPanel({
   mode,
   workspaceId,
   path,
-  onClose,
-  onSaved
+  onClose
 }: MarkdownEditorPanelProps): React.JSX.Element {
   const guard = useUnsavedGuard();
   const [phase, setPhase] = useState<LoadPhase>('loading');
@@ -52,18 +51,20 @@ export function MarkdownEditorPanel({
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogBusy, setDialogBusy] = useState(false);
+  const [dialogReason, setDialogReason] = useState<UnsavedLeaveReason>('leave');
   const [previewEpoch, setPreviewEpoch] = useState(0);
 
   const valueRef = useRef(value);
   const revisionRef = useRef(revision);
   const savedContentRef = useRef(savedContent);
   const savingRef = useRef(false);
+  const savePromiseRef = useRef<Promise<boolean> | null>(null);
   const pendingResolveRef = useRef<((allowed: boolean) => void) | null>(null);
   valueRef.current = value;
   revisionRef.current = revision;
   savedContentRef.current = savedContent;
 
-  const dirty = phase === 'ready' && value !== savedContent;
+  const dirty = phase === 'ready' && normalizeMarkdownLineEndings(value) !== savedContent;
   const deferredValue = useDeferredValue(value);
 
   const loadDocument = useCallback(
@@ -80,13 +81,14 @@ export function MarkdownEditorPanel({
       try {
         const doc = await workbench.readMarkdownFile({ mode, workspaceId, path });
         if (isCancelled()) return;
+        const normalized = normalizeMarkdownLineEndings(doc.content);
         setName(doc.name);
         setRevision(doc.revision);
-        setSavedContent(doc.content);
-        setValue(doc.content);
+        setSavedContent(normalized);
+        setValue(normalized);
         revisionRef.current = doc.revision;
-        savedContentRef.current = doc.content;
-        valueRef.current = doc.content;
+        savedContentRef.current = normalized;
+        valueRef.current = normalized;
         setSavedNotice(null);
         setPreviewEpoch((epoch) => epoch + 1);
         setPhase('ready');
@@ -115,54 +117,63 @@ export function MarkdownEditorPanel({
     };
   }, []);
 
-  const saveDocument = useCallback(async (): Promise<boolean> => {
-    if (savingRef.current) return false;
+  const saveDocument = useCallback((): Promise<boolean> => {
+    if (savePromiseRef.current) return savePromiseRef.current;
     const workbench = window.workbench;
     if (!workbench || typeof workbench.saveMarkdownFile !== 'function') {
       setSaveError('当前环境无法保存 Markdown 文件。');
-      return false;
+      return Promise.resolve(false);
     }
-    if (valueRef.current === savedContentRef.current) {
+    const contentToSave = normalizeMarkdownLineEndings(valueRef.current);
+    if (contentToSave === savedContentRef.current) {
       setSaveError(null);
-      return true;
+      return Promise.resolve(true);
     }
-    const contentToSave = valueRef.current;
     const expectedRevision = revisionRef.current;
     savingRef.current = true;
     setSaving(true);
     setSaveError(null);
     setSavedNotice(null);
-    try {
-      const saved = await workbench.saveMarkdownFile({
-        mode,
-        workspaceId,
-        path,
-        content: contentToSave,
-        expectedRevision
-      });
-      revisionRef.current = saved.revision;
-      savedContentRef.current = saved.content;
-      setRevision(saved.revision);
-      setSavedContent(saved.content);
-      setName(saved.name);
-      setSavedNotice('已保存到磁盘');
-      onSaved?.(saved);
-      return true;
-    } catch (error) {
-      setSaveError(getUserFacingErrorMessage(error, '无法保存 Markdown 文件'));
-      return false;
-    } finally {
+    const task = (async (): Promise<boolean> => {
+      try {
+        const saved = await workbench.saveMarkdownFile({
+          mode,
+          workspaceId,
+          path,
+          content: contentToSave,
+          expectedRevision
+        });
+        const normalizedSaved = normalizeMarkdownLineEndings(saved.content);
+        revisionRef.current = saved.revision;
+        savedContentRef.current = normalizedSaved;
+        setRevision(saved.revision);
+        setSavedContent(normalizedSaved);
+        setName(saved.name);
+        setSavedNotice('已保存到磁盘');
+        return true;
+      } catch (error) {
+        setSaveError(getUserFacingErrorMessage(error, '无法保存 Markdown 文件'));
+        return false;
+      }
+    })();
+    savePromiseRef.current = task;
+    void task.finally(() => {
+      if (savePromiseRef.current === task) savePromiseRef.current = null;
       savingRef.current = false;
       setSaving(false);
-    }
-  }, [mode, workspaceId, path, onSaved]);
+    });
+    return task;
+  }, [mode, workspaceId, path]);
 
-  const confirmLeave = useCallback((): Promise<boolean> => {
-    if (valueRef.current === savedContentRef.current) return Promise.resolve(true);
+  const confirmLeave = useCallback((reason: UnsavedLeaveReason = 'leave'): Promise<boolean> => {
+    if (normalizeMarkdownLineEndings(valueRef.current) === savedContentRef.current) {
+      return Promise.resolve(true);
+    }
     if (pendingResolveRef.current) return Promise.resolve(false);
     return new Promise<boolean>((resolve) => {
       pendingResolveRef.current = resolve;
       setDialogBusy(false);
+      setDialogReason(reason);
       setDialogOpen(true);
     });
   }, []);
@@ -179,6 +190,13 @@ export function MarkdownEditorPanel({
     setDialogBusy(false);
     resolve?.(allowed);
   }, []);
+
+  // 头部保存进行中打开关闭确认时：保存成功后脏状态消失，直接放行本次离开。
+  useEffect(() => {
+    if (dialogOpen && !dirty && !savingRef.current) {
+      resolveDialog(true);
+    }
+  }, [dialogOpen, dirty, resolveDialog]);
 
   const handleDialogSave = async (): Promise<void> => {
     if (dialogBusy || savingRef.current) return;
@@ -208,13 +226,14 @@ export function MarkdownEditorPanel({
     }
     try {
       const doc = await workbench.readMarkdownFile({ mode, workspaceId, path });
+      const normalized = normalizeMarkdownLineEndings(doc.content);
       setName(doc.name);
       setRevision(doc.revision);
-      setSavedContent(doc.content);
-      setValue(doc.content);
+      setSavedContent(normalized);
+      setValue(normalized);
       revisionRef.current = doc.revision;
-      savedContentRef.current = doc.content;
-      valueRef.current = doc.content;
+      savedContentRef.current = normalized;
+      valueRef.current = normalized;
       setPreviewEpoch((epoch) => epoch + 1);
       setSavedNotice('已重新载入磁盘内容');
     } catch (readError) {
@@ -229,7 +248,7 @@ export function MarkdownEditorPanel({
     return savedNotice ?? '已保存';
   }, [phase, dirty, savedNotice]);
 
-  const showConflictReload = saveError === CONFLICT_MESSAGE;
+  const showConflictReload = saveError === MARKDOWN_EDITOR_ERRORS.editConflict;
   const dialogBusyNow = dialogBusy || saving;
 
   return (
@@ -384,6 +403,7 @@ export function MarkdownEditorPanel({
           fileName={name}
           busy={dialogBusyNow}
           error={saveError}
+          reason={dialogReason}
           onSave={() => void handleDialogSave()}
           onDiscard={() => resolveDialog(true)}
           onCancel={() => resolveDialog(false)}

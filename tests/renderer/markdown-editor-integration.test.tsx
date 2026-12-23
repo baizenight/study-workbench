@@ -242,6 +242,36 @@ describe('Markdown 编辑器真数据集成（App + 工作台 harness）', () =>
     expect(dossierDisk).not.toContain('第一文件草稿');
   });
 
+  it('有未保存修改时任意 hash/路由跳转（含浏览器导航与侧边栏链接）先提示并保持工作区', async () => {
+    await startHarness();
+    const user = userEvent.setup();
+    await openDefaultWorkspace(user);
+    const view = await openDossierEditor(user);
+    replaceEditorText(view, '# 路由跳转草稿\n');
+
+    act(() => {
+      window.location.hash = '#/home';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    let dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('未保存的修改');
+    expect(window.location.hash).toBe('#/workspace');
+    await user.click(within(dialog).getByRole('button', { name: '取消' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: '默认工作区' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Markdown 编辑器：学习档案.md' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/workspace');
+
+    const sidebar = screen.getByRole('complementary', { name: '侧边栏' });
+    await user.click(within(sidebar).getByRole('link', { name: '主页' }));
+    dialog = await screen.findByRole('alertdialog');
+    expect(window.location.hash).toBe('#/workspace');
+    await user.click(within(dialog).getByRole('button', { name: '放弃修改' }));
+    expect(await screen.findByRole('heading', { level: 1, name: '主页' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/home');
+    expect(screen.queryByRole('region', { name: 'Markdown 编辑器：学习档案.md' })).toBeNull();
+  });
+
   it('有未保存修改时切换模式先提示，取消后保持编辑与原模式', async () => {
     const current = await startHarness();
     const user = userEvent.setup();

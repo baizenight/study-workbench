@@ -326,7 +326,9 @@ export function WorkspaceFilesSidebar({
                 entry={selected}
                 refreshToken={refreshToken}
                 onEdit={
-                  onEditMarkdown && selected.kind === 'markdown'
+                  onEditMarkdown &&
+                  selected.kind === 'markdown' &&
+                  (selected.group === 'dossier' || selected.group === 'artifact')
                     ? () => onEditMarkdown(selected.path)
                     : undefined
                 }

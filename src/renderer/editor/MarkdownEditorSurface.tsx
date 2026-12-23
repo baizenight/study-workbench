@@ -12,7 +12,6 @@ interface MarkdownEditorSurfaceProps {
   onSave?: () => void;
   /** 视图从隐藏切回显示时要求 CodeMirror 重新测量布局。 */
   remeasureKey?: string | number;
-  onReady?: (view: EditorView | null) => void;
 }
 
 /**
@@ -24,29 +23,31 @@ export function MarkdownEditorSurface({
   ariaLabel,
   onChange,
   onSave,
-  remeasureKey,
-  onReady
+  remeasureKey
 }: MarkdownEditorSurfaceProps): React.JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const valueRef = useRef(value);
-  const callbacksRef = useRef({ onChange, onSave, onReady });
+  const callbacksRef = useRef({ onChange, onSave });
   valueRef.current = value;
-  callbacksRef.current = { onChange, onSave, onReady };
+  callbacksRef.current = { onChange, onSave };
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
+    let active = false;
     const view = createMarkdownEditorView(host, {
       doc: valueRef.current,
       ariaLabel,
-      onChange: (next) => callbacksRef.current.onChange(next),
+      onChange: (next) => {
+        if (active) callbacksRef.current.onChange(next);
+      },
       onSave: () => callbacksRef.current.onSave?.()
     });
+    active = true;
     viewRef.current = view;
-    callbacksRef.current.onReady?.(view);
     return () => {
-      callbacksRef.current.onReady?.(null);
+      active = false;
       viewRef.current = null;
       view.destroy();
     };

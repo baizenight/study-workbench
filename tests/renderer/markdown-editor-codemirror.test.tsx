@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { EditorView } from '@codemirror/view';
+import { EditorView } from '@codemirror/view';
 import { MarkdownEditorSurface } from '../../src/renderer/editor/MarkdownEditorSurface';
 import { readEditorText, syncEditorText } from '../../src/renderer/editor/codemirror';
 
@@ -11,54 +11,60 @@ afterEach(() => {
 
 describe('MarkdownEditorSurface（CodeMirror 6）', () => {
   it('挂载受控文档、触发变更回调、同步外部值并响应 Ctrl+S', () => {
-    let view: EditorView | null = null;
     const onChange = vi.fn();
     const onSave = vi.fn();
-    const { rerender } = render(
+    const renderSurface = (value: string) => (
       <MarkdownEditorSurface
-        value="# 标题"
+        value={value}
         ariaLabel="Markdown 编辑区：笔记.md"
         onChange={onChange}
         onSave={onSave}
-        onReady={(ready) => {
-          view = ready;
-        }}
       />
     );
+    const { rerender } = render(renderSurface('# 标题'));
 
-    expect(view).not.toBeNull();
-    const editorView = view as unknown as EditorView;
-    expect(readEditorText(editorView)).toBe('# 标题');
-    const content = editorView.contentDOM;
+    const host = screen.getByTestId('markdown-editor-surface');
+    const editorElement = host.querySelector<HTMLElement>('.cm-editor');
+    expect(editorElement).not.toBeNull();
+    const editorView = EditorView.findFromDOM(editorElement!);
+    expect(editorView).not.toBeNull();
+    const view = editorView!;
+    expect(readEditorText(view)).toBe('# 标题');
+    const content = view.contentDOM;
     expect(content.getAttribute('aria-label')).toBe('Markdown 编辑区：笔记.md');
 
     act(() => {
-      editorView.dispatch({
-        changes: { from: 0, to: editorView.state.doc.length, insert: '# 新标题\n\n正文' }
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: '# 新标题\n\n正文' }
       });
     });
     expect(onChange).toHaveBeenLastCalledWith('# 新标题\n\n正文');
 
-    rerender(
-      <MarkdownEditorSurface
-        value="# 外部同步"
-        ariaLabel="Markdown 编辑区：笔记.md"
-        onChange={onChange}
-        onSave={onSave}
-        onReady={(ready) => {
-          view = ready;
-        }}
-      />
-    );
-    expect(readEditorText(editorView)).toBe('# 外部同步');
+    rerender(renderSurface('# 外部同步'));
+    expect(readEditorText(view)).toBe('# 外部同步');
 
     act(() => {
-      syncEditorText(editorView, '# 再同步');
+      syncEditorText(view, '# 再同步');
     });
-    expect(readEditorText(editorView)).toBe('# 再同步');
+    expect(readEditorText(view)).toBe('# 再同步');
 
-    fireEvent.keyDown(editorView.contentDOM, { key: 's', code: 'KeyS', ctrlKey: true });
+    fireEvent.keyDown(content, { key: 's', code: 'KeyS', ctrlKey: true });
     expect(onSave).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('markdown-editor-surface')).toBeInTheDocument();
+  });
+
+  it('CRLF 文档在 CodeMirror 中归一化为 LF，外部同步不会因换行差异误触发变更', () => {
+    const onChange = vi.fn();
+    render(
+      <MarkdownEditorSurface
+        value={'# 标题\r\n\r\n正文'}
+        ariaLabel="Markdown 编辑区：CRLF.md"
+        onChange={onChange}
+      />
+    );
+    const host = screen.getByTestId('markdown-editor-surface');
+    const view = EditorView.findFromDOM(host.querySelector<HTMLElement>('.cm-editor')!)!;
+    expect(readEditorText(view)).toBe('# 标题\n\n正文');
+    expect(view.state.doc.toString()).toBe('# 标题\n\n正文');
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

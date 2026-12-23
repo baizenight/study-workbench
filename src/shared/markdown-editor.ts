@@ -22,6 +22,11 @@ export function markdownEditorTooLargeMessage(size: number): string {
   return `Markdown 文件超过编辑上限（${formatFileSize(MARKDOWN_EDITOR_MAX_BYTES)}，当前 ${formatFileSize(size)}），无法在编辑器中打开或保存。`;
 }
 
+/** 统一把 CRLF / CR 归一化为 LF，使编辑器、修订号与写盘内容语义一致。 */
+export function normalizeMarkdownLineEndings(content: string): string {
+  return content.replace(/\r\n?/g, '\n');
+}
+
 export interface MarkdownEditorFile extends WorkspaceFilesScopeRequest {
   /** 相对当前工作区根的 POSIX 路径。 */
   path: string;
@@ -55,7 +60,6 @@ export const MARKDOWN_EDITOR_ERRORS = {
   invalidFileName: '文件名无效，请检查是否包含非法字符或使用系统保留名称',
   fileExists: '目标文件已存在，请更换文件名或直接打开编辑',
   editConflict: '文件已在磁盘上被修改，请重新载入后再保存',
-  missingFile: '文件不存在或已被移除',
   permissionDenied: '没有权限写入工作区文件',
   writeFailed: '无法保存工作区文件',
   tooLargePrefix: 'Markdown 文件超过编辑上限'

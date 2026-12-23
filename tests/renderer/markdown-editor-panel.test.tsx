@@ -76,11 +76,9 @@ function installApi(overrides: Partial<WorkbenchApi> = {}): {
 
 function renderPanel(options: {
   onClose?: () => void;
-  onSaved?: (doc: MarkdownEditorFile) => void;
   registry?: UnsavedGuardRegistry;
 } = {}) {
   const onClose = options.onClose ?? vi.fn();
-  const onSaved = options.onSaved ?? vi.fn();
   const registry = options.registry;
   const element = (
     <MarkdownEditorPanel
@@ -88,13 +86,12 @@ function renderPanel(options: {
       workspaceId="ws-1"
       path={PATH}
       onClose={onClose}
-      onSaved={onSaved}
     />
   );
   const view = render(
     registry ? <UnsavedGuardProvider registry={registry}>{element}</UnsavedGuardProvider> : element
   );
-  return { ...view, onClose, onSaved, registry };
+  return { ...view, onClose, registry };
 }
 
 async function waitForReady(): Promise<HTMLTextAreaElement> {
@@ -131,7 +128,7 @@ describe('MarkdownEditorPanel：载入、实时预览与保存', () => {
 
   it('编辑实时更新预览，保存携带修订号、更新状态并在成功后禁用保存按钮', async () => {
     const { saveMarkdownFile } = installApi();
-    const { onSaved } = renderPanel();
+    renderPanel();
     const input = await waitForReady();
 
     const saveButton = screen.getByRole('button', { name: '保存 Markdown' });
@@ -160,7 +157,28 @@ describe('MarkdownEditorPanel：载入、实时预览与保存', () => {
     });
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('已保存到磁盘'));
     expect(saveButton).toBeDisabled();
-    expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ revision: 'rev-2', content: edited }));
+  });
+
+  it('CRLF 文档载入后归一化为 LF、不误判未保存，编辑保存写回 LF', async () => {
+    const crlf = '# 标题\r\n\r\n正文\r\n';
+    const readMarkdownFile = vi.fn(async () => makeDoc(crlf));
+    const saveMarkdownFile = vi.fn(async (input: { content: string }) =>
+      makeDoc(input.content, 'rev-2')
+    );
+    window.workbench = { readMarkdownFile, saveMarkdownFile } as unknown as WorkbenchApi;
+    renderPanel();
+    const input = (await screen.findByLabelText('Markdown 编辑区：note.md')) as HTMLTextAreaElement;
+    await waitFor(() => expect(input).toHaveValue('# 标题\n\n正文\n'));
+    expect(screen.getByRole('status')).toHaveTextContent('已保存');
+    expect(screen.getByRole('button', { name: '保存 Markdown' })).toBeDisabled();
+
+    fireEvent.change(input, { target: { value: '# 标题\n\n新正文\n' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存 Markdown' }));
+    await waitFor(() => expect(saveMarkdownFile).toHaveBeenCalledTimes(1));
+    const payload = saveMarkdownFile.mock.calls[0]?.[0] as { content: string; expectedRevision: string };
+    expect(payload.content).toBe('# 标题\n\n新正文\n');
+    expect(payload.content).not.toContain('\r');
+    expect(payload.expectedRevision).toBe('rev-1');
   });
 
   it('Ctrl+S 保存并把可读错误展示给用户；冲突时允许重新载入磁盘内容', async () => {
@@ -257,6 +275,55 @@ describe('MarkdownEditorPanel：未保存修改保护与共享守卫', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: '保存并继续' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(saveMarkdownFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('保存进行中打开关闭确认：对话框展示忙碌且禁止放弃，保存成功后自动放行关闭', async () => {
+    const { saveMarkdownFile, readMarkdownFile } = installApi();
+    let resolveSave: ((doc: MarkdownEditorFile) => void) | null = null;
+    saveMarkdownFile.mockImplementationOnce(
+      () =>
+        new Promise<MarkdownEditorFile>((resolve) => {
+          resolveSave = resolve;
+        })
+    );
+    const { onClose } = renderPanel();
+    const input = await waitForReady();
+    fireEvent.change(input, { target: { value: '# 保存中关闭\n' } });
+
+    fireEvent.click(screen.getByRole('button', { name: '保存 Markdown' }));
+    expect(screen.getByRole('button', { name: '保存 Markdown' })).toHaveTextContent('保存中…');
+    fireEvent.click(screen.getByRole('button', { name: '关闭编辑器' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(within(dialog).getByRole('button', { name: '放弃修改' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: '取消' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: '正在保存…' })).toBeDisabled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(saveMarkdownFile).toHaveBeenCalledTimes(1);
+    expect(readMarkdownFile).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveSave?.(makeDoc('# 保存中关闭\n', 'rev-2'));
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('应用关闭原因会显示关闭应用专用提示文案', async () => {
+    installApi();
+    const registry = createUnsavedGuardRegistry();
+    renderPanel({ registry });
+    const input = await waitForReady();
+    fireEvent.change(input, { target: { value: '# 关闭应用草稿\n' } });
+    await waitFor(() => expect(registry.isActive()).toBe(true));
+
+    let pending: Promise<boolean> | null = null;
+    act(() => {
+      pending = registry.confirmLeave('close-app');
+    });
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent('关闭应用前要保存吗');
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }));
+    await expect(pending).resolves.toBe(false);
   });
 
   it('向共享守卫注册脏状态：外部切换请求由编辑器确认并返回放行结果', async () => {

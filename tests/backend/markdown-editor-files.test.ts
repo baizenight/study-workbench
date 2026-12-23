@@ -3,6 +3,8 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
 import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
+import { toMarkdownEditorError } from '../../src/main/backend/workspace-markdown';
+import { ERRORS } from '../../src/main/backend/workspace-file-paths';
 import { IPC_CHANNELS } from '../../src/shared/contract';
 import {
   MARKDOWN_EDITOR_MAX_BYTES,
@@ -388,6 +390,46 @@ describe('Markdown 编辑：新建与保存', () => {
     );
     expect(savedEvent.workspaceId).toBe(EXAM.workspaceId);
     expect(recorder.events.some((event) => event.workspaceId === OTHER.workspaceId)).toBe(false);
+  });
+});
+
+describe('Markdown 编辑：CRLF 归一化与错误映射', () => {
+  it('读取 CRLF 文件归一化为 LF 且修订号对应磁盘原始字节，保存后写回 LF', async () => {
+    const { root, roots } = await makeWorkspace();
+    await writeDisk(root, 'artifacts/crlf.md', '# 标题\r\n\r\n正文\r\n');
+    const service = makeService(roots);
+
+    const doc = await service.readMarkdownFile({ ...EXAM, path: 'artifacts/crlf.md' });
+    expect(doc.content).toBe('# 标题\n\n正文\n');
+    expect(doc.content).not.toContain('\r');
+
+    const saved = await service.saveMarkdownFile({
+      ...EXAM,
+      path: 'artifacts/crlf.md',
+      content: '# 新标题\r\n\r\n新正文\r\n',
+      expectedRevision: doc.revision
+    });
+    expect(saved.content).toBe('# 新标题\n\n新正文\n');
+    expect(await fs.readFile(path.join(root, 'artifacts', 'crlf.md'), 'utf8')).toBe(
+      '# 新标题\n\n新正文\n'
+    );
+  });
+
+  it('toMarkdownEditorError 将底层权限/写满/缺失错误映射为固定可读中文且不泄漏原始信息', () => {
+    const withCode = (code: string): NodeJS.ErrnoException =>
+      Object.assign(new Error(`raw ${code} C:\\secret\\path`), { code });
+    expect(toMarkdownEditorError(withCode('EACCES'), '兜底').message).toBe(ERRORS.permissionDenied);
+    expect(toMarkdownEditorError(withCode('EPERM'), '兜底').message).toBe(ERRORS.permissionDenied);
+    expect(toMarkdownEditorError(withCode('EROFS'), '兜底').message).toBe(ERRORS.permissionDenied);
+    expect(toMarkdownEditorError(withCode('ENOSPC'), '兜底').message).toBe(ERRORS.writeFailed);
+    expect(toMarkdownEditorError(withCode('EIO'), '兜底').message).toBe(ERRORS.writeFailed);
+    expect(toMarkdownEditorError(withCode('ENOENT'), '兜底').message).toBe(ERRORS.missingFile);
+    expect(toMarkdownEditorError(new Error('raw /secret/path'), '无法保存工作区文件').message).toBe(
+      '无法保存工作区文件'
+    );
+    expect(toMarkdownEditorError(new Error(ERRORS.editConflict), '兜底').message).toBe(
+      ERRORS.editConflict
+    );
   });
 });
 

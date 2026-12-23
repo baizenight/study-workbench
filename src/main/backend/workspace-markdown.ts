@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   MARKDOWN_EDITOR_MAX_BYTES,
   markdownEditorTooLargeMessage,
+  normalizeMarkdownLineEndings,
   type MarkdownEditorFile
 } from '../../shared/markdown-editor';
 import type { WorkspaceFilesScopeRequest } from '../../shared/workspace-files';
@@ -127,7 +128,7 @@ export async function readMarkdownDocument(
     invalidPathError: ERRORS.invalidPath,
     tooLargeError: markdownEditorTooLargeMessage(stat.size)
   });
-  const content = decodeUtf8Strict(bytes);
+  const content = normalizeMarkdownLineEndings(decodeUtf8Strict(bytes));
   return buildMarkdownFile(scope, segments, content, sha256Hex(bytes), stat.mtime.toISOString());
 }
 
@@ -137,7 +138,7 @@ export async function createMarkdownDocument(
   safeFs: SafeStoreFs
 ): Promise<MarkdownEditorFile> {
   const segments = parseEditableMarkdownPath(input.path);
-  const content = validateMarkdownContent(input.content);
+  const content = normalizeMarkdownLineEndings(validateMarkdownContent(input.content));
   const target = await safeFs.resolveSafePath(...segments);
   if (segments.length > 1) {
     await safeFs.ensureSafeChildDir(...segments.slice(0, -1));
@@ -161,7 +162,7 @@ export async function saveMarkdownDocument(
 ): Promise<MarkdownEditorFile> {
   if (typeof input.path !== 'string') throw new Error(ERRORS.invalidInput);
   const segments = parseEditableMarkdownPath(input.path);
-  const content = validateMarkdownContent(input.content);
+  const content = normalizeMarkdownLineEndings(validateMarkdownContent(input.content));
   if (
     typeof input.expectedRevision !== 'string' ||
     input.expectedRevision.length === 0 ||

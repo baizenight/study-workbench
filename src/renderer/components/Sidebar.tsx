@@ -47,7 +47,6 @@ function NavLink({
   sub = false,
   badge
 }: NavLinkProps): React.JSX.Element {
-  const guard = useUnsavedGuard();
   const active = currentRoute === path;
   return (
     <a
@@ -57,13 +56,8 @@ function NavLink({
       onClick={(event) => {
         event.preventDefault();
         if (active) return;
-        if (!guard || !guard.isActive()) {
-          navigate(path);
-          return;
-        }
-        void guard.confirmLeave().then((allowed) => {
-          if (allowed) navigate(path);
-        });
+        // 路由守卫集中在 useHashRoute：任何 hash 变化都会先询问未保存修改。
+        navigate(path);
       }}
     >
       <Icon name={icon} size={17} />
@@ -105,20 +99,23 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
 
   const [moreOpen, setMoreOpen] = useState<boolean>(true);
   const [expandedId, setExpandedId] = useState<string | null>(selectedId ?? null);
+  const [trackedSelectedId, setTrackedSelectedId] = useState<string | undefined>(selectedId);
   const [sidebarError, setSidebarError] = useState<string | null>(null);
   const [editing, setEditing] = useState<EditingState>(null);
   const [editingThreadId, setEditingThreadId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Workspace | null>(null);
+
+  // 选中的工作区变化时在当次渲染内即时展开其线程列表，避免等待 passive effect 造成短暂折叠。
+  if (trackedSelectedId !== selectedId) {
+    setTrackedSelectedId(selectedId);
+    setExpandedId(selectedId ?? null);
+  }
 
   useEffect(() => {
     if (isMoreRoute(route)) {
       setMoreOpen(true);
     }
   }, [route]);
-
-  useEffect(() => {
-    setExpandedId(selectedId ?? null);
-  }, [selectedId]);
 
   useEffect(() => {
     setEditingThreadId(null);

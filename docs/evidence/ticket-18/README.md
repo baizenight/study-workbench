@@ -9,7 +9,7 @@
 - 安全读写：共享类型与错误文案在 `src/shared/markdown-editor.ts`；主进程 `workspace-file-paths.ts` 的 `parseEditableMarkdownPath` 校验白名单、扩展名与 Windows 非法/保留文件名；`workspace-markdown.ts` 复用 `SafeStoreFs` 拒绝绝对路径、穿越、反斜杠、符号链接/重解析点、越界路径与只读资料库路径。新建采用临时文件 + 硬链接（或 `COPYFILE_EXCL`）互斥写入；保存采用同目录临时文件 + `rename` 原子替换并校验 `expectedRevision`（UTF-8 字节 SHA-256）防止覆盖磁盘外部修改；大小上限 1 MB，缺失/冲突/过大/权限错误均返回固定可读中文。
 - IPC/预加载：`src/shared/contract.ts` 仅新增 `readMarkdownFile` / `createMarkdownFile` / `saveMarkdownFile` 三个工作区通道与 `holdAppClose` / `cancelAppClose` 两个关窗握手通道；preload 与主进程注册保持一一对应，全部校验可信来源。`WorkbenchApi` 与既有通道未改名/删除。
 - 保存后刷新：`WorkspaceFileService` 写入成功后主动触发当前活动作用域重扫，叠加既有 `fs.watch` + 轮询与指纹去重，推送 `workspace-files-changed` 事件，右侧栏列表/预览自动刷新。
-- 未保存保护：`src/renderer/unsaved-guard.tsx` 注册表由 `App` 同时提供给 `TimerProvider` 与侧边栏/编辑器；关闭编辑器、切换文件、切换工作区、切换模式、离开工作区路由（侧边栏导航）、删除/新建工作区前均调用 `confirmLeave()`；`UnsavedChangesDialog` 提供「保存并继续 / 放弃修改 / 取消」，保存失败保持对话框并显示错误。应用关闭经主进程关窗握手：渲染层脏状态时先 `holdAppClose()` 暂停 1500ms 兜底定时器再询问；取消调用 `cancelAppClose()` 保留窗口并恢复计时；保存/放弃后照常暂停计时并 `confirmAppClose()`。无脏状态时沿用原有关窗流程。
+- 未保存保护：`src/renderer/unsaved-guard.tsx` 注册表由 `App` 同时提供给 `TimerProvider` 与侧边栏/编辑器；关闭编辑器、切换文件、切换工作区、切换模式、删除/新建工作区前均调用 `confirmLeave()`；路由切换统一由 `useHashRoute` 守卫，覆盖侧边栏链接、浏览器前进/后退与任何 hash 变更；`UnsavedChangesDialog` 提供「保存并继续 / 放弃修改 / 取消」，保存失败保持对话框并显示错误，头部保存进行中会禁用对话框操作并在保存成功后自动放行关闭。应用关闭经主进程关窗握手：渲染层脏状态时立即（不等待串行队列）调用 `holdAppClose()` 暂停 1500ms 兜底定时器再询问，`hold` 失败或 `hold` 后计时落盘失败都显式 `cancelAppClose()` 并恢复窗口，不会留下半开握手；取消调用 `cancelAppClose()` 保留窗口并恢复计时；保存/放弃后照常暂停计时并 `confirmAppClose()`。无脏状态时沿用原有关窗流程。
 - 主题与布局：`src/renderer/styles/markdown-editor.css` 全部颜色/阴影/圆角引用 `tokens.css` CSS 变量（无组件硬编码颜色）；暗色/亮色均实际验证可读且无横向溢出。
 - 既有能力保持：右侧栏 HTML 沙箱、PDF 画布预览、Markdown/图片/资料库预览、探索模式空状态壳（无对话框/模型选择器）、预设管理与产物面板等均保留；合并 `master`（`ca9a7e6`，ticket 16 绘图与产物）时仅解决 `pnpm-lock.yaml` 依赖合并，并对合并后代码重新验证。
 
@@ -25,15 +25,16 @@ pnpm verify
 实际结果（合并 `master` 后执行，exit 0）：
 
 - `tsc --noEmit`：通过。
-- `vitest run`：**136 个测试文件 / 1450 个测试用例全部通过**（约 88.7s）。
+- `vitest run`：**137 个测试文件 / 1461 个测试用例全部通过**（约 68s）。
 - `build:main` + `build:renderer`：通过；CodeMirror 6 与 Mermaid/DOMPurify 均本地打包（Vite 仅提示 chunk 大小，不影响离线运行）。
 - 本票新增/调整的专项覆盖：
-  - `tests/backend/markdown-editor-files.test.ts`：路径白名单与非法文件名、穿越/绝对路径/反斜杠/只读资料库拦截、符号链接（junction）拒绝、缺失/过大/非法 UTF-8 可读错误、嵌套新建与互斥不覆盖、原子保存与修订号、外部修改冲突不覆盖、写入触发当前作用域刷新事件且不泄漏到其它作用域、IPC 固定通道与不受信任来源拒绝。同时把 `tests/backend/workspace-files.test.ts`、`workspace-files-integration.test.ts` 的固定通道断言从 4 个更新为 7 个并保持可信来源检查。
+  - `tests/backend/markdown-editor-files.test.ts`：路径白名单与非法文件名、穿越/绝对路径/反斜杠/只读资料库拦截、符号链接（junction）拒绝、缺失/过大/非法 UTF-8 可读错误、CRLF 读取归一化且修订号对应磁盘原始字节、底层权限/写满/缺失错误映射为固定中文、嵌套新建与互斥不覆盖、原子保存与修订号、外部修改冲突不覆盖、写入触发当前作用域刷新事件且不泄漏到其它作用域、IPC 固定通道与不受信任来源拒绝。同时把 `tests/backend/workspace-files.test.ts`、`workspace-files-integration.test.ts` 的固定通道断言从 4 个更新为 7 个并保持可信来源检查。
   - `tests/main/app-close-hold.test.ts`：`hold` 暂停兜底、`confirm` 仍可销毁、`cancel` 取消本次握手并允许再次关闭、取消后迟到 confirm 被忽略、退出协调器 hold/cancel 委托、timer IPC 回调接线与不受信任拒绝。
-  - `tests/renderer/markdown-editor-codemirror.test.tsx`：真实 CodeMirror 6 挂载、受控同步、变更回调、Ctrl+S 保存快捷键。
-  - `tests/renderer/markdown-editor-panel.test.tsx`（Mock Surface）：载入/实时预览标题/列表/表格/KaTeX 公式、保存携带修订号与状态更新、Ctrl+S、冲突错误与重新载入磁盘内容、保存失败可读错误、视图切换、关闭确认三选项、保存失败对话框保留、共享守卫注册与外部分支放行/拒绝。
-  - `tests/renderer/markdown-editor-integration.test.tsx`（真实 App + 真实 Workbench harness + 真实后端）：打开学习档案编辑保存后写盘且右侧栏刷新；新建验收笔记、Ctrl+S 保存、右侧栏出现并可预览；未保存时切换工作区取消/放弃；切换编辑文件取消/放弃；切换模式取消保持原模式；真实 CodeMirror 输入链路。
-  - `tests/renderer/timer-close-guard.test.tsx`：TimerProvider 无脏状态直接 confirm；守卫取消时 hold 后 cancel 不 confirm 并恢复再次关闭；守卫放行后 confirm。
+  - `tests/renderer/markdown-editor-codemirror.test.tsx`：真实 CodeMirror 6 挂载、受控同步、变更回调、Ctrl+S 保存快捷键、CRLF 初始文档在编辑器内归一化为 LF 且不误触发变更。
+  - `tests/renderer/markdown-editor-panel.test.tsx`（Mock Surface）：载入/实时预览标题/列表/表格/KaTeX 公式、保存携带修订号与状态更新、Ctrl+S、CRLF 载入不误判脏且保存写回 LF、冲突错误与重新载入磁盘内容、保存失败可读错误、视图切换、关闭确认三选项（含应用关闭专用文案）、保存失败对话框保留、头部保存中关闭对话框禁用放弃并在保存成功后自动放行、共享守卫注册与外部分支放行/拒绝。
+  - `tests/renderer/markdown-editor-integration.test.tsx`（真实 App + 真实 Workbench harness + 真实后端）：打开学习档案编辑保存后写盘且右侧栏刷新；新建验收笔记、Ctrl+S 保存、右侧栏出现并可预览；未保存时切换工作区取消/放弃；切换编辑文件取消/放弃；切换模式取消保持原模式；直接 hash 变更与侧边栏链接离开工作区时路由守卫先提示并保留草稿；真实 CodeMirror 输入链路。
+  - `tests/renderer/markdown-editor-sidebar.test.tsx`：右侧栏仅对 `学习档案.md` 与 `artifacts/**` Markdown 显示编辑按钮，资料库来源/消化产物/索引 Markdown 保持只读无编辑入口。
+  - `tests/renderer/timer-close-guard.test.tsx`：TimerProvider 无脏状态直接 confirm；收到关窗请求时立即同步 hold（不等待串行队列）再询问守卫并传入 `close-app`；hold 失败不弹对话框且立即 cancel；hold 后暂停落盘失败 cancel 并恢复再次关闭；守卫取消时 cancel 不 confirm；守卫放行后 confirm。
 
 ## 真机 Electron 验收
 

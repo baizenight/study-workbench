@@ -423,37 +423,68 @@ export function TimerProvider({
   }, [api, applySnapshot, emitAlerts]);
 
   /**
-   * 主进程关窗握手：收到请求后停止周期 tick，在串行队列中把运行中会话按此刻暂停落盘
-   * （倒计时/番茄钟先 advance，按完成或阶段边界处理）。只有落盘成功才确认关闭；
-   * 落盘失败不确认，让主进程超时兜底 `pauseRunningTimerForClose` 后销毁窗口。
+   * 主进程关窗握手：收到请求后立即发送 hold（不等待串行队列，避免被计时写盘拖延到
+   * 主进程 1500ms 兜底关窗），随后在串行队列中询问未保存修改守卫、暂停落盘并确认。
+   * hold 失败或 hold 后任一步失败都显式取消握手并恢复窗口，绝不把用户留在无兜底
+   * 也未关闭的半开状态。
    */
   const handleAppCloseRequest = useCallback((): void => {
     closingRef.current = true;
-    void enqueue(async () => {
-      try {
-        const guard = closeGuardRef.current;
-        if (guard && guard.isActive()) {
-          try {
-            if (typeof api.holdAppClose === 'function') await api.holdAppClose();
-          } catch {
-            // 保持兜底定时器继续运行；用户确认后仍会正常确认或取消关闭。
-          }
-          let allowed = false;
-          try {
-            allowed = await guard.confirmLeave();
-          } catch {
-            allowed = false;
-          }
-          if (!allowed) {
-            closingRef.current = false;
-            try {
-              if (typeof api.cancelAppClose === 'function') await api.cancelAppClose();
-            } catch {
-              // 取消失败时主进程保留窗口（hold 已暂停兜底）；下次关闭仍可重新握手。
+    const guard = closeGuardRef.current;
+    const needsGuard = Boolean(guard && guard.isActive());
+    let holdFailed = false;
+    let holdPromise: Promise<void> | null = null;
+    if (needsGuard) {
+      if (typeof api.holdAppClose === 'function') {
+        try {
+          holdPromise = Promise.resolve(api.holdAppClose()).then(
+            () => undefined,
+            () => {
+              holdFailed = true;
             }
-            return;
-          }
+          );
+        } catch {
+          holdFailed = true;
         }
+      } else {
+        holdFailed = true;
+      }
+    }
+
+    void enqueue(async () => {
+      let held = false;
+      const cancelHeldHandshake = async (): Promise<void> => {
+        closingRef.current = false;
+        try {
+          if (typeof api.cancelAppClose === 'function') await api.cancelAppClose();
+        } catch {
+          // 取消失败时窗口保留（若 hold 成功则无兜底销毁风险）；下次关闭仍可重新握手。
+        }
+      };
+
+      if (needsGuard && guard) {
+        if (holdPromise) await holdPromise;
+        if (holdFailed) {
+          if (mountedRef.current) {
+            setActionError('无法保护未保存的修改，已取消关闭窗口');
+          }
+          await cancelHeldHandshake();
+          return;
+        }
+        held = true;
+        let allowed = false;
+        try {
+          allowed = await guard.confirmLeave('close-app');
+        } catch {
+          allowed = false;
+        }
+        if (!allowed) {
+          await cancelHeldHandshake();
+          return;
+        }
+      }
+
+      try {
         const current = snapshotRef.current;
         const session = current?.activeSession ?? null;
         if (session && session.status === 'running') {
@@ -463,12 +494,18 @@ export function TimerProvider({
         if (mountedRef.current) {
           setActionError(getUserFacingErrorMessage(error, '保存计时状态失败'));
         }
+        if (held) {
+          await cancelHeldHandshake();
+        }
         return;
       }
+
       try {
         await api.confirmAppClose();
       } catch {
-        // 确认关闭失败不应阻塞渲染层；主进程有超时兜底。
+        if (held) {
+          await cancelHeldHandshake();
+        }
       }
     }).catch(() => undefined);
   }, [api, enqueue, persistPausedSession]);

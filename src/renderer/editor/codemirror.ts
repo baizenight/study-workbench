@@ -23,6 +23,7 @@ import {
   lineNumbers
 } from '@codemirror/view';
 import { tags } from '@lezer/highlight';
+import { normalizeMarkdownLineEndings } from '../../shared/markdown-editor';
 
 /**
  * Markdown 编辑区语法高亮：所有颜色引用设计令牌 CSS 变量，自动随亮/暗主题切换。
@@ -111,11 +112,12 @@ export function readEditorText(view: EditorView): string {
 
 /** 仅在外部受控值（如重新载入磁盘内容）与编辑器不一致时整文档替换，尽量保留光标位置。 */
 export function syncEditorText(view: EditorView, value: string): void {
+  const normalized = normalizeMarkdownLineEndings(value);
   const current = view.state.doc.toString();
-  if (current === value) return;
-  const anchor = Math.min(view.state.selection.main.head, value.length);
+  if (current === normalized) return;
+  const anchor = Math.min(view.state.selection.main.head, normalized.length);
   view.dispatch({
-    changes: { from: 0, to: current.length, insert: value },
+    changes: { from: 0, to: current.length, insert: normalized },
     selection: { anchor },
     annotations: Transaction.addToHistory.of(false)
   });

@@ -398,7 +398,7 @@
 }
 
 @container (max-width: 640px) {
-  .markdown-editor-view-split .markdown-editor-body {
+  .markdown-editor-body.markdown-editor-view-split {
     flex-direction: column;
   }
 

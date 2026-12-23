@@ -1,5 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 
+export type UnsavedLeaveReason = 'leave' | 'close-app';
+
 /**
  * 关窗/切换保护接口：主进程关窗握手（TimerProvider）与侧边栏切换入口通过
  * 同一注册表询问未保存修改的编辑器，避免绕过提示直接丢失内容。
@@ -7,15 +9,15 @@ import { createContext, useContext, type ReactNode } from 'react';
 export interface UnsavedCloseGuard {
   isActive(): boolean;
   /** 依次调用已注册处理器；任一处理器返回 false 或抛错即阻止离开。 */
-  confirmLeave(): Promise<boolean>;
+  confirmLeave(reason?: UnsavedLeaveReason): Promise<boolean>;
 }
 
 export interface UnsavedGuardRegistry extends UnsavedCloseGuard {
-  register(handler: () => Promise<boolean>): () => void;
+  register(handler: (reason?: UnsavedLeaveReason) => Promise<boolean>): () => void;
 }
 
 export function createUnsavedGuardRegistry(): UnsavedGuardRegistry {
-  const handlers = new Set<() => Promise<boolean>>();
+  const handlers = new Set<(reason?: UnsavedLeaveReason) => Promise<boolean>>();
   return {
     register(handler) {
       handlers.add(handler);
@@ -26,10 +28,10 @@ export function createUnsavedGuardRegistry(): UnsavedGuardRegistry {
     isActive() {
       return handlers.size > 0;
     },
-    async confirmLeave() {
+    async confirmLeave(reason = 'leave') {
       for (const handler of [...handlers]) {
         try {
-          const allowed = await handler();
+          const allowed = await handler(reason);
           if (!allowed) return false;
         } catch {
           return false;

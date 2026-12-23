@@ -21,7 +21,11 @@ import { ROUTES, isKnownRoute } from './router';
 import { TimerProvider } from './timer/TimerContext';
 import { TodoProvider } from './todo/TodoProvider';
 import { useHashRoute } from './useHashRoute';
-import { UnsavedGuardProvider, createUnsavedGuardRegistry } from './unsaved-guard';
+import {
+  UnsavedGuardProvider,
+  createUnsavedGuardRegistry,
+  useUnsavedGuard
+} from './unsaved-guard';
 import { WhiteNoiseProvider } from './white-noise/WhiteNoiseContext';
 
 function renderRoute(
@@ -58,7 +62,8 @@ function renderRoute(
 }
 
 function WorkbenchShell(): React.JSX.Element {
-  const route = useHashRoute();
+  const unsavedGuard = useUnsavedGuard();
+  const route = useHashRoute(unsavedGuard);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
