@@ -1,0 +1,298 @@
+{
+  "script": "scripts/verify-exploration-ui.mjs",
+  "ticket": "20-exploration-mode-skeleton",
+  "generatedAt": "2026-12-23T11:32:54.268Z",
+  "viewport": {
+    "width": 1512,
+    "height": 982
+  },
+  "ok": true,
+  "checks": [
+    {
+      "name": "备考模式初始数据就绪：默认工作区、创建「备考资料」工作区并新建对话线程",
+      "ok": true,
+      "examWorkspaceId": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+      "examThreadId": "c1ddc525-4ca7-4289-a286-e4a8960b51c4"
+    },
+    {
+      "name": "切到探索模式：空状态「探索模式 · 即将上线」、探索工作区列表独立、含右栏壳且无对话/预设/策略入口",
+      "ok": true,
+      "ui": {
+        "hash": "#/workspace",
+        "theme": "dark",
+        "sidebarNames": [],
+        "sidebarEmpty": "暂无工作区",
+        "sidebarThreadTitles": [],
+        "activeMode": "exploration",
+        "title": "工作区",
+        "meta": "探索模式 · 工作区",
+        "mainText": "工作区探索模式 · 工作区探索模式 · 即将上线探索模式暂无工作区点击左侧工作区块的「+」新建工作区后开始使用。右侧栏即将上线右侧栏内容占位文件与资料预览将在后续版本开放。",
+        "rightPanelPresent": true,
+        "rightPanelVisible": true,
+        "rightPanelId": "chat-right-panel",
+        "rightPanelLabel": "右侧栏",
+        "rightPanelText": "右侧栏即将上线右侧栏内容占位文件与资料预览将在后续版本开放。",
+        "rightToggleLabel": "收起右侧栏",
+        "rightToggleExpanded": "true",
+        "hasComposerInput": false,
+        "hasComposerForm": false,
+        "hasChatLog": false,
+        "hasSendButton": false,
+        "hasPresetControl": false,
+        "hasModelSelect": false,
+        "hasAttachmentControl": false,
+        "hasStrategyControl": false
+      }
+    },
+    {
+      "name": "探索工作区 CRUD：新建两个、切换、重命名、删除一个，界面保持空状态与右栏壳",
+      "ok": true,
+      "explorationWorkspaceId": "4ee92e88-c69b-465d-9e55-8c41c3bed7dd"
+    },
+    {
+      "name": "后端边界：经真实 preload/IPC 在探索模式发起对话相关请求全部被拒绝，不产生线程数据",
+      "ok": true,
+      "blockedOperations": 9
+    },
+    {
+      "name": "删光探索工作区回到探索空状态，切回备考模式后原工作区与对话线程完整、输入框恢复",
+      "ok": true,
+      "examWorkspaceId": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+      "examThreadId": "c1ddc525-4ca7-4289-a286-e4a8960b51c4"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "exploration-empty-dark-1512x982.png",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/exploration-empty-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 226181
+    },
+    {
+      "name": "exploration-workspace-dark-1512x982.png",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/exploration-workspace-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 235095
+    },
+    {
+      "name": "exploration-workspace-light-1512x982.png",
+      "theme": "light",
+      "path": "docs/ui/screenshots/exploration-workspace-light-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 259857
+    },
+    {
+      "name": "exam-restored-dark-1512x982.png",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/exam-restored-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 207822
+    }
+  ],
+  "boundary": {
+    "workspaceId": "4ee92e88-c69b-465d-9e55-8c41c3bed7dd",
+    "results": {
+      "getChatSnapshot": {
+        "blocked": true,
+        "message": "Error invoking remote method 'workbench:get-chat-snapshot': ModeChatUnavailableError: 探索模式即将上线，暂不开放对话"
+      },
+      "createChatThread": {
+        "blocked": true,
+        "message": "Error invoking remote method 'workbench:create-chat-thread': ModeChatUnavailableError: 探索模式即将上线，暂不开放对话"
+      },
+      "renameChatThread": {
+        "blocked": true,
+        "message": "Error invoking remote method 'workbench:rename-chat-thread': ModeChatUnavailableError: 探索模式即将上线，暂不开放对话"
+      },
+      "selectChatThread": {
+        "blocked": true,
+        "message": "Error invoking remote method 'workbench:select-chat-thread': ModeChatUnavailableError: 探索模式即将上线，暂不开放对话"
+      },
+      "deleteChatThread": {
+        "blocked": true,
+        "message": "Error invoking remote method 'workbench:delete-chat-thread': ModeChatUnavailableError: 探索模式即将上线，暂不开放对话"
+      },
+      "selectChatModel": {
+        "blocked": true,
+        "message": "Error invoking remote method 'workbench:select-chat-model': ModeChatUnavailableError: 探索模式即将上线，暂不开放对话"
+      },
+      "sendChatMessage": {
+        "blocked": true,
+        "message": "Error invoking remote method 'workbench:send-chat-message': ModeChatUnavailableError: 探索模式即将上线，暂不开放对话"
+      },
+      "stopChatMessage": {
+        "blocked": true,
+        "message": "Error invoking remote method 'workbench:stop-chat-message': ModeChatUnavailableError: 探索模式即将上线，暂不开放对话"
+      },
+      "retryChatMessage": {
+        "blocked": true,
+        "message": "Error invoking remote method 'workbench:retry-chat-message': ModeChatUnavailableError: 探索模式即将上线，暂不开放对话"
+      }
+    }
+  },
+  "snapshots": {
+    "initial": {
+      "activeMode": "exam",
+      "selectedWorkspaceByMode": {
+        "exam": "e018a494-ddc2-4a6e-a21e-f6e519361a42"
+      },
+      "workspaces": [
+        {
+          "id": "a27cd083-eb12-48b3-ba9b-fe59f25fdfbf",
+          "name": "默认工作区",
+          "mode": "exam"
+        },
+        {
+          "id": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+          "name": "备考资料",
+          "mode": "exam"
+        }
+      ]
+    },
+    "examBefore": {
+      "mode": "exam",
+      "workspaceId": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+      "activeThreadId": "c1ddc525-4ca7-4289-a286-e4a8960b51c4",
+      "threads": [
+        {
+          "id": "c1ddc525-4ca7-4289-a286-e4a8960b51c4",
+          "title": "新对话",
+          "messages": 0
+        }
+      ]
+    },
+    "explorationEmpty": {
+      "activeMode": "exploration",
+      "selectedWorkspaceByMode": {
+        "exam": "e018a494-ddc2-4a6e-a21e-f6e519361a42"
+      },
+      "workspaces": [
+        {
+          "id": "a27cd083-eb12-48b3-ba9b-fe59f25fdfbf",
+          "name": "默认工作区",
+          "mode": "exam"
+        },
+        {
+          "id": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+          "name": "备考资料",
+          "mode": "exam"
+        }
+      ]
+    },
+    "explorationWorkspaces": {
+      "activeMode": "exploration",
+      "selectedWorkspaceByMode": {
+        "exam": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+        "exploration": "4ee92e88-c69b-465d-9e55-8c41c3bed7dd"
+      },
+      "workspaces": [
+        {
+          "id": "a27cd083-eb12-48b3-ba9b-fe59f25fdfbf",
+          "name": "默认工作区",
+          "mode": "exam"
+        },
+        {
+          "id": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+          "name": "备考资料",
+          "mode": "exam"
+        },
+        {
+          "id": "4ee92e88-c69b-465d-9e55-8c41c3bed7dd",
+          "name": "文献精读",
+          "mode": "exploration"
+        },
+        {
+          "id": "88bdb8f8-2428-4aec-93d5-a9f3078fc769",
+          "name": "论文选题",
+          "mode": "exploration"
+        }
+      ]
+    },
+    "explorationAfterDelete": {
+      "activeMode": "exploration",
+      "selectedWorkspaceByMode": {
+        "exam": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+        "exploration": "4ee92e88-c69b-465d-9e55-8c41c3bed7dd"
+      },
+      "workspaces": [
+        {
+          "id": "a27cd083-eb12-48b3-ba9b-fe59f25fdfbf",
+          "name": "默认工作区",
+          "mode": "exam"
+        },
+        {
+          "id": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+          "name": "备考资料",
+          "mode": "exam"
+        },
+        {
+          "id": "4ee92e88-c69b-465d-9e55-8c41c3bed7dd",
+          "name": "文献精读",
+          "mode": "exploration"
+        }
+      ]
+    },
+    "examAfter": {
+      "mode": "exam",
+      "workspaceId": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+      "activeThreadId": "c1ddc525-4ca7-4289-a286-e4a8960b51c4",
+      "threads": [
+        {
+          "id": "c1ddc525-4ca7-4289-a286-e4a8960b51c4",
+          "title": "新对话",
+          "messages": 0
+        }
+      ]
+    },
+    "final": {
+      "activeMode": "exam",
+      "selectedWorkspaceByMode": {
+        "exam": "e018a494-ddc2-4a6e-a21e-f6e519361a42"
+      },
+      "workspaces": [
+        {
+          "id": "a27cd083-eb12-48b3-ba9b-fe59f25fdfbf",
+          "name": "默认工作区",
+          "mode": "exam"
+        },
+        {
+          "id": "e018a494-ddc2-4a6e-a21e-f6e519361a42",
+          "name": "备考资料",
+          "mode": "exam"
+        }
+      ]
+    }
+  },
+  "files": {
+    "explorationThreadsFileExists": true,
+    "explorationThreadsPersisted": {
+      "threads": []
+    }
+  },
+  "network": {
+    "totalRequests": 3,
+    "externalRequests": [],
+    "urlsSample": [
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/20-exploration-mode-skeleton/dist/renderer/index.html",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/20-exploration-mode-skeleton/dist/renderer/assets/index-DpYHAhgo.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/20-exploration-mode-skeleton/dist/renderer/assets/index-epmZSgxx.css"
+    ]
+  },
+  "diagnostics": {
+    "runtimeExceptionCount": 0,
+    "runtimeExceptions": [],
+    "diagnosticErrorCount": 0,
+    "diagnosticErrors": [],
+    "launch": {
+      "exited": false,
+      "code": null
+    }
+  },
+  "notes": []
+}

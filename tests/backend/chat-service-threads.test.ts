@@ -5,6 +5,7 @@ import {
   type ChatMessage,
   type ChatThread
 } from '../../src/shared/chat';
+import { EXPLORATION_CHAT_UNAVAILABLE_REASON } from '../../src/main/backend/mode-runtime';
 import {
   EXAM_SCOPE,
   createChatHarness,
@@ -44,7 +45,7 @@ describe('ChatService 线程与作用域', () => {
     expect(h.resolveWorkspaceCalls).toHaveLength(1);
   });
 
-  it('resolveWorkspace 返回 false 或异步判断不匹配时抛出 工作区不存在 且不读取仓库', async () => {
+  it('resolveWorkspace 返回 false 时抛出 工作区不存在 且不读取仓库；探索模式先被模式边界拒绝', async () => {
     const h = createChatHarness({
       resolveWorkspace: async (mode, workspaceId) => mode === 'exam' && workspaceId === 'ws-1'
     });
@@ -54,13 +55,10 @@ describe('ChatService 线程与作用域', () => {
     ).rejects.toThrow('工作区不存在');
     await expect(
       h.service.getSnapshot({ mode: 'exploration', workspaceId: 'ws-1' })
-    ).rejects.toThrow('工作区不存在');
+    ).rejects.toThrow(EXPLORATION_CHAT_UNAVAILABLE_REASON);
     expect(h.repository.reads).toEqual([]);
     expect(h.repository.writes).toEqual([]);
-    expect(h.resolveWorkspaceCalls).toEqual([
-      { mode: 'exam', workspaceId: 'ws-2' },
-      { mode: 'exploration', workspaceId: 'ws-1' }
-    ]);
+    expect(h.resolveWorkspaceCalls).toEqual([{ mode: 'exam', workspaceId: 'ws-2' }]);
   });
 
   it('创建线程使用默认标题、裁剪标题、追加到末尾并持久化到对应作用域', async () => {
@@ -273,7 +271,7 @@ describe('ChatService 线程与作用域', () => {
   });
 
   it('线程状态按模式与工作区严格隔离，跨作用域线程不可见', async () => {
-    const h = createChatHarness();
+    const h = createChatHarness({ explorationChat: true });
     const examA = await h.service.createThread({
       mode: 'exam',
       workspaceId: 'ws-1',
@@ -327,8 +325,11 @@ describe('ChatService 线程与作用域', () => {
     });
     await restricted.service.createThread({ mode: 'exam', workspaceId: 'ws-1', title: '合法' });
     await expect(
-      restricted.service.getSnapshot({ mode: 'exploration', workspaceId: 'ws-1' })
+      restricted.service.getSnapshot({ mode: 'exam', workspaceId: 'ws-2' })
     ).rejects.toThrow('工作区不存在');
+    await expect(
+      restricted.service.getSnapshot({ mode: 'exploration', workspaceId: 'ws-1' })
+    ).rejects.toThrow(EXPLORATION_CHAT_UNAVAILABLE_REASON);
   });
 
   it('写入失败时拒绝且不污染内存缓存（创建、发送、选择、重命名、删除）', async () => {

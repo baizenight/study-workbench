@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AgentRuntimeError } from '../../src/main/backend/agent-runtime';
 import { ChatService } from '../../src/main/backend/chat-service';
 import { ChatStateStore } from '../../src/main/backend/chat-state-store';
+import { createDefaultModeRegistry } from '../../src/main/backend/mode-runtime';
 import { FileThreadRepository } from '../../src/main/backend/thread-repository';
 import type { ChatThreadState } from '../../src/shared/chat';
 import {
@@ -428,7 +429,7 @@ describe('ChatService 崩溃恢复、终态一致性与并发增量', () => {
     const service = new ChatService({
       repository,
       store,
-      runtime: createControllableRuntime(),
+      modes: createDefaultModeRegistry({ examExecutor: createControllableRuntime() }),
       resolveWorkspace: () => true,
       now: () => repairedAt,
       onStreamEvent: (event) => events.push(event),

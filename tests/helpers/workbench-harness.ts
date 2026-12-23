@@ -24,6 +24,7 @@ import type { ChatStreamEvent } from '../../src/shared/chat';
 import type { AgentRuntime, ChatModelResolver } from '../../src/main/backend/agent-runtime';
 import type { SystemPromptAssembler } from '../../src/main/backend/system-prompt';
 import { createMockAgentRuntime } from '../../src/main/backend/mock-agent-runtime';
+import { createDefaultModeRegistry } from '../../src/main/backend/mode-runtime';
 import {
   FileThreadRepository,
   type FileThreadRepositoryHooks
@@ -150,7 +151,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       (options.resolveModelFromStore ? (id) => store.resolveChatModel(id) : undefined);
     chatService = new ChatService({
       repository,
-      runtime,
+      modes: createDefaultModeRegistry({ examExecutor: runtime }),
       resolveWorkspace: async (mode, workspaceId) => {
         const snapshot = await store.getSnapshot();
         return snapshot.workspaces.some(

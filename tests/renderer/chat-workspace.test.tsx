@@ -621,6 +621,16 @@ describe('备考对话工作区界面', () => {
     expect(
       within(getMain()).queryByRole('textbox', { name: '输入消息' })
     ).not.toBeInTheDocument();
+    const emptyMain = getMain();
+    expect(within(emptyMain).getByRole('heading', { level: 1, name: '工作区' })).toBeInTheDocument();
+    expect(within(emptyMain).getByText('探索模式 · 工作区')).toBeInTheDocument();
+    const emptyToggle = within(emptyMain).getByRole('button', { name: '收起右侧栏' });
+    expect(emptyToggle).toHaveAttribute('aria-expanded', 'true');
+    expect(emptyToggle).toHaveAttribute('aria-controls', 'chat-right-panel');
+    expect(within(emptyMain).getByRole('complementary', { name: '右侧栏' })).toHaveAttribute(
+      'id',
+      'chat-right-panel'
+    );
 
     await user.click(within(sidebar).getByRole('button', { name: '新建工作区' }));
     await user.type(within(sidebar).getByRole('textbox', { name: '新建工作区名称' }), '探索笔记');
@@ -630,6 +640,24 @@ describe('备考对话工作区界面', () => {
     const main = getMain();
     expect(within(main).getByText('探索模式 · 即将上线')).toBeInTheDocument();
     expect(within(main).getByText('探索模式 · 工作区')).toBeInTheDocument();
+    expect(within(main).getByRole('button', { name: '收起右侧栏' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    const rightPanel = within(main).getByRole('complementary', { name: '右侧栏' });
+    expect(rightPanel).toHaveAttribute('id', 'chat-right-panel');
+    expect(rightPanel).toHaveTextContent('右侧栏内容占位');
+    expect(rightPanel).toHaveTextContent('文件与资料预览将在后续版本开放。');
+
+    await user.click(within(main).getByRole('button', { name: '收起右侧栏' }));
+    expect(within(main).getByRole('button', { name: '展开右侧栏' })).toHaveAttribute(
+      'aria-expanded',
+      'false'
+    );
+    expect(within(main).queryByRole('complementary', { name: '右侧栏' })).not.toBeInTheDocument();
+    await user.click(within(main).getByRole('button', { name: '展开右侧栏' }));
+    expect(within(main).getByRole('complementary', { name: '右侧栏' })).toBeInTheDocument();
+
     expect(
       within(main).queryByRole('textbox', { name: '输入消息' })
     ).not.toBeInTheDocument();
@@ -638,5 +666,9 @@ describe('备考对话工作区界面', () => {
     ).not.toBeInTheDocument();
     expect(within(main).queryByRole('log', { name: '对话消息' })).not.toBeInTheDocument();
     expect(within(main).queryByRole('button', { name: '发送' })).not.toBeInTheDocument();
+    expect(
+      within(main).queryByRole('button', { name: '预设选择（即将上线）' })
+    ).not.toBeInTheDocument();
+    expect(within(main).queryByRole('combobox', { name: '模型选择' })).not.toBeInTheDocument();
   });
 });
