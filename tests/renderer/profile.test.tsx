@@ -447,6 +447,7 @@ describe('个人设置与模型配置（BYOK）界面集成', () => {
     expect(config).not.toHaveProperty('apiKey');
     expect(Object.keys(config).sort()).toEqual([
       'baseUrl',
+      'capabilities',
       'createdAt',
       'hasApiKey',
       'id',

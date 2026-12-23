@@ -1,4 +1,4 @@
-import type { ConnectionTestResult, Mode, Snapshot, Theme } from './domain';
+import type { ConnectionTestResult, Mode, ModelCapability, Snapshot, Theme } from './domain';
 import type { ChatSnapshot, ChatStreamEvent } from './chat';
 import type {
   LibraryDigestContent,
@@ -132,6 +132,8 @@ export interface CreateModelConfigRequest {
   baseUrl: string;
   model: string;
   apiKey?: string;
+  /** 模型能力声明；省略视为未启用视觉/音频消化能力。 */
+  capabilities?: ModelCapability[];
 }
 
 export interface UpdateModelConfigRequest {
@@ -144,6 +146,8 @@ export interface UpdateModelConfigRequest {
   apiKey?: string;
   /** 显式清除已保存的 API Key；不能与 apiKey 同时提供。 */
   clearApiKey?: boolean;
+  /** 省略表示保留已有能力声明；显式传入则整体替换。 */
+  capabilities?: ModelCapability[];
 }
 
 export interface DeleteModelConfigRequest {

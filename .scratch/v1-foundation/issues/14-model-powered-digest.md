@@ -4,14 +4,14 @@
 
 **Blocked by:** 02：个人设置与模型配置（BYOK）；13：本地消化（TXT/MD、PDF 文字层、PPTX）
 
-**Status:** needs-rework
+**Status:** done
 
-- [ ] 扫描 PDF 经视觉模型 OCR 得到带页码定位的消化产物
-- [ ] 图片可经模型理解生成消化产物
-- [ ] 音频与视频可转写得到带时间戳的消化产物
-- [ ] 模型未配置或能力不符时显示清晰原因，不崩溃，可重试
-- [ ] 产物并入详情区渲染、复制与索引条目
-- [ ] 自动化验收使用 mock 模型提供者；配置真实 key 时可做冒烟
+- [x] 扫描 PDF 经视觉模型 OCR 得到带页码定位的消化产物
+- [x] 图片可经模型理解生成消化产物
+- [x] 音频与视频可转写得到带时间戳的消化产物
+- [x] 模型未配置或能力不符时显示清晰原因，不崩溃，可重试
+- [x] 产物并入详情区渲染、复制与索引条目
+- [x] 自动化验收使用 mock 模型提供者；配置真实 key 时可做冒烟
 
 ## Comments
 
@@ -27,3 +27,11 @@
     - Spec P2：混合型 PDF（有封面文字层 + 扫描页）不会触发扫描页 OCR；`ocr-images.ts:207-232` 只查 `page.objs` 未覆盖跨页复用 `commonObjs`，且缺多页扫描件夹具测试；资料库允许的 `.bmp`/`.svg` 与部分音视频容器未前置转换或说明；证据文档（截图/重试路径/测试覆盖）表述需按实际修正；`model-digest.test.ts:154` mock 自行回显定位行导致单测断言偏自证（集成/渲染测试已兜底）；50 页串行 OCR 易超 120s 默认任务超时、音视频 50MB 直通与重复拷贝的内存风险。
     - Standards P2：音视频无输入大小上限且模型解析前就整文件读取/拷贝；扫描 PDF 读取解析两遍；未处理 `paintImageMaskXObject`/`paintImageXObjectRepeat`；未检测模型 `finish_reason`/`stop_reason` 截断；能力规范化/标签/提示词注入防护有重复；`model-digest.test.ts` 717 行混合职责、`verify-model-digest-ui.mjs` 425 行选择器与未使用 `disableModelDigest`、mock client 与生产客户端同文件；`workbench-store.ts` 1844 行持续增长；`worker/entry.ts:29-30` 死分支。
   - 返工完成后 commit 带 `(ticket 14)`，不改票文件，不合并 master，先在工作树内 `git merge master` 解决冲突并读取最新票与审核标准，交付报告提供两轴 self-review 与证据。
+- 2026-12-23 PM 复审（返工后 `ticket/14-model-powered-digest` @ `bd2ca07`，含 master 合并 `9657694`；Spec + Standards 两轴只读子审查 + PM 复跑）：**通过（ready-to-merge）**。上一轮 5 项 P1 全部闭环：
+  - P1-1 类型化错误：`PdfDigestError.code='PDF_NO_TEXT_LAYER'` 经 worker 协议 `errorCode/errorName` 透传并重建，`withPdfOcrFallback` 仅按 code 回退；`DigestModelError.code` + `ModelHttpError.kind` 分类，控制流不再匹配中文文案。行为测试覆盖非扫描/加密/取消/超时/普通错误不回退。
+  - P1-2 预算与流式：OCR worker 逐页发送并等待主线程 `onPage` 后 ack 才继续；总 PNG 32 MB、单图 8 MB、16M 像素、≤4 图/≤16 MB 单请求、产物 Markdown 上限 1,000,000 字符并给出可读资源错误。
+  - P1-3 共享去重：新增 `model-http.ts` 供 `provider-adapter` 与 `model-client` 共用（重定向/超时/取消/受限响应体/reader cancel/releaseLock）；PDF 输入校验集中在 `pdf/input.ts`/`bytes.ts`，源读取与错误归一在 `processor-utils.ts`，旧重复实现已删除。
+  - P1-4 行为级验证与诚实证据：独立解码验证 PNG 签名/IHDR/CRC/zlib 像素与 RGB/RGBA/1bpp，真实夹具 16×16 PNG 提取、上限、在途取消/超时、reader cancel、`text+duration` 兜底、假模型服务 PNG 校验与非法 400 均有测试；验证文档与测试标题已修正（音视频均经 UI 重试、复制“已复制”状态截图、真实 key 未跑如实标注）。
+  - P1-5 已合并 master 并保留 03a `beforeWorkspaceDelete`/ChatService 生命周期与 23 退出协调；README 更新 03a/23 已合入与 14 实现说明；未改票文件、未新增依赖/锁文件。
+  - 验证：PM 在 14 工作树复跑 `pnpm verify` 全绿（91 文件 / 1080 用例 + build）；复跑真机 `node scripts/verify-model-digest-ui.mjs --skip-build` 7/7 通过（假模型请求 5 次、3 张截图更新，工作树保持干净）；复审子代理定向测试 118+17 用例通过。
+  - 非阻塞 backlog（不阻塞本票）：`pdf-digest.ts:36` 非法页数默认 code 语义可显式 `PDF_INVALID`；音视频仍无输入大小上限/有额外字节拷贝，`loader.ts` 的 `maxImageSize` 与 OCR 16M 像素预算可对齐；`processor-utils` 边界降级 `DigestModelError`、`isNetworkError` 将任意 Error cause 归网络错误可细化；`workbench-store.ts` 1833 行与 700+ 行测试/脚本后续拆分；`disableModelDigest` 无调用、`worker/entry.ts` 分支死代码、`model-digest.test.ts:154` mock 自回显；混合型 PDF、`commonObjs`/image mask 操作符、50 页 OCR 默认 120s 超时；README 遗留“待合并 master”措辞与验证文档措辞微调。

@@ -405,6 +405,7 @@ describe('模型配置 CRUD、默认模型与凭据', () => {
           baseUrl: 'https://api.deepseek.com/v1',
           model: 'deepseek-chat',
           hasApiKey: true,
+          capabilities: [],
           createdAt: clock,
           updatedAt: clock
         }
@@ -412,6 +413,7 @@ describe('模型配置 CRUD、默认模型与凭据', () => {
     });
     expect(Object.keys(models.data.configs[0]).sort()).toEqual([
       'baseUrl',
+      'capabilities',
       'createdAt',
       'hasApiKey',
       'id',
@@ -1295,7 +1297,8 @@ describe('损坏的 models.json 安全回退', () => {
     expect(snapshot.modelConfigs).toEqual([
       {
         ...validEntry,
-        baseUrl: 'http://localhost:11434/v1'
+        baseUrl: 'http://localhost:11434/v1',
+        capabilities: []
       }
     ]);
     expect(snapshot.defaultModelConfigId).toBe('cfg-valid');
