@@ -9,6 +9,7 @@ import type {
 import { CHAT_BASE_SYSTEM_PROMPT } from '../../src/main/backend/system-prompt';
 import { App } from '../../src/renderer/App';
 import type { ChatScope } from '../../src/shared/chat';
+import { DEFAULT_PRESET_ID } from '../../src/shared/presets';
 import {
   createWorkbenchHarness,
   type WorkbenchHarness,
@@ -20,7 +21,8 @@ type User = ReturnType<typeof userEvent.setup>;
 
 const OPENAI_BASE_URL = 'https://api.openai.com/v1';
 const NO_MODEL_GUIDANCE = '尚未配置模型，请先在「个人 → 模型设置」中配置模型。';
-const PLACEHOLDER_HINT = '附件与预设将在后续版本接入。';
+const ATTACH_PLACEHOLDER_HINT = '附件将在后续版本接入。';
+const BUILTIN_PRESET_NAMES = ['通用', '数学', '语言', '计算机', '水课'];
 
 interface CapturingRuntime {
   runtime: AgentRuntime;
@@ -53,6 +55,10 @@ function getSidebar(): HTMLElement {
 
 function getModelSelect(): HTMLSelectElement {
   return within(getMain()).getByRole('combobox', { name: '模型选择' }) as HTMLSelectElement;
+}
+
+function getPresetSelect(): HTMLSelectElement {
+  return within(getMain()).getByRole('combobox', { name: '预设选择' }) as HTMLSelectElement;
 }
 
 async function renderHome(): Promise<ReturnType<typeof render>> {
@@ -117,7 +123,7 @@ async function examScope(harness: WorkbenchHarness): Promise<ChatScope> {
   return { mode: 'exam', workspaceId: workspace?.id ?? '' };
 }
 
-describe('Composer 模型选择器与模型切换', () => {
+describe('Composer 预设与模型选择器及切换', () => {
   let harness: WorkbenchHarness | undefined;
 
   beforeEach(() => {
@@ -146,7 +152,7 @@ describe('Composer 模型选择器与模型切换', () => {
     return created;
   }
 
-  it('未配置模型时展示禁用的模型选择器与配置引导，mock 对话仍可完成且不泄露密钥', async () => {
+  it('未配置模型时展示禁用的模型选择器与配置引导，预设选择器仍可用，mock 对话仍可完成且不泄露密钥', async () => {
     const currentHarness = await startHarness();
     const user = userEvent.setup();
     await renderHome();
@@ -157,14 +163,23 @@ describe('Composer 模型选择器与模型切换', () => {
     expect(selectBeforeThread).toHaveValue('');
     expect(within(selectBeforeThread).getByRole('option', { name: '未配置模型' })).toBeInTheDocument();
     expect(within(getMain()).getByText(NO_MODEL_GUIDANCE)).toBeInTheDocument();
-    expect(within(getMain()).queryByText(PLACEHOLDER_HINT)).not.toBeInTheDocument();
+    expect(within(getMain()).queryByText(ATTACH_PLACEHOLDER_HINT)).not.toBeInTheDocument();
+    const presetBeforeThread = getPresetSelect();
+    expect(presetBeforeThread).toBeDisabled();
+    expect(within(getMain()).queryByRole('button', { name: '预设选择（即将上线）' })).not.toBeInTheDocument();
 
     await createThreadFromSidebar(user);
     const select = getModelSelect();
     expect(select).toBeDisabled();
     expect(within(select).getAllByRole('option')).toHaveLength(1);
     expect(within(getMain()).getByRole('button', { name: '添加附件（即将上线）' })).toBeDisabled();
-    expect(within(getMain()).getByRole('button', { name: '预设选择（即将上线）' })).toBeDisabled();
+    const presetSelect = getPresetSelect();
+    await waitFor(() => expect(presetSelect).toBeEnabled());
+    expect(presetSelect).toHaveValue(DEFAULT_PRESET_ID);
+    expect(within(presetSelect).getAllByRole('option').map((option) => option.textContent)).toEqual(
+      BUILTIN_PRESET_NAMES
+    );
+    expect(within(getMain()).queryByText('预设（占位）')).not.toBeInTheDocument();
 
     await sendChatMessage(user, '请解释牛顿第二定律');
     await waitFor(() => expect(within(getMain()).getAllByRole('article', { name: '助手消息' })).toHaveLength(1));
@@ -174,6 +189,7 @@ describe('Composer 模型选择器与模型切换', () => {
       expect(within(assistant).queryByRole('status')).not.toBeInTheDocument();
     });
     expect(getModelSelect()).toBeDisabled();
+    await waitFor(() => expect(getPresetSelect()).toBeEnabled());
     expect(currentHarness.credentialStore.entries()).toEqual([]);
     const snapshotJson = JSON.stringify(await currentHarness.api.getSnapshot());
     expect(snapshotJson).not.toContain('sk-test-SECRET');
@@ -207,7 +223,7 @@ describe('Composer 模型选择器与模型切换', () => {
       '模型 A',
       '模型 B'
     ]);
-    expect(within(getMain()).getByText(PLACEHOLDER_HINT)).toBeInTheDocument();
+    expect(within(getMain()).getByText(ATTACH_PLACEHOLDER_HINT)).toBeInTheDocument();
     expect(within(getMain()).queryByText(NO_MODEL_GUIDANCE)).not.toBeInTheDocument();
 
     await user.selectOptions(select, configB.id);
@@ -309,6 +325,66 @@ describe('Composer 模型选择器与模型切换', () => {
       { role: 'assistant', content: '回复：第二轮问题' },
       { role: 'user', content: '第三轮问题' }
     ]);
+  });
+
+  it('切换预设后持久化到线程并保留上下文，后续请求使用新预设提示词与输出约束', async () => {
+    const captured = createCapturingRuntime();
+    const currentHarness = await startHarness({
+      runtime: captured.runtime,
+      resolveModelFromStore: true
+    });
+    await addModel(currentHarness, '模型 A', 'gpt-4o-mini', 'sk-test-SECRET-A');
+    const selectPresetSpy = vi.spyOn(window.workbench, 'selectChatPreset');
+    const user = userEvent.setup();
+    await renderHome();
+    await openDefaultWorkspace(user);
+    await createThreadFromSidebar(user);
+    const scope = await examScope(currentHarness);
+    const threadId = (await currentHarness.api.getChatSnapshot(scope)).activeThreadId;
+    expect(threadId).not.toBeNull();
+
+    const presetSelect = getPresetSelect();
+    await waitFor(() => expect(presetSelect).toBeEnabled());
+    expect(presetSelect).toHaveValue(DEFAULT_PRESET_ID);
+
+    await sendChatMessage(user, '第一轮问题');
+    await waitFor(() => expect(captured.requests).toHaveLength(1));
+    expect(captured.requests[0]?.systemPrompt).toContain(CHAT_BASE_SYSTEM_PROMPT);
+    expect(captured.requests[0]?.systemPrompt).toContain('## 当前预设：通用');
+    await waitForAssistantText('回复：第一轮问题');
+
+    await user.selectOptions(presetSelect, 'builtin-math');
+    await waitFor(() => expect(presetSelect).toHaveValue('builtin-math'));
+    expect(selectPresetSpy).toHaveBeenCalledWith({
+      mode: 'exam',
+      workspaceId: scope.workspaceId,
+      threadId,
+      presetId: 'builtin-math'
+    });
+    await waitFor(async () => {
+      const snapshot = await currentHarness.api.getChatSnapshot(scope);
+      expect(snapshot.threads[0]?.presetId).toBe('builtin-math');
+      expect(snapshot.threads[0]?.messages).toHaveLength(2);
+    });
+    expect(within(getMain()).getAllByRole('article')).toHaveLength(2);
+
+    await sendChatMessage(user, '第二轮问题');
+    await waitFor(() => expect(captured.requests).toHaveLength(2));
+    const secondRequest = captured.requests[1]!;
+    expect(secondRequest.systemPrompt).toContain(CHAT_BASE_SYSTEM_PROMPT);
+    expect(secondRequest.systemPrompt).toContain('## 当前预设：数学');
+    expect(secondRequest.systemPrompt).not.toContain('## 当前预设：通用');
+    expect(secondRequest.messages).toEqual([
+      { role: 'user', content: '第一轮问题' },
+      { role: 'assistant', content: '回复：第一轮问题' },
+      { role: 'user', content: '第二轮问题' }
+    ]);
+    await waitFor(() => {
+      const assistants = within(getMain()).getAllByRole('article', { name: '助手消息' });
+      expect(assistants).toHaveLength(2);
+      expect(assistants[1]).toHaveTextContent('回复：第二轮问题');
+      expect(within(assistants[1]!).queryByRole('status')).not.toBeInTheDocument();
+    });
   });
 
   it('线程模型选择在重启并重新载入应用后保持并继续生效', async () => {

@@ -1,5 +1,6 @@
 import type { ConnectionTestResult, Mode, ModelCapability, Snapshot, Theme } from './domain';
 import type { ChatSnapshot, ChatStreamEvent } from './chat';
+import type { PresetDraft, PresetExportFile, PresetSnapshot } from './presets';
 import type {
   LibraryDigestContent,
   LibraryImportFile,
@@ -68,10 +69,20 @@ export const IPC_CHANNELS = {
   sendChatMessage: 'workbench:send-chat-message',
   stopChatMessage: 'workbench:stop-chat-message',
   retryChatMessage: 'workbench:retry-chat-message',
+  selectChatPreset: 'workbench:select-chat-preset',
   getWhiteNoiseSnapshot: 'white-noise:get-snapshot',
   importWhiteNoiseFiles: 'white-noise:import-files',
   deleteWhiteNoiseTrack: 'white-noise:delete-track',
-  readWhiteNoiseAudio: 'white-noise:read-audio'
+  readWhiteNoiseAudio: 'white-noise:read-audio',
+  getPresetSnapshot: 'workbench:get-preset-snapshot',
+  createPreset: 'workbench:create-preset',
+  updatePreset: 'workbench:update-preset',
+  copyPreset: 'workbench:copy-preset',
+  deletePreset: 'workbench:delete-preset',
+  restorePreset: 'workbench:restore-preset',
+  setPinnedPresets: 'workbench:set-pinned-presets',
+  importPreset: 'workbench:import-preset',
+  exportPreset: 'workbench:export-preset'
 } as const;
 
 /** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；请求在关窗前暂停并落盘计时。 */
@@ -239,6 +250,41 @@ export interface SelectChatModelRequest extends ChatThreadRequest {
   modelConfigId: string | null;
 }
 
+export interface SelectChatPresetRequest extends ChatThreadRequest {
+  presetId: string;
+}
+
+export interface CreatePresetRequest extends PresetDraft {}
+
+export interface UpdatePresetRequest extends PresetDraft {
+  id: string;
+}
+
+export interface CopyPresetRequest {
+  id: string;
+}
+
+export interface DeletePresetRequest {
+  id: string;
+}
+
+export interface RestorePresetRequest {
+  id: string;
+}
+
+export interface SetPinnedPresetsRequest {
+  pinnedPresetIds: string[];
+}
+
+export interface ImportPresetRequest {
+  /** 本地预设 JSON 文件内容；由后端校验格式与字段。 */
+  content: string;
+}
+
+export interface ExportPresetRequest {
+  id: string;
+}
+
 export interface AddSubjectRequest {
   name: string;
 }
@@ -317,9 +363,19 @@ export interface WorkbenchApi {
   deleteChatThread(input: ChatThreadRequest): Promise<ChatSnapshot>;
   selectChatThread(input: ChatThreadRequest): Promise<ChatSnapshot>;
   selectChatModel(input: SelectChatModelRequest): Promise<ChatSnapshot>;
+  selectChatPreset(input: SelectChatPresetRequest): Promise<ChatSnapshot>;
   sendChatMessage(input: SendChatMessageRequest): Promise<ChatSnapshot>;
   stopChatMessage(input: ChatThreadRequest): Promise<ChatSnapshot>;
   retryChatMessage(input: RetryChatMessageRequest): Promise<ChatSnapshot>;
+  getPresetSnapshot(): Promise<PresetSnapshot>;
+  createPreset(input: CreatePresetRequest): Promise<PresetSnapshot>;
+  updatePreset(input: UpdatePresetRequest): Promise<PresetSnapshot>;
+  copyPreset(input: CopyPresetRequest): Promise<PresetSnapshot>;
+  deletePreset(input: DeletePresetRequest): Promise<PresetSnapshot>;
+  restorePreset(input: RestorePresetRequest): Promise<PresetSnapshot>;
+  setPinnedPresets(input: SetPinnedPresetsRequest): Promise<PresetSnapshot>;
+  importPreset(input: ImportPresetRequest): Promise<PresetSnapshot>;
+  exportPreset(input: ExportPresetRequest): Promise<PresetExportFile>;
   /** 主进程关窗握手：渲染层完成暂停落盘后调用，主进程才销毁窗口。 */
   confirmAppClose(): Promise<void>;
   getWhiteNoiseSnapshot(): Promise<WhiteNoiseSnapshot>;

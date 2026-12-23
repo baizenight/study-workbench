@@ -1,7 +1,5 @@
 // 主页视觉骨架的占位预览数据。
-// 真实数据接入与交互（工作区预设、待办、计时器、统计、每日灵感）留给后续票据。
-
-export type PresetTone = 'purple' | 'warm' | 'mint';
+// 置顶预设来自预设库（PresetProvider），其余占位数据留给后续票据。
 
 export interface HomeHeroPreview {
   eyebrow: string;
@@ -9,14 +7,6 @@ export interface HomeHeroPreview {
   subtitle: string;
   ctaTitle: string;
   ctaSubtitle: string;
-}
-
-export interface HomePresetPreview {
-  id: string;
-  glyph: string;
-  name: string;
-  meta: string;
-  tone: PresetTone;
 }
 
 export interface HomeTodoPreview {
@@ -66,30 +56,6 @@ export const HOME_HERO: HomeHeroPreview = {
   ctaTitle: '快速开始',
   ctaSubtitle: '进入「期末冲刺」工作区'
 };
-
-export const HOME_PRESETS: readonly HomePresetPreview[] = [
-  {
-    id: 'calculus',
-    glyph: '∫',
-    name: '微积分',
-    meta: '高等数学 · 数学预设',
-    tone: 'purple'
-  },
-  {
-    id: 'linear-algebra',
-    glyph: 'Aᵀ',
-    name: '线性代数',
-    meta: '矩阵与向量 · 数学预设',
-    tone: 'warm'
-  },
-  {
-    id: 'english',
-    glyph: 'En',
-    name: '英语',
-    meta: '阅读与写作 · 语言预设',
-    tone: 'mint'
-  }
-];
 
 export const HOME_TODOS: readonly HomeTodoPreview[] = [
   { id: 'todo-1', text: '订正高数模拟卷一错题 3 道', done: true, postponed: false },

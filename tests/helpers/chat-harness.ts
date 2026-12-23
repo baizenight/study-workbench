@@ -17,6 +17,7 @@ import type {
   ChatThreadState
 } from '../../src/shared/chat';
 import type { Mode } from '../../src/shared/domain';
+import type { Preset } from '../../src/shared/presets';
 
 export const EXAM_SCOPE: ChatScope = { mode: 'exam', workspaceId: 'ws-1' };
 export const EXPLORATION_SCOPE: ChatScope = { mode: 'exploration', workspaceId: 'ws-2' };
@@ -461,6 +462,7 @@ export interface CoreHarnessOptions {
   resolveWorkspace?: ResolveWorkspace;
   resolveModel?: ChatModelResolver;
   hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
+  resolvePreset?: (presetId: string) => Promise<Preset | null> | Preset | null;
   systemPromptAssembler?: SystemPromptAssembler;
   makeId?: () => string;
   now?: () => string;
@@ -488,6 +490,7 @@ interface HarnessContext {
   resolveWorkspace?: ResolveWorkspace;
   resolveModel?: ChatModelResolver;
   hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
+  resolvePreset?: (presetId: string) => Promise<Preset | null> | Preset | null;
   systemPromptAssembler?: SystemPromptAssembler;
   onStreamEvent?: (event: ChatStreamEvent) => void;
   onWarning?: (warning: string) => void;
@@ -505,6 +508,7 @@ function createContext(options: CoreHarnessOptions): HarnessContext {
     resolveWorkspace: options.resolveWorkspace,
     resolveModel: options.resolveModel,
     hasModelConfig: options.hasModelConfig,
+    resolvePreset: options.resolvePreset,
     systemPromptAssembler: options.systemPromptAssembler,
     onStreamEvent: options.onStreamEvent,
     onWarning: options.onWarning
@@ -523,6 +527,7 @@ function createServiceFor(repository: ThreadRepository, context: HarnessContext)
     now: context.now,
     ...(context.resolveModel ? { resolveModel: context.resolveModel } : {}),
     ...(context.hasModelConfig ? { hasModelConfig: context.hasModelConfig } : {}),
+    ...(context.resolvePreset ? { resolvePreset: context.resolvePreset } : {}),
     ...(context.systemPromptAssembler
       ? { systemPromptAssembler: context.systemPromptAssembler }
       : {}),

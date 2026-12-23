@@ -1,0 +1,1980 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-23T12:13:53.592Z",
+  "durationMs": 17038,
+  "script": "scripts/verify-presets-ui.mjs",
+  "command": "node scripts/verify-presets-ui.mjs --out-dir docs/ui/screenshots",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "devicePixelRatio": 1
+  },
+  "presets": {
+    "initial": {
+      "pinnedPresetIds": [
+        "builtin-math",
+        "builtin-language",
+        "builtin-computer"
+      ],
+      "builtinNames": [
+        "通用",
+        "数学",
+        "语言",
+        "计算机",
+        "水课"
+      ],
+      "builtins": [
+        {
+          "id": "builtin-general",
+          "name": "通用",
+          "builtin": true,
+          "icon": "通",
+          "description": "均衡通用，按问题类型灵活调整讲解方式",
+          "tools": [
+            "library-search",
+            "drawing",
+            "artifact-write"
+          ],
+          "outputConstraints": {
+            "maxCharacters": null,
+            "contentLimits": "按问题需要给出步骤与例子，避免无关展开",
+            "style": "清晰、准确、循序渐进",
+            "mustInclude": [
+              "关键结论",
+              "必要的步骤或例子"
+            ],
+            "mustAvoid": [
+              "编造不存在的资料、引用或用户信息",
+              "无关的话题扩展"
+            ]
+          }
+        },
+        {
+          "id": "builtin-math",
+          "name": "数学",
+          "builtin": true,
+          "icon": "∫",
+          "description": "定义与公式先行，完整推导与例题不跳步",
+          "tools": [
+            "library-search",
+            "drawing",
+            "artifact-write"
+          ],
+          "outputConstraints": {
+            "maxCharacters": null,
+            "contentLimits": "按「定义与公式 → 推导 → 完整例题」组织回答，不跳步",
+            "style": "严谨、条理清晰，使用规范数学记号",
+            "mustInclude": [
+              "定义或公式",
+              "关键推导步骤",
+              "完整例题及解答"
+            ],
+            "mustAvoid": [
+              "跳过关键推导步骤",
+              "使用未说明的记号"
+            ]
+          }
+        },
+        {
+          "id": "builtin-language",
+          "name": "语言",
+          "builtin": true,
+          "icon": "Aa",
+          "description": "双语对照、纠错与简洁表达，覆盖词汇语法读写",
+          "tools": [
+            "library-search",
+            "drawing",
+            "artifact-write"
+          ],
+          "outputConstraints": {
+            "maxCharacters": null,
+            "contentLimits": "围绕词汇、语法、阅读或写作需求作答，先纠错再给建议",
+            "style": "简洁、自然，中西双语对照",
+            "mustInclude": [
+              "双语对照或对应表达",
+              "纠错说明与改写建议"
+            ],
+            "mustAvoid": [
+              "只给答案不解释原因",
+              "冗长无关的文化背景"
+            ]
+          }
+        },
+        {
+          "id": "builtin-computer",
+          "name": "计算机",
+          "builtin": true,
+          "icon": "</>",
+          "description": "先思路与手工推演，再给代码并讲清楚",
+          "tools": [
+            "library-search",
+            "drawing",
+            "artifact-write"
+          ],
+          "outputConstraints": {
+            "maxCharacters": null,
+            "contentLimits": "先思路，再手工推演或执行追踪，最后给出代码与说明",
+            "style": "先思路后代码，解释清楚再给结果",
+            "mustInclude": [
+              "解题思路",
+              "手工推演或执行追踪",
+              "代码或伪代码及说明"
+            ],
+            "mustAvoid": [
+              "未解释思路就直接给出代码",
+              "省略关键边界条件"
+            ]
+          }
+        },
+        {
+          "id": "builtin-water",
+          "name": "水课",
+          "builtin": true,
+          "icon": "水",
+          "description": "考前速览：只讲考点重点与记忆口诀",
+          "tools": [
+            "library-search",
+            "drawing",
+            "artifact-write"
+          ],
+          "outputConstraints": {
+            "maxCharacters": 800,
+            "contentLimits": "只保留核心考点、重点与记忆口诀，不展开长篇论述",
+            "style": "精简、直接、应试导向",
+            "mustInclude": [
+              "核心考点与重点",
+              "易记的口诀或关键词"
+            ],
+            "mustAvoid": [
+              "长篇背景铺陈",
+              "与考试无关的扩展"
+            ]
+          }
+        }
+      ]
+    },
+    "persisted": {
+      "presetsJson": {
+        "relativePath": "presets.json",
+        "bytes": 7982,
+        "sha256": "ceecbb474ef5504c69e9a1bd8d7c0acaa8a8b65b2c5eff3b882fef71ce10815a",
+        "version": 1,
+        "pinnedPresetIds": [
+          "builtin-math",
+          "builtin-language",
+          "builtin-water"
+        ],
+        "presetCount": 7
+      },
+      "snapshotPinnedPresetIds": [
+        "builtin-math",
+        "builtin-language",
+        "builtin-water"
+      ],
+      "presetNames": [
+        "通用",
+        "数学",
+        "语言",
+        "计算机",
+        "水课",
+        "物理专项",
+        "物理专项（导入）"
+      ],
+      "customPersisted": true,
+      "importedPersisted": true,
+      "customFields": {
+        "name": "物理专项",
+        "description": "物理专项预设：公式推导与错题复盘（已编辑）",
+        "icon": "物",
+        "prompt": "## 学习策略\n- 先列出物理量定义与适用条件。\n- 再分步推导关键公式并说明依据。\n- 最后给出典型例题与易错点。",
+        "tools": [
+          "library-search",
+          "drawing"
+        ],
+        "outputConstraints": {
+          "maxCharacters": 1200,
+          "contentLimits": "只保留关键推导与例题，不展开无关背景",
+          "style": "严谨、分步、物理量单位规范",
+          "mustInclude": [
+            "物理量定义",
+            "关键公式推导",
+            "典型例题"
+          ],
+          "mustAvoid": [
+            "跳步推导",
+            "编造实验数据"
+          ]
+        },
+        "defaultModelConfigId": null
+      },
+      "importedFields": {
+        "name": "物理专项（导入）",
+        "description": "物理专项预设：公式推导与错题复盘（已编辑）",
+        "icon": "物",
+        "prompt": "## 学习策略\n- 先列出物理量定义与适用条件。\n- 再分步推导关键公式并说明依据。\n- 最后给出典型例题与易错点。",
+        "tools": [
+          "library-search",
+          "drawing"
+        ],
+        "outputConstraints": {
+          "maxCharacters": 1200,
+          "contentLimits": "只保留关键推导与例题，不展开无关背景",
+          "style": "严谨、分步、物理量单位规范",
+          "mustInclude": [
+            "物理量定义",
+            "关键公式推导",
+            "典型例题"
+          ],
+          "mustAvoid": [
+            "跳步推导",
+            "编造实验数据"
+          ]
+        },
+        "defaultModelConfigId": null
+      },
+      "mathRestoredMatchesDefault": true
+    }
+  },
+  "home": {
+    "initial": {
+      "presetSnapshotPinnedPresetIds": [
+        "builtin-math",
+        "builtin-language",
+        "builtin-computer"
+      ],
+      "buttons": [
+        {
+          "name": "数学",
+          "meta": "定义与公式先行，完整推导与例题不跳步",
+          "disabled": true,
+          "rect": {
+            "x": 301.33,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 301.33,
+            "width": 249.33,
+            "height": 47.07,
+            "right": 550.67,
+            "bottom": 232.84
+          }
+        },
+        {
+          "name": "语言",
+          "meta": "双语对照、纠错与简洁表达，覆盖词汇语法读写",
+          "disabled": true,
+          "rect": {
+            "x": 560.67,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 560.67,
+            "width": 282.33,
+            "height": 47.07,
+            "right": 843,
+            "bottom": 232.84
+          }
+        },
+        {
+          "name": "计算机",
+          "meta": "先思路与手工推演，再给代码并讲清楚",
+          "disabled": true,
+          "rect": {
+            "x": 853,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 853,
+            "width": 238.33,
+            "height": 47.07,
+            "right": 1091.33,
+            "bottom": 232.84
+          }
+        }
+      ],
+      "heading": "主页",
+      "hash": "#/home",
+      "displayOnlyDisabled": true,
+      "lightButtons": [
+        {
+          "name": "数学",
+          "meta": "定义与公式先行，完整推导与例题不跳步",
+          "disabled": true,
+          "rect": {
+            "x": 301.33,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 301.33,
+            "width": 249.33,
+            "height": 47.07,
+            "right": 550.67,
+            "bottom": 232.84
+          }
+        },
+        {
+          "name": "语言",
+          "meta": "双语对照、纠错与简洁表达，覆盖词汇语法读写",
+          "disabled": true,
+          "rect": {
+            "x": 560.67,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 560.67,
+            "width": 282.33,
+            "height": 47.07,
+            "right": 843,
+            "bottom": 232.84
+          }
+        },
+        {
+          "name": "计算机",
+          "meta": "先思路与手工推演，再给代码并讲清楚",
+          "disabled": true,
+          "rect": {
+            "x": 853,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 853,
+            "width": 238.33,
+            "height": 47.07,
+            "right": 1091.33,
+            "bottom": 232.84
+          }
+        }
+      ]
+    },
+    "updated": {
+      "pinnedPresetIds": [
+        "builtin-math",
+        "builtin-language",
+        "builtin-water"
+      ],
+      "lightButtons": [
+        {
+          "name": "数学",
+          "meta": "定义与公式先行，完整推导与例题不跳步",
+          "disabled": true,
+          "rect": {
+            "x": 301.33,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 301.33,
+            "width": 249.33,
+            "height": 47.07,
+            "right": 550.67,
+            "bottom": 232.84
+          }
+        },
+        {
+          "name": "语言",
+          "meta": "双语对照、纠错与简洁表达，覆盖词汇语法读写",
+          "disabled": true,
+          "rect": {
+            "x": 560.67,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 560.67,
+            "width": 282.33,
+            "height": 47.07,
+            "right": 843,
+            "bottom": 232.84
+          }
+        },
+        {
+          "name": "水课",
+          "meta": "考前速览：只讲考点重点与记忆口诀",
+          "disabled": true,
+          "rect": {
+            "x": 853,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 853,
+            "width": 227.33,
+            "height": 47.07,
+            "right": 1080.33,
+            "bottom": 232.84
+          }
+        }
+      ],
+      "darkButtons": [
+        {
+          "name": "数学",
+          "meta": "定义与公式先行，完整推导与例题不跳步",
+          "disabled": true,
+          "rect": {
+            "x": 301.33,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 301.33,
+            "width": 249.33,
+            "height": 47.07,
+            "right": 550.67,
+            "bottom": 232.84
+          }
+        },
+        {
+          "name": "语言",
+          "meta": "双语对照、纠错与简洁表达，覆盖词汇语法读写",
+          "disabled": true,
+          "rect": {
+            "x": 560.67,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 560.67,
+            "width": 282.33,
+            "height": 47.07,
+            "right": 843,
+            "bottom": 232.84
+          }
+        },
+        {
+          "name": "水课",
+          "meta": "考前速览：只讲考点重点与记忆口诀",
+          "disabled": true,
+          "rect": {
+            "x": 853,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 853,
+            "width": 227.33,
+            "height": 47.07,
+            "right": 1080.33,
+            "bottom": 232.84
+          }
+        }
+      ],
+      "displayOnlyDisabled": true,
+      "screenshots": {
+        "light": {
+          "name": "home-updated-light",
+          "view": "主页（更新置顶）亮色",
+          "theme": "light",
+          "path": "docs/ui/screenshots/presets-home-updated-light-1440x900.png",
+          "width": 1440,
+          "height": 900,
+          "bytes": 470993,
+          "sha256": "681ad5e90a2a04e8c0eccc2351a1dca11c278425e574c3cb3274b9a150e2d368"
+        },
+        "dark": {
+          "name": "home-updated-dark",
+          "view": "主页（更新置顶）暗色",
+          "theme": "dark",
+          "path": "docs/ui/screenshots/presets-home-updated-dark-1440x900.png",
+          "width": 1440,
+          "height": 900,
+          "bytes": 447365,
+          "sha256": "c56fd5876571d97af59daec0e173c90821e2a0babe38f41808c541584d85881d"
+        }
+      }
+    },
+    "launch": null,
+    "screenshots": {
+      "dark": {
+        "name": "home-default-dark",
+        "view": "主页（默认置顶）暗色",
+        "theme": "dark",
+        "path": "docs/ui/screenshots/presets-home-dark-1440x900.png",
+        "width": 1440,
+        "height": 900,
+        "bytes": 447527,
+        "sha256": "a87f9dceda28d07b551ae030b3732bed001e55a700c98a2b413a0a59c492b979"
+      },
+      "light": {
+        "name": "home-default-light",
+        "view": "主页（默认置顶）亮色",
+        "theme": "light",
+        "path": "docs/ui/screenshots/presets-home-light-1440x900.png",
+        "width": 1440,
+        "height": 900,
+        "bytes": 471403,
+        "sha256": "a8a314c74f86e77a493f21af02f5c22b097a4995f0b5dda54edc7bd10febbaa2"
+      }
+    }
+  },
+  "management": {
+    "initialPage": {
+      "heading": "预设与技巧管理",
+      "hash": "#/management",
+      "tabs": [
+        {
+          "label": "预设",
+          "selected": true,
+          "id": "preset-mgmt-tab-presets"
+        },
+        {
+          "label": "技巧",
+          "selected": false,
+          "id": "preset-mgmt-tab-skills"
+        }
+      ],
+      "pinSummary": "已置顶 3/3",
+      "cardNames": [
+        "通用",
+        "数学",
+        "语言",
+        "计算机",
+        "水课"
+      ]
+    },
+    "tabs": {
+      "labels": [
+        "预设",
+        "技巧"
+      ],
+      "initialSelected": "预设",
+      "skillsPlaceholder": "技巧管理将在后续版本开放。",
+      "skillsCards": 0,
+      "skillsHasImportInput": false,
+      "restoredPresetCards": 5
+    },
+    "builtinCards": {
+      "names": [
+        "通用",
+        "数学",
+        "语言",
+        "计算机",
+        "水课"
+      ],
+      "cardCount": 5,
+      "pinSummary": "已置顶 3/3",
+      "mathCard": {
+        "name": "数学",
+        "badge": "内置",
+        "icon": "∫",
+        "description": "定义与公式先行，完整推导与例题不跳步",
+        "pin": {
+          "checked": true,
+          "disabled": false,
+          "ariaLabel": "置顶 数学"
+        },
+        "tools": [
+          "资料检索",
+          "绘图",
+          "产物文件写入"
+        ],
+        "toolsEmpty": null,
+        "meta": {
+          "回答长度上限": "不限",
+          "默认模型覆盖": "跟随全局/对话选择",
+          "输出内容限制": "按「定义与公式 → 推导 → 完整例题」组织回答，不跳步",
+          "回答风格": "严谨、条理清晰，使用规范数学记号",
+          "必含项": "定义或公式；关键推导步骤；完整例题及解答",
+          "禁止项": "跳过关键推导步骤；使用未说明的记号"
+        },
+        "buttons": [
+          {
+            "label": "编辑",
+            "ariaLabel": "编辑 数学",
+            "disabled": false
+          },
+          {
+            "label": "复制",
+            "ariaLabel": "复制 数学",
+            "disabled": false
+          },
+          {
+            "label": "恢复默认",
+            "ariaLabel": "恢复默认 数学",
+            "disabled": false
+          },
+          {
+            "label": "导出",
+            "ariaLabel": "导出 数学",
+            "disabled": false
+          }
+        ]
+      },
+      "waterCard": {
+        "name": "水课",
+        "badge": "内置",
+        "icon": "水",
+        "description": "考前速览：只讲考点重点与记忆口诀",
+        "pin": {
+          "checked": false,
+          "disabled": true,
+          "ariaLabel": "置顶 水课"
+        },
+        "tools": [
+          "资料检索",
+          "绘图",
+          "产物文件写入"
+        ],
+        "toolsEmpty": null,
+        "meta": {
+          "回答长度上限": "800 字符",
+          "默认模型覆盖": "跟随全局/对话选择",
+          "输出内容限制": "只保留核心考点、重点与记忆口诀，不展开长篇论述",
+          "回答风格": "精简、直接、应试导向",
+          "必含项": "核心考点与重点；易记的口诀或关键词",
+          "禁止项": "长篇背景铺陈；与考试无关的扩展"
+        },
+        "buttons": [
+          {
+            "label": "编辑",
+            "ariaLabel": "编辑 水课",
+            "disabled": false
+          },
+          {
+            "label": "复制",
+            "ariaLabel": "复制 水课",
+            "disabled": false
+          },
+          {
+            "label": "恢复默认",
+            "ariaLabel": "恢复默认 水课",
+            "disabled": false
+          },
+          {
+            "label": "导出",
+            "ariaLabel": "导出 水课",
+            "disabled": false
+          }
+        ]
+      },
+      "deleteBuiltinAttempt": {
+        "ok": false,
+        "error": "Error invoking remote method 'workbench:delete-preset': Error: 内置预设不可删除"
+      }
+    },
+    "customPreset": {
+      "id": "preset-e5ba0246-3d70-4603-a110-634e627f1183",
+      "builtin": false,
+      "fields": {
+        "name": "物理专项",
+        "description": "物理专项预设：公式推导与错题复盘",
+        "icon": "物",
+        "prompt": "## 学习策略\n- 先列出物理量定义与适用条件。\n- 再分步推导关键公式并说明依据。\n- 最后给出典型例题与易错点。",
+        "tools": [
+          "library-search",
+          "drawing"
+        ],
+        "outputConstraints": {
+          "maxCharacters": 1200,
+          "contentLimits": "只保留关键推导与例题，不展开无关背景",
+          "style": "严谨、分步、物理量单位规范",
+          "mustInclude": [
+            "物理量定义",
+            "关键公式推导",
+            "典型例题"
+          ],
+          "mustAvoid": [
+            "跳步推导",
+            "编造实验数据"
+          ]
+        },
+        "defaultModelConfigId": null
+      },
+      "card": {
+        "name": "物理专项",
+        "badge": "自定义",
+        "icon": "物",
+        "description": "物理专项预设：公式推导与错题复盘",
+        "pin": {
+          "checked": false,
+          "disabled": true,
+          "ariaLabel": "置顶 物理专项"
+        },
+        "tools": [
+          "资料检索",
+          "绘图"
+        ],
+        "toolsEmpty": null,
+        "meta": {
+          "回答长度上限": "1200 字符",
+          "默认模型覆盖": "跟随全局/对话选择",
+          "输出内容限制": "只保留关键推导与例题，不展开无关背景",
+          "回答风格": "严谨、分步、物理量单位规范",
+          "必含项": "物理量定义；关键公式推导；典型例题",
+          "禁止项": "跳步推导；编造实验数据"
+        },
+        "buttons": [
+          {
+            "label": "编辑",
+            "ariaLabel": "编辑 物理专项",
+            "disabled": false
+          },
+          {
+            "label": "复制",
+            "ariaLabel": "复制 物理专项",
+            "disabled": false
+          },
+          {
+            "label": "删除",
+            "ariaLabel": "删除 物理专项",
+            "disabled": false
+          },
+          {
+            "label": "导出",
+            "ariaLabel": "导出 物理专项",
+            "disabled": false
+          }
+        ]
+      },
+      "formValues": {
+        "title": "新建预设",
+        "tools": [
+          {
+            "label": "工具权限：资料检索",
+            "checked": true,
+            "disabled": false
+          },
+          {
+            "label": "工具权限：绘图",
+            "checked": true,
+            "disabled": false
+          },
+          {
+            "label": "工具权限：产物文件写入",
+            "checked": false,
+            "disabled": false
+          }
+        ],
+        "modelOptions": [
+          {
+            "value": "",
+            "label": "跟随全局/对话选择（留空）"
+          },
+          {
+            "value": "e3a72416-4a43-43bb-9a73-241f6b333fe2",
+            "label": "本地预设验收模型"
+          }
+        ],
+        "submitLabel": "创建预设"
+      },
+      "notice": "预设已创建"
+    },
+    "pinning": {
+      "initial": {
+        "summary": "已置顶 3/3",
+        "pins": [
+          {
+            "name": "通用",
+            "checked": false,
+            "disabled": true,
+            "ariaLabel": "置顶 通用"
+          },
+          {
+            "name": "数学",
+            "checked": true,
+            "disabled": false,
+            "ariaLabel": "置顶 数学"
+          },
+          {
+            "name": "语言",
+            "checked": true,
+            "disabled": false,
+            "ariaLabel": "置顶 语言"
+          },
+          {
+            "name": "计算机",
+            "checked": true,
+            "disabled": false,
+            "ariaLabel": "置顶 计算机"
+          },
+          {
+            "name": "水课",
+            "checked": false,
+            "disabled": true,
+            "ariaLabel": "置顶 水课"
+          },
+          {
+            "name": "物理专项",
+            "checked": false,
+            "disabled": true,
+            "ariaLabel": "置顶 物理专项"
+          }
+        ]
+      },
+      "changes": [
+        {
+          "step": "initial",
+          "summary": "已置顶 3/3",
+          "disabledUnpinned": [
+            "水课",
+            "物理专项"
+          ]
+        },
+        {
+          "step": "unpin-computer",
+          "summary": "已置顶 2/3",
+          "pinned": [
+            "builtin-math",
+            "builtin-language"
+          ]
+        },
+        {
+          "step": "pin-water",
+          "summary": "已置顶 3/3",
+          "pinned": [
+            "builtin-math",
+            "builtin-language",
+            "builtin-water"
+          ]
+        },
+        {
+          "step": "unpin-language",
+          "summary": "已置顶 2/3",
+          "pinned": [
+            "builtin-math",
+            "builtin-water"
+          ]
+        },
+        {
+          "step": "only-math-lower-bound-click",
+          "summary": "已置顶 1/3",
+          "pinned": [
+            "builtin-math"
+          ],
+          "mathPin": {
+            "name": "数学",
+            "checked": true,
+            "disabled": false,
+            "ariaLabel": "置顶 数学"
+          },
+          "alert": "请至少置顶 1 个预设",
+          "unchanged": true
+        },
+        {
+          "step": "repin-language",
+          "summary": "已置顶 2/3",
+          "pinned": [
+            "builtin-math",
+            "builtin-language"
+          ]
+        },
+        {
+          "step": "repin-water",
+          "summary": "已置顶 3/3",
+          "pinned": [
+            "builtin-math",
+            "builtin-language",
+            "builtin-water"
+          ]
+        }
+      ],
+      "apiValidation": {
+        "empty": {
+          "ok": false,
+          "error": "Error invoking remote method 'workbench:set-pinned-presets': Error: 置顶预设数量必须为 1–3 个"
+        },
+        "tooMany": {
+          "ok": false,
+          "error": "Error invoking remote method 'workbench:set-pinned-presets': Error: 置顶预设数量必须为 1–3 个"
+        },
+        "duplicate": {
+          "ok": false,
+          "error": "Error invoking remote method 'workbench:set-pinned-presets': Error: 置顶预设不能重复"
+        },
+        "missing": {
+          "ok": false,
+          "error": "Error invoking remote method 'workbench:set-pinned-presets': Error: 置顶预设不存在"
+        }
+      },
+      "finalPinnedPresetIds": [
+        "builtin-math",
+        "builtin-language",
+        "builtin-water"
+      ],
+      "finalSummary": "已置顶 3/3",
+      "finalPins": [
+        {
+          "name": "通用",
+          "checked": false,
+          "disabled": true,
+          "ariaLabel": "置顶 通用"
+        },
+        {
+          "name": "数学",
+          "checked": true,
+          "disabled": false,
+          "ariaLabel": "置顶 数学"
+        },
+        {
+          "name": "语言",
+          "checked": true,
+          "disabled": false,
+          "ariaLabel": "置顶 语言"
+        },
+        {
+          "name": "计算机",
+          "checked": false,
+          "disabled": true,
+          "ariaLabel": "置顶 计算机"
+        },
+        {
+          "name": "水课",
+          "checked": true,
+          "disabled": false,
+          "ariaLabel": "置顶 水课"
+        },
+        {
+          "name": "物理专项",
+          "checked": false,
+          "disabled": true,
+          "ariaLabel": "置顶 物理专项"
+        }
+      ]
+    },
+    "copyDelete": {
+      "copyId": "preset-91dba899-86bf-4206-8ca4-7a9fca77c49e",
+      "copyName": "物理专项（副本）",
+      "copyBadge": "自定义",
+      "copiedFieldsMatch": true,
+      "copyNotice": "已复制预设「物理专项」",
+      "deleteNotice": "已删除预设「物理专项（副本）」",
+      "deleted": true,
+      "remainingPresetCount": 6
+    },
+    "editCustom": {
+      "presetId": "preset-e5ba0246-3d70-4603-a110-634e627f1183",
+      "before": {
+        "name": "物理专项",
+        "description": "物理专项预设：公式推导与错题复盘",
+        "icon": "物",
+        "prompt": "## 学习策略\n- 先列出物理量定义与适用条件。\n- 再分步推导关键公式并说明依据。\n- 最后给出典型例题与易错点。",
+        "tools": [
+          "library-search",
+          "drawing"
+        ],
+        "outputConstraints": {
+          "maxCharacters": 1200,
+          "contentLimits": "只保留关键推导与例题，不展开无关背景",
+          "style": "严谨、分步、物理量单位规范",
+          "mustInclude": [
+            "物理量定义",
+            "关键公式推导",
+            "典型例题"
+          ],
+          "mustAvoid": [
+            "跳步推导",
+            "编造实验数据"
+          ]
+        },
+        "defaultModelConfigId": null
+      },
+      "after": {
+        "name": "物理专项",
+        "description": "物理专项预设：公式推导与错题复盘（已编辑）",
+        "icon": "物",
+        "prompt": "## 学习策略\n- 先列出物理量定义与适用条件。\n- 再分步推导关键公式并说明依据。\n- 最后给出典型例题与易错点。",
+        "tools": [
+          "library-search",
+          "drawing"
+        ],
+        "outputConstraints": {
+          "maxCharacters": 1200,
+          "contentLimits": "只保留关键推导与例题，不展开无关背景",
+          "style": "严谨、分步、物理量单位规范",
+          "mustInclude": [
+            "物理量定义",
+            "关键公式推导",
+            "典型例题"
+          ],
+          "mustAvoid": [
+            "跳步推导",
+            "编造实验数据"
+          ]
+        },
+        "defaultModelConfigId": null
+      },
+      "onlyDescriptionChanged": true,
+      "prefillVerified": true,
+      "notice": "预设已更新",
+      "cardDescription": "物理专项预设：公式推导与错题复盘（已编辑）"
+    },
+    "builtinEditRestore": {
+      "presetId": "builtin-math",
+      "formPrefill": {
+        "name": "数学",
+        "icon": "∫",
+        "promptMatchesDefault": true,
+        "toolsChecked": 3,
+        "defaultModelValue": ""
+      },
+      "modified": {
+        "description": "临时修改数学描述（恢复默认测试）",
+        "promptIncludesTempLine": true
+      },
+      "restored": {
+        "matchesDefaultFields": true,
+        "description": "定义与公式先行，完整推导与例题不跳步",
+        "promptMatchesDefault": true,
+        "createdAtUnchanged": true
+      },
+      "notice": "已恢复默认预设「数学」"
+    },
+    "export": {
+      "trigger": "ui-click-export-button",
+      "downloadBehaviorMethod": "Browser.setDownloadBehavior",
+      "fileName": "物理专项.preset.json",
+      "pathInDownloadDir": "物理专项.preset.json",
+      "bytes": 871,
+      "sha256": "46d119a66ce4e8978299018f04ce465e363598ccedf23256717fe82766f4b1af",
+      "notice": "已导出预设「物理专项」",
+      "format": "study-workbench-preset",
+      "version": 1,
+      "matchesExportIpc": true,
+      "exportedPresetFields": {
+        "name": "物理专项",
+        "description": "物理专项预设：公式推导与错题复盘（已编辑）",
+        "icon": "物",
+        "prompt": "## 学习策略\n- 先列出物理量定义与适用条件。\n- 再分步推导关键公式并说明依据。\n- 最后给出典型例题与易错点。",
+        "tools": [
+          "library-search",
+          "drawing"
+        ],
+        "outputConstraints": {
+          "maxCharacters": 1200,
+          "contentLimits": "只保留关键推导与例题，不展开无关背景",
+          "style": "严谨、分步、物理量单位规范",
+          "mustInclude": [
+            "物理量定义",
+            "关键公式推导",
+            "典型例题"
+          ],
+          "mustAvoid": [
+            "跳步推导",
+            "编造实验数据"
+          ]
+        },
+        "defaultModelConfigId": null
+      }
+    },
+    "import": {
+      "methodUsed": "cdp-DOM.setFileInputFiles",
+      "attempts": [
+        {
+          "method": "cdp-DOM.setFileInputFiles",
+          "issued": true,
+          "applied": true
+        }
+      ],
+      "sourceFile": "物理专项.preset.json",
+      "sourceBytes": 871,
+      "sourceSha256": "46d119a66ce4e8978299018f04ce465e363598ccedf23256717fe82766f4b1af",
+      "importedPresetId": "preset-3c7bac8f-9fed-433e-adea-953102b43cf0",
+      "importedPresetName": "物理专项（导入）",
+      "duplicateNameSuffixApplied": true,
+      "fieldsMatchExportedPreset": true,
+      "cardBadge": "自定义",
+      "notice": "预设已导入"
+    },
+    "screenshots": {
+      "editDark": {
+        "name": "management-edit-dark",
+        "view": "预设管理页编辑内置数学表单暗色",
+        "theme": "dark",
+        "path": "docs/ui/screenshots/presets-management-edit-dark-1440x900.png",
+        "width": 1440,
+        "height": 900,
+        "bytes": 217958,
+        "sha256": "036359beabd2ac73735a568bd1746c5bb50df01e5279276a065ec43f4a06d903"
+      },
+      "dark": {
+        "name": "management-dark",
+        "view": "预设管理页暗色",
+        "theme": "dark",
+        "path": "docs/ui/screenshots/presets-management-dark-1440x900.png",
+        "width": 1440,
+        "height": 900,
+        "bytes": 277288,
+        "sha256": "4e53f96a7f81b81df0e176a8e74597bd857c80f40f1e00288ae8faae96e47c95"
+      },
+      "light": {
+        "name": "management-light",
+        "view": "预设管理页亮色",
+        "theme": "light",
+        "path": "docs/ui/screenshots/presets-management-light-1440x900.png",
+        "width": 1440,
+        "height": 900,
+        "bytes": 282814,
+        "sha256": "5faf6ff98313c8f1d54bf88ce45677973105de5382840c8db28d0140537203b6"
+      }
+    },
+    "lightPage": {
+      "heading": "预设与技巧管理",
+      "cardCount": 7,
+      "cardNames": [
+        "通用",
+        "数学",
+        "语言",
+        "计算机",
+        "水课",
+        "物理专项",
+        "物理专项（导入）"
+      ],
+      "notice": null,
+      "alert": null,
+      "pinSummary": "已置顶 3/3"
+    }
+  },
+  "chat": {
+    "modelConfig": {
+      "id": "e3a72416-4a43-43bb-9a73-241f6b333fe2",
+      "name": "本地预设验收模型",
+      "model": "mock-preset-model",
+      "providerTemplateId": "ollama",
+      "baseUrl": "http://127.0.0.1:50102/v1",
+      "hasApiKey": true,
+      "defaultModelConfigId": "e3a72416-4a43-43bb-9a73-241f6b333fe2",
+      "apiKeyProvided": true,
+      "apiKeyHiddenInSnapshot": true
+    },
+    "threads": {
+      "workspaceId": "f659644b-97b0-4392-b868-d22a199681b4",
+      "createdFromSidebarButton": true,
+      "threadsBeforeCreate": 0,
+      "threadB": "5a87c0d7-8ab6-495a-b310-1247fa5c2830",
+      "threadsAfterCreate": [
+        {
+          "id": "5a87c0d7-8ab6-495a-b310-1247fa5c2830",
+          "title": "新对话",
+          "presetId": null,
+          "messageCount": 0
+        }
+      ],
+      "presetOptions": [
+        {
+          "value": "builtin-general",
+          "label": "通用"
+        },
+        {
+          "value": "builtin-math",
+          "label": "数学"
+        },
+        {
+          "value": "builtin-language",
+          "label": "语言"
+        },
+        {
+          "value": "builtin-computer",
+          "label": "计算机"
+        },
+        {
+          "value": "builtin-water",
+          "label": "水课"
+        },
+        {
+          "value": "preset-e5ba0246-3d70-4603-a110-634e627f1183",
+          "label": "物理专项"
+        },
+        {
+          "value": "preset-3c7bac8f-9fed-433e-adea-953102b43cf0",
+          "label": "物理专项（导入）"
+        }
+      ],
+      "modelOptions": [
+        {
+          "value": "",
+          "label": "默认模型"
+        },
+        {
+          "value": "e3a72416-4a43-43bb-9a73-241f6b333fe2",
+          "label": "本地预设验收模型"
+        }
+      ]
+    },
+    "firstRound": {
+      "firstText": "第一问：请用通用预设解释牛顿第一定律",
+      "domCounts": {
+        "users": 1,
+        "assistants": 1
+      },
+      "domUserMessages": [
+        "你第一问：请用通用预设解释牛顿第一定律"
+      ],
+      "domAssistantMessages": [
+        "助手模型 mock-preset-model 已收到第 1 轮请求：历史消息 1 条，本地模拟流式回答完成。"
+      ],
+      "snapshotMessageCount": 2,
+      "snapshotPresetId": null,
+      "request": {
+        "index": 1,
+        "path": "/v1/chat/completions",
+        "model": "mock-preset-model",
+        "stream": true,
+        "authorizationPresent": true,
+        "messageCount": 2,
+        "roles": [
+          "system",
+          "user"
+        ],
+        "systemPromptLength": 454,
+        "systemHasBasePrompt": true,
+        "systemHasGeneralPreset": true,
+        "systemHasMathPreset": false,
+        "hasFirstUser": true
+      }
+    },
+    "presetSwitch": {
+      "fromPresetId": "builtin-general",
+      "toPresetId": "builtin-math",
+      "selectedLabel": "数学",
+      "domCountsBefore": {
+        "users": 1,
+        "assistants": 1
+      },
+      "domCountsAfter": {
+        "users": 1,
+        "assistants": 1
+      },
+      "snapshotMessageCountBefore": 2,
+      "snapshotMessageCountAfter": 2,
+      "firstUserRetained": true,
+      "firstAssistantRetained": true,
+      "backendPresetId": "builtin-math"
+    },
+    "secondRound": {
+      "secondText": "第二问：继续用数学预设推导公式",
+      "domCounts": {
+        "users": 2,
+        "assistants": 2
+      },
+      "domUserMessages": [
+        "你第一问：请用通用预设解释牛顿第一定律",
+        "你第二问：继续用数学预设推导公式"
+      ],
+      "domAssistantMessages": [
+        "助手模型 mock-preset-model 已收到第 1 轮请求：历史消息 1 条，本地模拟流式回答完成。",
+        "助手模型 mock-preset-model 已收到第 2 轮请求：历史消息 2 条，本地模拟流式回答完成。"
+      ],
+      "snapshotMessageCount": 4,
+      "snapshotPresetId": "builtin-math",
+      "activeThreadId": "5a87c0d7-8ab6-495a-b310-1247fa5c2830",
+      "request": {
+        "index": 2,
+        "path": "/v1/chat/completions",
+        "model": "mock-preset-model",
+        "stream": true,
+        "authorizationPresent": true,
+        "messageCount": 4,
+        "roles": [
+          "system",
+          "user",
+          "assistant",
+          "user"
+        ],
+        "systemPromptLength": 459,
+        "systemChecks": {
+          "systemHasBasePrompt": true,
+          "systemHasCurrentPresetMath": true,
+          "systemHasDefinition": true,
+          "systemHasFormula": true,
+          "systemHasDerivation": true,
+          "systemHasCompleteExample": true,
+          "systemHasOutputConstraints": true,
+          "systemHasStyle": true,
+          "systemHasTools": true,
+          "hasFirstUserHistory": true,
+          "hasFirstAssistantHistory": true,
+          "hasSecondUser": true
+        }
+      }
+    },
+    "persistence": {
+      "threadsJson": {
+        "relativePath": "workspaces/exam/f659644b-97b0-4392-b868-d22a199681b4/threads/threads.json",
+        "bytes": 1679,
+        "sha256": "fab13f84d11000b5088f24acaf033fce349bdf4a467c47bc73fa3cae2e4d19e4",
+        "activeThreadId": "5a87c0d7-8ab6-495a-b310-1247fa5c2830",
+        "threadCount": 1,
+        "threadB": {
+          "id": "5a87c0d7-8ab6-495a-b310-1247fa5c2830",
+          "presetId": "builtin-math",
+          "messageCount": 4,
+          "messageRoles": [
+            "user",
+            "assistant",
+            "user",
+            "assistant"
+          ]
+        }
+      }
+    },
+    "dark": {
+      "theme": "dark",
+      "counts": {
+        "users": 2,
+        "assistants": 2
+      },
+      "presetSelectValue": "builtin-math",
+      "userMessages": [
+        "你第一问：请用通用预设解释牛顿第一定律",
+        "你第二问：继续用数学预设推导公式"
+      ],
+      "assistantMessages": [
+        "助手模型 mock-preset-model 已收到第 1 轮请求：历史消息 1 条，本地模拟流式回答完成。",
+        "助手模型 mock-preset-model 已收到第 2 轮请求：历史消息 2 条，本地模拟流式回答完成。"
+      ],
+      "threadItems": [
+        "新对话"
+      ]
+    },
+    "light": {
+      "theme": "light",
+      "counts": {
+        "users": 2,
+        "assistants": 2
+      },
+      "presetSelectValue": "builtin-math",
+      "userMessages": [
+        "你第一问：请用通用预设解释牛顿第一定律",
+        "你第二问：继续用数学预设推导公式"
+      ],
+      "assistantMessages": [
+        "助手模型 mock-preset-model 已收到第 1 轮请求：历史消息 1 条，本地模拟流式回答完成。",
+        "助手模型 mock-preset-model 已收到第 2 轮请求：历史消息 2 条，本地模拟流式回答完成。"
+      ],
+      "threadItems": [
+        "新对话"
+      ]
+    },
+    "screenshots": {
+      "dark": {
+        "name": "chat-preset-dark",
+        "view": "对话切换预设后保留两轮历史消息（暗色）",
+        "theme": "dark",
+        "path": "docs/ui/screenshots/presets-chat-dark-1440x900.png",
+        "width": 1440,
+        "height": 900,
+        "bytes": 211892,
+        "sha256": "5d95e2d018c278bd4aa059cac00fe665a29e814fd7f8ca9b8d84b3a9055589d0"
+      },
+      "light": {
+        "name": "chat-preset-light",
+        "view": "对话切换预设后保留两轮历史消息（亮色）",
+        "theme": "light",
+        "path": "docs/ui/screenshots/presets-chat-light-1440x900.png",
+        "width": 1440,
+        "height": 900,
+        "bytes": 216639,
+        "sha256": "ac8db739183295b5fa63a875ca778bddb6d53360e4c508970f664d5efd85d906"
+      }
+    }
+  },
+  "restart": {
+    "boot": {
+      "theme": "light",
+      "snapshotTheme": "light",
+      "bodyBackground": "rgb(243, 240, 232)",
+      "expectedBodyBackground": "rgb(243, 240, 232)",
+      "homeButtons": [
+        {
+          "name": "数学",
+          "meta": "定义与公式先行，完整推导与例题不跳步",
+          "disabled": true,
+          "rect": {
+            "x": 301.33,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 301.33,
+            "width": 249.33,
+            "height": 47.07,
+            "right": 550.67,
+            "bottom": 232.84
+          }
+        },
+        {
+          "name": "语言",
+          "meta": "双语对照、纠错与简洁表达，覆盖词汇语法读写",
+          "disabled": true,
+          "rect": {
+            "x": 560.67,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 560.67,
+            "width": 282.33,
+            "height": 47.07,
+            "right": 843,
+            "bottom": 232.84
+          }
+        },
+        {
+          "name": "水课",
+          "meta": "考前速览：只讲考点重点与记忆口诀",
+          "disabled": true,
+          "rect": {
+            "x": 853,
+            "y": 185.77,
+            "top": 185.77,
+            "left": 853,
+            "width": 227.33,
+            "height": 47.07,
+            "right": 1080.33,
+            "bottom": 232.84
+          }
+        }
+      ]
+    },
+    "workspace": {
+      "activeThreadId": "5a87c0d7-8ab6-495a-b310-1247fa5c2830",
+      "threadId": "5a87c0d7-8ab6-495a-b310-1247fa5c2830",
+      "presetId": "builtin-math",
+      "messageCount": 4,
+      "domCounts": {
+        "users": 2,
+        "assistants": 2
+      },
+      "presetSelectValue": "builtin-math",
+      "modelSelect": {
+        "disabled": false,
+        "value": "",
+        "options": [
+          {
+            "value": "",
+            "label": "默认模型"
+          },
+          {
+            "value": "e3a72416-4a43-43bb-9a73-241f6b333fe2",
+            "label": "本地预设验收模型"
+          }
+        ]
+      },
+      "threadItems": [
+        "新对话"
+      ],
+      "userMessages": [
+        "你第一问：请用通用预设解释牛顿第一定律",
+        "你第二问：继续用数学预设推导公式"
+      ],
+      "assistantMessages": [
+        "助手模型 mock-preset-model 已收到第 1 轮请求：历史消息 1 条，本地模拟流式回答完成。",
+        "助手模型 mock-preset-model 已收到第 2 轮请求：历史消息 2 条，本地模拟流式回答完成。"
+      ],
+      "restoredFromDisk": true
+    },
+    "thirdRound": {
+      "thirdText": "第三问：重启后继续用数学预设推导",
+      "domCounts": {
+        "users": 3,
+        "assistants": 3
+      },
+      "snapshotMessageCount": 6,
+      "snapshotPresetId": "builtin-math",
+      "request": {
+        "index": 3,
+        "model": "mock-preset-model",
+        "authorizationPresent": true,
+        "messageCount": 6,
+        "roles": [
+          "system",
+          "user",
+          "assistant",
+          "user",
+          "assistant",
+          "user"
+        ],
+        "systemPromptLength": 459,
+        "checks": {
+          "systemHasCurrentPresetMath": true,
+          "systemHasDefinition": true,
+          "systemHasFormula": true,
+          "systemHasDerivation": true,
+          "historyHasFirstQuestion": true,
+          "historyHasSecondQuestion": true,
+          "historyHasThirdQuestion": true,
+          "historyHasTwoAssistantReplies": true
+        }
+      },
+      "threadsJson": {
+        "relativePath": "workspaces/exam/f659644b-97b0-4392-b868-d22a199681b4/threads/threads.json",
+        "activeThreadId": "5a87c0d7-8ab6-495a-b310-1247fa5c2830",
+        "threadBPresetId": "builtin-math",
+        "threadBMessageCount": 6,
+        "bytes": 2352,
+        "sha256": "3a44325438b58d1a7a639abc094288460b408607a162b22427ea6e4275b81205"
+      }
+    }
+  },
+  "themes": {
+    "samples": [
+      {
+        "view": "主页（默认置顶）",
+        "expectedTheme": "dark",
+        "toggled": false,
+        "hash": "#/home",
+        "dataTheme": "dark",
+        "snapshotTheme": "dark",
+        "bodyBackground": "rgb(23, 21, 31)",
+        "colorScheme": "dark",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(37, 40, 53)",
+        "toggleAriaLabel": "切换到浅色主题",
+        "expectedBodyBackground": "rgb(23, 21, 31)",
+        "ok": true
+      },
+      {
+        "view": "主页（配置模型后重载）",
+        "expectedTheme": "dark",
+        "toggled": false,
+        "hash": "#/home",
+        "dataTheme": "dark",
+        "snapshotTheme": "dark",
+        "bodyBackground": "rgb(23, 21, 31)",
+        "colorScheme": "dark",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(37, 40, 53)",
+        "toggleAriaLabel": "切换到浅色主题",
+        "expectedBodyBackground": "rgb(23, 21, 31)",
+        "ok": true
+      },
+      {
+        "view": "主页亮色",
+        "expectedTheme": "light",
+        "toggled": true,
+        "hash": "#/home",
+        "dataTheme": "light",
+        "snapshotTheme": "light",
+        "bodyBackground": "rgb(243, 240, 232)",
+        "colorScheme": "light",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(242, 238, 230)",
+        "toggleAriaLabel": "切换到深色主题",
+        "expectedBodyBackground": "rgb(243, 240, 232)",
+        "ok": true
+      },
+      {
+        "view": "主页切回暗色",
+        "expectedTheme": "dark",
+        "toggled": true,
+        "hash": "#/home",
+        "dataTheme": "dark",
+        "snapshotTheme": "dark",
+        "bodyBackground": "rgb(23, 21, 31)",
+        "colorScheme": "dark",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(37, 40, 53)",
+        "toggleAriaLabel": "切换到浅色主题",
+        "expectedBodyBackground": "rgb(23, 21, 31)",
+        "ok": true
+      },
+      {
+        "view": "管理页编辑表单",
+        "expectedTheme": "dark",
+        "toggled": false,
+        "hash": "#/management",
+        "dataTheme": "dark",
+        "snapshotTheme": "dark",
+        "bodyBackground": "rgb(23, 21, 31)",
+        "colorScheme": "dark",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(37, 40, 53)",
+        "toggleAriaLabel": "切换到浅色主题",
+        "expectedBodyBackground": "rgb(23, 21, 31)",
+        "ok": true
+      },
+      {
+        "view": "管理页暗色",
+        "expectedTheme": "dark",
+        "toggled": false,
+        "hash": "#/management",
+        "dataTheme": "dark",
+        "snapshotTheme": "dark",
+        "bodyBackground": "rgb(23, 21, 31)",
+        "colorScheme": "dark",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(37, 40, 53)",
+        "toggleAriaLabel": "切换到浅色主题",
+        "expectedBodyBackground": "rgb(23, 21, 31)",
+        "ok": true
+      },
+      {
+        "view": "管理页亮色",
+        "expectedTheme": "light",
+        "toggled": true,
+        "hash": "#/management",
+        "dataTheme": "light",
+        "snapshotTheme": "light",
+        "bodyBackground": "rgb(243, 240, 232)",
+        "colorScheme": "light",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(242, 238, 230)",
+        "toggleAriaLabel": "切换到深色主题",
+        "expectedBodyBackground": "rgb(243, 240, 232)",
+        "ok": true
+      },
+      {
+        "view": "管理页亮色（重新进入）",
+        "expectedTheme": "light",
+        "toggled": false,
+        "hash": "#/management",
+        "dataTheme": "light",
+        "snapshotTheme": "light",
+        "bodyBackground": "rgb(243, 240, 232)",
+        "colorScheme": "light",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(242, 238, 230)",
+        "toggleAriaLabel": "切换到深色主题",
+        "expectedBodyBackground": "rgb(243, 240, 232)",
+        "ok": true
+      },
+      {
+        "view": "主页（更新置顶）亮色",
+        "expectedTheme": "light",
+        "toggled": false,
+        "hash": "#/home",
+        "dataTheme": "light",
+        "snapshotTheme": "light",
+        "bodyBackground": "rgb(243, 240, 232)",
+        "colorScheme": "light",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(242, 238, 230)",
+        "toggleAriaLabel": "切换到深色主题",
+        "expectedBodyBackground": "rgb(243, 240, 232)",
+        "ok": true
+      },
+      {
+        "view": "主页（更新置顶）暗色",
+        "expectedTheme": "dark",
+        "toggled": true,
+        "hash": "#/home",
+        "dataTheme": "dark",
+        "snapshotTheme": "dark",
+        "bodyBackground": "rgb(23, 21, 31)",
+        "colorScheme": "dark",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(37, 40, 53)",
+        "toggleAriaLabel": "切换到浅色主题",
+        "expectedBodyBackground": "rgb(23, 21, 31)",
+        "ok": true
+      },
+      {
+        "view": "对话切换预设后（暗色）",
+        "expectedTheme": "dark",
+        "toggled": false,
+        "hash": "#/workspace",
+        "dataTheme": "dark",
+        "snapshotTheme": "dark",
+        "bodyBackground": "rgb(23, 21, 31)",
+        "colorScheme": "dark",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(37, 40, 53)",
+        "toggleAriaLabel": "切换到浅色主题",
+        "expectedBodyBackground": "rgb(23, 21, 31)",
+        "ok": true
+      },
+      {
+        "view": "对话切换预设后（亮色）",
+        "expectedTheme": "light",
+        "toggled": true,
+        "hash": "#/workspace",
+        "dataTheme": "light",
+        "snapshotTheme": "light",
+        "bodyBackground": "rgb(243, 240, 232)",
+        "colorScheme": "light",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(242, 238, 230)",
+        "toggleAriaLabel": "切换到深色主题",
+        "expectedBodyBackground": "rgb(243, 240, 232)",
+        "ok": true
+      },
+      {
+        "view": "重启后主页（亮色主题持久化）",
+        "expectedTheme": "light",
+        "toggled": false,
+        "hash": "#/home",
+        "dataTheme": "light",
+        "snapshotTheme": "light",
+        "bodyBackground": "rgb(243, 240, 232)",
+        "colorScheme": "light",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(242, 238, 230)",
+        "toggleAriaLabel": "切换到深色主题",
+        "expectedBodyBackground": "rgb(243, 240, 232)",
+        "ok": true
+      }
+    ],
+    "dark": {
+      "view": "对话切换预设后（暗色）",
+      "expectedTheme": "dark",
+      "toggled": false,
+      "hash": "#/workspace",
+      "dataTheme": "dark",
+      "snapshotTheme": "dark",
+      "bodyBackground": "rgb(23, 21, 31)",
+      "colorScheme": "dark",
+      "mainBackground": "rgba(0, 0, 0, 0)",
+      "sidebarBackground": "rgb(37, 40, 53)",
+      "toggleAriaLabel": "切换到浅色主题",
+      "expectedBodyBackground": "rgb(23, 21, 31)",
+      "ok": true
+    },
+    "light": {
+      "view": "重启后主页（亮色主题持久化）",
+      "expectedTheme": "light",
+      "toggled": false,
+      "hash": "#/home",
+      "dataTheme": "light",
+      "snapshotTheme": "light",
+      "bodyBackground": "rgb(243, 240, 232)",
+      "colorScheme": "light",
+      "mainBackground": "rgba(0, 0, 0, 0)",
+      "sidebarBackground": "rgb(242, 238, 230)",
+      "toggleAriaLabel": "切换到深色主题",
+      "expectedBodyBackground": "rgb(243, 240, 232)",
+      "ok": true
+    }
+  },
+  "screenshots": [
+    {
+      "name": "home-default-dark",
+      "view": "主页（默认置顶）暗色",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/presets-home-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 447527,
+      "sha256": "a87f9dceda28d07b551ae030b3732bed001e55a700c98a2b413a0a59c492b979"
+    },
+    {
+      "name": "home-default-light",
+      "view": "主页（默认置顶）亮色",
+      "theme": "light",
+      "path": "docs/ui/screenshots/presets-home-light-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 471403,
+      "sha256": "a8a314c74f86e77a493f21af02f5c22b097a4995f0b5dda54edc7bd10febbaa2"
+    },
+    {
+      "name": "management-edit-dark",
+      "view": "预设管理页编辑内置数学表单暗色",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/presets-management-edit-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 217958,
+      "sha256": "036359beabd2ac73735a568bd1746c5bb50df01e5279276a065ec43f4a06d903"
+    },
+    {
+      "name": "management-dark",
+      "view": "预设管理页暗色",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/presets-management-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 277288,
+      "sha256": "4e53f96a7f81b81df0e176a8e74597bd857c80f40f1e00288ae8faae96e47c95"
+    },
+    {
+      "name": "management-light",
+      "view": "预设管理页亮色",
+      "theme": "light",
+      "path": "docs/ui/screenshots/presets-management-light-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 282814,
+      "sha256": "5faf6ff98313c8f1d54bf88ce45677973105de5382840c8db28d0140537203b6"
+    },
+    {
+      "name": "home-updated-light",
+      "view": "主页（更新置顶）亮色",
+      "theme": "light",
+      "path": "docs/ui/screenshots/presets-home-updated-light-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 470993,
+      "sha256": "681ad5e90a2a04e8c0eccc2351a1dca11c278425e574c3cb3274b9a150e2d368"
+    },
+    {
+      "name": "home-updated-dark",
+      "view": "主页（更新置顶）暗色",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/presets-home-updated-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 447365,
+      "sha256": "c56fd5876571d97af59daec0e173c90821e2a0babe38f41808c541584d85881d"
+    },
+    {
+      "name": "chat-preset-dark",
+      "view": "对话切换预设后保留两轮历史消息（暗色）",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/presets-chat-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 211892,
+      "sha256": "5d95e2d018c278bd4aa059cac00fe665a29e814fd7f8ca9b8d84b3a9055589d0"
+    },
+    {
+      "name": "chat-preset-light",
+      "view": "对话切换预设后保留两轮历史消息（亮色）",
+      "theme": "light",
+      "path": "docs/ui/screenshots/presets-chat-light-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 216639,
+      "sha256": "ac8db739183295b5fa63a875ca778bddb6d53360e4c508970f664d5efd85d906"
+    }
+  ],
+  "network": {
+    "requestCount": 3,
+    "requests": [
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/04-preset-system-and-management/dist/renderer/assets/index-BOkCu1Ww.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/04-preset-system-and-management/dist/renderer/assets/index-CRfRy5N9.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/04-preset-system-and-management/dist/renderer/index.html"
+    ],
+    "externalRequests": [],
+    "mockModelRequestCount": 3,
+    "mockRequests": [
+      {
+        "index": 1,
+        "path": "/v1/chat/completions",
+        "model": "mock-preset-model",
+        "stream": true,
+        "messageCount": 2,
+        "roles": [
+          "system",
+          "user"
+        ],
+        "authorizationPresent": true,
+        "systemPromptLength": 454,
+        "systemHasPresetSection": true,
+        "systemHasMathPreset": false
+      },
+      {
+        "index": 2,
+        "path": "/v1/chat/completions",
+        "model": "mock-preset-model",
+        "stream": true,
+        "messageCount": 4,
+        "roles": [
+          "system",
+          "user",
+          "assistant",
+          "user"
+        ],
+        "authorizationPresent": true,
+        "systemPromptLength": 459,
+        "systemHasPresetSection": true,
+        "systemHasMathPreset": true
+      },
+      {
+        "index": 3,
+        "path": "/v1/chat/completions",
+        "model": "mock-preset-model",
+        "stream": true,
+        "messageCount": 6,
+        "roles": [
+          "system",
+          "user",
+          "assistant",
+          "user",
+          "assistant",
+          "user"
+        ],
+        "authorizationPresent": true,
+        "systemPromptLength": 459,
+        "systemHasPresetSection": true,
+        "systemHasMathPreset": true
+      }
+    ]
+  },
+  "diagnostics": {
+    "exceptions": [],
+    "consoleErrors": [],
+    "logErrors": [],
+    "dialogs": [],
+    "errors": []
+  },
+  "bugs": [],
+  "cleanup": {
+    "keptData": false,
+    "tempRemoved": true,
+    "state2Cleaned": true,
+    "state1Cleaned": true,
+    "mockServerClosed": true,
+    "errors": []
+  },
+  "checks": [
+    {
+      "name": "校验现有构建产物存在且可加载（dist/dist-electron；默认不重建源码，--rebuild 可显式重建）",
+      "ok": true
+    },
+    {
+      "name": "首次启动：默认暗色主题与主页 3 个默认置顶按钮（数学/语言/计算机，仅展示禁用）",
+      "ok": true
+    },
+    {
+      "name": "通过 window.workbench.createModelConfig 配置本地模拟模型并刷新工作台快照",
+      "ok": true
+    },
+    {
+      "name": "主题切换（侧边栏按钮）：主页亮色截图并切回暗色，data-theme 与背景一致",
+      "ok": true
+    },
+    {
+      "name": "预设管理页：标题「预设与技巧管理」、预设/技巧页签与技巧占位",
+      "ok": true
+    },
+    {
+      "name": "5 个内置预设卡片完整、不可删除，具备编辑/复制/恢复默认/导出",
+      "ok": true
+    },
+    {
+      "name": "新建自定义预设（名称/描述/图标/学习策略/工具权限/输出约束/必含禁止项）保存成功",
+      "ok": true
+    },
+    {
+      "name": "置顶预设 UI 切换与 1–3 数量校验：取消计算机、勾选水课并验证上下限与后端拒绝越界",
+      "ok": true
+    },
+    {
+      "name": "复制与删除自定义预设",
+      "ok": true
+    },
+    {
+      "name": "编辑自定义预设：表单预填、保存后卡片与快照更新",
+      "ok": true
+    },
+    {
+      "name": "编辑内置预设并恢复默认（暗色编辑表单截图）",
+      "ok": true
+    },
+    {
+      "name": "导出自定义预设：真实 UI 点击触发本地下载，文件内容与导出 IPC 一致",
+      "ok": true
+    },
+    {
+      "name": "通过真实文件输入导入刚导出的本地文件，重名自动生成（导入）并持久化",
+      "ok": true
+    },
+    {
+      "name": "预设管理页暗色与亮色关键视图截图（含自定义与导入预设卡片）",
+      "ok": true
+    },
+    {
+      "name": "修改后的主页置顶（数学/语言/水课）仅展示禁用，留存亮/暗截图",
+      "ok": true
+    },
+    {
+      "name": "工作区新建对话线程：默认通用预设发送第一条消息并完成助手回答",
+      "ok": true
+    },
+    {
+      "name": "在对话 Composer 切换预设为数学：选择器更新且已有用户/助手消息仍保留",
+      "ok": true
+    },
+    {
+      "name": "切换后发送第二条消息：同一线程 messages>=4、presetId=builtin-math，第二轮请求携带数学策略/约束/工具与历史",
+      "ok": true
+    },
+    {
+      "name": "对话切换预设后暗色与亮色关键视图截图（保留两轮历史消息）",
+      "ok": true
+    },
+    {
+      "name": "重启 Electron（同一隔离数据目录）：置顶、自定义与导入预设、主题与对话预设持久化",
+      "ok": true
+    },
+    {
+      "name": "重启后继续第三轮对话：仍使用数学预设与同一线程，携带完整历史",
+      "ok": true
+    },
+    {
+      "name": "清理隔离 Electron 进程、本地模拟服务与临时目录",
+      "ok": true
+    },
+    {
+      "name": "无外部网络请求、无页面异常/控制台错误/日志错误/弹窗，诊断干净",
+      "ok": true
+    }
+  ]
+}

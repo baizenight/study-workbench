@@ -1,5 +1,6 @@
 import type { ConnectionTestResult, Snapshot } from '../shared/domain';
 import type { ChatSnapshot, ChatStreamEvent } from '../shared/chat';
+import type { PresetExportFile, PresetSnapshot } from '../shared/presets';
 import type { TimerSnapshot } from '../shared/timer';
 import type { TodoSnapshot } from '../shared/todo';
 import {
@@ -9,33 +10,42 @@ import {
   type ChatScopeRequest,
   type ChatThreadRequest,
   type CommitTimerRecordsRequest,
+  type CopyPresetRequest,
   type CreateChatThreadRequest,
   type CreateModelConfigRequest,
+  type CreatePresetRequest,
   type CreateTodoRequest,
   type CreateWorkspaceRequest,
   type DeleteModelConfigRequest,
+  type DeletePresetRequest,
   type DeleteSubjectRequest,
   type DeleteTodoRequest,
   type DeleteWorkspaceRequest,
+  type ExportPresetRequest,
   type ImportLibraryFilesRequest,
+  type ImportPresetRequest,
   type LibraryEntryRequest,
   type LibraryScopeRequest,
   type RenameChatThreadRequest,
   type RenameLibraryEntryRequest,
   type RenameSubjectRequest,
   type RenameWorkspaceRequest,
+  type RestorePresetRequest,
   type RetryChatMessageRequest,
   type SaveTimerSessionRequest,
   type SelectChatModelRequest,
+  type SelectChatPresetRequest,
   type SelectWorkspaceRequest,
   type SendChatMessageRequest,
   type SetActiveModeRequest,
   type SetDefaultModelRequest,
+  type SetPinnedPresetsRequest,
   type SetProfileAvatarRequest,
   type SetThemeRequest,
   type SetTodoCompletedRequest,
   type TestModelConnectionRequest,
   type UpdateModelConfigRequest,
+  type UpdatePresetRequest,
   type UpdateProfileRequest,
   type UpdateTimerSettingsRequest,
   type UpdateTodoRequest,
@@ -193,12 +203,32 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.selectChatThread, input) as Promise<ChatSnapshot>,
     selectChatModel: (input: SelectChatModelRequest) =>
       invoke(IPC_CHANNELS.selectChatModel, input) as Promise<ChatSnapshot>,
+    selectChatPreset: (input: SelectChatPresetRequest) =>
+      invoke(IPC_CHANNELS.selectChatPreset, input) as Promise<ChatSnapshot>,
     sendChatMessage: (input: SendChatMessageRequest) =>
       invoke(IPC_CHANNELS.sendChatMessage, input) as Promise<ChatSnapshot>,
     stopChatMessage: (input: ChatThreadRequest) =>
       invoke(IPC_CHANNELS.stopChatMessage, input) as Promise<ChatSnapshot>,
     retryChatMessage: (input: RetryChatMessageRequest) =>
       invoke(IPC_CHANNELS.retryChatMessage, input) as Promise<ChatSnapshot>,
+    getPresetSnapshot: () =>
+      invoke(IPC_CHANNELS.getPresetSnapshot) as Promise<PresetSnapshot>,
+    createPreset: (input: CreatePresetRequest) =>
+      invoke(IPC_CHANNELS.createPreset, input) as Promise<PresetSnapshot>,
+    updatePreset: (input: UpdatePresetRequest) =>
+      invoke(IPC_CHANNELS.updatePreset, input) as Promise<PresetSnapshot>,
+    copyPreset: (input: CopyPresetRequest) =>
+      invoke(IPC_CHANNELS.copyPreset, input) as Promise<PresetSnapshot>,
+    deletePreset: (input: DeletePresetRequest) =>
+      invoke(IPC_CHANNELS.deletePreset, input) as Promise<PresetSnapshot>,
+    restorePreset: (input: RestorePresetRequest) =>
+      invoke(IPC_CHANNELS.restorePreset, input) as Promise<PresetSnapshot>,
+    setPinnedPresets: (input: SetPinnedPresetsRequest) =>
+      invoke(IPC_CHANNELS.setPinnedPresets, input) as Promise<PresetSnapshot>,
+    importPreset: (input: ImportPresetRequest) =>
+      invoke(IPC_CHANNELS.importPreset, input) as Promise<PresetSnapshot>,
+    exportPreset: (input: ExportPresetRequest) =>
+      invoke(IPC_CHANNELS.exportPreset, input) as Promise<PresetExportFile>,
     getWhiteNoiseSnapshot: () =>
       invoke(IPC_CHANNELS.getWhiteNoiseSnapshot) as Promise<WhiteNoiseSnapshot>,
     importWhiteNoiseFiles: (input: ImportWhiteNoiseFilesRequest) =>

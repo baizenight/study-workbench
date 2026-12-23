@@ -21,10 +21,12 @@ import {
   type ChatErrorCode,
   type ChatMessageStatus
 } from '../../shared/chat';
+import { DEFAULT_PRESET_ID } from '../../shared/presets';
 import { getUserFacingErrorMessage } from '../error-message';
 import { Icon } from '../components/Icon';
 import { InlineNameForm } from '../components/InlineNameForm';
 import { MarkdownErrorBoundary, SafeMarkdown } from '../markdown';
+import { usePresets } from '../presets/PresetProvider';
 import { useChat } from './ChatProvider';
 
 const FALLBACK_ACTION_ERROR = '操作失败，请重试';
@@ -165,8 +167,10 @@ export function ChatPanel(): React.JSX.Element {
     runtimeError,
     clearRuntimeError
   } = useChat();
+  const { presets } = usePresets();
   const [stopping, setStopping] = useState(false);
   const [savingModel, setSavingModel] = useState(false);
+  const [savingPreset, setSavingPreset] = useState(false);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [renamingThreadId, setRenamingThreadId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -181,6 +185,12 @@ export function ChatPanel(): React.JSX.Element {
     modelConfigs.some((config) => config.id === activeThread.modelConfigId)
       ? activeThread.modelConfigId
       : '';
+  const requestedPresetId = activeThread?.presetId ?? DEFAULT_PRESET_ID;
+  const selectedPresetValue = presets.some((preset) => preset.id === requestedPresetId)
+    ? requestedPresetId
+    : presets.some((preset) => preset.id === DEFAULT_PRESET_ID)
+      ? DEFAULT_PRESET_ID
+      : (presets[0]?.id ?? DEFAULT_PRESET_ID);
   const displayedActionError = actionError ?? runtimeError;
 
   useEffect(() => {
@@ -237,6 +247,21 @@ export function ChatPanel(): React.JSX.Element {
     }
   };
 
+  const handlePresetChange = async (event: ChangeEvent<HTMLSelectElement>): Promise<void> => {
+    if (savingPreset) return;
+    const nextPresetId = event.target.value;
+    if (nextPresetId === (activeThread?.presetId ?? DEFAULT_PRESET_ID)) return;
+    clearActionErrors();
+    setSavingPreset(true);
+    try {
+      await actions.selectPreset(nextPresetId);
+    } catch (presetError) {
+      setActionError(getUserFacingErrorMessage(presetError, FALLBACK_ACTION_ERROR));
+    } finally {
+      setSavingPreset(false);
+    }
+  };
+
   const handleModelChange = async (event: ChangeEvent<HTMLSelectElement>): Promise<void> => {
     if (savingModel) return;
     const value = event.target.value;
@@ -285,6 +310,8 @@ export function ChatPanel(): React.JSX.Element {
   const textareaDisabled = sending || isStreaming;
   const modelSelectDisabled =
     !hasModelConfigs || activeThread === null || textareaDisabled || savingModel;
+  const presetSelectDisabled =
+    activeThread === null || textareaDisabled || savingPreset || presets.length === 0;
 
   return (
     <ChatMessageActionsContext.Provider value={messageActions}>
@@ -379,16 +406,26 @@ export function ChatPanel(): React.JSX.Element {
               >
                 <Icon name="plus" size={15} />
               </button>
-              <button
-                type="button"
-                className="chat-tool-button"
-                aria-label="预设选择（即将上线）"
-                title="预设选择（即将上线）"
-                disabled
+              <select
+                className="chat-model-select"
+                aria-label="预设选择"
+                title="选择预设"
+                value={selectedPresetValue}
+                onChange={(event) => {
+                  void handlePresetChange(event);
+                }}
+                disabled={presetSelectDisabled}
               >
-                <span className="chat-tool-label">预设（占位）</span>
-                <Icon name="chevron-down" size={12} />
-              </button>
+                {presets.length > 0 ? (
+                  presets.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {preset.name}
+                    </option>
+                  ))
+                ) : (
+                  <option value={DEFAULT_PRESET_ID}>暂无可用预设</option>
+                )}
+              </select>
               <select
                 className="chat-model-select"
                 aria-label="模型选择"
@@ -415,7 +452,7 @@ export function ChatPanel(): React.JSX.Element {
             </div>
             {hasModelConfigs ? (
               <span className="chat-composer-placeholder-hint">
-                附件与预设将在后续版本接入。
+                附件将在后续版本接入。
               </span>
             ) : (
               <p className="chat-model-guidance" role="note">

@@ -6,11 +6,13 @@ import { Sidebar } from './components/Sidebar';
 import { TitleBar } from './components/TitleBar';
 import { TimerNoticeBanner } from './components/timer/TimerNoticeBanner';
 import { getUserFacingErrorMessage } from './error-message';
+import { PresetProvider } from './presets/PresetProvider';
 import { HomePage } from './pages/HomePage';
 import { LibraryPage } from './pages/LibraryPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { InspirationPage, ManagementPage } from './pages/SimplePlaceholderPage';
+import { PresetManagementPage } from './presets/PresetManagementPage';
+import { InspirationPage } from './pages/SimplePlaceholderPage';
 import { StatsPage } from './pages/StatsPage';
 import { TimerPage } from './pages/TimerPage';
 import { TodoPage } from './pages/TodoPage';
@@ -21,7 +23,11 @@ import { TodoProvider } from './todo/TodoProvider';
 import { useHashRoute } from './useHashRoute';
 import { WhiteNoiseProvider } from './white-noise/WhiteNoiseContext';
 
-function renderRoute(route: string, snapshot: Snapshot, actions: WorkbenchActions): React.JSX.Element {
+function renderRoute(
+  route: string,
+  snapshot: Snapshot,
+  actions: WorkbenchActions
+): React.JSX.Element {
   if (!isKnownRoute(route)) {
     return <NotFoundPage />;
   }
@@ -38,7 +44,7 @@ function renderRoute(route: string, snapshot: Snapshot, actions: WorkbenchAction
     case ROUTES.inspiration:
       return <InspirationPage />;
     case ROUTES.management:
-      return <ManagementPage />;
+      return <PresetManagementPage />;
     case ROUTES.library:
       return <LibraryPage snapshot={snapshot} />;
     case ROUTES.profile:
@@ -144,36 +150,38 @@ function WorkbenchShell(): React.JSX.Element {
   }
 
   return (
-    <TodoProvider>
-      <ChatProvider snapshot={snapshot}>
-      <div className="app-backdrop">
-        <div className="window-frame">
-          <TitleBar />
-          <div className="app-body">
-            <Sidebar snapshot={snapshot} route={route} actions={actions} />
-            <main className="app-main">{renderRoute(route, snapshot, actions)}</main>
-          </div>
-          {/* 提示层位于标题栏下方的内容区：transform 建立 fixed 包含块，避免全局计时提示遮挡标题栏窗口按钮。 */}
-          <div
-            style={{
-              position: 'fixed',
-              top: 'var(--titlebar-height)',
-              right: 0,
-              bottom: 0,
-              left: 0,
-              zIndex: 70,
-              pointerEvents: 'none',
-              transform: 'translateZ(0)'
-            }}
-          >
-            <div style={{ pointerEvents: 'auto' }}>
-              <TimerNoticeBanner />
+    <PresetProvider>
+      <TodoProvider>
+        <ChatProvider snapshot={snapshot}>
+          <div className="app-backdrop">
+            <div className="window-frame">
+              <TitleBar />
+              <div className="app-body">
+                <Sidebar snapshot={snapshot} route={route} actions={actions} />
+                <main className="app-main">{renderRoute(route, snapshot, actions)}</main>
+              </div>
+              {/* 提示层位于标题栏下方的内容区：transform 建立 fixed 包含块，避免全局计时提示遮挡标题栏窗口按钮。 */}
+              <div
+                style={{
+                  position: 'fixed',
+                  top: 'var(--titlebar-height)',
+                  right: 0,
+                  bottom: 0,
+                  left: 0,
+                  zIndex: 70,
+                  pointerEvents: 'none',
+                  transform: 'translateZ(0)'
+                }}
+              >
+                <div style={{ pointerEvents: 'auto' }}>
+                  <TimerNoticeBanner />
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
-      </ChatProvider>
-    </TodoProvider>
+        </ChatProvider>
+      </TodoProvider>
+    </PresetProvider>
   );
 }
 

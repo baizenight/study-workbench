@@ -33,6 +33,8 @@ export interface ChatThread {
   messages: ChatMessage[];
   /** 线程当前选用的模型配置；省略表示跟随应用默认模型。 */
   modelConfigId?: string;
+  /** 线程当前选用的预设；省略表示使用默认预设（通用）。 */
+  presetId?: string;
 }
 
 export interface ChatScope {

@@ -16,6 +16,8 @@ import { openTimerStore, type TimerStore } from './backend/timer-store';
 import { registerWhiteNoiseIpc } from './backend/white-noise-ipc';
 import { openWhiteNoiseStore, type WhiteNoiseStore } from './backend/white-noise-store';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
+import { openPresetStore, type PresetStore } from './backend/preset-store';
+import { registerPresetIpc } from './backend/preset-ipc';
 import { ChatService } from './backend/chat-service';
 import { registerChatIpc } from './backend/chat-ipc';
 import { createAiSdkAgentRuntime } from './backend/ai-sdk-agent-runtime';
@@ -35,6 +37,7 @@ let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
 let timerStore: TimerStore | null = null;
 let chatService: ChatService | null = null;
+let presetStore: PresetStore | null = null;
 let whiteNoiseStore: WhiteNoiseStore | null = null;
 let ipcRegistered = false;
 let currentTheme: Theme = 'dark';
@@ -66,7 +69,10 @@ function resolveDataRoot(): string {
   return path.join(app.getPath('userData'), 'workbench-data');
 }
 
-function createChatService(workbenchStore: WorkbenchStore): ChatService {
+function createChatService(
+  workbenchStore: WorkbenchStore,
+  activePresetStore: PresetStore
+): ChatService {
   const service = new ChatService({
     repository: new FileThreadRepository({
       dataRoot: resolveDataRoot(),
@@ -74,6 +80,7 @@ function createChatService(workbenchStore: WorkbenchStore): ChatService {
     }),
     runtime: createAiSdkAgentRuntime(),
     resolveModel: (modelConfigId) => workbenchStore.resolveChatModel(modelConfigId),
+    resolvePreset: (presetId) => activePresetStore.getPreset(presetId),
     hasModelConfig: async (configId) => {
       const snapshot = await workbenchStore.getSnapshot();
       return snapshot.modelConfigs.some((config) => config.id === configId);
@@ -102,6 +109,7 @@ function sendChatStreamEvent(event: ChatStreamEvent): void {
 async function ensureBackend(): Promise<WorkbenchStore> {
   let workbenchStore = store;
   let activeTimerStore = timerStore;
+  let activePresetStore = presetStore;
   let activeWhiteNoiseStore = whiteNoiseStore;
   if (!workbenchStore) {
     const openedStore = await openWorkbenchStore({
@@ -122,8 +130,21 @@ async function ensureBackend(): Promise<WorkbenchStore> {
       timeoutMs: 5000
     });
   }
+  if (!activePresetStore) {
+    const openedPresetStore = await openPresetStore({
+      dataRoot: resolveDataRoot(),
+      onWarning: (warning) => console.warn(warning)
+    });
+    activePresetStore = openedPresetStore;
+    presetStore = openedPresetStore;
+    shutdownCoordinator.register({
+      name: 'preset-store-dispose',
+      run: () => openedPresetStore.dispose(),
+      timeoutMs: 5000
+    });
+  }
   if (!chatService) {
-    chatService = createChatService(workbenchStore);
+    chatService = createChatService(workbenchStore, activePresetStore);
   }
   if (!activeTimerStore) {
     activeTimerStore = await openTimerStore({ dataRoot: resolveDataRoot() });
@@ -159,6 +180,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
       onAppCloseConfirmed: () => shutdownCoordinator.confirmActiveWindowClose()
     });
     registerWhiteNoiseIpc(ipcMain, activeWhiteNoiseStore, { isTrustedSender });
+    registerPresetIpc(ipcMain, activePresetStore, { isTrustedSender });
     registerBootThemeIpc(ipcMain, () => currentTheme, { isTrustedSender });
     registerWindowControlIpc(ipcMain, () => mainWindow, { isTrustedSender });
     ipcRegistered = true;

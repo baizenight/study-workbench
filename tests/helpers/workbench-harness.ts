@@ -18,6 +18,8 @@ import { openTimerStore, type TimerStore } from '../../src/main/backend/timer-st
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { openWhiteNoiseStore, type WhiteNoiseStore } from '../../src/main/backend/white-noise-store';
 import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
+import { openPresetStore, type PresetStore } from '../../src/main/backend/preset-store';
+import { registerPresetIpc } from '../../src/main/backend/preset-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import { CHAT_STREAM_EVENT, type WorkbenchApi } from '../../src/shared/contract';
 import type { ChatStreamEvent } from '../../src/shared/chat';
@@ -133,12 +135,17 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
 
   let store: WorkbenchStore;
   let timerStore: TimerStore;
+  let presetStore: PresetStore;
   let whiteNoiseStore: WhiteNoiseStore;
   const ipc = createFakeIpcMain();
 
   const openStores = async (): Promise<void> => {
     store = await openWorkbenchStore(openOptions);
     timerStore = await openTimerStore({ dataRoot });
+    presetStore = await openPresetStore({
+      dataRoot,
+      ...(options.onWarning ? { onWarning: options.onWarning } : {})
+    });
     const repository = new FileThreadRepository({
       dataRoot,
       onWarning: options.onWarning,
@@ -158,6 +165,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
         );
       },
       ...(resolveModel ? { resolveModel } : {}),
+      resolvePreset: (presetId) => presetStore.getPreset(presetId),
       ...(options.resolveModelFromStore
         ? {
             hasModelConfig: async (configId: string) => {
@@ -190,6 +198,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       }
     });
     registerWhiteNoiseIpc(ipc.ipcMain, whiteNoiseStore, { isTrustedSender: () => true });
+    registerPresetIpc(ipc.ipcMain, presetStore, { isTrustedSender: () => true });
   };
 
   await openStores();
@@ -208,6 +217,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     restart: async () => {
       await chatService.dispose();
       await store.dispose();
+      await presetStore.dispose();
       await whiteNoiseStore.dispose();
       await openStores();
       register();
@@ -215,6 +225,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     dispose: async () => {
       await chatService.dispose();
       await store.dispose();
+      await presetStore.dispose();
       await whiteNoiseStore.dispose();
       await removeTempDir(dataRoot);
     }
