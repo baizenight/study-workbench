@@ -80,7 +80,7 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     return created;
   }
 
-  it('顶部显示工作区信息与当前线程，右上角按钮折叠/展开空壳右栏时保留聊天状态', async () => {
+  it('顶部显示工作区信息与当前线程，右上角按钮折叠/展开右侧栏时保留聊天状态', async () => {
     await startHarness();
     const user = userEvent.setup();
     await openDefaultWorkspace(user);
@@ -94,8 +94,9 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     expect(toggle).toHaveAttribute('aria-controls', 'chat-right-panel');
     const panel = within(main).getByRole('complementary', { name: '右侧栏' });
     expect(panel).toHaveAttribute('id', 'chat-right-panel');
-    expect(panel).toHaveTextContent('右侧栏内容占位');
-    expect(panel).toHaveTextContent('文件与资料预览将在后续版本开放。');
+    expect(panel).toHaveTextContent('实时预览');
+    expect(panel).not.toHaveTextContent('右侧栏内容占位');
+    expect(await within(panel).findByRole('button', { name: /学习档案\.md/ })).toBeInTheDocument();
 
     await createThread(user);
     await sendMessage(user, '请解释动量守恒定律');

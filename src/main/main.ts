@@ -1,8 +1,15 @@
 import { app, BrowserWindow, ipcMain, Menu, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { APP_CLOSE_REQUEST_EVENT, CHAT_STREAM_EVENT, WINDOW_CONTROL_CHANNELS, type WindowState } from '../shared/contract';
+import {
+  APP_CLOSE_REQUEST_EVENT,
+  CHAT_STREAM_EVENT,
+  WINDOW_CONTROL_CHANNELS,
+  WORKSPACE_FILES_CHANGED_EVENT,
+  type WindowState
+} from '../shared/contract';
 import type { ChatStreamEvent } from '../shared/chat';
+import type { WorkspaceFilesChangedEvent } from '../shared/workspace-files';
 import type { Theme } from '../shared/domain';
 import { createLocalDigestProcessors } from './backend/digest/local-processors';
 import {
@@ -15,12 +22,15 @@ import { registerTimerIpc } from './backend/timer-ipc';
 import { openTimerStore, type TimerStore } from './backend/timer-store';
 import { registerWhiteNoiseIpc } from './backend/white-noise-ipc';
 import { openWhiteNoiseStore, type WhiteNoiseStore } from './backend/white-noise-store';
+import { WorkspaceFileService } from './backend/workspace-files';
+import { registerWorkspaceFilesIpc } from './backend/workspace-files-ipc';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
 import { openPresetStore, type PresetStore } from './backend/preset-store';
 import { registerPresetIpc } from './backend/preset-ipc';
 import { ChatService } from './backend/chat-service';
 import { registerChatIpc } from './backend/chat-ipc';
 import { createAiSdkAgentRuntime } from './backend/ai-sdk-agent-runtime';
+import { createDefaultModeRegistry } from './backend/mode-runtime';
 import { FileThreadRepository } from './backend/thread-repository';
 import { appShutdownCoordinator } from './shutdown';
 import { createAppShutdownCoordinator } from './shutdown-coordinator';
@@ -30,7 +40,11 @@ import {
   readWindowState,
   registerWindowControlIpc
 } from './window-controls';
-import { createWindowOptions, isAllowedNavigation } from './window-options';
+import {
+  createWindowOptions,
+  isAllowedNavigation,
+  isAllowedSubframeNavigation
+} from './window-options';
 import { waitForSmokeStartGate } from './startup-gate';
 
 let mainWindow: BrowserWindow | null = null;
@@ -39,6 +53,7 @@ let timerStore: TimerStore | null = null;
 let chatService: ChatService | null = null;
 let presetStore: PresetStore | null = null;
 let whiteNoiseStore: WhiteNoiseStore | null = null;
+let workspaceFileService: WorkspaceFileService | null = null;
 let ipcRegistered = false;
 let currentTheme: Theme = 'dark';
 
@@ -78,7 +93,7 @@ function createChatService(
       dataRoot: resolveDataRoot(),
       onWarning: (warning) => console.warn(warning)
     }),
-    runtime: createAiSdkAgentRuntime(),
+    modes: createDefaultModeRegistry({ examExecutor: createAiSdkAgentRuntime() }),
     resolveModel: (modelConfigId) => workbenchStore.resolveChatModel(modelConfigId),
     resolvePreset: (presetId) => activePresetStore.getPreset(presetId),
     hasModelConfig: async (configId) => {
@@ -106,6 +121,11 @@ function sendChatStreamEvent(event: ChatStreamEvent): void {
   mainWindow.webContents.send(CHAT_STREAM_EVENT, event);
 }
 
+function sendWorkspaceFilesChangedEvent(event: WorkspaceFilesChangedEvent): void {
+  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
+  mainWindow.webContents.send(WORKSPACE_FILES_CHANGED_EVENT, event);
+}
+
 async function ensureBackend(): Promise<WorkbenchStore> {
   let workbenchStore = store;
   let activeTimerStore = timerStore;
@@ -118,6 +138,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
       // 启用图片/音视频/扫描 PDF 的模型消化（真实 provider 客户端，凭据来自用户 BYOK 配置）。
       modelDigest: {},
       beforeWorkspaceDelete: async (workspace) => {
+        workspaceFileService?.releaseScope(workspace.mode, workspace.id);
         await chatService?.discardWorkspaceScope(workspace.mode, workspace.id);
       }
     });
@@ -127,6 +148,15 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     shutdownCoordinator.register({
       name: 'library-store-dispose',
       run: () => openedStore.dispose(),
+      timeoutMs: 5000
+    });
+    workspaceFileService = new WorkspaceFileService({
+      resolveWorkspaceRoot: (scope) => openedStore.resolveWorkspaceRoot(scope),
+      onWarning: (warning) => console.warn(warning)
+    });
+    shutdownCoordinator.register({
+      name: 'workspace-files-dispose',
+      run: () => workspaceFileService?.dispose() ?? Promise.resolve(),
       timeoutMs: 5000
     });
   }
@@ -181,6 +211,12 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     });
     registerWhiteNoiseIpc(ipcMain, activeWhiteNoiseStore, { isTrustedSender });
     registerPresetIpc(ipcMain, activePresetStore, { isTrustedSender });
+    if (workspaceFileService) {
+      registerWorkspaceFilesIpc(ipcMain, workspaceFileService, {
+        isTrustedSender,
+        sendEvent: sendWorkspaceFilesChangedEvent
+      });
+    }
     registerBootThemeIpc(ipcMain, () => currentTheme, { isTrustedSender });
     registerWindowControlIpc(ipcMain, () => mainWindow, { isTrustedSender });
     ipcRegistered = true;
@@ -224,6 +260,15 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
       event.preventDefault();
     }
   });
+  // 子帧只允许 about:blank / about:srcdoc 或应用页直接创建的同源 blob: 预览（PDF），
+  // 禁止沙箱 HTML 的 meta refresh、链接或外部资源把子帧导航到外部/本地文件。
+  window.webContents.on('will-frame-navigate', (event) => {
+    if (event.isMainFrame) return;
+    const parentUrl = event.frame?.parent?.url ?? null;
+    if (!isAllowedSubframeNavigation(event.url, parentUrl, navigationPolicy)) {
+      event.preventDefault();
+    }
+  });
 
   // 正常关窗/退出握手：先让渲染层在退出时刻暂停并落盘，确认或超时兜底后再销毁窗口。
   const windowClose = shutdownCoordinator.attachWindow({
@@ -254,6 +299,7 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
       clearTimeout(showFallbackTimer);
       showFallbackTimer = null;
     }
+    workspaceFileService?.releaseAll();
     if (mainWindow === window) {
       mainWindow = null;
     }

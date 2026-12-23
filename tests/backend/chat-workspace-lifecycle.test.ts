@@ -56,7 +56,7 @@ function createGatedResolutionHarness(): {
 
 describe('ChatService 工作区删除生命周期（discardWorkspaceScope）', () => {
   it('discardWorkspaceScope 中止活动运行、抑制后续事件并清空作用域访问且不写盘', async () => {
-    const h = createChatHarness();
+    const h = createChatHarness({ explorationChat: true });
     const otherScope = { mode: 'exploration', workspaceId: 'ws-2' } as const;
     await h.service.createThread({ ...otherScope, title: '其它作用域' });
     const created = await h.service.createThread(EXAM_SCOPE);

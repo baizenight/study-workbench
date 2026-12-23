@@ -3,7 +3,14 @@ import type {
   AgentRuntimeRequest,
   ChatModelResolver
 } from '../../src/main/backend/agent-runtime';
-import type { SystemPromptAssembler } from '../../src/main/backend/system-prompt';
+import {
+  createDefaultModeRegistry,
+  type ModeRuntimeRegistry
+} from '../../src/main/backend/mode-runtime';
+import {
+  CHAT_BASE_SYSTEM_PROMPT,
+  type SystemPromptAssembler
+} from '../../src/main/backend/system-prompt';
 import { ChatService } from '../../src/main/backend/chat-service';
 import {
   FileThreadRepository,
@@ -459,6 +466,10 @@ export type ResolveWorkspace = (mode: Mode, workspaceId: string) => Promise<bool
 
 export interface CoreHarnessOptions {
   runtime?: ControllableRuntime;
+  /** 模式运行时注册表；省略时使用生产默认（备考可用、探索模式对话关闭）。 */
+  modes?: ModeRuntimeRegistry<Mode>;
+  /** 仅用于需要验证多模式对话隔离的测试：同时为探索模式开放同一测试执行器。 */
+  explorationChat?: boolean;
   resolveWorkspace?: ResolveWorkspace;
   resolveModel?: ChatModelResolver;
   hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
@@ -484,6 +495,7 @@ interface HarnessContext {
   warnings: string[];
   resolveWorkspaceCalls: Array<{ mode: Mode; workspaceId: string }>;
   runtime: ControllableRuntime;
+  modes: ModeRuntimeRegistry<Mode>;
   scope: ChatScope;
   makeId: () => string;
   now: () => string;
@@ -496,12 +508,35 @@ interface HarnessContext {
   onWarning?: (warning: string) => void;
 }
 
+function createHarnessModes(
+  runtime: AgentRuntime,
+  options: CoreHarnessOptions
+): ModeRuntimeRegistry<Mode> {
+  if (options.modes && options.explorationChat) {
+    throw new Error('modes 与 explorationChat 不能同时指定');
+  }
+  if (options.modes) return options.modes;
+  return createDefaultModeRegistry({
+    examExecutor: runtime,
+    ...(options.explorationChat
+      ? {
+          explorationChat: {
+            executor: runtime,
+            basePrompt: CHAT_BASE_SYSTEM_PROMPT
+          }
+        }
+      : {})
+  });
+}
+
 function createContext(options: CoreHarnessOptions): HarnessContext {
+  const runtime = options.runtime ?? createControllableRuntime();
   return {
     events: createEventRecorder(),
     warnings: [],
     resolveWorkspaceCalls: [],
-    runtime: options.runtime ?? createControllableRuntime(),
+    runtime,
+    modes: createHarnessModes(runtime, options),
     scope: options.scope ?? EXAM_SCOPE,
     makeId: options.makeId ?? createIdGenerator(),
     now: options.now ?? createClock(),
@@ -518,7 +553,7 @@ function createContext(options: CoreHarnessOptions): HarnessContext {
 function createServiceFor(repository: ThreadRepository, context: HarnessContext): ChatService {
   return new ChatService({
     repository,
-    runtime: context.runtime,
+    modes: context.modes,
     resolveWorkspace: (mode, workspaceId) => {
       context.resolveWorkspaceCalls.push({ mode, workspaceId });
       return context.resolveWorkspace ? context.resolveWorkspace(mode, workspaceId) : true;

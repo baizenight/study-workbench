@@ -236,6 +236,82 @@ describe('工作区交互、模式隔离与主题', () => {
     expect(await screen.findByRole('textbox', { name: '输入消息' })).toBeInTheDocument();
   });
 
+  it('探索模式可新建、切换、重命名、删除工作区，且不影响备考工作区与对话线程', async () => {
+    const user = userEvent.setup();
+    await renderApp();
+    const sidebar = screen.getByRole('complementary', { name: '侧边栏' });
+    const modeSelect = within(sidebar).getByRole('combobox', { name: '切换模式' });
+
+    await user.click(within(sidebar).getByRole('button', { name: '默认工作区' }));
+    expect(await screen.findByRole('heading', { level: 1, name: '默认工作区' })).toBeInTheDocument();
+    const before = await harness.api.getSnapshot();
+    const originalExam = before.workspaces.find((workspace) => workspace.mode === 'exam');
+    expect(originalExam).toBeDefined();
+
+    await user.click(within(sidebar).getByRole('button', { name: '新建对话' }));
+    expect(await within(sidebar).findByRole('button', { name: '新对话' })).toBeInTheDocument();
+
+    await user.selectOptions(modeSelect, 'exploration');
+    await waitFor(() => expect(modeSelect).toHaveValue('exploration'));
+    expect(await screen.findByRole('heading', { level: 1, name: '工作区' })).toBeInTheDocument();
+
+    await user.click(within(sidebar).getByRole('button', { name: '新建工作区' }));
+    await user.type(within(sidebar).getByRole('textbox', { name: '新建工作区名称' }), '探索一');
+    await user.click(within(sidebar).getByRole('button', { name: '创建' }));
+    expect(await screen.findByRole('heading', { level: 1, name: '探索一' })).toBeInTheDocument();
+
+    await user.click(within(sidebar).getByRole('button', { name: '新建工作区' }));
+    await user.type(within(sidebar).getByRole('textbox', { name: '新建工作区名称' }), '探索二');
+    await user.click(within(sidebar).getByRole('button', { name: '创建' }));
+    expect(await screen.findByRole('heading', { level: 1, name: '探索二' })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('button', { name: '探索一' })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('button', { name: '探索二' })).toBeInTheDocument();
+
+    await user.click(within(sidebar).getByRole('button', { name: '探索一' }));
+    expect(await screen.findByRole('heading', { level: 1, name: '探索一' })).toBeInTheDocument();
+    await user.click(within(sidebar).getByRole('button', { name: '重命名工作区 探索一' }));
+    const renameInput = within(sidebar).getByRole('textbox', { name: '重命名工作区' });
+    await user.clear(renameInput);
+    await user.type(renameInput, '探索书目');
+    await user.click(within(sidebar).getByRole('button', { name: '保存' }));
+    expect(await screen.findByRole('heading', { level: 1, name: '探索书目' })).toBeInTheDocument();
+    expect(within(sidebar).queryByRole('button', { name: '探索一' })).not.toBeInTheDocument();
+
+    await user.click(within(sidebar).getByRole('button', { name: '删除工作区 探索二' }));
+    const deleteSecond = await screen.findByRole('dialog', { name: '删除工作区' });
+    await user.click(within(deleteSecond).getByRole('button', { name: '删除' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(within(sidebar).queryByRole('button', { name: '探索二' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: '探索书目' })).toBeInTheDocument();
+
+    await user.click(within(sidebar).getByRole('button', { name: '删除工作区 探索书目' }));
+    const deleteLast = await screen.findByRole('dialog', { name: '删除工作区' });
+    await user.click(within(deleteLast).getByRole('button', { name: '删除' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await screen.findByRole('heading', { level: 1, name: '工作区' })).toBeInTheDocument();
+    expect(screen.getByText('探索模式暂无工作区')).toBeInTheDocument();
+    expect(within(sidebar).getByText('暂无工作区')).toBeInTheDocument();
+
+    await user.selectOptions(modeSelect, 'exam');
+    await waitFor(() => expect(modeSelect).toHaveValue('exam'));
+    expect(await screen.findByRole('heading', { level: 1, name: '默认工作区' })).toBeInTheDocument();
+    expect(await within(sidebar).findByRole('button', { name: '新对话' })).toBeInTheDocument();
+    expect(within(sidebar).queryByRole('button', { name: '探索书目' })).not.toBeInTheDocument();
+
+    const after = await harness.api.getSnapshot();
+    const examWorkspaces = after.workspaces.filter((workspace) => workspace.mode === 'exam');
+    expect(examWorkspaces.map((workspace) => ({ id: workspace.id, name: workspace.name }))).toEqual([
+      { id: originalExam?.id, name: '默认工作区' }
+    ]);
+    expect(after.workspaces.filter((workspace) => workspace.mode === 'exploration')).toHaveLength(0);
+    expect(after.settings.selectedWorkspaceByMode.exam).toBe(originalExam?.id);
+    expect(await harness.api.getChatSnapshot({ mode: 'exam', workspaceId: originalExam!.id })).toMatchObject({
+      mode: 'exam',
+      workspaceId: originalExam!.id,
+      threads: [{ title: '新对话' }]
+    });
+  });
+
   it('资料库入口打开当前工作区的资料库，探索模式无工作区时给出引导', async () => {
     const user = userEvent.setup();
     await renderApp();

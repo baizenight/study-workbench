@@ -4,6 +4,7 @@ import {
   APP_TITLE,
   createWindowOptions,
   isAllowedNavigation,
+  isAllowedSubframeNavigation,
   WINDOW_BACKGROUND_BY_THEME
 } from '../../src/main/window-options';
 import {
@@ -128,6 +129,31 @@ describe('Electron 窗口安全配置', () => {
 
   it('没有配置任何允许地址时拒绝导航', () => {
     expect(isAllowedNavigation('http://localhost:5173/', {})).toBe(false);
+  });
+
+  it('PDF 子帧仅放行应用页直接创建的同源 blob:，拒绝外部地址、本地 file 与沙箱内嵌帧', () => {
+    const appUrl = 'file:///D:/app/dist/renderer/index.html';
+    const policy = { productionIndexUrl: appUrl };
+    const appPage = `${appUrl}#/workspace`;
+    const pdfBlob = 'blob:file:///123e4567-e89b-12d3-a456-426614174000';
+
+    expect(isAllowedSubframeNavigation('about:blank', appPage, policy)).toBe(true);
+    expect(isAllowedSubframeNavigation('about:srcdoc', appPage, policy)).toBe(true);
+    expect(isAllowedSubframeNavigation(pdfBlob, appPage, policy)).toBe(true);
+    expect(isAllowedSubframeNavigation('blob:file:///D:/secret.pdf', appPage, policy)).toBe(false);
+    expect(isAllowedSubframeNavigation('blob:https://evil.example/123', appPage, policy)).toBe(false);
+    expect(isAllowedSubframeNavigation('file:///C:/Windows/win.ini', appPage, policy)).toBe(false);
+    expect(isAllowedSubframeNavigation('https://example.com/', appPage, policy)).toBe(false);
+    expect(isAllowedSubframeNavigation('data:text/html,<script></script>', appPage, policy)).toBe(false);
+    expect(isAllowedSubframeNavigation(pdfBlob, 'about:srcdoc', policy)).toBe(false);
+    expect(isAllowedSubframeNavigation(pdfBlob, 'file:///C:/Windows/win.ini', policy)).toBe(false);
+    expect(isAllowedSubframeNavigation(pdfBlob, null, policy)).toBe(false);
+
+    const devPolicy = { devServerUrl: 'http://localhost:5173' };
+    const devPage = 'http://localhost:5173/#/workspace';
+    expect(isAllowedSubframeNavigation('blob:http://localhost:5173/uuid', devPage, devPolicy)).toBe(true);
+    expect(isAllowedSubframeNavigation('blob:http://localhost:5174/uuid', devPage, devPolicy)).toBe(false);
+    expect(isAllowedSubframeNavigation('blob:https://localhost:5173.evil.example/uuid', devPage, devPolicy)).toBe(false);
   });
 
   it('路径拼接时 preload 位于主进程入口上一级的 preload 目录', () => {

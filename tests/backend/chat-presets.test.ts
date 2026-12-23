@@ -7,14 +7,17 @@ import {
 import {
   CHAT_BASE_SYSTEM_PROMPT
 } from '../../src/main/backend/system-prompt';
+import { createDefaultModeRegistry } from '../../src/main/backend/mode-runtime';
 import {
   createDefaultBuiltinPresets,
   type Preset
 } from '../../src/shared/presets';
 import {
   EXAM_SCOPE,
+  EXPLORATION_SCOPE,
   createChatHarness,
   createClock,
+  createControllableRuntime,
   disposeActiveChatHarnesses,
   type ChatHarness
 } from '../helpers/chat-harness';
@@ -268,6 +271,58 @@ describe('对话预设、输出约束、工具权限与默认模型覆盖', () =
     expect(call.request.preset?.id).toBe('builtin-general');
     expect(call.request.systemPrompt).toContain('不偏向特定学科');
     await completeTurn(h, 0, ['可以']);
+  });
+
+  it('保留 ModeRuntimeRegistry 模式提示词扩展并与预设提示词合并，探索模式仍不可对话', async () => {
+    const examRuntime = createControllableRuntime();
+    const registry = createDefaultModeRegistry({
+      examExecutor: examRuntime,
+      examBasePrompt: '模式基础提示词',
+      examPresets: {
+        collect: () => [{ id: 'mode-preset', content: '模式预设片段' }]
+      },
+      examSkills: {
+        collect: () => [{ id: 'mode-skill', content: '模式技能片段' }]
+      }
+    });
+    const h = createPresetChatHarness({
+      extra: { runtime: examRuntime, modes: registry }
+    });
+    const created = await h.service.createThread({ ...EXAM_SCOPE, title: '合并模式' });
+    const threadId = created.activeThreadId!;
+
+    await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content: '第一问' });
+    const firstCall = await examRuntime.waitForCall(0);
+    const firstPrompt = firstCall.request.systemPrompt ?? '';
+    expect(firstCall.request.preset?.id).toBe('builtin-general');
+    expect(firstPrompt.indexOf('模式基础提示词')).toBe(0);
+    expect(firstPrompt.indexOf('模式预设片段')).toBeGreaterThan(
+      firstPrompt.indexOf('模式基础提示词')
+    );
+    expect(firstPrompt.indexOf('## 当前预设：通用')).toBeGreaterThan(
+      firstPrompt.indexOf('模式预设片段')
+    );
+    expect(firstPrompt.indexOf('模式技能片段')).toBeGreaterThan(
+      firstPrompt.indexOf('## 工具权限')
+    );
+    await completeTurn(h, 0, ['第一答']);
+
+    await h.service.selectPreset({ ...EXAM_SCOPE, threadId, presetId: 'builtin-math' });
+    await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content: '第二问' });
+    const secondCall = await examRuntime.waitForCall(1);
+    const secondPrompt = secondCall.request.systemPrompt ?? '';
+    expect(secondCall.request.preset?.id).toBe('builtin-math');
+    expect(secondCall.request.messages).toHaveLength(3);
+    expect(secondPrompt).toContain('模式基础提示词');
+    expect(secondPrompt).toContain('模式预设片段');
+    expect(secondPrompt).toContain('模式技能片段');
+    expect(secondPrompt).toContain('先给出相关定义与公式');
+    expect(secondPrompt).not.toContain('不偏向特定学科');
+    await completeTurn(h, 1, ['第二答']);
+
+    await expect(
+      h.service.createThread({ ...EXPLORATION_SCOPE, title: '探索线程' })
+    ).rejects.toThrow('探索模式即将上线，暂不开放对话');
   });
 });
 

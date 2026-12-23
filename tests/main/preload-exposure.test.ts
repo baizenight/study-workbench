@@ -5,11 +5,13 @@ import {
   IPC_CHANNELS,
   WINDOW_CONTROL_CHANNELS,
   WORKBENCH_EVENT_LISTENERS,
+  WORKSPACE_FILES_CHANGED_EVENT,
   type WindowControlsApi,
   type WindowState,
   type WorkbenchApi
 } from '../../src/shared/contract';
 import type { ChatStreamEvent } from '../../src/shared/chat';
+import type { WorkspaceFilesChangedEvent } from '../../src/shared/workspace-files';
 
 vi.mock('electron', () => ({
   contextBridge: { exposeInMainWorld: vi.fn() },
@@ -154,6 +156,42 @@ describe('preload 暴露边界', () => {
     expect(typeof unsubscribe).toBe('function');
     unsubscribe();
     expect(electron.ipcRenderer.removeListener).toHaveBeenCalledWith(CHAT_STREAM_EVENT, wrapped);
+  });
+
+  it('工作区文件变化订阅只监听固定事件通道，剥离 event 并返回取消订阅函数', async () => {
+    const electron = (await import('electron')) as unknown as MockElectron;
+    await import('../../src/preload/preload');
+
+    const workbench = exposedApis(electron).workbench as unknown as WorkbenchApi;
+    expect(electron.ipcRenderer.on).not.toHaveBeenCalled();
+
+    const listener = vi.fn<(event: WorkspaceFilesChangedEvent) => void>();
+    const unsubscribe = workbench.onWorkspaceFilesChanged(listener);
+    expect(electron.ipcRenderer.on).toHaveBeenCalledTimes(1);
+    const [channel, wrapped] = electron.ipcRenderer.on.mock.calls[0] as [
+      string,
+      (event: unknown, ...args: unknown[]) => void
+    ];
+    expect(channel).toBe(WORKSPACE_FILES_CHANGED_EVENT);
+    expect(WORKBENCH_EVENT_LISTENERS.onWorkspaceFilesChanged).toBe(
+      WORKSPACE_FILES_CHANGED_EVENT
+    );
+
+    const event: WorkspaceFilesChangedEvent = {
+      mode: 'exam',
+      workspaceId: 'ws-1',
+      snapshot: { mode: 'exam', workspaceId: 'ws-1', files: [] }
+    };
+    wrapped({ sender: { id: 'event' } }, event);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith(event);
+    expect(listener.mock.calls[0]).toHaveLength(1);
+
+    unsubscribe();
+    expect(electron.ipcRenderer.removeListener).toHaveBeenCalledWith(
+      WORKSPACE_FILES_CHANGED_EVENT,
+      wrapped
+    );
   });
 
   it('windowControls 调用映射到固定通道且不带参数，返回的 WindowState 会被规范化', async () => {

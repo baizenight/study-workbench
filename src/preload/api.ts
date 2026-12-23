@@ -68,14 +68,25 @@ import type {
   WhiteNoiseImportResult,
   WhiteNoiseSnapshot
 } from '../shared/white-noise';
+import type {
+  ReadWorkspaceFileRequest,
+  WorkspaceFileContent,
+  WorkspaceFilesChangedEvent,
+  WorkspaceFilesScopeRequest,
+  WorkspaceFilesSnapshot
+} from '../shared/workspace-files';
 
 export type InvokeFn = (channel: string, payload?: unknown) => Promise<unknown>;
 export type SubscribeAppCloseRequestFn = (listener: () => void) => () => void;
 export type SubscribeChatStreamFn = (listener: (event: ChatStreamEvent) => void) => () => void;
+export type SubscribeWorkspaceFilesChangedFn = (
+  listener: (event: WorkspaceFilesChangedEvent) => void
+) => () => void;
 
 /** 非 Electron 环境（如测试 harness）下的空订阅实现。 */
 const noopSubscribeAppCloseRequest: SubscribeAppCloseRequestFn = () => () => undefined;
 const noopSubscribeChatStream: SubscribeChatStreamFn = () => () => undefined;
+const noopSubscribeWorkspaceFilesChanged: SubscribeWorkspaceFilesChangedFn = () => () => undefined;
 
 export type OnFn = (
   channel: string,
@@ -118,7 +129,8 @@ export function createWindowControlsApi(invoke: InvokeFn, on: OnFn): WindowContr
 export function createWorkbenchApi(
   invoke: InvokeFn,
   subscribeAppCloseRequest: SubscribeAppCloseRequestFn = noopSubscribeAppCloseRequest,
-  subscribeChatStream: SubscribeChatStreamFn = noopSubscribeChatStream
+  subscribeChatStream: SubscribeChatStreamFn = noopSubscribeChatStream,
+  subscribeWorkspaceFilesChanged: SubscribeWorkspaceFilesChangedFn = noopSubscribeWorkspaceFilesChanged
 ): WorkbenchApi {
   return {
     getSnapshot: () => invoke(IPC_CHANNELS.getSnapshot) as Promise<Snapshot>,
@@ -237,8 +249,18 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.deleteWhiteNoiseTrack, input) as Promise<WhiteNoiseSnapshot>,
     readWhiteNoiseAudio: (input: ReadWhiteNoiseAudioRequest) =>
       invoke(IPC_CHANNELS.readWhiteNoiseAudio, input) as Promise<WhiteNoiseAudioContent>,
+    getWorkspaceFiles: (input: WorkspaceFilesScopeRequest) =>
+      invoke(IPC_CHANNELS.getWorkspaceFiles, input) as Promise<WorkspaceFilesSnapshot>,
+    readWorkspaceFile: (input: ReadWorkspaceFileRequest) =>
+      invoke(IPC_CHANNELS.readWorkspaceFile, input) as Promise<WorkspaceFileContent>,
+    watchWorkspaceFiles: (input: WorkspaceFilesScopeRequest) =>
+      invoke(IPC_CHANNELS.watchWorkspaceFiles, input) as Promise<WorkspaceFilesSnapshot>,
+    unwatchWorkspaceFiles: (input: WorkspaceFilesScopeRequest) =>
+      invoke(IPC_CHANNELS.unwatchWorkspaceFiles, input) as Promise<void>,
     onAppCloseRequest: (listener: () => void) => subscribeAppCloseRequest(listener),
     onChatStream: (listener: (event: ChatStreamEvent) => void) =>
-      subscribeChatStream(listener)
+      subscribeChatStream(listener),
+    onWorkspaceFilesChanged: (listener: (event: WorkspaceFilesChangedEvent) => void) =>
+      subscribeWorkspaceFilesChanged(listener)
   };
 }
