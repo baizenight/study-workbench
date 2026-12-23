@@ -4,7 +4,7 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环（用户确认在 03a 后插入本票，再开 03b/03c）
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ## Testing Decisions
 
