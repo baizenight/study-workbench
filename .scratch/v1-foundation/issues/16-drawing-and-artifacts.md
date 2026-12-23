@@ -4,13 +4,13 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；03b：工作界面渲染与布局骨架；03c：真实运行时与模型切换
 
-**Status:** needs-rework
+**Status:** ready-to-merge
 
-- [ ] 可生成并在对话中渲染 Mermaid、SVG、函数图、几何图
-- [ ] 可将绘图/生成内容保存为工作区产物文件，重新打开可渲染，重启后仍在
-- [ ] 预设关闭「绘图」或「产物文件写入」权限时对应工具不可用
-- [ ] 渲染不依赖网络（本地打包）
-- [ ] 各绘图类型有可验证样例（fixtures 或单测）
+- [x] 可生成并在对话中渲染 Mermaid、SVG、函数图、几何图
+- [x] 可将绘图/生成内容保存为工作区产物文件，重新打开可渲染，重启后仍在
+- [x] 预设关闭「绘图」或「产物文件写入」权限时对应工具不可用
+- [x] 渲染不依赖网络（本地打包）
+- [x] 各绘图类型有可验证样例（fixtures 或单测）
 
 ## Comments
 
@@ -73,3 +73,28 @@
 11. UI 保存使用固定通用标题（`ChatPanel.tsx:35-40,97`），忽略函数/几何 JSON 内 `title`，多张图只靠 `-2/-3` 后缀区分；函数表达式不支持隐式乘法、`π`/`×`/`÷`/全角符号，`builtin-tools.ts:136-189` 工具描述未说明，易导致真实模型调用失败，建议补充描述或增加兼容。
 
 **结论：功能主体（验收项 1、2、4、5）通过，但 P1-1 使验收项 3 生产不成立，P1-2 为 SVG 安全策略重复漂移；两轴均需返工，暂不合并。请施工会话按 P1-1、P1-2 返工范围修复并在分支提交（带 `(ticket 16)`，勿改票据文件），返回后 PM 按两轴复审。**
+
+### PM 2026-12-23 复审结论：两轴通过（ready-to-merge）
+
+复审对象：分支 `ticket/16-drawing-and-artifacts` 提交 `328b764`（`fix: merge master and resolve P1-1/P1-2 rework (ticket 16)`），已合并当前 `master`（`7088329`），`git merge-tree --write-tree master HEAD` 无冲突；`git merge-base master HEAD` = `7088329`。相对 master：87 文件 +11876/-58，全部属于本票与其必要集成/证据；`git diff master..HEAD -- .scratch docs/agents AGENTS.md` 为空，票文件与流程文档未改；工作树干净，commit 带 `(ticket 16)`。
+
+**独立验证**
+
+- 在 ticket 16 工作树、Node 22 下运行 `pnpm verify`：**通过（EXITCODE=0）**；`tsc --noEmit` 通过；vitest **130 个测试文件 / 1418 个用例全部通过**（88.03s）；renderer build 通过（仅既有大 chunk 体积提示）。
+- 定向复核 P1-1：`DEFAULT_BUILTIN_PRESET_TOOLS` 与旧 `resolveToolPermissions` 路径已删除，`src/shared/tool-permissions.ts` 已删除；`shared/presets.ts` 为工具 ID/类型/归一化单一来源（增量导出 `ToolPermissions`、`ALL_TOOL_PERMISSIONS`、`normalizeTools`、`toolPermissionsFromPreset`、`isToolPermissionEnabled`）；`main.ts` 注入真实 `resolvePreset: (presetId) => activePresetStore.getPreset(presetId)` 与 `artifactStore`，保留 ticket 04 预设存储/IPC/生命周期、ticket 17 右栏与 ticket 20 模式运行时；`chat-service.ts` 在 `sendMessage`/`retryMessage` 各仅解析一次 `resolvePresetForThread`，由 `preset.tools` 派生 `toolPermissions`（无解析器/无预设 fail-closed），与系统提示词、默认模型、`request.preset` 同源；三处 fail-closed 注释已修正。`tests/backend/drawing-tools-integration.test.ts` 改为真实 `openPresetStore` + 线程 `presetId` 驱动，覆盖未注入解析器 fail-closed、`tools: []`、仅 `drawing`、仅 `artifact-write`、全开、删除预设回退默认预设、重试前更新预设权限等 7 个用例；`tests/backend/ipc-contract.test.ts` 覆盖 preset/workspace-files/artifact 全通道；`workbench-harness.ts` 接入 artifact 服务与导出/重启/dispose 生命周期。
+- 定向复核 P1-2：新增平台无关 `src/shared/svg-policy.ts`（228 行）作为 SVG 安全策略单一来源；主进程 `svg-safety.ts`（181 行）与渲染端 `sanitize.ts`（121 行）均只调用共享策略，渲染端改为 DOMParser 预检 + DOMPurify + 复检、不合规返回 null（不再静默删除后接受），与主进程判定口径一致；`shared/drawing/source-validation.ts` 删除第三套 SVG 正则安全规则，仅保留类型/空/NUL/长度/基本 `<svg>` 结构校验，不再误伤合法文本中的 `javascript:`；新增 `tests/renderer/svg-policy-consistency.test.tsx`（104 行）跨端断言 `xlink:onload`、`foo:action`、`xmlns:foo`、不安全 `<style>`/`<image>`、危险 style 属性等双向拒绝，安全 SVG 与含 `javascript:` 文本双向接受；全仓无重复安全常量/规则定义。
+- 证据核对：`docs/evidence/ticket-16/README.md` 已更新（自动化 130 文件/1418 用例、真机 12/12、返工修复记录及未覆盖项）；`docs/ui/drawing-evidence.json` 为 `ok:true`、12 项 checks；4 张 1512×982 截图字节数与 SHA-256 均与 README 一致；JSON 中 `externalRequests: []`、`externalResources: []`。
+
+**验收项复核（全部通过）**
+
+1. 可生成并在对话中渲染 Mermaid、SVG、函数图、几何图：通过（`SafeMarkdown drawings` → `DrawingBlock` 四类视图；工具经 `AgentRuntime` 注入 AI SDK；本地 HTTP/SSE 与 mock runtime 测试、真机证据 12/12）。
+2. 保存为工作区产物文件、重新打开可渲染、重启后仍在：通过（聊天一键保存与 `save_artifact` → `ArtifactService` 写入 `workspaces/<mode>/<workspaceId>/artifacts/`；`ArtifactPanel` 按 kind 重渲染；`artifacts-restart.test.ts` 与真机第三次启动验证持久化；导出取消/失败路径由 IPC/测试覆盖，原生对话框未真机点击已在 README 标注）。
+3. 预设关闭「绘图」或「产物文件写入」权限时对应工具不可用：通过（**P1-1 已修复**；生产 `main.ts` 接入真实预设解析，`ChatService` 发送/重试由同一次 `resolvePresetForThread` 的 `preset.tools` 派生工具权限，真实 `PresetStore`+线程 `presetId` 集成测试验证各权限组合与重试更新）。
+4. 渲染不依赖网络：通过（本地打包 `mermaid@13.0.0`、`dompurify@3.5.2`；`securityLevel:'strict'`；`SafeMarkdown` 不加载外链图片；真机证据外部请求 0）。
+5. 各绘图类型有可验证样例：通过（4 个 fixtures 与单测/渲染/重启/验收脚本覆盖，哈希与 README 一致）。
+
+**Standards 轴复核：通过**
+
+P1-1 重复契约/双解析路径已消除并与 master 预设系统、模式运行时、右栏查看整合，冲突全部解决，`ipc-contract`/`workbench-harness` 生命周期完整；P1-2 三份 SVG 安全策略已收口为共享 `svg-policy.ts` 并有跨端一致性回归。上一轮 P2 backlog 仍作为非阻塞项记录在下方，不阻塞本票合并。真机未覆盖项（原生导出对话框未点击、真实外部模型工具调用未真机跑、预设权限门控仅集成测试未做真机探测）已如实标注，不影响验收。
+
+**结论：两轴均通过，勾选全部验收项，状态改为 ready-to-merge，进入合并关闭流程。**
