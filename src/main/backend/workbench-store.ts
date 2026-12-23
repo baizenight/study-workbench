@@ -78,6 +78,7 @@ import {
   writeUniqueBackup
 } from './fs-store';
 import { FileLibrary, type LibraryFileHooks } from './library-store';
+import { AgentRuntimeError, type AgentRuntimeModelConfig } from './agent-runtime';
 
 const SETTINGS_FILE = 'settings.json';
 const TODOS_FILE = 'todos.json';
@@ -160,6 +161,8 @@ export interface WorkbenchStore {
   deleteModelConfig(input: unknown): Promise<Snapshot>;
   setDefaultModel(input: unknown): Promise<Snapshot>;
   testModelConnection(input: unknown): Promise<ConnectionTestResult>;
+  /** 主进程对话运行时解析所选模型与 BYOK 凭据；返回的 API Key 不得进入快照、日志或错误消息。 */
+  resolveChatModel(modelConfigId: string | null): Promise<AgentRuntimeModelConfig>;
   getTodos(): Promise<TodoSnapshot>;
   createTodo(input: unknown): Promise<TodoSnapshot>;
   updateTodo(input: unknown): Promise<TodoSnapshot>;
@@ -1247,6 +1250,88 @@ class FileWorkbenchStore implements WorkbenchStore {
           model,
           apiKey
         },
+        apiKey
+      };
+    });
+  }
+
+  /**
+   * 运行时解析对话所选模型配置（null 表示默认模型）与已保存 BYOK 凭据。
+   * 在串行队列内完成配置与凭据读取；返回的 API Key 仅限主进程运行时使用，
+   * 绝不写入快照、日志或错误消息。
+   */
+  resolveChatModel(modelConfigId: string | null): Promise<AgentRuntimeModelConfig> {
+    return this.enqueue(async () => {
+      let config: ModelConfig | undefined;
+      if (modelConfigId !== null) {
+        config = this.modelConfigs.find((candidate) => candidate.id === modelConfigId);
+        if (!config) {
+          throw new AgentRuntimeError(
+            'model-config',
+            '所选模型配置已失效，请在输入区重新选择模型后重试'
+          );
+        }
+      } else {
+        if (!this.defaultModelConfigId) {
+          throw new AgentRuntimeError(
+            'model-config',
+            '尚未配置默认模型，请先在「个人 → 模型设置」中添加并配置默认模型'
+          );
+        }
+        config = this.modelConfigs.find((candidate) => candidate.id === this.defaultModelConfigId);
+        if (!config) {
+          throw new AgentRuntimeError(
+            'model-config',
+            '默认模型配置已失效，请在「个人 → 模型设置」中重新选择默认模型'
+          );
+        }
+      }
+
+      let template: ReturnType<typeof requireProviderTemplate> | undefined;
+      try {
+        template = requireProviderTemplate(config.providerTemplateId);
+      } catch {
+        template = undefined;
+      }
+      if (!template || typeof template.requiresApiKey !== 'boolean') {
+        throw new AgentRuntimeError(
+          'model-config',
+          '模型配置模板无效，请在「个人 → 模型设置」中重新选择服务商'
+        );
+      }
+
+      let apiKey: string | null = null;
+      if (config.hasApiKey) {
+        let saved: string | null;
+        try {
+          saved = await this.credentialStore.getSecret(modelApiKeyAccount(config.id));
+        } catch {
+          throw new AgentRuntimeError(
+            'model-config',
+            `无法读取模型「${config.name}」的 API Key，请在「个人 → 模型设置」中重新填写 API Key，或检查 Windows 凭据管理器是否可用`
+          );
+        }
+        const trimmed = typeof saved === 'string' ? saved.trim() : '';
+        if (trimmed.length === 0) {
+          throw new AgentRuntimeError(
+            'model-config',
+            `模型「${config.name}」的 API Key 缺失，请在「个人 → 模型设置」中重新填写 API Key`
+          );
+        }
+        apiKey = trimmed;
+      } else if (template.requiresApiKey) {
+        throw new AgentRuntimeError(
+          'model-config',
+          `模型「${config.name}」尚未填写 API Key，请在「个人 → 模型设置」中填写 API Key`
+        );
+      }
+
+      return {
+        configId: config.id,
+        name: config.name,
+        providerTemplateId: config.providerTemplateId,
+        baseUrl: config.baseUrl,
+        model: config.model,
         apiKey
       };
     });

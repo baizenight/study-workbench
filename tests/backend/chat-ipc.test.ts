@@ -24,6 +24,7 @@ const CHAT_CHANNELS = [
   IPC_CHANNELS.renameChatThread,
   IPC_CHANNELS.deleteChatThread,
   IPC_CHANNELS.selectChatThread,
+  IPC_CHANNELS.selectChatModel,
   IPC_CHANNELS.sendChatMessage,
   IPC_CHANNELS.stopChatMessage,
   IPC_CHANNELS.retryChatMessage
@@ -33,7 +34,7 @@ const SCOPE = { mode: 'exam', workspaceId: 'ws-1' } as const;
 const TRUST_ALL = { isTrustedSender: () => true };
 
 describe('对话 IPC 注册与信任边界', () => {
-  it('只注册 8 个对话通道，不注册任何非对话通道', () => {
+  it('只注册 9 个对话通道，不注册任何非对话通道', () => {
     const h = createChatHarness();
     const { ipcMain, channels } = createFakeIpcMain();
     registerChatIpc(ipcMain, h.service, { ...TRUST_ALL, sendEvent: () => undefined });
@@ -470,8 +471,42 @@ describe('对话 IPC 注册与信任边界', () => {
     await expect(
       invoke(IPC_CHANNELS.retryChatMessage, { ...SCOPE, threadId, messageId: '' })
     ).rejects.toThrow('消息不存在');
+    await expect(
+      invoke(IPC_CHANNELS.selectChatModel, {
+        ...SCOPE,
+        threadId,
+        modelConfigId: '../非法'
+      })
+    ).rejects.toThrow('模型选择无效');
     expect(h.repository.writes).toHaveLength(writesAfterCreate);
     expect(sent.events).toEqual([]);
+  });
+
+  it('selectChatModel 通过 IPC 持久化线程模型选择，传 null 恢复默认', async () => {
+    const h = createChatHarness();
+    const { ipcMain, invoke } = createFakeIpcMain();
+    registerChatIpc(ipcMain, h.service, { ...TRUST_ALL, sendEvent: () => undefined });
+    const created = (await invoke(IPC_CHANNELS.createChatThread, {
+      ...SCOPE,
+      title: '模型切换'
+    })) as ChatSnapshot;
+    const threadId = created.activeThreadId!;
+
+    const selected = (await invoke(IPC_CHANNELS.selectChatModel, {
+      ...SCOPE,
+      threadId,
+      modelConfigId: 'model-b'
+    })) as ChatSnapshot;
+    expect(selected.threads[0]?.modelConfigId).toBe('model-b');
+    expect(h.repository.getPersistedState(EXAM_SCOPE).threads[0]?.modelConfigId).toBe('model-b');
+
+    const cleared = (await invoke(IPC_CHANNELS.selectChatModel, {
+      ...SCOPE,
+      threadId,
+      modelConfigId: null
+    })) as ChatSnapshot;
+    expect(cleared.threads[0]?.modelConfigId).toBeUndefined();
+    expect(h.repository.getPersistedState(EXAM_SCOPE).threads[0]?.modelConfigId).toBeUndefined();
   });
 
   it('stopChatMessage 对不存在的线程拒绝为 对话线程不存在，不写入也不发事件', async () => {

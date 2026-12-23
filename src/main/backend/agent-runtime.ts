@@ -1,9 +1,25 @@
 import { chatErrorMessage, type ChatErrorCode } from '../../shared/chat';
+import type { ProviderTemplateId } from '../../shared/providers';
 
 export interface AgentRuntimeMessage {
   role: 'user' | 'assistant';
   content: string;
 }
+
+/**
+ * 模型解析结果：包含仅在主进程内使用的 API Key。
+ * 绝不可写入渲染进程快照、日志、事件或错误消息。
+ */
+export interface AgentRuntimeModelConfig {
+  readonly configId: string;
+  readonly name: string;
+  readonly providerTemplateId: ProviderTemplateId;
+  readonly baseUrl: string;
+  readonly model: string;
+  readonly apiKey: string | null;
+}
+
+export type ChatModelResolver = (modelConfigId: string | null) => Promise<AgentRuntimeModelConfig>;
 
 export interface AgentRuntimeRequest {
   threadId: string;
@@ -11,11 +27,15 @@ export interface AgentRuntimeRequest {
   /** 同一用户消息的第几次回答尝试，从 1 开始；重试时递增。 */
   attempt: number;
   signal: AbortSignal;
+  /** 由主进程解析的模型配置；未提供时真实适配器会以配置缺失错误结束。 */
+  model?: AgentRuntimeModelConfig;
+  /** 由系统提示词拼装得到的提示词；Mock 可忽略，真实适配器必用。 */
+  systemPrompt?: string;
 }
 
 /**
- * 统一 Agent 运行时接口。主进程中的一切模型调用都只依赖这个接口；
- * 本票先提供确定性的 Mock 实现，后续真实适配器（AI SDK 等）只需实现同一接口。
+ * 统一 Agent 运行时接口。主进程中的一切对话模型调用都只依赖这个接口；
+ * Mock 运行时与真实 AI SDK 适配器实现同一接口，可互换。
  */
 export interface AgentRuntime {
   stream(request: AgentRuntimeRequest): AsyncIterable<string>;

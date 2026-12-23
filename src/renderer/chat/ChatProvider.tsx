@@ -8,6 +8,15 @@ import {
   useState,
   type ReactNode
 } from 'react';
+import {
+  AssistantRuntimeProvider,
+  MessageNotSentError,
+  useExternalStoreRuntime,
+  type AppendMessage,
+  type ExternalStoreAdapter,
+  type MessageStatus,
+  type ThreadMessageLike
+} from '@assistant-ui/react';
 import type {
   ChatMessage,
   ChatScope,
@@ -15,7 +24,7 @@ import type {
   ChatStreamEvent,
   ChatThread
 } from '../../shared/chat';
-import { selectedWorkspaceForMode, type Snapshot } from '../../shared/domain';
+import { selectedWorkspaceForMode, type ModelConfig, type Snapshot } from '../../shared/domain';
 import { getUserFacingErrorMessage } from '../error-message';
 
 export interface ChatActions {
@@ -23,6 +32,7 @@ export interface ChatActions {
   renameThread(threadId: string, title: string): Promise<ChatSnapshot>;
   deleteThread(threadId: string): Promise<ChatSnapshot>;
   selectThread(threadId: string): Promise<ChatSnapshot>;
+  selectModel(modelConfigId: string | null): Promise<ChatSnapshot>;
   sendMessage(content: string): Promise<ChatSnapshot>;
   stopMessage(): Promise<ChatSnapshot>;
   retryMessage(messageId: string): Promise<ChatSnapshot>;
@@ -35,9 +45,16 @@ export interface ChatContextValue {
   loading: boolean;
   error: string | null;
   actions: ChatActions;
+  modelConfigs: ModelConfig[];
+  defaultModelConfigId: string | null;
+  sending: boolean;
+  runtimeError: string | null;
+  clearRuntimeError(): void;
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null);
+const EMPTY_MESSAGES: ChatMessage[] = [];
+const FALLBACK_ACTION_ERROR = '操作失败，请重试';
 
 function scopeKeyOf(scope: ChatScope): string {
   return `${scope.mode}:${scope.workspaceId}`;
@@ -99,6 +116,62 @@ function applyStreamEvent(previous: ChatSnapshot | null, event: ChatStreamEvent)
   return changed ? { ...previous, threads } : previous;
 }
 
+function messageStatusOf(status: ChatMessage['status']): MessageStatus {
+  switch (status) {
+    case 'complete':
+      return { type: 'complete', reason: 'stop' };
+    case 'streaming':
+      return { type: 'running' };
+    case 'stopped':
+      return { type: 'incomplete', reason: 'cancelled' };
+    case 'error':
+      return { type: 'incomplete', reason: 'error' };
+  }
+}
+
+function parseMessageDate(value: string): Date | undefined {
+  const timestamp = Date.parse(value);
+  return Number.isNaN(timestamp) ? undefined : new Date(timestamp);
+}
+
+function convertChatMessage(message: ChatMessage): ThreadMessageLike {
+  const createdAt = parseMessageDate(message.createdAt);
+  const custom: Record<string, unknown> = { chatStatus: message.status };
+  if (message.errorCode !== undefined) {
+    custom.errorCode = message.errorCode;
+  }
+  if (message.errorMessage !== undefined) {
+    custom.errorMessage = message.errorMessage;
+  }
+  if (message.role === 'assistant') {
+    return {
+      id: message.id,
+      role: 'assistant',
+      content: message.content,
+      ...(createdAt === undefined ? {} : { createdAt }),
+      status: messageStatusOf(message.status),
+      metadata: { custom }
+    };
+  }
+  return {
+    id: message.id,
+    role: 'user',
+    content: message.content,
+    ...(createdAt === undefined ? {} : { createdAt }),
+    metadata: { custom }
+  };
+}
+
+function appendMessageText(message: AppendMessage): string {
+  const texts: string[] = [];
+  for (const part of message.content) {
+    if (part.type === 'text' && typeof part.text === 'string') {
+      texts.push(part.text);
+    }
+  }
+  return texts.join('');
+}
+
 export function ChatProvider({
   snapshot: workspaceSnapshot,
   children
@@ -117,7 +190,10 @@ export function ChatProvider({
   const [chatSnapshot, setChatSnapshot] = useState<ChatSnapshot | null>(null);
   const [loading, setLoading] = useState<boolean>(scope !== null);
   const [error, setError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const clearRuntimeError = useCallback(() => setRuntimeError(null), []);
   const scopeRef = useRef<ChatScope | null>(scope);
   scopeRef.current = scope;
 
@@ -198,6 +274,14 @@ export function ChatProvider({
         run((active) => window.workbench.deleteChatThread({ ...active, threadId })),
       selectThread: (threadId) =>
         run((active) => window.workbench.selectChatThread({ ...active, threadId })),
+      selectModel: (modelConfigId) =>
+        run((active) =>
+          window.workbench.selectChatModel({
+            ...active,
+            threadId: activeThreadId(scopeRef.current, chatSnapshot),
+            modelConfigId
+          })
+        ),
       sendMessage: (content) =>
         run((active) =>
           window.workbench.sendChatMessage({
@@ -228,12 +312,86 @@ export function ChatProvider({
     [applySnapshot, chatSnapshot, run]
   );
 
+  const activeRuntimeThread = useMemo<ChatThread | null>(() => {
+    if (chatSnapshot === null || chatSnapshot.activeThreadId === null) return null;
+    return chatSnapshot.threads.find((thread) => thread.id === chatSnapshot.activeThreadId) ?? null;
+  }, [chatSnapshot]);
+  const runtimeMessages = activeRuntimeThread?.messages ?? EMPTY_MESSAGES;
+  const runtimeRunning = runtimeMessages.some((message) => message.status === 'streaming');
+  const actionsRef = useRef<ChatActions | null>(null);
+  actionsRef.current = actions;
+
+  const handleRuntimeNew = useCallback(async (message: AppendMessage): Promise<void> => {
+    const content = appendMessageText(message).trim();
+    if (content.length === 0) return;
+    setRuntimeError(null);
+    setSending(true);
+    try {
+      await actionsRef.current?.sendMessage(content);
+    } catch (sendError) {
+      const messageText = getUserFacingErrorMessage(sendError, FALLBACK_ACTION_ERROR);
+      setRuntimeError(messageText);
+      throw new MessageNotSentError(messageText);
+    } finally {
+      setSending(false);
+    }
+  }, []);
+
+  const handleRuntimeCancel = useCallback(async (): Promise<void> => {
+    setRuntimeError(null);
+    try {
+      await actionsRef.current?.stopMessage();
+    } catch (stopError) {
+      setRuntimeError(getUserFacingErrorMessage(stopError, FALLBACK_ACTION_ERROR));
+    }
+  }, []);
+
+  const runtimeAdapter = useMemo<ExternalStoreAdapter<ChatMessage>>(
+    () => ({
+      messages: runtimeMessages,
+      convertMessage: convertChatMessage,
+      isRunning: runtimeRunning,
+      onNew: handleRuntimeNew,
+      onCancel: handleRuntimeCancel
+    }),
+    [runtimeMessages, runtimeRunning, handleRuntimeNew, handleRuntimeCancel]
+  );
+  const runtime = useExternalStoreRuntime<ChatMessage>(runtimeAdapter);
+
+  const modelConfigs = workspaceSnapshot.modelConfigs;
+  const defaultModelConfigId = workspaceSnapshot.defaultModelConfigId;
   const value = useMemo<ChatContextValue>(
-    () => ({ scope, snapshot: chatSnapshot, loading, error, actions }),
-    [scope, chatSnapshot, loading, error, actions]
+    () => ({
+      scope,
+      snapshot: chatSnapshot,
+      loading,
+      error,
+      actions,
+      modelConfigs,
+      defaultModelConfigId,
+      sending,
+      runtimeError,
+      clearRuntimeError
+    }),
+    [
+      scope,
+      chatSnapshot,
+      loading,
+      error,
+      actions,
+      modelConfigs,
+      defaultModelConfigId,
+      sending,
+      runtimeError,
+      clearRuntimeError
+    ]
   );
 
-  return <ChatContext.Provider value={value}>{children}</ChatContext.Provider>;
+  return (
+    <ChatContext.Provider value={value}>
+      <AssistantRuntimeProvider runtime={runtime}>{children}</AssistantRuntimeProvider>
+    </ChatContext.Provider>
+  );
 }
 
 function activeThreadId(scope: ChatScope | null, snapshot: ChatSnapshot | null): string {

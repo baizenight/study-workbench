@@ -13,7 +13,13 @@ import { isMode } from '../../shared/domain';
 import type { AgentRuntimeMessage } from './agent-runtime';
 
 export const SAFE_CHAT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-const ERROR_CODES: readonly ChatErrorCode[] = ['network', 'auth', 'model-not-found', 'unknown'];
+const ERROR_CODES: readonly ChatErrorCode[] = [
+  'network',
+  'auth',
+  'model-not-found',
+  'model-config',
+  'unknown'
+];
 
 export function isChatRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -59,6 +65,12 @@ export function requireMessageId(value: unknown): string {
     throw new Error('消息不存在');
   }
   return value;
+}
+
+export function requireModelConfigId(value: unknown): string | null {
+  if (value === null) return null;
+  if (typeof value === 'string' && SAFE_CHAT_ID.test(value)) return value;
+  throw new Error('模型选择无效');
 }
 
 export function normalizeCreateTitle(value: unknown): string {
@@ -229,8 +241,15 @@ function parseThread(raw: unknown, seenThreadIds: Set<string>): ChatThread | nul
     if (!parsed) return null;
     parsedMessages.push(parsed);
   }
+  const thread: ChatThread = { id, title, createdAt, updatedAt, messages: parsedMessages };
+  if (raw.modelConfigId !== undefined) {
+    if (typeof raw.modelConfigId !== 'string' || !SAFE_CHAT_ID.test(raw.modelConfigId)) {
+      return null;
+    }
+    thread.modelConfigId = raw.modelConfigId;
+  }
   seenThreadIds.add(id);
-  return { id, title, createdAt, updatedAt, messages: parsedMessages };
+  return thread;
 }
 
 export function parseThreadState(value: unknown): ChatThreadState | null {

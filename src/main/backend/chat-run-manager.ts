@@ -1,6 +1,11 @@
 import type { ChatScope, ChatStreamEvent, ChatMessage, ChatErrorCode } from '../../shared/chat';
 import { chatErrorMessage } from '../../shared/chat';
-import type { AgentRuntime, AgentRuntimeMessage } from './agent-runtime';
+import type {
+  AgentRuntime,
+  AgentRuntimeMessage,
+  AgentRuntimeModelConfig,
+  ChatModelResolver
+} from './agent-runtime';
 import { AgentRuntimeError, isAbortError } from './agent-runtime';
 import { cloneMessage, cloneState, findThread, formatRunKey, formatScopeKey } from './chat-domain';
 import { ChatStateStore, ScopeDeletedError } from './chat-state-store';
@@ -20,6 +25,10 @@ export interface StartChatRunInput {
   messageId: string;
   attempt: number;
   messages: AgentRuntimeMessage[];
+  /** 线程选择的模型配置；null/省略表示跟随默认模型。 */
+  modelConfigId?: string | null;
+  resolveModel?: ChatModelResolver;
+  systemPrompt?: string;
 }
 
 type RunOutcome =
@@ -142,12 +151,35 @@ export class ChatRunManager {
 
   private async streamToOutcome(run: RunRecord, input: StartChatRunInput): Promise<RunOutcome> {
     const { scope, threadId, messageId, attempt, messages } = input;
+    let model: AgentRuntimeModelConfig | undefined;
+    if (input.resolveModel) {
+      try {
+        model = await input.resolveModel(input.modelConfigId ?? null);
+      } catch (error) {
+        if (run.controller.signal.aborted) return { status: 'stopped' };
+        if (error instanceof AgentRuntimeError) {
+          return {
+            status: 'error',
+            errorCode: error.code,
+            errorMessage: error.message || chatErrorMessage(error.code)
+          };
+        }
+        return {
+          status: 'error',
+          errorCode: 'model-config',
+          errorMessage: chatErrorMessage('model-config')
+        };
+      }
+      if (run.controller.signal.aborted) return { status: 'stopped' };
+    }
     try {
       for await (const delta of this.runtime.stream({
         threadId,
         messages,
         attempt,
-        signal: run.controller.signal
+        signal: run.controller.signal,
+        ...(input.systemPrompt !== undefined ? { systemPrompt: input.systemPrompt } : {}),
+        ...(model !== undefined ? { model } : {})
       })) {
         if (run.controller.signal.aborted) break;
         if (typeof delta !== 'string' || delta.length === 0) continue;

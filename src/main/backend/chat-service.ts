@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type { ChatMessage, ChatScope, ChatSnapshot, ChatStreamEvent } from '../../shared/chat';
 import { DEFAULT_THREAD_TITLE } from '../../shared/chat';
 import { isMode, type Mode } from '../../shared/domain';
-import type { AgentRuntime, AgentRuntimeMessage } from './agent-runtime';
+import type {
+  AgentRuntime,
+  AgentRuntimeMessage,
+  ChatModelResolver
+} from './agent-runtime';
 import {
   buildRuntimeMessages,
   cloneMessage,
@@ -16,12 +20,17 @@ import {
   parseScope,
   parseThreadRequest,
   requireMessageId,
+  requireModelConfigId,
   requireRecord,
   resolveRetryTarget,
   toChatSnapshot
 } from './chat-domain';
 import { ChatRunManager } from './chat-run-manager';
 import { ChatStateStore } from './chat-state-store';
+import {
+  createSystemPromptAssembler,
+  type SystemPromptAssembler
+} from './system-prompt';
 import type { ThreadRepository } from './thread-repository';
 
 export interface ChatServiceOptions {
@@ -30,6 +39,12 @@ export interface ChatServiceOptions {
   store?: ChatStateStore;
   runtime: AgentRuntime;
   resolveWorkspace: (mode: Mode, workspaceId: string) => Promise<boolean> | boolean;
+  /** 主进程模型解析器（读取模型配置与凭据）；省略时真实运行时会报配置缺失。 */
+  resolveModel?: ChatModelResolver;
+  /** 模型选择校验（可选）；默认只校验 ID 格式，由解析器处理失效配置。 */
+  hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
+  /** 系统提示词拼装器；默认为基础提示词 + 空扩展点。 */
+  systemPromptAssembler?: SystemPromptAssembler;
   makeId?: () => string;
   now?: () => string;
   onStreamEvent?: (event: ChatStreamEvent) => void;
@@ -40,6 +55,9 @@ const ACTIVE_RUN_ERROR = '当前对话正在生成回答，请先停止';
 
 export class ChatService {
   private readonly resolveWorkspace: ChatServiceOptions['resolveWorkspace'];
+  private readonly resolveModel?: ChatModelResolver;
+  private readonly hasModelConfig?: ChatServiceOptions['hasModelConfig'];
+  private readonly systemPromptAssembler: SystemPromptAssembler;
   private readonly makeId: () => string;
   private readonly now: () => string;
   private readonly onWarning?: (warning: string) => void;
@@ -49,6 +67,9 @@ export class ChatService {
 
   constructor(options: ChatServiceOptions) {
     this.resolveWorkspace = options.resolveWorkspace;
+    this.resolveModel = options.resolveModel;
+    this.hasModelConfig = options.hasModelConfig;
+    this.systemPromptAssembler = options.systemPromptAssembler ?? createSystemPromptAssembler();
     this.makeId = options.makeId ?? randomUUID;
     this.now = options.now ?? (() => new Date().toISOString());
     this.onWarning = options.onWarning;
@@ -153,6 +174,36 @@ export class ChatService {
     });
   }
 
+  async selectModel(input: unknown): Promise<ChatSnapshot> {
+    const record = requireRecord(input);
+    const { scope: rawScope, threadId } = parseThreadRequest(record);
+    const modelConfigId = requireModelConfigId(record.modelConfigId);
+    if (modelConfigId !== null && this.hasModelConfig) {
+      const exists = await this.hasModelConfig(modelConfigId);
+      if (!exists) throw new Error('模型配置不存在');
+    }
+    const scope = await this.resolveScope(rawScope);
+    return this.withScopeOp(scope, async () => {
+      this.assertNoActiveRun(scope, threadId);
+      const now = this.now();
+      const state = await this.store.mutate(scope, (current) => {
+        const thread = findThread(current, threadId);
+        const nextThread = cloneThread(thread);
+        if (modelConfigId === null) {
+          delete nextThread.modelConfigId;
+        } else {
+          nextThread.modelConfigId = modelConfigId;
+        }
+        nextThread.updatedAt = now;
+        return {
+          threads: current.threads.map((item) => (item.id === threadId ? nextThread : item)),
+          activeThreadId: current.activeThreadId
+        };
+      });
+      return toChatSnapshot(scope, state);
+    });
+  }
+
   async sendMessage(input: unknown): Promise<ChatSnapshot> {
     const record = requireRecord(input);
     const { scope: rawScope, threadId } = parseThreadRequest(record);
@@ -160,6 +211,7 @@ export class ChatService {
     const scope = await this.resolveScope(rawScope);
     return this.withScopeOp(scope, async () => {
       this.assertNoActiveRun(scope, threadId);
+      const systemPrompt = await this.systemPromptAssembler({ threadId });
       const now = this.now();
       const userMessage: ChatMessage = {
         id: this.makeId(),
@@ -178,9 +230,11 @@ export class ChatService {
         replyToMessageId: userMessage.id
       };
       let runtimeMessages: AgentRuntimeMessage[] = [];
+      let modelConfigId: string | null = null;
       const state = await this.store.mutate(scope, (current) => {
         this.assertNoActiveRun(scope, threadId);
         const thread = findThread(current, threadId);
+        modelConfigId = thread.modelConfigId ?? null;
         runtimeMessages = buildRuntimeMessages([...thread.messages, userMessage]);
         const nextMessages = [
           ...thread.messages.map((message) => cloneMessage(message)),
@@ -202,7 +256,10 @@ export class ChatService {
         threadId,
         messageId: assistantMessage.id,
         attempt: 1,
-        messages: runtimeMessages
+        messages: runtimeMessages,
+        modelConfigId,
+        systemPrompt,
+        ...(this.resolveModel ? { resolveModel: this.resolveModel } : {})
       });
       return toChatSnapshot(scope, state);
     });
@@ -215,14 +272,17 @@ export class ChatService {
     const scope = await this.resolveScope(rawScope);
     return this.withScopeOp(scope, async () => {
       this.assertNoActiveRun(scope, threadId);
+      const systemPrompt = await this.systemPromptAssembler({ threadId });
       const now = this.now();
       const newMessageId = this.makeId();
       let attempt = 1;
       let runtimeMessages: AgentRuntimeMessage[] = [];
+      let modelConfigId: string | null = null;
       const state = await this.store.mutate(scope, (current) => {
         this.assertNoActiveRun(scope, threadId);
         const thread = findThread(current, threadId);
         const resolved = resolveRetryTarget(thread, targetMessageId);
+        modelConfigId = thread.modelConfigId ?? null;
         attempt = (resolved.target.attempt ?? 1) + 1;
         runtimeMessages = buildRuntimeMessages(resolved.contextMessages);
         const assistantMessage: ChatMessage = {
@@ -249,7 +309,10 @@ export class ChatService {
         threadId,
         messageId: newMessageId,
         attempt,
-        messages: runtimeMessages
+        messages: runtimeMessages,
+        modelConfigId,
+        systemPrompt,
+        ...(this.resolveModel ? { resolveModel: this.resolveModel } : {})
       });
       return toChatSnapshot(scope, state);
     });
