@@ -67,6 +67,7 @@ node scripts/verify-markdown-editor.mjs
 
 补充说明：
 
+- 回归确认：在同一合并后构建上另执行 `node scripts/verify-right-sidebar.mjs --skip-build`，结果 `右侧栏真机验证通过：10/10 项检查，5 张截图`（exit 0）；该脚本的证据文件未改动，保持 ticket 17 原证据。
 - 第 8 项负向 API 检查故意触发主进程拒绝；Electron 主进程 stderr 会输出 `Error occurred in handler for 'workbench:create-markdown-file' / 'workbench:save-markdown-file'` 的预期错误日志（渲染进程只收到固定中文错误，不会收到堆栈/路径）；这些不是失败，渲染层诊断为零错误，见证据 `diagnostics`。
 - 第 8 项符号链接用 Windows 目录 junction 验证，实际创建成功并拒绝（证据 `securityCases.symlinkRejected = true`）；无权限环境会跳过并在 `facts.symlinkCaseSkipped` 标记。
 - 未执行人工长时间编辑/超大文档性能压测；1 MB 编辑上限由单元测试覆盖。
