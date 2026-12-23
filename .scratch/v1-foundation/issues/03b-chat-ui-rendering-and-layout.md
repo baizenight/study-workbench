@@ -4,7 +4,7 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；23：架构 prefactor：共享 fs-store 内核与统一退出协调（用户确认 03a 后插入，再开 03b/03c）
 
-**Status:** in-progress
+**Status:** needs-rework
 
 ## Testing Decisions
 
@@ -31,3 +31,9 @@
 - [ ] `pnpm verify` 通过；测试覆盖 Markdown/公式 fixture、右栏折叠、Composer 占位与线程重命名/删除入口
 
 ## Comments
+
+- 2026-12-23 PM 复审（基于 `ticket/03b-chat-ui-rendering-and-layout` @ `23232c9`，两轴只读子审查 + PM 复跑）：**需要返工（Spec 轴阻塞 1 项；Standards 轴通过）**。
+  - 已通过且可复核的部分：Codex 式布局与右栏空壳（`WorkspacePage.tsx` 顶部工作区信息、右栏折叠按钮 `aria-expanded/aria-controls`、`hidden` 空壳容器、折叠/展开时对话草稿与状态保留）；Markdown 标题/列表/表格/代码块/引用与 XSS 防护（复用共享 `SafeMarkdown`，固定 fixture 与流式/停止/重试测试通过）；Composer 占位（附件/预设/模型禁用占位，明确标注后续接入，发送/停止与 03a 契约一致）；线程重命名/删除入口与侧边栏线程列表同步；新样式仅消费设计令牌，暗/亮对比度与既有页面回归测试通过；`app.css` 将 `.library-digest-rendered` 后代选择器迁至 `.library-digest-markdown` 与共享 Markdown 根 DOM 一致。PM 在工作树运行 `pnpm verify` 全绿；Standards 轴子审查定向测试 8 文件 78 用例通过；无票外改动、未改票文件/依赖/契约、commit 带 `(ticket 03b)`。
+  - **阻塞项（Spec 轴 P1，公式未真正渲染）**：`src/renderer/markdown/render.tsx:36-46,154-164` 仅把公式源码放入 `role="math"` 的普通 `<span>`/`<div>`，界面与截图中显示的仍是字面 LaTeX（如 `a = \frac{F}{m}`）；`tests/renderer/chat-rendering.test.tsx:225-231` 也只断言字面字符串，未验证排版结果。票验收要求「行内/块级数学公式正确渲染」且 Testing Decisions 要求「渲染依赖本地打包、不访问网络」，当前未满足（`src/renderer/markdown/README.md:23` 与根 README:205 也承认公式渲染器尚未接入）。
+  - **返工范围（仅修阻塞项及因此失效的证据/文档）**：在共享 `src/renderer/markdown` 渲染层接入本地打包、离线可用的成熟公式渲染器（如固定精确版本的 KaTeX；不改既有 Electron/核心锁定版本，不引入 CDN/远程字体或网络资源），保留既有安全 AST/原始 HTML 不执行/长度与节点上限/解析失败兜底；无效公式或超限时必须显示可读兜底而非崩溃或裸源码误导。补充行为级测试：断言真实排版 DOM（如 `.katex` 排版节点/数学结构）而不仅是字面源码、无效公式兜底、行内/块级公式在流式输出与普通消息中均正常、渲染过程无网络请求；重新生成 1512×982 暗/亮截图与 `docs/ui/chat-markdown-evidence.json`（含真实排版证据），同步更新 `src/renderer/markdown/README.md` 与根 `README.md` 中公式渲染/03b 状态描述。完成后跑 `pnpm verify` 与真机截图/自检 harness 并提供证据。返工前先在工作树内 `git merge master`（已合入 23 与 14，README 可能冲突，保留双方内容），commit 带 `(ticket 03b)`，不改票文件，不合并 master。
+  - 非阻塞 backlog（不混入本轮返工）：顶部栏展示工作区信息而线程标题位于第二层头部、右栏按钮位置可按 Codex 视觉再调；证据 JSON 缺生成脚本/时间戳且亮色段字段不全、`y=-140` 为自动滚动导致的上滚节点并非裁切；`tests/renderer/chat-*.test.tsx` 脚手架与 `chat-workspace.test.tsx` 重复，宜抽共享渲染层对话测试 helper；`app.css` 选择器迁移缺一致性断言测试且 `markdown/README.md:9` 仍写旧类名；`ChatPanel.tsx:47-53` 使用默认 `MarkdownErrorBoundary` 但无「复制原文」入口，建议自定义兜底文案或补复制入口；流式输出每个 delta 全量重解析 Markdown（受解析预算约束），长回答后续可节流/增量；根 README:15 与测试/截图清单在合并收尾时统一同步；删除线程暂缺确认；亮/暗对比度组合可在后续样式测试中显式列出。
