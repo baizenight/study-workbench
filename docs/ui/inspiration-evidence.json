@@ -1,0 +1,523 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-23T13:33:19.362Z",
+  "durationMs": 14603,
+  "script": "scripts/verify-inspiration-ui.mjs",
+  "command": "node scripts/verify-inspiration-ui.mjs --out-dir docs/ui/screenshots",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "devicePixelRatio": 1
+  },
+  "inspiration": {
+    "dataRoot": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-10-inspiration-iwZdSN/data",
+    "guidance": {
+      "homeText": "尚未配置默认模型，请先在「个人 → 模型设置」中添加并配置默认模型去配置模型",
+      "homeLink": "#/profile",
+      "pageHeading": "尚未配置可用模型",
+      "pageText": "尚未配置可用模型尚未配置默认模型，请先在「个人 → 模型设置」中添加并配置默认模型每日灵感需要调用你配置的模型生成。前往「个人 → 模型设置」添加模型并设为默认后，即可生成今日灵感。去配置模型重新检查",
+      "pageLink": "#/profile",
+      "modelRequestCount": 0,
+      "cacheFileExists": false
+    },
+    "modelConfig": {
+      "id": "a72220f1-1cf9-4d76-a140-0b335de02820",
+      "name": "本地灵感验收模型",
+      "providerTemplateId": "ollama",
+      "baseUrl": "http://127.0.0.1:54385/v1",
+      "model": "mock-inspiration-model",
+      "hasApiKey": false,
+      "defaultModelConfigId": "a72220f1-1cf9-4d76-a140-0b335de02820"
+    },
+    "background": {
+      "requestCountOnProfile": 0,
+      "cacheFileExistsOnProfile": false,
+      "modelRequestCountAfterHomeOpen": 1
+    },
+    "firstGeneration": {
+      "dateKey": "2026-12-23",
+      "generatedAt": "2026-12-23T13:33:08.759Z",
+      "modelRequestCount": 1,
+      "requestUserPrompt": "请围绕以下取材来源生成今日灵感：\n最近使用的备考预设：通用\n预设说明：均衡通用，按问题类型灵活调整讲解方式",
+      "requestSystemPromptLength": 248,
+      "cacheItems": [
+        {
+          "term": "边际效用",
+          "explanation": "每多消费一单位商品，带来的新增满足感通常会逐渐减少。"
+        },
+        {
+          "term": "机会成本",
+          "explanation": "选择一种用途时所放弃的其他用途中价值最高的那一项。"
+        },
+        {
+          "term": "元认知",
+          "explanation": "对自己思考过程的觉察与调节，例如检查自己是否真正理解。"
+        },
+        {
+          "term": "间隔重复",
+          "explanation": "把复习分散到逐渐拉长的时间间隔里，更容易形成长期记忆。"
+        }
+      ],
+      "cacheSource": {
+        "kind": "default-preset",
+        "labels": [
+          "通用"
+        ],
+        "detail": "均衡通用，按问题类型灵活调整讲解方式"
+      },
+      "cacheModelName": "本地灵感验收模型",
+      "cardState": {
+        "pill": "每日 4 条",
+        "footer": "取自默认备考预设：通用 · 已缓存本地换一批",
+        "titles": [
+          "边际效用",
+          "机会成本"
+        ],
+        "refreshDisabled": false
+      }
+    },
+    "sameDayReload": {
+      "modelRequestCount": 1,
+      "firstTerm": "边际效用",
+      "cacheDateKey": "2026-12-23"
+    },
+    "refresh": {
+      "modelRequestCount": 2,
+      "items": [
+        {
+          "term": "锚定效应",
+          "explanation": "人们做判断时容易过度依赖最先接触到的那个数字或信息。"
+        },
+        {
+          "term": "沉没成本",
+          "explanation": "已经付出且无法收回的成本，不应再影响对未来的选择。"
+        },
+        {
+          "term": "框架效应",
+          "explanation": "同一件事换一种表述方式，可能会改变人的决策偏好。"
+        },
+        {
+          "term": "损失厌恶",
+          "explanation": "面对同样数量的收益和损失时，损失带来的痛感通常更强。"
+        }
+      ],
+      "cacheGeneratedAt": "2026-12-23T13:33:10.587Z"
+    },
+    "recentPreset": {
+      "threadSetup": {
+        "workspaceId": "04d46135-40be-412e-9c7f-6ae8fe23277a",
+        "threadId": "2c9fdd0a-c08d-46a2-8bbf-37097d24f98b"
+      },
+      "modelRequestCount": 3,
+      "requestUserPrompt": "请围绕以下取材来源生成今日灵感：\n最近使用的备考预设：数学\n预设说明：定义与公式先行，完整推导与例题不跳步",
+      "cacheSource": {
+        "kind": "recent-preset",
+        "labels": [
+          "数学"
+        ],
+        "detail": "定义与公式先行，完整推导与例题不跳步"
+      }
+    },
+    "timerSubjects": {
+      "subject": {
+        "id": "sub_eda27305-20b4-468f-a876-13e76a6e0f2b",
+        "name": "高等数学",
+        "createdAt": "2026-12-23T13:33:11.067Z",
+        "updatedAt": "2026-12-23T13:33:11.067Z"
+      },
+      "record": {
+        "id": "rec-inspiration-verify-1",
+        "subjectId": "sub_eda27305-20b4-468f-a876-13e76a6e0f2b",
+        "subjectName": "高等数学",
+        "mode": "stopwatch",
+        "startedAt": "2026-12-23T13:23:11.070Z",
+        "endedAt": "2026-12-23T13:33:11.070Z",
+        "effectiveSeconds": 600,
+        "date": "2026-12-23"
+      },
+      "modelRequestCount": 4,
+      "requestUserPrompt": "请围绕以下取材来源生成今日灵感：\n最近 7 天计时科目：高等数学",
+      "cacheSource": {
+        "kind": "timer-subjects",
+        "labels": [
+          "高等数学"
+        ]
+      },
+      "cacheDateKey": "2026-12-23",
+      "pageState": {
+        "titles": [
+          "光合作用",
+          "细胞呼吸",
+          "酶",
+          "稳态"
+        ],
+        "texts": [
+          "绿色植物利用光能，把二氧化碳和水合成有机物并释放氧气的过程。",
+          "细胞分解有机物释放能量，并生成二氧化碳和水的过程。",
+          "由细胞产生、能催化生化反应并在反应前后保持自身不变的物质。",
+          "生物体通过调节机制维持内部环境相对稳定的状态。"
+        ],
+        "footer": "取自最近 7 天计时科目：高等数学 · 已缓存本地模型：本地灵感验收模型"
+      }
+    },
+    "failureRetry": {
+      "failureStatus": 503,
+      "errorText": "模型服务暂时不可用，请稍后重试重试",
+      "cachePreservedOnFailure": true,
+      "modelRequestCountAfterFailure": 5,
+      "retryModelRequestCount": 6,
+      "retryItems": [
+        {
+          "term": "需求价格弹性",
+          "explanation": "商品价格变动百分之一时，需求量相应变动的百分比。"
+        },
+        {
+          "term": "消费者剩余",
+          "explanation": "消费者愿意支付的最高价格与实际支付价格之间的差额。"
+        },
+        {
+          "term": "生产者剩余",
+          "explanation": "生产者实际得到的价格与其愿意接受的最低价格之间的差额。"
+        },
+        {
+          "term": "边际成本",
+          "explanation": "每多生产一单位产品所增加的总成本。"
+        }
+      ],
+      "retryItemsVisible": true
+    },
+    "restart": {
+      "modelRequestCount": 6,
+      "cacheItems": [
+        {
+          "term": "需求价格弹性",
+          "explanation": "商品价格变动百分之一时，需求量相应变动的百分比。"
+        },
+        {
+          "term": "消费者剩余",
+          "explanation": "消费者愿意支付的最高价格与实际支付价格之间的差额。"
+        },
+        {
+          "term": "生产者剩余",
+          "explanation": "生产者实际得到的价格与其愿意接受的最低价格之间的差额。"
+        },
+        {
+          "term": "边际成本",
+          "explanation": "每多生产一单位产品所增加的总成本。"
+        }
+      ],
+      "cacheSource": {
+        "kind": "timer-subjects",
+        "labels": [
+          "高等数学"
+        ]
+      },
+      "sameDateKey": true
+    }
+  },
+  "themes": {
+    "samples": [
+      {
+        "view": "home-inspiration",
+        "expectedTheme": "light",
+        "toggled": true,
+        "hash": "#/home",
+        "dataTheme": "light",
+        "snapshotTheme": "light",
+        "bodyBackground": "rgb(243, 240, 232)",
+        "colorScheme": "light",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(242, 238, 230)",
+        "toggleAriaLabel": "切换到深色主题",
+        "expectedBodyBackground": "rgb(243, 240, 232)",
+        "ok": true
+      },
+      {
+        "view": "inspiration-page",
+        "expectedTheme": "dark",
+        "toggled": true,
+        "hash": "#/inspiration",
+        "dataTheme": "dark",
+        "snapshotTheme": "dark",
+        "bodyBackground": "rgb(23, 21, 31)",
+        "colorScheme": "dark",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(37, 40, 53)",
+        "toggleAriaLabel": "切换到浅色主题",
+        "expectedBodyBackground": "rgb(23, 21, 31)",
+        "ok": true
+      }
+    ],
+    "light": {
+      "view": "home-inspiration",
+      "expectedTheme": "light",
+      "toggled": true,
+      "hash": "#/home",
+      "dataTheme": "light",
+      "snapshotTheme": "light",
+      "bodyBackground": "rgb(243, 240, 232)",
+      "colorScheme": "light",
+      "mainBackground": "rgba(0, 0, 0, 0)",
+      "sidebarBackground": "rgb(242, 238, 230)",
+      "toggleAriaLabel": "切换到深色主题",
+      "expectedBodyBackground": "rgb(243, 240, 232)",
+      "ok": true
+    },
+    "dark": {
+      "view": "inspiration-page",
+      "expectedTheme": "dark",
+      "toggled": true,
+      "hash": "#/inspiration",
+      "dataTheme": "dark",
+      "snapshotTheme": "dark",
+      "bodyBackground": "rgb(23, 21, 31)",
+      "colorScheme": "dark",
+      "mainBackground": "rgba(0, 0, 0, 0)",
+      "sidebarBackground": "rgb(37, 40, 53)",
+      "toggleAriaLabel": "切换到浅色主题",
+      "expectedBodyBackground": "rgb(23, 21, 31)",
+      "ok": true
+    }
+  },
+  "screenshots": [
+    {
+      "name": "inspiration-guidance-home-dark",
+      "view": "home-guidance",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/inspiration-guidance-home-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 431435,
+      "sha256": "39d5ce96310fecc6db5b5258ab3cae2c075048b003cf7627f18cf3471b3d2a1f"
+    },
+    {
+      "name": "inspiration-guidance-page-dark",
+      "view": "inspiration-page-guidance",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/inspiration-guidance-page-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 237124,
+      "sha256": "59a4d6968be1ffa88e27fe234cde7dcf85eb0eaf1ec782a6b3eb12c1e421ec3e"
+    },
+    {
+      "name": "inspiration-home-dark",
+      "view": "home",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/inspiration-home-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 441435,
+      "sha256": "661c58cd8529f2edc40b3a61a59100b4fe60a7139432d3e3c8accdc380cd5287"
+    },
+    {
+      "name": "inspiration-page-dark",
+      "view": "inspiration-page",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/inspiration-page-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 260110,
+      "sha256": "f0b9b0060d692eb2a1453cf9237bfda16270d6154ec317ff315275d36714e025"
+    },
+    {
+      "name": "inspiration-home-light",
+      "view": "home",
+      "theme": "light",
+      "path": "docs/ui/screenshots/inspiration-home-light-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 453336,
+      "sha256": "53712a8759f26a38ce73cd829b1721fcfbe70b3b12d13f1693212b3bd7750299"
+    },
+    {
+      "name": "inspiration-page-light",
+      "view": "inspiration-page",
+      "theme": "light",
+      "path": "docs/ui/screenshots/inspiration-page-light-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 283242,
+      "sha256": "43c393d41a1f2e4ba176f25c13433f9ef29a53cd56e7a3ecf044ccc92f51d5a0"
+    },
+    {
+      "name": "inspiration-error-dark",
+      "view": "inspiration-page-error",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/inspiration-error-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 281842,
+      "sha256": "af26d4fccb93eaa3bbd22729984cf08583f2d3dbc1e592eab6ebb035fde96d93"
+    },
+    {
+      "name": "inspiration-retry-dark",
+      "view": "inspiration-page",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/inspiration-retry-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 258161,
+      "sha256": "213005ab8757a9ba3396c5696bc5a4f4f6758b3b98b9962403bed10f71feaa0d"
+    },
+    {
+      "name": "inspiration-home-restart-dark",
+      "view": "home",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/inspiration-home-restart-dark-1440x900.png",
+      "width": 1440,
+      "height": 900,
+      "bytes": 442059,
+      "sha256": "8cb7180f6339d82610a79b1c2a23e486952efb9b39711b9a66e19079bfb153d7"
+    }
+  ],
+  "network": {
+    "requestCount": 3,
+    "requests": [
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/10-daily-inspiration/dist/renderer/assets/index-DUovfFos.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/10-daily-inspiration/dist/renderer/assets/index-DY-17nCm.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/10-daily-inspiration/dist/renderer/index.html"
+    ],
+    "externalRequests": [],
+    "mockModelRequestCount": 6,
+    "mockRequests": [
+      {
+        "index": 1,
+        "model": "mock-inspiration-model",
+        "stream": false,
+        "path": "/v1/chat/completions",
+        "userPrompt": "请围绕以下取材来源生成今日灵感：\n最近使用的备考预设：通用\n预设说明：均衡通用，按问题类型灵活调整讲解方式",
+        "systemPromptLength": 248,
+        "authorizationPresent": false,
+        "failedStatus": null,
+        "batchIndex": 1,
+        "userPromptHasTimerSubjects": false,
+        "userPromptHasPreset": true
+      },
+      {
+        "index": 2,
+        "model": "mock-inspiration-model",
+        "stream": false,
+        "path": "/v1/chat/completions",
+        "userPrompt": "请围绕以下取材来源生成今日灵感：\n最近使用的备考预设：通用\n预设说明：均衡通用，按问题类型灵活调整讲解方式",
+        "systemPromptLength": 248,
+        "authorizationPresent": false,
+        "failedStatus": null,
+        "batchIndex": 2,
+        "userPromptHasTimerSubjects": false,
+        "userPromptHasPreset": true
+      },
+      {
+        "index": 3,
+        "model": "mock-inspiration-model",
+        "stream": false,
+        "path": "/v1/chat/completions",
+        "userPrompt": "请围绕以下取材来源生成今日灵感：\n最近使用的备考预设：数学\n预设说明：定义与公式先行，完整推导与例题不跳步",
+        "systemPromptLength": 248,
+        "authorizationPresent": false,
+        "failedStatus": null,
+        "batchIndex": 3,
+        "userPromptHasTimerSubjects": false,
+        "userPromptHasPreset": true
+      },
+      {
+        "index": 4,
+        "model": "mock-inspiration-model",
+        "stream": false,
+        "path": "/v1/chat/completions",
+        "userPrompt": "请围绕以下取材来源生成今日灵感：\n最近 7 天计时科目：高等数学",
+        "systemPromptLength": 248,
+        "authorizationPresent": false,
+        "failedStatus": null,
+        "batchIndex": 4,
+        "userPromptHasTimerSubjects": true,
+        "userPromptHasPreset": false
+      },
+      {
+        "index": 5,
+        "model": "mock-inspiration-model",
+        "stream": false,
+        "path": "/v1/chat/completions",
+        "userPrompt": "请围绕以下取材来源生成今日灵感：\n最近 7 天计时科目：高等数学",
+        "systemPromptLength": 248,
+        "authorizationPresent": false,
+        "failedStatus": 503,
+        "batchIndex": null,
+        "userPromptHasTimerSubjects": true,
+        "userPromptHasPreset": false
+      },
+      {
+        "index": 6,
+        "model": "mock-inspiration-model",
+        "stream": false,
+        "path": "/v1/chat/completions",
+        "userPrompt": "请围绕以下取材来源生成今日灵感：\n最近 7 天计时科目：高等数学",
+        "systemPromptLength": 248,
+        "authorizationPresent": false,
+        "failedStatus": null,
+        "batchIndex": 5,
+        "userPromptHasTimerSubjects": true,
+        "userPromptHasPreset": false
+      }
+    ]
+  },
+  "diagnostics": {
+    "exceptions": [],
+    "consoleErrors": [],
+    "logErrors": [],
+    "dialogs": [],
+    "errors": []
+  },
+  "cleanup": {
+    "keptData": false,
+    "tempRemoved": true,
+    "mockServerClosed": true,
+    "errors": []
+  },
+  "checks": [
+    {
+      "name": "校验构建产物并启动隔离的真实 Electron 窗口与本地 mock 模型服务",
+      "ok": true
+    },
+    {
+      "name": "未配置可用模型时首页显示配置引导，无模型请求且不写缓存",
+      "ok": true
+    },
+    {
+      "name": "配置模型后停留在个人页不生成灵感（无后台任务/无请求），回到主页才首次生成",
+      "ok": true
+    },
+    {
+      "name": "同日重载页面复用本地缓存，不重复调用模型",
+      "ok": true
+    },
+    {
+      "name": "换一批手动重新生成并更新缓存",
+      "ok": true
+    },
+    {
+      "name": "取材规则：有考试对话线程时取最近使用的备考预设，并在请求中可验证",
+      "ok": true
+    },
+    {
+      "name": "取材规则：最近 7 天计时科目优先于备考预设，并在请求/页面/缓存中可验证",
+      "ok": true
+    },
+    {
+      "name": "暗/亮主题下每日灵感页与主页正常渲染并截图",
+      "ok": true
+    },
+    {
+      "name": "模型服务失败时显示可读原因并保留旧缓存，重试后成功更新缓存",
+      "ok": true
+    },
+    {
+      "name": "重启应用后同日再次打开复用本地缓存，不重复调用模型",
+      "ok": true
+    },
+    {
+      "name": "清理隔离进程与临时目录；无外部请求、无页面异常/控制台错误/弹窗",
+      "ok": true
+    }
+  ]
+}

@@ -2,11 +2,10 @@ import { Icon } from '../components/Icon';
 import { TimerRing } from '../components/TimerRing';
 import { TodoCard } from '../components/todo/TodoCard';
 import { TrendChart } from '../components/TrendChart';
+import { InspirationCard } from '../inspiration/InspirationCard';
 import { usePresets } from '../presets/PresetProvider';
 import {
   HOME_HERO,
-  HOME_INSPIRATIONS,
-  HOME_INSPIRATION_FOOTER,
   HOME_STATS,
   HOME_TIMER,
   HOME_TIMER_MODES
@@ -145,38 +144,7 @@ export function HomePage(): React.JSX.Element {
             <TrendChart />
           </section>
 
-          <section className="card inspiration-card" aria-label="灵感">
-            <header className="card-header">
-              <div className="card-title-group">
-                <h2 className="card-title">灵感</h2>
-                <span className="card-pill">每日 4 条</span>
-              </div>
-              <a className="card-link" href="#/inspiration">
-                每日灵感
-                <Icon name="arrow-right" size={14} />
-              </a>
-            </header>
-            <ol className="inspiration-list">
-              {HOME_INSPIRATIONS.map((item, index) => (
-                <li key={item.id} className="inspiration-item">
-                  <span className="inspiration-number">
-                    {String(index + 1).padStart(2, '0')}
-                  </span>
-                  <div className="inspiration-body">
-                    <h3 className="inspiration-title">{item.title}</h3>
-                    <p className="inspiration-text">{item.text}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <footer className="inspiration-footer">
-              <span>{HOME_INSPIRATION_FOOTER}</span>
-              <button type="button" className="inspiration-refresh" disabled>
-                换一批
-                <Icon name="refresh" size={14} />
-              </button>
-            </footer>
-          </section>
+          <InspirationCard />
         </div>
       </div>
     </section>

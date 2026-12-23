@@ -1,5 +1,6 @@
 import type { ConnectionTestResult, Snapshot } from '../shared/domain';
 import type { ChatSnapshot, ChatStreamEvent } from '../shared/chat';
+import type { InspirationResponse } from '../shared/inspiration';
 import type { PresetExportFile, PresetSnapshot } from '../shared/presets';
 import type { TimerSnapshot } from '../shared/timer';
 import type { TodoSnapshot } from '../shared/todo';
@@ -257,6 +258,12 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.watchWorkspaceFiles, input) as Promise<WorkspaceFilesSnapshot>,
     unwatchWorkspaceFiles: (input: WorkspaceFilesScopeRequest) =>
       invoke(IPC_CHANNELS.unwatchWorkspaceFiles, input) as Promise<void>,
+    getDailyInspiration: () =>
+      invoke(IPC_CHANNELS.getDailyInspiration) as Promise<InspirationResponse>,
+    refreshDailyInspiration: () =>
+      invoke(IPC_CHANNELS.refreshDailyInspiration) as Promise<InspirationResponse>,
+    cancelInspirationGeneration: () =>
+      invoke(IPC_CHANNELS.cancelInspirationGeneration) as Promise<void>,
     onAppCloseRequest: (listener: () => void) => subscribeAppCloseRequest(listener),
     onChatStream: (listener: (event: ChatStreamEvent) => void) =>
       subscribeChatStream(listener),

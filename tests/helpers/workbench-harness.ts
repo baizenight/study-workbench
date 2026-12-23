@@ -20,6 +20,17 @@ import { openWhiteNoiseStore, type WhiteNoiseStore } from '../../src/main/backen
 import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
 import { openPresetStore, type PresetStore } from '../../src/main/backend/preset-store';
 import { registerPresetIpc } from '../../src/main/backend/preset-ipc';
+import {
+  openInspirationService,
+  type InspirationService,
+  type InspirationServiceHooks
+} from '../../src/main/backend/inspiration-service';
+import { registerInspirationIpc } from '../../src/main/backend/inspiration-ipc';
+import { createInspirationModelResolver, createInspirationSourceResolver } from '../../src/main/backend/inspiration-runtime';
+import {
+  createMockInspirationModelClient,
+  type InspirationModelClient
+} from '../../src/main/backend/inspiration-model-client';
 import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
 import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
@@ -71,6 +82,10 @@ export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStor
   chatMakeId?: () => string;
   chatNow?: () => string;
   chatRepositoryHooks?: FileThreadRepositoryHooks;
+  /** 每日灵感模型客户端；缺省使用离线确定性 mock。 */
+  inspirationModelClient?: InspirationModelClient;
+  inspirationNow?: () => Date;
+  inspirationHooks?: InspirationServiceHooks;
 }
 
 export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
@@ -146,6 +161,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   let store: WorkbenchStore;
   let timerStore: TimerStore;
   let presetStore: PresetStore;
+  let inspirationService: InspirationService;
   let whiteNoiseStore: WhiteNoiseStore;
   const ipc = createFakeIpcMain();
 
@@ -198,6 +214,21 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       ...(options.chatNow ? { now: options.chatNow } : {})
     });
     whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
+    inspirationService = await openInspirationService({
+      dataRoot,
+      resolveModel: createInspirationModelResolver(store),
+      resolveSource: createInspirationSourceResolver({
+        dataRoot,
+        timerStore,
+        presetStore,
+        ...(options.inspirationNow ? { now: options.inspirationNow } : {}),
+        ...(options.onWarning ? { onWarning: options.onWarning } : {})
+      }),
+      modelClient: options.inspirationModelClient ?? createMockInspirationModelClient(),
+      ...(options.inspirationNow ? { now: options.inspirationNow } : {}),
+      ...(options.onWarning ? { onWarning: options.onWarning } : {}),
+      ...(options.inspirationHooks ? { hooks: options.inspirationHooks } : {})
+    });
   };
 
   const register = (): void => {
@@ -215,6 +246,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     });
     registerWhiteNoiseIpc(ipc.ipcMain, whiteNoiseStore, { isTrustedSender: () => true });
     registerPresetIpc(ipc.ipcMain, presetStore, { isTrustedSender: () => true });
+    registerInspirationIpc(ipc.ipcMain, inspirationService, { isTrustedSender: () => true });
     registerWorkspaceFilesIpc(ipc.ipcMain, workspaceFileService, {
       isTrustedSender: () => true,
       sendEvent: (event: WorkspaceFilesChangedEvent) => {
@@ -244,6 +276,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     runtime,
     shellCalls,
     restart: async () => {
+      await inspirationService.dispose();
       await workspaceFileService.dispose();
       await chatService.dispose();
       await store.dispose();
@@ -253,6 +286,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       register();
     },
     dispose: async () => {
+      await inspirationService.dispose();
       await workspaceFileService.dispose();
       await chatService.dispose();
       await store.dispose();
