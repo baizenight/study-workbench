@@ -4,7 +4,7 @@
 
 **Blocked by:** 01：应用骨架与工作区；02：个人设置与模型配置（BYOK）
 
-**Status:** needs-rework
+**Status:** ready-to-merge
 
 ## Testing Decisions
 
@@ -22,15 +22,15 @@
 
 ## 验收标准
 
-- [ ] 备考工作区可新建、切换、重命名、删除对话线程；操作持久化到该工作区 `threads/threads.json`，重启/重载后线程与消息历史仍在
-- [ ] 对话线程与消息按工作区隔离，切换工作区或模式互不可见；探索模式仍保持现有「探索模式 · 即将上线」占位
-- [ ] 底部输入框发送消息后得到流式输出（文本逐步出现）；可中途停止；停止后可重试并得到新的回答
-- [ ] 使用 Mock 运行时、无需 API Key 即可自动化验证发送、流式、停止、重试与错误可读提示
-- [ ] 所有模型调用只经 `AgentRuntime` 接口；Mock 可通过依赖注入替换，渲染层与线程仓库不直接依赖具体提供者
-- [ ] 发送/停止/重试通过固定 IPC 通道与固定主进程→渲染层事件通道传输，具备发送方与参数校验；不新增任意通道订阅
-- [ ] 模型错误（至少网络、鉴权、模型不存在三类）以可读中文错误呈现，并可重试
-- [ ] 新界面只消费现有设计令牌、无硬编码颜色；不破坏 01/02/06/07/12 既有功能与测试
-- [ ] `pnpm verify` 通过；测试覆盖后端线程持久化、Mock 运行时、IPC 契约与渲染层对话流程
+- [x] 备考工作区可新建、切换、重命名、删除对话线程；操作持久化到该工作区 `threads/threads.json`，重启/重载后线程与消息历史仍在
+- [x] 对话线程与消息按工作区隔离，切换工作区或模式互不可见；探索模式仍保持现有「探索模式 · 即将上线」占位
+- [x] 底部输入框发送消息后得到流式输出（文本逐步出现）；可中途停止；停止后可重试并得到新的回答
+- [x] 使用 Mock 运行时、无需 API Key 即可自动化验证发送、流式、停止、重试与错误可读提示
+- [x] 所有模型调用只经 `AgentRuntime` 接口；Mock 可通过依赖注入替换，渲染层与线程仓库不直接依赖具体提供者
+- [x] 发送/停止/重试通过固定 IPC 通道与固定主进程→渲染层事件通道传输，具备发送方与参数校验；不新增任意通道订阅
+- [x] 模型错误（至少网络、鉴权、模型不存在三类）以可读中文错误呈现，并可重试
+- [x] 新界面只消费现有设计令牌、无硬编码颜色；不破坏 01/02/06/07/12 既有功能与测试
+- [x] `pnpm verify` 通过；测试覆盖后端线程持久化、Mock 运行时、IPC 契约与渲染层对话流程
 
 ## Comments
 
@@ -63,3 +63,5 @@
   - 非阻塞 backlog（P2）：渲染层测试 `chat-write-failure.test.tsx:29-41,72-73` 按 `writeCalls === 3` 注入故障，耦合精确写序列，且 `writeCalls >= 4` 未真正证明恢复时二次尝试写盘；建议统一 `FileThreadRepositoryHooks.beforeWrite` 与 `MemoryThreadRepository.beforeWrite` 载荷（提供 state），按内容注入。后端测试 `chat-service-recovery.test.ts:220-221`、`chat-service-concurrency.test.ts:181-182` 的精确写次数断言可放宽为 `>=`。终态迁移逻辑（`chat-state-store.ts:169-181` 与 `chat-run-manager.ts:196-211`）、提交清理逻辑（`chat-state-store.ts:108-111` 与 `:185-188`）、恢复流程 try/catch 形状存在重复，可抽共享 helper 或提交 helper。`RecoveredStreamingResult.state` 调用方未使用。README.md:109「磁盘、内存与广播事件保持一致」表述与双写失败时磁盘仍为 streaming 的描述略矛盾，建议明确「可落盘路径一致；双写失败时以内存覆盖层自愈，并在下次成功写盘/重启归一化时收敛」；`README.md:107` 孤儿停止写盘失败时的行为可补一句。`chat-service-recovery.test.ts` 后续可拆分。Spec 子审查另观察 `tests/renderer/library-page.test.tsx:462` 在并行全量测试时偶发抖动、单跑通过，属既有并行负载稳定性 backlog。
   - 验证记录：PM 在工作树内运行 `pnpm verify`：typecheck 通过、build 通过；另跑全量 `pnpm test`：78 个测试文件、861 个用例全部通过（33.63s）；Spec 轴子审查单独运行 typecheck、11 个对话相关测试文件 72 用例全通过。分支未修改任何 `.scratch` 票文件。
   - 返工范围（只修阻塞项）：移除 `tests/backend/chat-service-recovery.test.ts:447-463` 对私有 `store.entries` / `ScopeEntry` 的 `as unknown as` 穿透，改为公共接口层（或显式依赖注入）构造并验证孤儿 streaming 修复。要求不改生产行为、不顺手处理 P2 backlog；完成后 commit 带 `(ticket 03a)`，不改票文件，不合并 master；先在工作树内 `git merge master`，交付前运行 `pnpm verify` 并报告全量测试结果。
+
+- 2026-12-23 PM 审核（第四轮，基于 `ticket/03a-chat-thread-core-slice` @ `18e1868`，对比 master @ `7f120f1`，两轴复核）：**通过（ready-to-merge）**。上轮唯一阻塞项 P1-1 已修复：`tests/backend/chat-service-recovery.test.ts` 的孤儿 streaming 用例不再穿透 `ChatService` 私有 `store.entries` 或复制 `ScopeEntry` 内部结构，改为通过公开 `store.mutate` 写入孤儿 streaming 状态，并给 `ChatServiceOptions` 增加显式可选 `store` 注入，经真实 `ChatService.stopMessage` 验证修复后的消息（`stopped`、保留部分内容、清除 error 字段、`attempt`/`replyToMessageId` 保留）、`thread.updatedAt`、磁盘持久化、快照与唯一 `message-updated` 广播完全一致；生产行为未改变，仅新增可选依赖注入字段，符合契约只增不改。前两轮 Spec 闭环保持，分支已合入 master @ `7f120f1` 且未改任何票文件、工作树干净。验证：PM 在工作树运行 `pnpm verify` 全绿（typecheck 通过 + **85 个文件、1025 个用例全部通过** + build 通过，39.60s；其中 `chat-service-recovery.test.ts` 7 用例单独复跑通过）。九项验收标准全部勾选。残留非阻塞 P2 backlog（渲染层/后端测试的写次数耦合、终态迁移/提交/恢复 helper 去重、`RecoveredStreamingResult.state` 未使用、README:109 双写失败表述精度、测试文件后续拆分等）记录在案，不阻塞合并。状态置为 `ready-to-merge`，随后走 `finish` 门禁合并。
