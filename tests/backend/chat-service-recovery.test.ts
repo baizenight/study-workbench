@@ -196,13 +196,14 @@ describe('ChatService 崩溃恢复、终态一致性与并发增量', () => {
     }
   });
 
-  it('终态写盘失败时回滚到已持久化状态并广播一致事件，重启后规范化为 stopped 且可重试', async () => {
+  it('终态写盘失败时当前会话内恢复为可重试错误并落盘，无需重启即可重试与继续发送', async () => {
     const h = createChatHarness();
     const created = await h.service.createThread(EXAM_SCOPE);
     const threadId = created.activeThreadId!;
     const sent = await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content: '问题' });
     const assistantId = sent.threads[0]!.messages[1]!.id;
     const initialWrites = h.repository.writes.length;
+    const initialAttempts = h.repository.writeAttempts.length;
     expect(initialWrites).toBe(2);
     h.repository.failNextWrite = true;
 
@@ -210,23 +211,25 @@ describe('ChatService 崩溃恢复、终态一致性与并发增量', () => {
     call.push('答复');
     call.finish();
 
-    const rollbackEvent = await h.events.waitFor(
+    const recoveredEvent = await h.events.waitFor(
       (event) => event.type === 'message-updated' && event.message.id === assistantId
     );
-    if (rollbackEvent.type !== 'message-updated') throw new Error('事件类型不符');
+    if (recoveredEvent.type !== 'message-updated') throw new Error('事件类型不符');
 
     expect(h.warnings.some((warning) => warning.includes('对话线程终态保存失败'))).toBe(true);
-    expect(h.repository.writes).toHaveLength(initialWrites);
-    expect(h.repository.writeAttempts).toHaveLength(initialWrites + 1);
+    expect(h.repository.writes).toHaveLength(initialWrites + 1);
+    expect(h.repository.writeAttempts).toHaveLength(initialAttempts + 2);
     const persistedAfterFailure = h.repository.getPersistedState(EXAM_SCOPE);
     const persistedAssistant = persistedAfterFailure.threads[0]!.messages[1]!;
     expect(persistedAssistant).toMatchObject({
       id: assistantId,
-      status: 'streaming',
-      content: '',
-      attempt: 1
+      status: 'error',
+      content: '答复',
+      attempt: 1,
+      errorCode: 'unknown',
+      errorMessage: '回答保存失败，请重试'
     });
-    expect(rollbackEvent.message).toEqual(persistedAssistant);
+    expect(recoveredEvent.message).toEqual(persistedAssistant);
     expect(updatedEvents(h.events.events)).toHaveLength(1);
     expect(
       updatedEvents(h.events.events).some((event) => event.message.status === 'complete')
@@ -237,28 +240,11 @@ describe('ChatService 崩溃恢复、终态一致性与并发增量', () => {
     expect(snapshotAfterFailure.activeThreadId).toBe(persistedAfterFailure.activeThreadId);
     expect(snapshotAfterFailure.threads[0]!.messages[1]).toMatchObject({
       id: assistantId,
-      status: 'streaming',
-      content: ''
+      status: 'error',
+      content: '答复',
+      errorCode: 'unknown',
+      errorMessage: '回答保存失败，请重试'
     });
-
-    await h.restart();
-    const warningsBeforeRestartSnapshot = h.warnings.length;
-    const recovered = await h.getSnapshot();
-    expect(recovered.threads[0]!.messages[1]).toMatchObject({
-      id: assistantId,
-      status: 'stopped',
-      content: '',
-      attempt: 1
-    });
-    expect(recovered.threads[0]!.messages[1]!.errorCode).toBeUndefined();
-    expect(recovered.threads[0]!.messages[1]!.errorMessage).toBeUndefined();
-    expect(h.warnings).toHaveLength(warningsBeforeRestartSnapshot);
-    const persistedAfterRecovery = h.repository.getPersistedState(EXAM_SCOPE);
-    expect(persistedAfterRecovery).toEqual({
-      threads: recovered.threads,
-      activeThreadId: recovered.activeThreadId
-    });
-    expect(h.repository.writes).toHaveLength(initialWrites + 1);
 
     const retried = await h.service.retryMessage({
       ...EXAM_SCOPE,
@@ -286,6 +272,280 @@ describe('ChatService 崩溃恢复、终态一致性与并发增量', () => {
       attempt: 2
     });
 
+    const afterRetry = await h.getSnapshot();
+    expect(afterRetry.threads[0]!.messages[1]).toMatchObject(persistedAssistant);
+    expect(afterRetry.threads[0]!.messages[2]).toMatchObject({
+      id: retryAssistant.id,
+      status: 'complete',
+      content: '重试答复',
+      attempt: 2
+    });
+    expect(h.repository.getPersistedState(EXAM_SCOPE)).toEqual({
+      threads: afterRetry.threads,
+      activeThreadId: afterRetry.activeThreadId
+    });
+
+    const continued = await h.service.sendMessage({
+      ...EXAM_SCOPE,
+      threadId,
+      content: '继续问'
+    });
+    const followUp = continued.threads[0]!.messages[4]!;
+    expect(continued.threads[0]!.messages[3]).toMatchObject({
+      role: 'user',
+      content: '继续问',
+      status: 'complete'
+    });
+    expect(followUp).toMatchObject({ role: 'assistant', status: 'streaming', attempt: 1 });
+    const continueCall = await h.runtime.waitForCall(2);
+    continueCall.push('继续答复');
+    continueCall.finish();
+    await h.events.waitFor(
+      (event) => event.type === 'message-updated' && event.message.id === followUp.id
+    );
+    const finalSnapshot = await h.getSnapshot();
+    expect(finalSnapshot.threads[0]!.messages[1]).toMatchObject({
+      id: assistantId,
+      status: 'error',
+      content: '答复',
+      errorMessage: '回答保存失败，请重试'
+    });
+    expect(finalSnapshot.threads[0]!.messages[4]).toMatchObject({
+      status: 'complete',
+      content: '继续答复'
+    });
+    expect(h.repository.getPersistedState(EXAM_SCOPE)).toEqual({
+      threads: finalSnapshot.threads,
+      activeThreadId: finalSnapshot.activeThreadId
+    });
+
+    await h.restart();
+    const afterRestart = await h.getSnapshot();
+    expect(afterRestart.threads).toEqual(finalSnapshot.threads);
+    expect(h.repository.getPersistedState(EXAM_SCOPE)).toEqual({
+      threads: afterRestart.threads,
+      activeThreadId: afterRestart.activeThreadId
+    });
+  });
+
+  it('终态与恢复终态都写盘失败时当前会话内自愈为可重试错误，后续重试合并落盘且重启保留', async () => {
+    const h = createChatHarness();
+    const created = await h.service.createThread(EXAM_SCOPE);
+    const threadId = created.activeThreadId!;
+    const sent = await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content: '问题' });
+    const assistantId = sent.threads[0]!.messages[1]!.id;
+
+    const call = await h.runtime.waitForCall(0);
+    call.push('部分答复');
+    h.repository.failWrites = true;
+    call.finish();
+
+    const recoveredEvent = await h.events.waitFor(
+      (event) => event.type === 'message-updated' && event.message.id === assistantId
+    );
+    if (recoveredEvent.type !== 'message-updated') throw new Error('事件类型不符');
+
+    expect(h.warnings.some((warning) => warning.includes('对话线程终态保存失败'))).toBe(true);
+    expect(h.warnings.some((warning) => warning.includes('对话线程恢复终态落盘失败'))).toBe(true);
+    const diskAfterFailure = h.repository.getPersistedState(EXAM_SCOPE);
+    expect(diskAfterFailure.threads[0]!.messages[1]).toMatchObject({
+      id: assistantId,
+      status: 'streaming',
+      content: ''
+    });
+    const snapshotAfterFailure = await h.getSnapshot();
+    expect(snapshotAfterFailure.threads[0]!.messages[1]).toMatchObject({
+      id: assistantId,
+      status: 'error',
+      content: '部分答复',
+      attempt: 1,
+      errorCode: 'unknown',
+      errorMessage: '回答保存失败，请重试'
+    });
+    expect(recoveredEvent.message).toEqual(snapshotAfterFailure.threads[0]!.messages[1]);
+    expect(updatedEvents(h.events.events)).toHaveLength(1);
+
+    await h.service.getSnapshot({ mode: 'exam', workspaceId: 'ws-other' });
+    const afterScopeSwitch = await h.getSnapshot();
+    expect(afterScopeSwitch.threads[0]!.messages[1]).toMatchObject({
+      id: assistantId,
+      status: 'error',
+      content: '部分答复',
+      errorMessage: '回答保存失败，请重试'
+    });
+
+    h.repository.failWrites = false;
+    const retried = await h.service.retryMessage({
+      ...EXAM_SCOPE,
+      threadId,
+      messageId: assistantId
+    });
+    const retryAssistant = retried.threads[0]!.messages[2]!;
+    const retryCall = await h.runtime.waitForCall(1);
+    retryCall.push('重试答复');
+    retryCall.finish();
+    await h.events.waitFor(
+      (event) => event.type === 'message-updated' && event.message.id === retryAssistant.id
+    );
+
+    const finalSnapshot = await h.getSnapshot();
+    expect(finalSnapshot.threads[0]!.messages[1]).toMatchObject({
+      id: assistantId,
+      status: 'error',
+      content: '部分答复',
+      errorMessage: '回答保存失败，请重试'
+    });
+    expect(finalSnapshot.threads[0]!.messages[2]).toMatchObject({
+      id: retryAssistant.id,
+      status: 'complete',
+      content: '重试答复',
+      attempt: 2
+    });
+    expect(h.repository.getPersistedState(EXAM_SCOPE)).toEqual({
+      threads: finalSnapshot.threads,
+      activeThreadId: finalSnapshot.activeThreadId
+    });
+
+    await h.restart();
+    const afterRestart = await h.getSnapshot();
+    expect(afterRestart.threads).toEqual(finalSnapshot.threads);
+  });
+
+  it('stopMessage 将无活动 run 的孤儿 streaming 消息修复为 stopped 并持久化广播', async () => {
+    const h = createChatHarness();
+    const created = await h.service.createThread(EXAM_SCOPE);
+    const threadId = created.activeThreadId!;
+    const initial = await h.getSnapshot();
+    const thread = initial.threads[0]!;
+    const orphanState: ChatThreadState = {
+      threads: [
+        {
+          ...thread,
+          updatedAt: '2026-12-23T00:00:01.000Z',
+          messages: [
+            {
+              id: 'orphan-user',
+              role: 'user',
+              content: '孤儿问题',
+              status: 'complete',
+              createdAt: '2026-12-23T00:00:00.000Z'
+            },
+            {
+              id: 'orphan-assistant',
+              role: 'assistant',
+              content: '半截回答',
+              status: 'streaming',
+              createdAt: '2026-12-23T00:00:01.000Z',
+              attempt: 1,
+              replyToMessageId: 'orphan-user'
+            }
+          ]
+        }
+      ],
+      activeThreadId: threadId
+    };
+    const serviceInternals = h.service as unknown as {
+      store: {
+        entries: Map<
+          string,
+          {
+            committed: ChatThreadState;
+            liveDeltas: Map<string, string>;
+            recoveredMessages: Map<string, unknown>;
+          }
+        >;
+      };
+    };
+    serviceInternals.store.entries.set(`${EXAM_SCOPE.mode}:${EXAM_SCOPE.workspaceId}`, {
+      committed: structuredClone(orphanState),
+      liveDeltas: new Map(),
+      recoveredMessages: new Map()
+    });
+
+    const stopped = await h.service.stopMessage({ ...EXAM_SCOPE, threadId });
+    const stoppedAssistant = stopped.threads[0]!.messages[1]!;
+    expect(stoppedAssistant).toMatchObject({
+      id: 'orphan-assistant',
+      status: 'stopped',
+      content: '半截回答',
+      attempt: 1
+    });
+    expect(stoppedAssistant.errorCode).toBeUndefined();
+    expect(stoppedAssistant.errorMessage).toBeUndefined();
+    const stopEvent = await h.events.waitFor(
+      (event) => event.type === 'message-updated' && event.message.id === 'orphan-assistant'
+    );
+    if (stopEvent.type !== 'message-updated') throw new Error('事件类型不符');
+    expect(stopEvent.message).toEqual(stoppedAssistant);
+    expect(h.repository.getPersistedState(EXAM_SCOPE)).toEqual({
+      threads: stopped.threads,
+      activeThreadId: stopped.activeThreadId
+    });
+  });
+
+  it('终态与恢复终态都写盘失败后直接重启，磁盘残留 streaming 归一化为 stopped 并可重试', async () => {
+    const h = createChatHarness();
+    const created = await h.service.createThread(EXAM_SCOPE);
+    const threadId = created.activeThreadId!;
+    const sent = await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content: '问题' });
+    const assistantId = sent.threads[0]!.messages[1]!.id;
+    h.repository.failWrites = true;
+
+    const call = await h.runtime.waitForCall(0);
+    call.push('半截回答');
+    call.finish();
+    const recoveredEvent = await h.events.waitFor(
+      (event) => event.type === 'message-updated' && event.message.id === assistantId
+    );
+    if (recoveredEvent.type !== 'message-updated') throw new Error('事件类型不符');
+    expect(recoveredEvent.message).toMatchObject({
+      id: assistantId,
+      status: 'error',
+      content: '半截回答',
+      errorCode: 'unknown',
+      errorMessage: '回答保存失败，请重试'
+    });
+    expect(h.repository.getPersistedState(EXAM_SCOPE).threads[0]!.messages[1]).toMatchObject({
+      id: assistantId,
+      status: 'streaming',
+      content: ''
+    });
+
+    h.repository.failWrites = false;
+    await h.restart();
+    const reloaded = await h.getSnapshot();
+    const normalized = reloaded.threads[0]!.messages[1]!;
+    expect(normalized).toMatchObject({
+      id: assistantId,
+      status: 'stopped',
+      content: '',
+      attempt: 1
+    });
+    expect(normalized.errorCode).toBeUndefined();
+    expect(normalized.errorMessage).toBeUndefined();
+    expect(h.repository.getPersistedState(EXAM_SCOPE)).toEqual({
+      threads: reloaded.threads,
+      activeThreadId: reloaded.activeThreadId
+    });
+
+    const retried = await h.service.retryMessage({
+      ...EXAM_SCOPE,
+      threadId,
+      messageId: assistantId
+    });
+    const retryAssistant = retried.threads[0]!.messages[2]!;
+    expect(retryAssistant).toMatchObject({
+      role: 'assistant',
+      status: 'streaming',
+      attempt: 2
+    });
+    const retryCall = await h.runtime.waitForCall(1);
+    expect(retryCall.request.messages).toEqual([{ role: 'user', content: '问题' }]);
+    retryCall.push('重试答复');
+    retryCall.finish();
+    await h.events.waitFor(
+      (event) => event.type === 'message-updated' && event.message.id === retryAssistant.id
+    );
     const finalSnapshot = await h.getSnapshot();
     expect(finalSnapshot.threads[0]!.messages[1]).toMatchObject({
       id: assistantId,

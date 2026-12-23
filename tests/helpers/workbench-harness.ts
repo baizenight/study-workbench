@@ -18,7 +18,10 @@ import { CHAT_STREAM_EVENT, type WorkbenchApi } from '../../src/shared/contract'
 import type { ChatStreamEvent } from '../../src/shared/chat';
 import type { AgentRuntime } from '../../src/main/backend/agent-runtime';
 import { createMockAgentRuntime } from '../../src/main/backend/mock-agent-runtime';
-import { FileThreadRepository } from '../../src/main/backend/thread-repository';
+import {
+  FileThreadRepository,
+  type FileThreadRepositoryHooks
+} from '../../src/main/backend/thread-repository';
 import { ChatService } from '../../src/main/backend/chat-service';
 import { registerChatIpc } from '../../src/main/backend/chat-ipc';
 import { createFakeIpcMain } from './fake-ipc';
@@ -42,6 +45,7 @@ export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStor
   runtime?: AgentRuntime;
   chatMakeId?: () => string;
   chatNow?: () => string;
+  chatRepositoryHooks?: FileThreadRepositoryHooks;
 }
 
 export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
@@ -116,6 +120,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     const repository = new FileThreadRepository({
       dataRoot,
       onWarning: options.onWarning,
+      hooks: options.chatRepositoryHooks,
       ...(options.chatNow ? { now: options.chatNow } : {})
     });
     chatService = new ChatService({

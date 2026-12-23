@@ -260,6 +260,7 @@ export class ChatService {
       if (this.runs.hasActiveRun(scope, threadId)) {
         await this.runs.stopThread(scope, threadId);
       }
+      await this.runs.recoverOrphanStreaming(scope, threadId);
       const state = await this.store.get(scope);
       return toChatSnapshot(scope, state);
     });

@@ -125,7 +125,7 @@ describe('ChatService 并发流式增量与提交一致性', () => {
     expect(thread2LastDeltaIndex).toBeLessThan(thread2UpdateIndex);
   });
 
-  it('另一线程终态写盘失败回滚时保留其它线程的实时流式增量', async () => {
+  it('另一线程终态写盘失败恢复为错误终态时保留其它线程的实时流式增量', async () => {
     const h = createChatHarness();
     const first = await h.service.createThread({ ...EXAM_SCOPE, title: '线程一' });
     const thread1 = first.activeThreadId!;
@@ -159,16 +159,17 @@ describe('ChatService 并发流式增量与提交一致性', () => {
       await releaseWrite.promise;
     };
     const writesBeforeFailure = h.repository.writes.length;
+    const attemptsBeforeFailure = h.repository.writeAttempts.length;
 
     call1.finish();
     await writeStarted.promise;
     call2.push('-b');
     releaseWrite.resolve();
 
-    const rollback = await h.events.waitFor(
+    const recovered = await h.events.waitFor(
       (event) => event.type === 'message-updated' && event.message.id === assistant1
     );
-    if (rollback.type !== 'message-updated') throw new Error('事件类型不符');
+    if (recovered.type !== 'message-updated') throw new Error('事件类型不符');
     await h.events.waitFor(
       (event) =>
         event.type === 'message-delta' &&
@@ -177,25 +178,29 @@ describe('ChatService 并发流式增量与提交一致性', () => {
     );
 
     expect(h.warnings.some((warning) => warning.includes('对话线程终态保存失败'))).toBe(true);
-    expect(h.repository.writes).toHaveLength(writesBeforeFailure);
+    expect(h.repository.writes).toHaveLength(writesBeforeFailure + 1);
+    expect(h.repository.writeAttempts).toHaveLength(attemptsBeforeFailure + 2);
     const persisted = h.repository.getPersistedState(EXAM_SCOPE);
     const persistedThread1 = persisted.threads.find((thread) => thread.id === thread1)!;
     expect(persistedThread1.messages[1]).toMatchObject({
       id: assistant1,
-      status: 'streaming',
-      content: ''
+      status: 'error',
+      content: 'T1',
+      attempt: 1,
+      errorCode: 'unknown',
+      errorMessage: '回答保存失败，请重试'
     });
-    expect(rollback.message).toEqual(persistedThread1.messages[1]);
+    expect(recovered.message).toEqual(persistedThread1.messages[1]);
     expect(updatedEvents(h.events.events)).toHaveLength(1);
     expect(
       updatedEvents(h.events.events).some((event) => event.message.status === 'complete')
     ).toBe(false);
 
-    const snapshotAfterRollback = await h.getSnapshot();
-    const snapshotThread1 = snapshotAfterRollback.threads.find(
+    const snapshotAfterRecovery = await h.getSnapshot();
+    const snapshotThread1 = snapshotAfterRecovery.threads.find(
       (thread) => thread.id === thread1
     )!;
-    const snapshotThread2 = snapshotAfterRollback.threads.find(
+    const snapshotThread2 = snapshotAfterRecovery.threads.find(
       (thread) => thread.id === thread2
     )!;
     expect(snapshotThread1.messages[1]).toEqual(persistedThread1.messages[1]);
@@ -205,7 +210,10 @@ describe('ChatService 并发流式增量与提交一致性', () => {
       content: 'T2-a-b'
     });
     const persistedThread2 = persisted.threads.find((thread) => thread.id === thread2)!;
-    expect(persistedThread2.messages[1]).toMatchObject({ status: 'streaming', content: '' });
+    expect(persistedThread2.messages[1]).toMatchObject({
+      status: 'streaming',
+      content: 'T2-a-b'
+    });
 
     call2.finish();
     const final2 = await h.events.waitFor(
@@ -222,8 +230,9 @@ describe('ChatService 并发流式增量与提交一致性', () => {
       finalSnapshot.threads.find((thread) => thread.id === thread1)!.messages[1]
     ).toMatchObject({
       id: assistant1,
-      status: 'streaming',
-      content: ''
+      status: 'error',
+      content: 'T1',
+      errorMessage: '回答保存失败，请重试'
     });
     expect(
       finalSnapshot.threads.find((thread) => thread.id === thread2)!.messages[1]
