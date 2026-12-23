@@ -18,7 +18,7 @@ import { openWhiteNoiseStore, type WhiteNoiseStore } from './backend/white-noise
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
 import { ChatService } from './backend/chat-service';
 import { registerChatIpc } from './backend/chat-ipc';
-import { createMockAgentRuntime } from './backend/mock-agent-runtime';
+import { createAiSdkAgentRuntime } from './backend/ai-sdk-agent-runtime';
 import { FileThreadRepository } from './backend/thread-repository';
 import { appShutdownCoordinator } from './shutdown';
 import { createAppShutdownCoordinator } from './shutdown-coordinator';
@@ -72,7 +72,12 @@ function createChatService(workbenchStore: WorkbenchStore): ChatService {
       dataRoot: resolveDataRoot(),
       onWarning: (warning) => console.warn(warning)
     }),
-    runtime: createMockAgentRuntime(),
+    runtime: createAiSdkAgentRuntime(),
+    resolveModel: (modelConfigId) => workbenchStore.resolveChatModel(modelConfigId),
+    hasModelConfig: async (configId) => {
+      const snapshot = await workbenchStore.getSnapshot();
+      return snapshot.modelConfigs.some((config) => config.id === configId);
+    },
     resolveWorkspace: async (mode, workspaceId) => {
       const snapshot = await workbenchStore.getSnapshot();
       return snapshot.workspaces.some(

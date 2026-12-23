@@ -35,6 +35,7 @@ export function registerChatIpc(
   handle(IPC_CHANNELS.renameChatThread, (_event, input) => service.renameThread(input));
   handle(IPC_CHANNELS.deleteChatThread, (_event, input) => service.deleteThread(input));
   handle(IPC_CHANNELS.selectChatThread, (_event, input) => service.selectThread(input));
+  handle(IPC_CHANNELS.selectChatModel, (_event, input) => service.selectModel(input));
   handle(IPC_CHANNELS.sendChatMessage, (_event, input) => service.sendMessage(input));
   handle(IPC_CHANNELS.stopChatMessage, (_event, input) => service.stopMessage(input));
   handle(IPC_CHANNELS.retryChatMessage, (_event, input) => service.retryMessage(input));

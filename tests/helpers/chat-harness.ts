@@ -1,7 +1,9 @@
 import type {
   AgentRuntime,
-  AgentRuntimeRequest
+  AgentRuntimeRequest,
+  ChatModelResolver
 } from '../../src/main/backend/agent-runtime';
+import type { SystemPromptAssembler } from '../../src/main/backend/system-prompt';
 import { ChatService } from '../../src/main/backend/chat-service';
 import {
   FileThreadRepository,
@@ -457,6 +459,9 @@ export type ResolveWorkspace = (mode: Mode, workspaceId: string) => Promise<bool
 export interface CoreHarnessOptions {
   runtime?: ControllableRuntime;
   resolveWorkspace?: ResolveWorkspace;
+  resolveModel?: ChatModelResolver;
+  hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
+  systemPromptAssembler?: SystemPromptAssembler;
   makeId?: () => string;
   now?: () => string;
   onStreamEvent?: (event: ChatStreamEvent) => void;
@@ -481,6 +486,9 @@ interface HarnessContext {
   makeId: () => string;
   now: () => string;
   resolveWorkspace?: ResolveWorkspace;
+  resolveModel?: ChatModelResolver;
+  hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
+  systemPromptAssembler?: SystemPromptAssembler;
   onStreamEvent?: (event: ChatStreamEvent) => void;
   onWarning?: (warning: string) => void;
 }
@@ -495,6 +503,9 @@ function createContext(options: CoreHarnessOptions): HarnessContext {
     makeId: options.makeId ?? createIdGenerator(),
     now: options.now ?? createClock(),
     resolveWorkspace: options.resolveWorkspace,
+    resolveModel: options.resolveModel,
+    hasModelConfig: options.hasModelConfig,
+    systemPromptAssembler: options.systemPromptAssembler,
     onStreamEvent: options.onStreamEvent,
     onWarning: options.onWarning
   };
@@ -510,6 +521,11 @@ function createServiceFor(repository: ThreadRepository, context: HarnessContext)
     },
     makeId: context.makeId,
     now: context.now,
+    ...(context.resolveModel ? { resolveModel: context.resolveModel } : {}),
+    ...(context.hasModelConfig ? { hasModelConfig: context.hasModelConfig } : {}),
+    ...(context.systemPromptAssembler
+      ? { systemPromptAssembler: context.systemPromptAssembler }
+      : {}),
     onStreamEvent: (event) => {
       context.events.push(event);
       context.onStreamEvent?.(event);

@@ -132,7 +132,7 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     expect(within(main).getByRole('article', { name: '助手消息' })).toHaveTextContent('第1次');
   });
 
-  it('底部 Composer 展示明确的附件、预设与模型占位入口，不改变发送语义', async () => {
+  it('底部 Composer 保留附件与预设占位入口，模型选择器在未配置模型时禁用并给出配置引导', async () => {
     await startHarness();
     const user = userEvent.setup();
     await openDefaultWorkspace(user);
@@ -141,16 +141,22 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
 
     const attach = within(composer).getByRole('button', { name: '添加附件（即将上线）' });
     const preset = within(composer).getByRole('button', { name: '预设选择（即将上线）' });
-    const model = within(composer).getByRole('button', { name: '模型选择（即将上线）' });
+    const model = within(composer).getByRole('combobox', { name: '模型选择' });
 
     expect(attach).toBeDisabled();
     expect(preset).toBeDisabled();
     expect(model).toBeDisabled();
     expect(attach).toHaveAttribute('title', '添加附件（即将上线）');
     expect(preset).toHaveTextContent('预设（占位）');
-    expect(model).toHaveTextContent('模型（占位）');
-    expect(within(composer).getByText('占位控件将在后续版本接入。')).toBeInTheDocument();
-    expect(within(composer).queryAllByRole('combobox')).toHaveLength(0);
+    expect(within(composer).getAllByRole('combobox')).toHaveLength(1);
+    expect(within(model).getByRole('option', { name: '未配置模型' })).toBeInTheDocument();
+    expect(
+      within(composer).getByText('尚未配置模型，请先在「个人 → 模型设置」中配置模型。')
+    ).toBeInTheDocument();
+    expect(within(composer).queryByText('占位控件将在后续版本接入。')).not.toBeInTheDocument();
+    expect(
+      within(composer).queryByRole('button', { name: '模型选择（即将上线）' })
+    ).not.toBeInTheDocument();
 
     const input = within(composer).getByRole('textbox', { name: '输入消息' });
     expect(input).toHaveAttribute('placeholder', '输入你的学习问题…');
@@ -173,7 +179,7 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     });
     expect(within(composer).getByRole('button', { name: '添加附件（即将上线）' })).toBeDisabled();
     expect(within(composer).getByRole('button', { name: '预设选择（即将上线）' })).toBeDisabled();
-    expect(within(composer).getByRole('button', { name: '模型选择（即将上线）' })).toBeDisabled();
+    expect(within(composer).getByRole('combobox', { name: '模型选择' })).toBeDisabled();
   });
 
   it('线程重命名/删除同步到侧边栏，并在工作区与模式切换时展示对应线程', async () => {

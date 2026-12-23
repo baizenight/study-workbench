@@ -1,0 +1,298 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-23T09:50:09.706Z",
+  "durationMs": 7566,
+  "script": "scripts/verify-chat-model-ui.mjs",
+  "command": "node scripts/verify-chat-model-ui.mjs",
+  "viewport": {
+    "width": 1512,
+    "height": 982,
+    "devicePixelRatio": 1
+  },
+  "guidance": {
+    "selectorDisabled": true,
+    "options": [
+      {
+        "value": "",
+        "label": "未配置模型"
+      }
+    ],
+    "guidanceVisible": true,
+    "composerText": "预设（占位）未配置模型尚未配置模型，请先在「个人 → 模型设置」中配置模型。发送"
+  },
+  "modelCatalog": {
+    "defaultModelConfigId": "d9d0bdf9-8855-49d0-99c1-ab60c1940d61",
+    "models": [
+      {
+        "id": "d9d0bdf9-8855-49d0-99c1-ab60c1940d61",
+        "name": "本地模拟模型 A",
+        "model": "mock-model-a"
+      },
+      {
+        "id": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+        "name": "本地模拟模型 B",
+        "model": "mock-model-b"
+      }
+    ],
+    "selectorOptions": [
+      {
+        "value": "",
+        "label": "默认模型"
+      },
+      {
+        "value": "d9d0bdf9-8855-49d0-99c1-ab60c1940d61",
+        "label": "本地模拟模型 A"
+      },
+      {
+        "value": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+        "label": "本地模拟模型 B"
+      }
+    ]
+  },
+  "conversation": {
+    "firstRequest": {
+      "model": "mock-model-a",
+      "path": "/v1/chat/completions",
+      "messageCount": 2,
+      "stream": true
+    },
+    "secondRequest": {
+      "model": "mock-model-b",
+      "path": "/v1/chat/completions",
+      "messageCount": 4,
+      "containsFirstUser": true,
+      "containsFirstAssistant": true
+    }
+  },
+  "restart": {
+    "persistedModelConfigId": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+    "requestModel": "mock-model-b",
+    "messageCount": 6,
+    "hasHistory": true
+  },
+  "dark": {
+    "theme": "dark",
+    "hash": "#/workspace",
+    "viewport": {
+      "innerWidth": 1512,
+      "innerHeight": 982,
+      "devicePixelRatio": 1
+    },
+    "selector": {
+      "ariaLabel": "模型选择",
+      "disabled": false,
+      "value": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+      "options": [
+        {
+          "value": "",
+          "label": "默认模型"
+        },
+        {
+          "value": "d9d0bdf9-8855-49d0-99c1-ab60c1940d61",
+          "label": "本地模拟模型 A"
+        },
+        {
+          "value": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+          "label": "本地模拟模型 B"
+        }
+      ],
+      "rect": {
+        "x": 447.33,
+        "y": 857.21,
+        "top": 857.21,
+        "left": 447.33,
+        "width": 120.67,
+        "height": 30,
+        "right": 568,
+        "bottom": 887.21
+      },
+      "borderColor": "rgba(255, 255, 255, 0.11)",
+      "backgroundColor": "rgb(47, 47, 59)"
+    },
+    "composerRect": {
+      "x": 300,
+      "y": 844.54,
+      "top": 844.54,
+      "left": 300,
+      "width": 860,
+      "height": 124.79,
+      "right": 1160,
+      "bottom": 969.33
+    },
+    "composerOverflowX": false,
+    "overflowX": false,
+    "overflowY": false,
+    "userMessages": [
+      "你第一问：请解释牛顿第一定律",
+      "你第二问：继续讲惯性"
+    ],
+    "assistantMessages": [
+      "助手模型 mock-model-a 已收到第 1 轮请求：历史消息 1 条，本地模拟流式回答完成。",
+      "助手模型 mock-model-b 已收到第 2 轮请求：历史消息 2 条，本地模拟流式回答完成。"
+    ],
+    "composerText": "预设（占位）默认模型本地模拟模型 A本地模拟模型 B附件与预设将在后续版本接入。发送",
+    "screenshot": {
+      "theme": "dark",
+      "path": "docs/ui/screenshots/chat-model-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 224578,
+      "sha256": "cb9ab7ec7b017e8af1b307312a375a438f3b765cffd94259d85cbac8c301d698"
+    }
+  },
+  "light": {
+    "theme": "light",
+    "hash": "#/workspace",
+    "viewport": {
+      "innerWidth": 1512,
+      "innerHeight": 982,
+      "devicePixelRatio": 1
+    },
+    "selector": {
+      "ariaLabel": "模型选择",
+      "disabled": false,
+      "value": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+      "options": [
+        {
+          "value": "",
+          "label": "默认模型"
+        },
+        {
+          "value": "d9d0bdf9-8855-49d0-99c1-ab60c1940d61",
+          "label": "本地模拟模型 A"
+        },
+        {
+          "value": "0caf390b-09ce-42ff-9783-22849e63bb0c",
+          "label": "本地模拟模型 B"
+        }
+      ],
+      "rect": {
+        "x": 447.33,
+        "y": 857.21,
+        "top": 857.21,
+        "left": 447.33,
+        "width": 120.67,
+        "height": 30,
+        "right": 568,
+        "bottom": 887.21
+      },
+      "borderColor": "rgba(60, 48, 32, 0.12)",
+      "backgroundColor": "rgb(255, 255, 255)"
+    },
+    "composerRect": {
+      "x": 300,
+      "y": 844.54,
+      "top": 844.54,
+      "left": 300,
+      "width": 860,
+      "height": 124.79,
+      "right": 1160,
+      "bottom": 969.33
+    },
+    "composerOverflowX": false,
+    "overflowX": false,
+    "overflowY": false,
+    "userMessages": [
+      "你第一问：请解释牛顿第一定律",
+      "你第二问：继续讲惯性"
+    ],
+    "assistantMessages": [
+      "助手模型 mock-model-a 已收到第 1 轮请求：历史消息 1 条，本地模拟流式回答完成。",
+      "助手模型 mock-model-b 已收到第 2 轮请求：历史消息 2 条，本地模拟流式回答完成。"
+    ],
+    "composerText": "预设（占位）默认模型本地模拟模型 A本地模拟模型 B附件与预设将在后续版本接入。发送",
+    "screenshot": {
+      "theme": "light",
+      "path": "docs/ui/screenshots/chat-model-light-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 229099,
+      "sha256": "d1e0bf4c2a9d0efa0d796ee7b0a93002b69a92ed627d503cfbc42c9ac7acfc77"
+    }
+  },
+  "screenshots": [
+    {
+      "theme": "dark",
+      "path": "docs/ui/screenshots/chat-model-guidance-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 179131,
+      "sha256": "e695e769b4b2ab2ae79bdf39a785576cbee03740b6b0f31b6b8987186ed78bbb"
+    },
+    {
+      "theme": "dark",
+      "path": "docs/ui/screenshots/chat-model-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 224578,
+      "sha256": "cb9ab7ec7b017e8af1b307312a375a438f3b765cffd94259d85cbac8c301d698"
+    },
+    {
+      "theme": "light",
+      "path": "docs/ui/screenshots/chat-model-light-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 229099,
+      "sha256": "d1e0bf4c2a9d0efa0d796ee7b0a93002b69a92ed627d503cfbc42c9ac7acfc77"
+    }
+  ],
+  "network": {
+    "requestCount": 12,
+    "requests": [
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03c-chat-real-runtime-and-model-switching/dist/renderer/assets/index-CKKAtK-W.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03c-chat-real-runtime-and-model-switching/dist/renderer/assets/index-epmZSgxx.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03c-chat-real-runtime-and-model-switching/dist/renderer/index.html"
+    ],
+    "externalRequests": [],
+    "mockModelRequests": 3
+  },
+  "diagnostics": {
+    "exceptions": [],
+    "consoleErrors": [],
+    "logErrors": [],
+    "dialogs": [],
+    "errors": []
+  },
+  "checks": [
+    {
+      "name": "构建并校验产物",
+      "ok": true
+    },
+    {
+      "name": "首次启动并验证无模型配置时的清晰指引",
+      "ok": true
+    },
+    {
+      "name": "创建 A/B 两个模型配置并刷新到模型选择器（默认项 + 两个已配置模型）",
+      "ok": true
+    },
+    {
+      "name": "首轮发送使用默认模型 A，切换模型 B 后次轮使用 B 且保留完整上下文",
+      "ok": true
+    },
+    {
+      "name": "暗色主题：模型选择器布局、对话内容与 1512x982 截图",
+      "ok": true
+    },
+    {
+      "name": "亮色主题：模型选择器布局、对话内容与 1512x982 截图",
+      "ok": true
+    },
+    {
+      "name": "重启 Electron 后线程模型选择仍为 B，后续消息继续使用 B 并携带历史",
+      "ok": true
+    },
+    {
+      "name": "页面仅请求本地资源，无外部网络、异常或控制台错误",
+      "ok": true
+    }
+  ],
+  "guidanceScreenshot": {
+    "theme": "dark",
+    "path": "docs/ui/screenshots/chat-model-guidance-dark-1512x982.png",
+    "width": 1512,
+    "height": 982,
+    "bytes": 179131,
+    "sha256": "e695e769b4b2ab2ae79bdf39a785576cbee03740b6b0f31b6b8987186ed78bbb"
+  }
+}

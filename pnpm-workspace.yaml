@@ -1,5 +1,8 @@
 allowBuilds:
   esbuild: true
+minimumReleaseAgeExclude:
+  - '@ai-sdk/gateway@4.0.179'
+  - ai@7.1.18
 onlyBuiltDependencies:
   - electron
   - esbuild

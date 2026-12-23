@@ -6,7 +6,12 @@ export const DEFAULT_THREAD_TITLE = '新对话';
 
 export type ChatMessageRole = 'user' | 'assistant';
 export type ChatMessageStatus = 'complete' | 'streaming' | 'stopped' | 'error';
-export type ChatErrorCode = 'network' | 'auth' | 'model-not-found' | 'unknown';
+export type ChatErrorCode =
+  | 'network'
+  | 'auth'
+  | 'model-not-found'
+  | 'model-config'
+  | 'unknown';
 
 export interface ChatMessage {
   id: string;
@@ -26,6 +31,8 @@ export interface ChatThread {
   createdAt: string;
   updatedAt: string;
   messages: ChatMessage[];
+  /** 线程当前选用的模型配置；省略表示跟随应用默认模型。 */
+  modelConfigId?: string;
 }
 
 export interface ChatScope {
@@ -64,6 +71,7 @@ const CHAT_ERROR_MESSAGES: Record<ChatErrorCode, string> = {
   network: '网络连接失败，请检查网络后重试',
   auth: '鉴权失败，请检查 API Key 或登录状态后重试',
   'model-not-found': '模型不存在或不可用，请检查模型配置后重试',
+  'model-config': '模型配置缺失或不完整，请先在「个人 → 模型设置」中补全配置后重试',
   unknown: '生成回答时出现未知错误，请重试'
 };
 

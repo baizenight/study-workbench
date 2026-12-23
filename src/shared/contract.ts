@@ -64,6 +64,7 @@ export const IPC_CHANNELS = {
   renameChatThread: 'workbench:rename-chat-thread',
   deleteChatThread: 'workbench:delete-chat-thread',
   selectChatThread: 'workbench:select-chat-thread',
+  selectChatModel: 'workbench:select-chat-model',
   sendChatMessage: 'workbench:send-chat-message',
   stopChatMessage: 'workbench:stop-chat-message',
   retryChatMessage: 'workbench:retry-chat-message',
@@ -233,6 +234,11 @@ export interface RetryChatMessageRequest extends ChatThreadRequest {
   messageId: string;
 }
 
+export interface SelectChatModelRequest extends ChatThreadRequest {
+  /** null 表示跟随应用默认模型。 */
+  modelConfigId: string | null;
+}
+
 export interface AddSubjectRequest {
   name: string;
 }
@@ -310,6 +316,7 @@ export interface WorkbenchApi {
   renameChatThread(input: RenameChatThreadRequest): Promise<ChatSnapshot>;
   deleteChatThread(input: ChatThreadRequest): Promise<ChatSnapshot>;
   selectChatThread(input: ChatThreadRequest): Promise<ChatSnapshot>;
+  selectChatModel(input: SelectChatModelRequest): Promise<ChatSnapshot>;
   sendChatMessage(input: SendChatMessageRequest): Promise<ChatSnapshot>;
   stopChatMessage(input: ChatThreadRequest): Promise<ChatSnapshot>;
   retryChatMessage(input: RetryChatMessageRequest): Promise<ChatSnapshot>;

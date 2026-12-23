@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { chatErrorMessage, type ChatMessage } from '../../shared/chat';
 import { getUserFacingErrorMessage } from '../error-message';
 import { Icon } from '../components/Icon';
@@ -79,10 +79,11 @@ function ChatMessageItem({
 }
 
 export function ChatPanel(): React.JSX.Element {
-  const { snapshot, loading, error, actions } = useChat();
+  const { snapshot, loading, error, actions, modelConfigs } = useChat();
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [savingModel, setSavingModel] = useState(false);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
   const [renamingThreadId, setRenamingThreadId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -92,6 +93,12 @@ export function ChatPanel(): React.JSX.Element {
   const activeThreadId = activeThread?.id ?? null;
   const messages = activeThread?.messages ?? [];
   const isStreaming = messages.some((message) => message.status === 'streaming');
+  const hasModelConfigs = modelConfigs.length > 0;
+  const selectedModelValue =
+    activeThread?.modelConfigId !== undefined &&
+    modelConfigs.some((config) => config.id === activeThread.modelConfigId)
+      ? activeThread.modelConfigId
+      : '';
 
   useEffect(() => {
     setRenamingThreadId(null);
@@ -167,6 +174,22 @@ export function ChatPanel(): React.JSX.Element {
     }
   };
 
+  const handleModelChange = async (event: ChangeEvent<HTMLSelectElement>): Promise<void> => {
+    if (savingModel) return;
+    const value = event.target.value;
+    const nextModelConfigId = value === '' ? null : value;
+    if (nextModelConfigId === (activeThread?.modelConfigId ?? null)) return;
+    setActionError(null);
+    setSavingModel(true);
+    try {
+      await actions.selectModel(nextModelConfigId);
+    } catch (modelError) {
+      setActionError(getUserFacingErrorMessage(modelError, FALLBACK_ACTION_ERROR));
+    } finally {
+      setSavingModel(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="chat-panel chat-panel-state">
@@ -198,6 +221,8 @@ export function ChatPanel(): React.JSX.Element {
 
   const textareaDisabled = sending || isStreaming;
   const sendDisabled = textareaDisabled || draft.trim().length === 0;
+  const modelSelectDisabled =
+    !hasModelConfigs || activeThread === null || textareaDisabled || savingModel;
 
   return (
     <div className="chat-panel">
@@ -292,7 +317,7 @@ export function ChatPanel(): React.JSX.Element {
         aria-label="发送消息"
         onSubmit={handleSubmit}
       >
-        <div className="chat-composer-toolbar" role="group" aria-label="输入工具（占位）">
+        <div className="chat-composer-toolbar" role="group" aria-label="输入工具">
           <div className="chat-composer-tools">
             <button
               type="button"
@@ -313,18 +338,37 @@ export function ChatPanel(): React.JSX.Element {
               <span className="chat-tool-label">预设（占位）</span>
               <Icon name="chevron-down" size={12} />
             </button>
-            <button
-              type="button"
-              className="chat-tool-button"
-              aria-label="模型选择（即将上线）"
-              title="模型选择（即将上线）"
-              disabled
+            <select
+              className="chat-model-select"
+              aria-label="模型选择"
+              title="选择模型"
+              value={selectedModelValue}
+              onChange={(event) => {
+                void handleModelChange(event);
+              }}
+              disabled={modelSelectDisabled}
             >
-              <span className="chat-tool-label">模型（占位）</span>
-              <Icon name="chevron-down" size={12} />
-            </button>
+              {hasModelConfigs ? (
+                <>
+                  <option value="">默认模型</option>
+                  {modelConfigs.map((config) => (
+                    <option key={config.id} value={config.id}>
+                      {config.name}
+                    </option>
+                  ))}
+                </>
+              ) : (
+                <option value="">未配置模型</option>
+              )}
+            </select>
           </div>
-          <span className="chat-composer-placeholder-hint">占位控件将在后续版本接入。</span>
+          {hasModelConfigs ? (
+            <span className="chat-composer-placeholder-hint">附件与预设将在后续版本接入。</span>
+          ) : (
+            <p className="chat-model-guidance" role="note">
+              尚未配置模型，请先在「个人 → 模型设置」中配置模型。
+            </p>
+          )}
         </div>
         <div className="chat-composer-row">
           <textarea

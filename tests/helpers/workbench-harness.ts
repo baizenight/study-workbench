@@ -21,7 +21,8 @@ import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import { CHAT_STREAM_EVENT, type WorkbenchApi } from '../../src/shared/contract';
 import type { ChatStreamEvent } from '../../src/shared/chat';
-import type { AgentRuntime } from '../../src/main/backend/agent-runtime';
+import type { AgentRuntime, ChatModelResolver } from '../../src/main/backend/agent-runtime';
+import type { SystemPromptAssembler } from '../../src/main/backend/system-prompt';
 import { createMockAgentRuntime } from '../../src/main/backend/mock-agent-runtime';
 import {
   FileThreadRepository,
@@ -53,6 +54,10 @@ export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStor
   digestOptions?: DigestPipelineOptions;
   onWarning?: (warning: string) => void;
   runtime?: AgentRuntime;
+  /** 使用 WorkbenchStore.resolveChatModel 作为对话模型解析器（真实配置/凭据链路）。 */
+  resolveModelFromStore?: boolean;
+  resolveModel?: ChatModelResolver;
+  systemPromptAssembler?: SystemPromptAssembler;
   chatMakeId?: () => string;
   chatNow?: () => string;
   chatRepositoryHooks?: FileThreadRepositoryHooks;
@@ -140,6 +145,9 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       hooks: options.chatRepositoryHooks,
       ...(options.chatNow ? { now: options.chatNow } : {})
     });
+    const resolveModel =
+      options.resolveModel ??
+      (options.resolveModelFromStore ? (id) => store.resolveChatModel(id) : undefined);
     chatService = new ChatService({
       repository,
       runtime,
@@ -149,6 +157,18 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
           (workspace) => workspace.id === workspaceId && workspace.mode === mode
         );
       },
+      ...(resolveModel ? { resolveModel } : {}),
+      ...(options.resolveModelFromStore
+        ? {
+            hasModelConfig: async (configId: string) => {
+              const snapshot = await store.getSnapshot();
+              return snapshot.modelConfigs.some((config) => config.id === configId);
+            }
+          }
+        : {}),
+      ...(options.systemPromptAssembler
+        ? { systemPromptAssembler: options.systemPromptAssembler }
+        : {}),
       onWarning: options.onWarning,
       ...(options.chatMakeId ? { makeId: options.chatMakeId } : {}),
       ...(options.chatNow ? { now: options.chatNow } : {})

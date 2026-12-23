@@ -26,6 +26,7 @@ import {
   type RenameWorkspaceRequest,
   type RetryChatMessageRequest,
   type SaveTimerSessionRequest,
+  type SelectChatModelRequest,
   type SelectWorkspaceRequest,
   type SendChatMessageRequest,
   type SetActiveModeRequest,
@@ -190,6 +191,8 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.deleteChatThread, input) as Promise<ChatSnapshot>,
     selectChatThread: (input: ChatThreadRequest) =>
       invoke(IPC_CHANNELS.selectChatThread, input) as Promise<ChatSnapshot>,
+    selectChatModel: (input: SelectChatModelRequest) =>
+      invoke(IPC_CHANNELS.selectChatModel, input) as Promise<ChatSnapshot>,
     sendChatMessage: (input: SendChatMessageRequest) =>
       invoke(IPC_CHANNELS.sendChatMessage, input) as Promise<ChatSnapshot>,
     stopChatMessage: (input: ChatThreadRequest) =>
