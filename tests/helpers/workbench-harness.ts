@@ -18,6 +18,8 @@ import { openTimerStore, type TimerStore } from '../../src/main/backend/timer-st
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { openWhiteNoiseStore, type WhiteNoiseStore } from '../../src/main/backend/white-noise-store';
 import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
+import { ArtifactService } from '../../src/main/backend/artifact-service';
+import { registerArtifactIpc } from '../../src/main/backend/artifact-ipc';
 import { openPresetStore, type PresetStore } from '../../src/main/backend/preset-store';
 import { registerPresetIpc } from '../../src/main/backend/preset-ipc';
 import {
@@ -59,6 +61,11 @@ export interface WorkbenchShellCall {
   path: string;
 }
 
+export interface ArtifactExportCall {
+  defaultFileName: string;
+  destinationPath: string | null;
+}
+
 export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
   credentialStore?: TCredentialStore;
   providerAdapter?: ProviderAdapter;
@@ -86,6 +93,11 @@ export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStor
   inspirationModelClient?: InspirationModelClient;
   inspirationNow?: () => Date;
   inspirationHooks?: InspirationServiceHooks;
+  /** 产物导出对话框返回的目标路径；省略/null 表示用户取消。 */
+  artifactExportPath?:
+    | string
+    | null
+    | ((defaultFileName: string) => string | null | Promise<string | null>);
 }
 
 export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
@@ -95,6 +107,7 @@ export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InM
   providerAdapter: ProviderAdapter;
   runtime: AgentRuntime;
   shellCalls: WorkbenchShellCall[];
+  artifactExportCalls: ArtifactExportCall[];
   restart(): Promise<void>;
   dispose(): Promise<void>;
 }
@@ -115,6 +128,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   const providerAdapter = options.providerAdapter ?? createMockProviderAdapter();
   const runtime = options.runtime ?? createMockAgentRuntime();
   const shellCalls: WorkbenchShellCall[] = [];
+  const artifactExportCalls: ArtifactExportCall[] = [];
   const shell: WorkbenchShellLike = options.shell ?? {
     openPath: async () => '',
     showItemInFolder: () => undefined
@@ -163,7 +177,17 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   let presetStore: PresetStore;
   let inspirationService: InspirationService;
   let whiteNoiseStore: WhiteNoiseStore;
+  let artifactService: ArtifactService;
   const ipc = createFakeIpcMain();
+  const resolveWorkspace = async (
+    mode: 'exam' | 'exploration',
+    workspaceId: string
+  ): Promise<boolean> => {
+    const snapshot = await store.getSnapshot();
+    return snapshot.workspaces.some(
+      (workspace) => workspace.id === workspaceId && workspace.mode === mode
+    );
+  };
 
   const openStores = async (): Promise<void> => {
     store = await openWorkbenchStore(openOptions);
@@ -174,6 +198,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       onWarning: options.onWarning
     });
     timerStore = await openTimerStore({ dataRoot });
+    artifactService = new ArtifactService({ dataRoot, resolveWorkspace });
     presetStore = await openPresetStore({
       dataRoot,
       ...(options.onWarning ? { onWarning: options.onWarning } : {})
@@ -190,12 +215,8 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     chatService = new ChatService({
       repository,
       modes: createDefaultModeRegistry({ examExecutor: runtime }),
-      resolveWorkspace: async (mode, workspaceId) => {
-        const snapshot = await store.getSnapshot();
-        return snapshot.workspaces.some(
-          (workspace) => workspace.id === workspaceId && workspace.mode === mode
-        );
-      },
+      resolveWorkspace,
+      artifactStore: artifactService,
       ...(resolveModel ? { resolveModel } : {}),
       resolvePreset: (presetId) => presetStore.getPreset(presetId),
       ...(options.resolveModelFromStore
@@ -245,6 +266,23 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       }
     });
     registerWhiteNoiseIpc(ipc.ipcMain, whiteNoiseStore, { isTrustedSender: () => true });
+    registerArtifactIpc(ipc.ipcMain, artifactService, {
+      isTrustedSender: () => true,
+      shell: {
+        openPath: async (filePath) => recordingShell.openPath(filePath)
+      },
+      exportDialog: {
+        chooseExportPath: async (defaultFileName) => {
+          const configured = options.artifactExportPath;
+          const destination =
+            typeof configured === 'function'
+              ? await configured(defaultFileName)
+              : configured ?? null;
+          artifactExportCalls.push({ defaultFileName, destinationPath: destination });
+          return destination;
+        }
+      }
+    });
     registerPresetIpc(ipc.ipcMain, presetStore, { isTrustedSender: () => true });
     registerInspirationIpc(ipc.ipcMain, inspirationService, { isTrustedSender: () => true });
     registerWorkspaceFilesIpc(ipc.ipcMain, workspaceFileService, {
@@ -275,6 +313,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     providerAdapter,
     runtime,
     shellCalls,
+    artifactExportCalls,
     restart: async () => {
       await inspirationService.dispose();
       await workspaceFileService.dispose();

@@ -11,7 +11,7 @@ import {
   CHAT_BASE_SYSTEM_PROMPT,
   type SystemPromptAssembler
 } from '../../src/main/backend/system-prompt';
-import { ChatService } from '../../src/main/backend/chat-service';
+import { ChatService, type ChatServiceOptions } from '../../src/main/backend/chat-service';
 import {
   FileThreadRepository,
   type FileThreadRepositoryOptions,
@@ -475,6 +475,7 @@ export interface CoreHarnessOptions {
   hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
   resolvePreset?: (presetId: string) => Promise<Preset | null> | Preset | null;
   systemPromptAssembler?: SystemPromptAssembler;
+  artifactStore?: ChatServiceOptions['artifactStore'];
   makeId?: () => string;
   now?: () => string;
   onStreamEvent?: (event: ChatStreamEvent) => void;
@@ -504,6 +505,7 @@ interface HarnessContext {
   hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
   resolvePreset?: (presetId: string) => Promise<Preset | null> | Preset | null;
   systemPromptAssembler?: SystemPromptAssembler;
+  artifactStore?: ChatServiceOptions['artifactStore'];
   onStreamEvent?: (event: ChatStreamEvent) => void;
   onWarning?: (warning: string) => void;
 }
@@ -545,6 +547,7 @@ function createContext(options: CoreHarnessOptions): HarnessContext {
     hasModelConfig: options.hasModelConfig,
     resolvePreset: options.resolvePreset,
     systemPromptAssembler: options.systemPromptAssembler,
+    artifactStore: options.artifactStore,
     onStreamEvent: options.onStreamEvent,
     onWarning: options.onWarning
   };
@@ -566,6 +569,7 @@ function createServiceFor(repository: ThreadRepository, context: HarnessContext)
     ...(context.systemPromptAssembler
       ? { systemPromptAssembler: context.systemPromptAssembler }
       : {}),
+    ...(context.artifactStore ? { artifactStore: context.artifactStore } : {}),
     onStreamEvent: (event) => {
       context.events.push(event);
       context.onStreamEvent?.(event);
