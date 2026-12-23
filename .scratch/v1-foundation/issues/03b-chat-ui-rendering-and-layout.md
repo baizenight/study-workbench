@@ -4,7 +4,7 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；23：架构 prefactor：共享 fs-store 内核与统一退出协调（用户确认 03a 后插入，再开 03b/03c）
 
-**Status:** ready-to-merge
+**Status:** done
 
 ## Testing Decisions
 
