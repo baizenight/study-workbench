@@ -2860,6 +2860,263 @@ html[data-window-maximized='true'] .app-main {
   font-size: var(--text-xs);
 }
 
+.library-digest-rendered {
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+
+.library-digest-markdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.library-digest-rendered .library-md-heading {
+  margin: 0;
+  color: var(--color-text);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.library-digest-rendered h1 {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-size: var(--text-xl);
+}
+
+.library-digest-rendered h2 {
+  font-size: var(--text-lg);
+}
+
+.library-digest-rendered h3 {
+  font-size: var(--text-md);
+}
+
+.library-digest-rendered h4,
+.library-digest-rendered h5,
+.library-digest-rendered h6 {
+  font-size: var(--text-sm);
+}
+
+.library-digest-rendered h5,
+.library-digest-rendered h6 {
+  color: var(--color-text-muted);
+}
+
+.library-digest-rendered .library-md-paragraph {
+  margin: 0;
+}
+
+.library-digest-rendered strong {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.library-digest-rendered em {
+  font-style: italic;
+}
+
+.library-digest-rendered .library-md-inline-code {
+  padding: 1px var(--space-1);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.library-digest-rendered .library-md-code {
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.7;
+}
+
+.library-digest-rendered .library-md-code code {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  white-space: pre;
+}
+
+.library-digest-rendered .library-md-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+
+.library-digest-rendered table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+
+.library-digest-rendered th,
+.library-digest-rendered td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border-subtle);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.library-digest-rendered th {
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.library-digest-rendered tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.library-digest-rendered .library-md-align-left {
+  text-align: left;
+}
+
+.library-digest-rendered .library-md-align-center {
+  text-align: center;
+}
+
+.library-digest-rendered .library-md-align-right {
+  text-align: right;
+}
+
+.library-digest-rendered .library-md-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-6);
+}
+
+.library-digest-rendered li {
+  color: var(--color-text);
+}
+
+.library-digest-rendered li > .library-md-list {
+  margin-top: var(--space-1);
+  padding-left: var(--space-5);
+}
+
+.library-digest-rendered .library-md-blockquote {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 3px solid var(--color-accent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+}
+
+.library-digest-rendered .library-md-blockquote > * {
+  margin: 0;
+}
+
+.library-digest-rendered .library-md-blockquote > * + * {
+  margin-top: var(--space-2);
+}
+
+.library-digest-rendered .library-md-hr {
+  width: 100%;
+  margin: 0;
+  border: none;
+  border-top: 1px solid var(--color-border);
+}
+
+.library-digest-rendered .library-md-math-inline {
+  display: inline-block;
+  padding: 1px var(--space-1-5);
+  border-radius: var(--radius-xs);
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+}
+
+.library-digest-rendered .library-md-math-block {
+  display: block;
+  padding: var(--space-3) var(--space-4);
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.7;
+  text-align: center;
+  white-space: pre-wrap;
+}
+
+.library-digest-rendered .library-md-math-text {
+  display: inline-block;
+}
+
+.library-digest-rendered .library-md-image-placeholder {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px var(--space-1-5);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+}
+
+.library-digest-rendered .library-md-link-text {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+}
+
+.library-digest-rendered .library-md-link-url {
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  word-break: break-all;
+}
+
+.library-digest-rendered .library-md-limit-notice {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+}
+
+.library-digest-render-error {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-sm);
+  background: var(--color-danger-soft);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+
 .library-digest-content,
 .library-preview-text {
   margin: 0;

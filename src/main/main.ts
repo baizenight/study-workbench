@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { APP_CLOSE_REQUEST_EVENT, CHAT_STREAM_EVENT, WINDOW_CONTROL_CHANNELS, type WindowState } from '../shared/contract';
 import type { ChatStreamEvent } from '../shared/chat';
 import type { Theme } from '../shared/domain';
+import { createLocalDigestProcessors } from './backend/digest/local-processors';
 import {
   createIpcSenderGuard,
   createWindowBackgroundSync,
@@ -102,6 +103,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
   if (!workbenchStore) {
     workbenchStore = await openWorkbenchStore({
       dataRoot: resolveDataRoot(),
+      digestProcessors: createLocalDigestProcessors(),
       beforeWorkspaceDelete: async (workspace) => {
         await chatService?.discardWorkspaceScope(workspace.mode, workspace.id);
       }

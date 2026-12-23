@@ -281,6 +281,90 @@
   line-height: 1.6;
 }
 
+.profile-stats-link {
+  flex: 0 0 auto;
+}
+
+.profile-stats-overview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+}
+
+.profile-stats-primary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.profile-stats-label,
+.profile-stats-metric-label {
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.profile-stats-value {
+  color: var(--color-text);
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.profile-stats-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.profile-stats-metric {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 104px;
+  padding: var(--space-2-5) var(--space-3-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.profile-stats-metric-label {
+  color: var(--color-text-faint);
+  font-size: var(--text-xs);
+}
+
+.profile-stats-metric-value {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.profile-stats-status,
+.profile-stats-empty {
+  margin: 0;
+}
+
+.profile-stats-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2-5);
+}
+
+.profile-stats-alert {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
 @media (max-width: 640px) {
   .profile-card {
     padding: var(--space-5);

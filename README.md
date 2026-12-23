@@ -1,18 +1,18 @@
 # 香香软软小南梁专属可爱学习大集吧
 
-面向个人长期学习的独立桌面学习工作台（Electron 桌面应用，Windows 优先）。当前 `master` 已合并 v1 第 01 张 ticket「应用骨架与工作区」（含 2026-12-22 美术风格返工与第二轮复审返工）、第 06 张 ticket「待办」、第 07 张 ticket「计时器与科目」、第 02 张 ticket「个人设置与模型配置（BYOK）」与第 12 张 ticket「资料库基础与源文件操控」：可启动的桌面应用外壳、自定义标题栏与无边框全幅窗口、固定左侧边栏、全部页面路由与占位、亮/暗设计令牌与首帧主题同步、本地 JSON 持久化后端与 typed IPC、两种模式隔离的工作区 CRUD；全局共享的每日待办清单；正计时/倒计时/番茄钟计时引擎、计时页、科目/记录与关窗握手；本地昵称/头像、模型配置/BYOK/凭据管理器/提供者适配器与关于区；当前工作区资料库、导入/拖拽/粘贴、源文件预览与系统操作、`INDEX.md` 与消化管线/存储一致性与退出协调。本分支另含第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」（待合并 `master`）：备考工作区的对话线程持久化、统一 `AgentRuntime` 接口与可注入确定性 Mock 运行时、固定对话 IPC 与流式事件、最小可用对话界面。
+面向个人长期学习的独立桌面学习工作台（Electron 桌面应用，Windows 优先）。当前 `master` 已合并 v1 第 01 张 ticket「应用骨架与工作区」（含 2026-12-22 美术风格返工与第二轮复审返工）、第 06 张 ticket「待办」、第 07 张 ticket「计时器与科目」、第 02 张 ticket「个人设置与模型配置（BYOK）」与第 12 张 ticket「资料库基础与源文件操控」：可启动的桌面应用外壳、自定义标题栏与无边框全幅窗口、固定左侧边栏、全部页面路由与占位、亮/暗设计令牌与首帧主题同步、本地 JSON 持久化后端与 typed IPC、两种模式隔离的工作区 CRUD；全局共享的每日待办清单；正计时/倒计时/番茄钟计时引擎、计时页、科目/记录与关窗握手；本地昵称/头像、模型配置/BYOK/凭据管理器/提供者适配器与关于区；当前工作区资料库、导入/拖拽/粘贴、源文件预览与系统操作、`INDEX.md` 与消化管线/存储一致性与退出协调。本分支另含第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」（待合并 `master`）：备考工作区的对话线程持久化、统一 `AgentRuntime` 接口与可注入确定性 Mock 运行时、固定对话 IPC 与流式事件、最小可用对话界面；以及第 09 张 ticket「学习统计」：仅基于计时记录的 7/30 天学习趋势与按日科目占比统计页、个人页学习统计卡片与共享聚合口径。
 
-- **主仓库 `master` 已合并**：v1 第 01 张 ticket「应用骨架与工作区」（含 2026-12-22 美术风格返工与第二轮复审返工）、第 06 张 ticket「待办」、第 07 张 ticket「计时器与科目」、第 02 张 ticket「个人设置与模型配置（BYOK）」与第 12 张 ticket「资料库基础与源文件操控」——可启动桌面外壳与无边框全幅窗口、自定义标题栏、侧边栏、路由与占位页、亮/暗令牌与首帧主题同步、本地 JSON 持久化后端与 typed IPC、工作区 CRUD；全局待办；正计时/倒计时/番茄钟与科目/记录/关窗握手；昵称头像、模型配置/BYOK/凭据管理器/提供者适配与关于区；当前工作区资料库、导入/拖拽/粘贴、源文件预览与系统操作、`INDEX.md`、消化管线、存储一致性与退出协调。本分支新增第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」（待合并 `master`）——备考工作区对话线程 CRUD 与 `threads.json` 持久化、`AgentRuntime` 接口与可注入 Mock 运行时、固定对话 IPC 通道与 `CHAT_STREAM_EVENT` 流事件、最小对话界面与错误/重试/停止闭环。后续未实现票见下文占位说明。
+- **主仓库 `master` 已合并**：v1 第 01 张 ticket「应用骨架与工作区」（含 2026-12-22 美术风格返工与第二轮复审返工）、第 06 张 ticket「待办」、第 07 张 ticket「计时器与科目」、第 02 张 ticket「个人设置与模型配置（BYOK）」与第 12 张 ticket「资料库基础与源文件操控」——可启动桌面外壳与无边框全幅窗口、自定义标题栏、侧边栏、路由与占位页、亮/暗令牌与首帧主题同步、本地 JSON 持久化后端与 typed IPC、工作区 CRUD；全局待办；正计时/倒计时/番茄钟与科目/记录/关窗握手；昵称头像、模型配置/BYOK/凭据管理器/提供者适配与关于区；当前工作区资料库、导入/拖拽/粘贴、源文件预览与系统操作、`INDEX.md`、消化管线、存储一致性与退出协调；本分支新增第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」（待合并 `master`）——备考工作区对话线程 CRUD 与 `threads.json` 持久化、`AgentRuntime` 接口与可注入 Mock 运行时、固定对话 IPC 通道与 `CHAT_STREAM_EVENT` 流事件、最小对话界面与错误/重试/停止闭环；以及第 09 张 ticket「学习统计」：仅基于计时记录的 7/30 天每日学习时长折线图、按所选日期各科目时长占比饼图与图例、空态/加载/错误重试、个人页学习统计卡片与 `#/stats` 入口，以及共享聚合 `src/shared/stats.ts`。后续未实现票见下文占位说明。
 
 美术返工后的外壳与界面范围：
 
 - **不透明无边框窗口 + 全幅背景**：主窗口 `frame: false, transparent: false`，页面背景直接铺满整个窗口，没有最外层的圆角外壳、外边距、边框或外部光晕；顶部为自定义标题栏（品牌渐变双星图标、产品名与 `v1.0 · 本地优先`；右侧圆形最小化/最大化/还原/关闭按钮；标题栏空白区可拖动、双击可最大化/还原）。
 - **亮/暗两套设计令牌**：默认暗色，可切换亮色并持久化；首帧与重载/重启时由 preload 通过主进程同步 IPC（`BOOT_THEME_CHANNEL`，通道 `workbench:get-boot-theme`）读取当前持久化主题，在页面脚本前写入 `data-theme`，异常/非法时回退到窗口 `additionalArguments` 注入并出现在 `process.argv` 中的 `--workbench-theme=<theme>` 参数；加载态不覆盖 boot 主题，运行期切换主题同时同步原生窗口底色，避免启动闪错底色。
 - **侧边栏**：独立圆角面板与品牌头（`学习工作台` / `v1.0 · 本地优先`），分组标签、当前页药丸高亮、真实待办未完成计数徽标（仅加载成功且今日未完成数 > 0 时显示）、「更多」子项（学习统计 / 每日灵感 / 预设与技巧管理）默认展开且可收起/展开、子项缩进与语义图标、计时项不显示假状态点、模式切换药丸、可展开的工作区对话线程列表（备考模式接入真实线程：新建 / 切换 / 重命名 / 删除，探索模式保留占位且不显示线程列表）、底部资料库/个人与主题快捷切换。
-- **主页视觉骨架**：顶部英雄卡（眉题、渐变标题、副标题、三枚置顶预设按钮、渐变「快速开始」CTA）与下方三列卡片：待办卡（已接入第 06 张 ticket 的真实待办数据，支持快速添加、勾选、编辑、删除与跨午夜刷新）、计时器卡（含渐变计时圆环与分段切换，仍为占位示意数据）、右列统计卡（数值 + 趋势折线图）与灵感卡（编号条目）。计时器、统计与灵感卡片仍为**占位示意数据**，真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，其余真实交互归后续票 09/10/11。
-- **其它页面**：学习统计、每日灵感、预设与技巧管理、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实待办页 `TodoPage`；真实计时页 `TimerPage`（ticket 07，已合并 `master`）；真实资料库页 `LibraryPage`（ticket 12，位于标题栏下方新壳内容区，资料库样式在 `app.css` 页面作用域且只消费令牌）；真实个人页 `ProfilePage`（ticket 02，四区：个人资料/外观/模型设置/关于）；真实工作区页 `WorkspacePage`（ticket 03a：备考模式替换为最小对话界面，探索模式保留「探索模式 · 即将上线」占位）。
+- **主页视觉骨架**：顶部英雄卡（眉题、渐变标题、副标题、三枚置顶预设按钮、渐变「快速开始」CTA）与下方三列卡片：待办卡（已接入第 06 张 ticket 的真实待办数据，支持快速添加、勾选、编辑、删除与跨午夜刷新）、计时器卡（含渐变计时圆环与分段切换，仍为占位示意数据）、右列统计卡（数值 + 趋势折线图）与灵感卡（编号条目）。计时器、统计与灵感卡片在主页仍为**占位示意数据**；真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，学习统计（统计页与个人页统计入口）已在 ticket 09 实现，其余主页占位交互（每日灵感、预设与技巧管理等）归后续票 10/11。
+- **其它页面**：每日灵感、预设与技巧管理、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实待办页 `TodoPage`；真实计时页 `TimerPage`（ticket 07，已合并 `master`）；真实学习统计页 `StatsPage`（ticket 09，已从 `SimplePlaceholderPage` 拆出：7/30 天趋势折线图、按日科目占比饼图与图例、空态引导与加载/错误重试）；真实资料库页 `LibraryPage`（ticket 12，位于标题栏下方新壳内容区，资料库样式在 `app.css` 页面作用域且只消费令牌）；真实个人页 `ProfilePage`（ticket 02，四区：个人资料/外观/模型设置/关于，并含 ticket 09 学习统计卡片与 `#/stats` 入口）；真实工作区页 `WorkspacePage`（ticket 03a：备考模式替换为最小对话界面，探索模式保留「探索模式 · 即将上线」占位）。
 
-> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）张 ticket 已实现并合入 `master`；第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」已在本分支实现（待合并 `master`），仅覆盖备考模式的最小对话闭环。后续 ticket（AI 对话 03b 的 Markdown/公式渲染与 Codex 完整布局、03c 的 AI SDK 7 真实运行时与模型切换、预设、技巧、白噪音、学习统计、每日灵感、实际资料解析与检索、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证等）尚未实现，对应页面目前是占位。资料库的实际解析器由 ticket 13、14 通过消化管线接入；在此之前导入资料以可重试失败状态提示「尚未接入该类型的消化器」。
+> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）、第 09（学习统计）与第 13（本地消化：TXT/MD、PDF 文字层、PPTX 与资料详情安全渲染）张 ticket 已实现并合入 `master`；第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」已在本分支实现（待合并 `master`），仅覆盖备考模式的最小对话闭环。后续 ticket（AI 对话 03b 的 Markdown/公式渲染与 Codex 完整布局、03c 的 AI SDK 7 真实运行时与模型切换、预设、技巧、白噪音、每日灵感、实际资料解析与检索、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证等）尚未实现，对应页面目前是占位。资料库的实际解析器由 ticket 13、14 通过消化管线接入；在此之前导入资料以可重试失败状态提示「尚未接入该类型的消化器」。
 
 ## 环境要求（先看这里）
 
@@ -47,7 +47,7 @@ pnpm install
 | `pnpm build` | 构建主进程/preload（esbuild → `dist-electron/`）与渲染进程（Vite → `dist/renderer/`） |
 | `pnpm start` | 先执行 `npm run build`，再以生产模式启动 Electron |
 | `pnpm typecheck` | TypeScript 严格模式类型检查（`tsc --noEmit`） |
-| `pnpm test` | 运行全部 Vitest 测试（后端持久化、个人资料头像与模型配置/BYOK、凭据存储、提供者适配器、待办与计时存储及领域规则、计时引擎与控制器、资料库存储结构一致性与页面集成、对话线程仓库/领域与状态存储/运行生命周期/Mock 运行时/对话 IPC 与流事件、渲染层对话流程、退出协调、IPC 契约与全通道发送方校验、preload 与首帧主题、窗口安全、窗口控制、关窗握手、设计令牌与对比度、标题栏、侧边栏视觉、主页骨架、可访问性、待办页、计时页、资料库页、个人页与跨页集成）。 |
+| `pnpm test` | 运行全部 Vitest 测试（后端持久化、个人资料头像与模型配置/BYOK、凭据存储、提供者适配器、待办与计时存储及领域规则、计时引擎与控制器、资料库存储结构一致性与页面集成、本地消化 TXT/MD/PDF/PPTX 解析与 worker 资源/取消边界、OMML 结构化转换、SafeMarkdown 限制与缓存、对话线程仓库/领域与状态存储/运行生命周期/Mock 运行时/对话 IPC 与流事件、渲染层对话流程、退出协调、IPC 契约与全通道发送方校验、preload 与首帧主题、窗口安全、窗口控制、关窗握手、设计令牌与对比度、标题栏、侧边栏视觉、主页骨架、可访问性、待办页、计时页、资料库页、个人页、学习统计聚合与统计页/样式隔离、个人页统计卡片与跨页集成）。 |
 | `pnpm verify` | 统一验证入口：依次执行 `typecheck`、`test`、`build`（`finish` 门禁强制运行；也可启用 `.githooks/pre-push`） |
 | `pnpm smoke` | 运行 `node scripts/smoke.mjs` 真机冒烟并输出截图（详见「测试与验收基础」） |
 | `pnpm smoke:keyring` | 运行 `node scripts/smoke-keyring.mjs` Windows 真机凭据管理器冒烟（先 `pnpm build`；真实 Electron 44 + `@napi-rs/keyring`，要求系统 Windows Credential Manager 可用） |
@@ -162,11 +162,21 @@ pnpm install
 - 导入上限（`src/shared/library-limits.ts`，渲染层读前预检 + 主进程权威校验）：单文件 `50 MB`、单批总计 `200 MB`、单批最多 `500` 个文件、单个文件夹最多导入 `500` 个文件、单次拖拽最多遍历 `2000` 个条目且目录深度不超过 `32`；单文件读取失败或超限只跳过该文件并继续导入其余文件，不中断整批。主进程 `importFiles` 复用同一组限额常量：超出单批数量 / 单文件大小 / 单批累计大小的项逐项进入 `skipped`（`LIBRARY_IMPORT_SKIP_REASONS` 给出原因），只写入通过校验的文件并把实际写入字节计入批量上限。批量导入中不支持、超限或读取失败的项会被跳过（同名导入不跳过，而是自动追加「 (2)」等序号），提示中汇总跳过数量与原因（最多展示前 3 条详情）；源文件保持原始字节。
 - 后端读取上限：`readSource` 单份源文件不超过 `50 MB`、`readDigest` 消化产物不超过 `20 MB`、`readIndex` 索引不超过 `5 MB`（超限返回带「读取上限」的明确错误，不再无上限返回完整字节）；预览层另对大于 `10 MB` 的源文件直接提示用系统默认应用打开，不整包载入渲染层。
 - 源文件按原始字节保存在 `library/sources/<资料 id>/<文件名>`，重命名只改 `library/sources/<资料 id>/` 内的文件名并保留扩展名，重名（不区分大小写）与非法文件名会被拒绝。删除需要确认，并同步删除对应源文件、消化产物与索引条目。
-- 详情区可切换「消化产物」与「源文件预览」：文本/Markdown 直接显示 UTF-8 原文，图片/PDF/音频/视频使用本地 Blob 预览（不加载网络资源），PPTX 提示用系统默认应用打开；消化产物可复制 Markdown 原文（`navigator.clipboard.writeText`，失败时回退 `execCommand('copy')` 并在异常时清理临时节点、恢复焦点与选区）。源文件大于 `10 MB` 时不读取进渲染层做内嵌预览，提示改用「用系统默认应用打开」。
+- 详情区可切换「消化产物」与「源文件预览」：文本/Markdown 直接显示 UTF-8 原文，图片/PDF/音频/视频使用本地 Blob 预览（不加载网络资源），PPTX 提示用系统默认应用打开；消化产物同时提供安全渲染视图（标题、表格、公式、列表、引用、代码块与图片位置占位；不执行原始 HTML、不加载网络资源）与复制 Markdown 原文（`navigator.clipboard.writeText`，失败时回退 `execCommand('copy')` 并在异常时清理临时节点、恢复焦点与选区），v1 不提供直接编辑消化产物入口。源文件大于 `10 MB` 时不读取进渲染层做内嵌预览，提示改用「用系统默认应用打开」。
 - 源文件可「用系统默认应用打开」或在资源管理器中定位；这两个操作由主进程解析出位于当前资料库内的绝对路径后调用 Electron `shell`，渲染层拿不到任意路径。
 - 消化管线：`src/main/backend/digest.ts` 定义 `DigestProcessor` / `DigestResult` / `DigestProcessorRegistry`（按资料类型注册），处理器签名为 `digest(input, options?: { signal: AbortSignal; timeoutMs: number })`（第二参数可选，兼容旧处理器）；调度由 `src/main/backend/digest-scheduler.ts` 的 `DigestScheduler` 负责：并发上限默认 `2`（可配置 `1-32`）、单任务超时默认 `120000 ms`（可配置 `1-1800000 ms`）。`FileLibrary` 状态机为 `digesting`（消化中）→ `done`（已完成）或 `failed`（失败，可重新消化）；导入后自动进入消化并持久化状态；若应用在消化中被关闭，重启后该条会恢复为可重试的失败状态并清理残留产物。
-- 取消与重新消化：删除条目、删除工作区或 `dispose()` 会中止在途任务（`AbortController.abort`），并尽量等待任务收尾（忽略取消/超时信号的处理器最多等待 `500 ms` 宽限）后再释放并发槽位与清理源文件/工作区；若失控处理器超过宽限仍不返回，槽位会释放，此时并发上限仅为尽力约束而非绝对保证。资料消化中会拒绝重命名，避免与在途处理器使用的旧路径冲突。开始重新消化前会取消残留任务并先持久化 `digesting`，随后以 best-effort 清理旧消化产物（清理失败可能短暂残留，由启动 GC 兜底）；`digesting`/`failed` 状态不引用任何旧产物，若重新消化失败，条目为 `failed` 且不会展示旧产物，可再次「重新消化」。当前运行时未注册实际解析器，`openWorkbenchStore` 接受 `digestProcessors`（后续 ticket 13、14 在 `main.ts` 注入）；未注册类型会失败并显示「尚未接入 <类型>（<扩展名>）类型的消化器」，点击「重新消化」可重试。界面在存在消化中条目时轮询刷新状态（从 300 ms 逐步退避至 2000 ms；刷新失败显示可重试提示并保留上次快照）。
+- 取消与重新消化：删除条目、删除工作区或 `dispose()` 会中止在途任务（`AbortController.abort`），并尽量等待任务收尾（忽略取消/超时信号的处理器最多等待 `500 ms` 宽限）后再释放并发槽位与清理源文件/工作区；若失控处理器超过宽限仍不返回，槽位会释放，此时并发上限仅为尽力约束而非绝对保证。资料消化中会拒绝重命名，避免与在途处理器使用的旧路径冲突。开始重新消化前会取消残留任务并先持久化 `digesting`，随后以 best-effort 清理旧消化产物（清理失败可能短暂残留，由启动 GC 兜底）；`digesting`/`failed` 状态不引用任何旧产物，若重新消化失败，条目为 `failed` 且不会展示旧产物，可再次「重新消化」。`main.ts` 通过 `openWorkbenchStore` 的 `digestProcessors` 注入本地解析器（ticket 13，见下节）；图片、音频、视频等仍未注册的类型会失败并显示「尚未接入 <类型>（<扩展名>）类型的消化器」，点击「重新消化」可重试。界面在存在消化中条目时轮询刷新状态（从 300 ms 逐步退避至 2000 ms；刷新失败显示可重试提示并保留上次快照）。
 - 退出与崩溃一致性：`src/main/shutdown.ts` 提供可复用的 `ShutdownCoordinator`（单次执行、防重入、每任务独立超时与错误隔离），`src/main/quit-coordinator.ts` 的 `createQuitCoordinator` 负责可单测的接线，主进程 `before-quit` 是唯一退出入口：先阻止默认退出并等待已注册清理任务（当前为资料库 `workbenchStore.dispose()`，独立 5 秒超时）完成后再调用 `app.quit()`；正常关窗时暂停计时走独立的窗口关窗握手（见「计时存储」与「安全边界与架构」），两条路径职责分离、不重复注册退出监听器。后续票可继续注册关闭前任务。消化结果写盘或清单提交失败会以 best-effort 清理已写产物并转为可重试失败状态，遗留文件由启动 GC 清理；警告通过 `onWarning`（默认 `console.warn`）输出，并可由 `FileLibrary.getWarnings()` 读取。
+
+### 本地消化（ticket 13）
+
+- 入口与执行模型：`src/main/backend/digest/local-processors.ts` 导出 `createLocalDigestProcessors()`，在 `src/main/main.ts` 接入 `openWorkbenchStore` 的 `digestProcessors`；仅注册 TXT/MD、PDF（文字层）、PPTX。主进程通过 `SafeStoreFs.readFileBytes` 经 `DigestInput.readSource` 安全读取源文件（仍受 `resolveSafePath` 符号链接/重解析点/大小上限约束），随后把字节转移给独立 `worker_threads`（`src/main/backend/digest/worker/`，构建产物 `dist-electron/main/digest-worker.mjs`；vitest 由 `tests/global-setup.ts` 预构建缓存）解析，worker 不持有任何文件系统入口；`AbortSignal`、超时、删除、重新消化与 `dispose()` 会立即终止 worker；worker 设堆/栈资源上限，解析器自身还设置页数、条目数、流解压与输出规模上限。产物写入/清单提交/索引更新仍由 `FileLibrary` 经 `SafeStoreFs` 原子完成。
+- 依赖与决策：新增精确锁定版本 `pdfjs-dist@6.5.438`（legacy build + 内置 worker/字体与 cmap 资源）、`fflate@0.8.4`、`fast-xml-parser@5.12.1`；未升级 Electron 或其它核心依赖。PDF 采用 `pdfjs-dist` 的取舍、安全边界、已知限制与真实语料验证记录在 `docs/adr/0002-pdf-local-parsing.md`。
+- TXT/MD：识别/保留标题层级、表格与公式；Markdown 保留标题、表格、`$...$`/`$$...$$`、图片引用位置与行尾硬换行（两个空格/反斜杠）；TXT 支持 UTF-8（含 BOM，回退 GB18030）与 UTF-16 LE/BE BOM，嵌套列表缩进保留为规范层级，制表符表格转 GFM，纯数学行/LaTeX 定界符规范化。
+- PDF 文字层：对文字层做版面分析（非自研 PDF 对象/流解析器），保留多页结构与页码定位（`> 第 N 页`）、按字号识别标题、对齐文本识别表格、独立公式行转 `$$` 块，并记录图片位置（`> 图片位置：第 N 页 · 第 K 张（宽×高）`）；非法/加密/缺少文字层的扫描 PDF 失败并给出可读原因（扫描 PDF 暂不支持 OCR）；真实语料中内置 CJK 字体 `china-s` 的个别表格表头解码限制已如实记录在 ADR。
+- PPTX：使用 `fflate` 按需解压（只解压所需 XML/rels，不解压/校验媒体条目，仅取关系目标名）与 `fast-xml-parser` 严格校验 XML 良构/根标签/闭合栈并拒绝 `DOCTYPE`/`ENTITY`；损坏的 `presentation.xml`/slide XML 会失败并给出包含部件名的可读原因。按演示文稿顺序输出幻灯片（`## 第 N 页幻灯片`）、标题层级、多级项目符号、表格、结构化 OMML 到 LaTeX 转换（至少 `sSup/sSub/sSubSup/f/rad/nary/d/func/limLow` 等，如 `E = mc^2`、`\frac{a}{b}`）以及图片位置（`> 图片位置：第 N 页幻灯片 · 第 K 张（名称/媒体）`）。
+- 渲染与复用：`src/renderer/markdown/` 是共享的安全 Markdown 解析与渲染模块（`SafeMarkdown` 通过 `src/renderer/components/SafeMarkdown.tsx` 暴露，供后续 ticket 03b/18 复用；约束见 `src/renderer/markdown/README.md`），零依赖 React、不使用 `dangerouslySetInnerHTML`、原始 HTML 按文本显示、图片仅占位、链接不生成可导航 `href`、公式以 `role="math"` 安全文本展示；带输入长度/行数/节点数/块级与行内深度/链接深度限制及安全降级，`LibraryDigestView` 用 `useMemo` 缓存解析并用 `ErrorBoundary` 兜底，保留原始 Markdown 与「复制 Markdown 原文」，无编辑入口。
+- 消化成功后由 `buildDigestMetadata` 生成简短说明与关键词并更新 `INDEX.md` 条目；失败/取消/超时遵循既有 `DigestScheduler` 契约，重新消化会重新生成产物。测试夹具位于 `tests/fixtures/digest/`（`scripts/generate-digest-fixtures.mjs` 薄入口 + `scripts/lib/digest-fixtures/` 确定性生成与校验），真机 Electron 验证脚本为 `scripts/verify-digest-ui.mjs`（薄入口 + `scripts/lib/digest-verify/`，集中选择器与严格 OMML 断言；说明、真实运行结果与截图见 `docs/evidence/ticket-13/fixtures-and-ui-verification.md`）。
 
 ### 资料库已知限制（Electron 44.10.2 实机冒烟记录）
 
@@ -176,7 +186,7 @@ pnpm install
 - AVI / MOV 在 Electron 44 Chromium 中 `video.canPlayType(...)` 返回空字符串，内嵌预览不可用；请用系统默认应用打开。
 - MKV / FLAC / OGG / MP4 等格式的可播放性取决于 Electron 内置 Chromium 的编解码支持（`canPlayType` 探测为 `maybe`/`probably`）；本次冒烟实际播放验证覆盖 WAV 与 WebM(VP8)，其余格式未逐一用实际文件验证，无法解码时界面会给出带「重试」的预览错误提示，可改用系统默认应用打开。
 - 大于 `10 MB` 的源文件不做内嵌预览（避免整份字节回传渲染层与 Blob 占用），提示用系统默认应用打开；PDF 依赖 Electron 内置 PDF 查看器版本行为。
-- 消化产物目前只显示 Markdown 原文与复制，不渲染 Markdown（属于后续 ticket 13 范围）。
+- 消化产物渲染视图以安全文本排版公式（`role="math"`，不加载外部数学渲染资源，公式节点模型留待后续 ticket 03b/18 共享渲染方案统一升级）；扫描版 PDF 暂不支持 OCR（失败原因可读、可重试），图片/音频/视频消化留待后续票接入模型能力；v1 不支持直接编辑消化产物（可重新消化）。
 
 ### 个人资料与模型配置存储（ticket 02）
 
@@ -207,6 +217,8 @@ pnpm install
 - 纯领域 `src/shared/timer.ts`：`TimerMode`（`stopwatch` / `countdown` / `pomodoro`）、`PomodoroPhase`、`TimerStatus`、`Subject`、`TimerSettings`、`ActiveTimerSession`、`TimerRecord`、`TimerSnapshot` 等类型与默认值/边界（时长 `1–600` 分钟、科目名长度上限 30、倒计时/番茄钟默认 25/5 分钟）；提供本地日期键、时钟格式化与有效时长格式化、`findSubject`、`resolveSubjectDisplayName`、`recordSubjectDisplayName`、`summarizeBySubject`（按科目聚合，已删除科目归入 `（已删除）`）、`totalEffectiveSeconds`、`recoverInterruptedSession`（异常退出 `running → paused` 安全折算）等纯函数。
 - 纯状态机 `src/shared/timer-engine.ts`：`createTimerSession`、`pauseTimerSession`、`resumeTimerSession`、`advanceTimerSession`（阶段轮转、到期提示与响铃事件、`MAX_ADVANCE_PHASES = 128` 与 `MAX_ADVANCE_SPAN_MS = 24h` 上限防护，大跳跃合并为单次提示）、`endTimerSession`（按有效秒数向下取整落记录）；不依赖 Electron/DOM，主进程与渲染层共用同一口径。
 - 渲染层状态 `src/renderer/timer/TimerContext.tsx`：`TimerProvider` 与 `useTimerController()` 暴露 `ready`、`notice`、`dismissNotice` 及计时控制/科目/设置操作与错误态，`TimerControllerValue` 既有字段保持不变，供后续主页计时器卡复用；内置 15 秒周期心跳/落盘与跨页持续运行，`src/renderer/timer/chime.ts` 提供到期响铃。`App.tsx` 在 `TimerProvider` 内全局挂载 `TimerNoticeBanner`，提示跨页面可见（`role="status"`，可点「知道了」关闭）。
+- **学习统计聚合（ticket 09，`src/shared/stats.ts`）**：纯函数，数据源仅为计时器记录——`buildDailyStudySeries(records, endDateKey, days)` 按 `record.date` 本地归档日汇总最近 7/30 天（`STATS_RANGE_DAYS = [7, 30]`，含结束日、从旧到新、无记录日期补零、区间外记录忽略）；`buildSubjectShares(records, subjects, dateKey)` 复用 `summarizeBySubject` / `totalEffectiveSeconds`，过滤零时长并计算占比（已删除科目沿用 `（已删除）` 归并口径，重命名科目使用最新名称口径）；`buildStudyOverview(records, todayKey)` 返回累计有效时长、今日学习、有正时长记录的学习天数与记录条数；另提供严格日期校验 `isDateKey`、基于 UTC 日历运算的 `shiftDateKey`（避免本地时区/DST 影响）、`formatStatsDateLabel`、`formatStatsShortDate` 与 `formatSharePercentage`。
+- **统计页与个人页入口（ticket 09）**：`src/renderer/pages/StatsPage.tsx`（路由 `#/stats`，读取 `useTimerController()` 的计时记录/科目与加载状态）默认展示最近 7 天与今天，可切换 7/30 天与按日切换日期（前一天/后一天/日期输入，未来日期钳制到今天）；趋势卡用 `TrendLineChart` 绘制折线、面积与数据点并展示区间累计/学习天数，科目占比卡用 `SubjectShareChart` 绘制饼图与图例（科目/时长/占比），无数据时显示引导空态并可跳转计时页，加载中显示状态提示、载入失败显示 `role="alert"` 与重试。个人页 `StudyStatsCard` 复用 `buildStudyOverview` 展示累计学习时长、今日学习、学习天数与「查看学习统计」入口（`#/stats`），含加载/错误重试/空态。
 
 ## 个人设置与 BYOK（ticket 02）
 
@@ -215,7 +227,7 @@ pnpm install
 - **服务商模板与 Base URL 安全（A6，`src/shared/providers.ts`）**：共 11 个模板——10 个预置（OpenAI、DeepSeek、通义千问、Kimi、智谱、硅基流动、OpenRouter、Google Gemini、Anthropic Claude、Ollama）与「自定义 OpenAI 兼容端点」；模板声明协议（OpenAI 兼容 / Anthropic Messages）、默认 Base URL、建议模型与是否需要 Key（Ollama 与自定义免 Key）。`normalizeBaseUrl` 要求 http/https、禁止用户名密码/查询参数/片段并去掉末尾斜杠；**远程主机必须 `https`，`http` 仅允许回环（`localhost`、`*.localhost`、`127.0.0.0/8`、`::1`）或局域网私有 IPv4（`10/8`、`172.16/12`、`192.168/16`，例如本机/局域网 Ollama）**；链路本地与云元数据地址（`169.254.0.0/16`、`fe80::/10`、`metadata` / `metadata.google.internal` / `metadata.goog`、`fd00:ec2::254` 等）一律拒绝；表单对 `http://` 显示警告提示并说明明文风险。
 - **模型配置与凭据生命周期（A1/A7）**：支持新增、编辑、删除、设为默认（默认模型持久化；未配置模型时应用其它功能正常并显示配置引导）。新建可填 Key；编辑时留空且模板/端点未变则保留原 Key，填写新 Key 则替换；修改服务商或规范化 Base URL 且留空 Key 时，需要 Key 的模板由后端拒绝并提示「修改服务商或 Base URL 后，请重新填写 API Key」，免 Key 模板（Ollama/自定义）自动删除旧凭据并置 `hasApiKey:false`；表单提供「清除已保存的 API Key」复选框（`clearApiKey:true`，不能与填写新 Key 同时提交）。删除配置同时删除对应凭据；载入时对确定被丢弃的合法配置 id 尽力清理孤儿凭据，并将 `hasApiKey` 与凭据存储实际状态核对；写盘失败尽力回滚凭据变更；Key 绝不进入快照、错误信息、日志或 DOM。
 - **连接测试与提供者适配层（`src/main/backend/provider-adapter.ts`）**：支持 OpenAI 兼容（`<baseUrl>/chat/completions`，`Authorization: Bearer`）与 Anthropic Messages（`<baseUrl>/messages` 或 `<baseUrl>/v1/messages`，`x-api-key` + `anthropic-version`）。超时 8 秒；`redirect:'manual'`，3xx 直接判失败（绝不转发 Key）；最多读取 64 KiB 响应体并校验最小 JSON 结构（OpenAI 兼容要求非空 `choices` 且含 `message`/`delta`/`text` 之一，Anthropic 要求 `type:'message'` 且 `content` 为数组），否则返回「端点返回了非预期响应，可能不是模型 API」；响应体与 Key 一律丢弃、绝不回显。状态码映射 400/401/403/404/408/429/5xx/3xx，网络错误与超时映射为安全可读原因；已保存 Key 的测试只允许发往绑定的模板与规范化 Base URL，凭据缺失返回可读 `invalid-config` 结果、读取失败返回可读错误；测试连接的网络等待位于后端串行写队列之外，不阻塞其它 IPC。`src/main/backend/mock-provider.ts` 提供确定性测试假实现（`invalid-key`/`-invalid`、`unreachable`、`timeout`、`server-error` 规则，或自定义 handler/delay）。
-- **个人页（`ProfilePage`，01 新外壳）**：位于 `.app-backdrop > .window-frame > TitleBar + .app-body`（最小 960×640），四个区块——个人资料（昵称保存、头像选择/移除，上传 label 可聚焦）、外观（深色/浅色按钮 `aria-pressed`，即时生效并持久化）、模型设置（11 个模板、配置 CRUD、默认模型、测试连接、清除 Key 复选框、删除确认对话框焦点陷阱/焦点恢复/Escape、空态引导、已保存 Key 仅显示「API Key 已保存（不回显）」）、关于（产品名与版本单一来源 `package.json` → `src/shared/about.ts`，列出 Electron、React、`@napi-rs/keyring` 等 12 项开源许可）。样式 `profile.css` / `model-settings.css` 只消费现有设计令牌。个人页的学习统计入口归 ticket 09、数据管理归 ticket 21，不在 ticket 02 范围内。
+- **个人页（`ProfilePage`，01 新外壳）**：位于 `.app-backdrop > .window-frame > TitleBar + .app-body`（最小 960×640），四个区块——个人资料（昵称保存、头像选择/移除，上传 label 可聚焦）、外观（深色/浅色按钮 `aria-pressed`，即时生效并持久化）、模型设置（11 个模板、配置 CRUD、默认模型、测试连接、清除 Key 复选框、删除确认对话框焦点陷阱/焦点恢复/Escape、空态引导、已保存 Key 仅显示「API Key 已保存（不回显）」）、关于（产品名与版本单一来源 `package.json` → `src/shared/about.ts`，列出 Electron、React、`@napi-rs/keyring` 等 12 项开源许可）。样式 `profile.css` / `model-settings.css` 只消费现有设计令牌。个人页另由 ticket 09 在个人资料与外观之间插入学习统计卡片 `StudyStatsCard`（累计学习时长、今日学习、学习天数与「查看学习统计」`#/stats` 入口，含加载/错误重试/空态，样式在 `profile.css` 追加 `.profile-stats-*`）；数据管理归 ticket 21，不在 ticket 02 范围内。
 
 ## 对话线程与 AgentRuntime（ticket 03a）
 
@@ -259,21 +271,22 @@ pnpm install
 - 主窗口为**不透明无边框窗口**：`src/main/window-options.ts` 中 `frame: false`、`transparent: false`、`roundedCorners: true`、`thickFrame: true`、`backgroundColor = WINDOW_BACKGROUND_BY_THEME[theme]`（暗色 `#17151f` / 亮色 `#f3f0e8`），默认 1280×820、最小 960×640。页面用 `--gradient-window-bg` 无缝铺满整个窗口，**没有最外层圆角外壳、外边距、边框、阴影或外部极光光晕**；标题栏贴顶，侧边栏与主区域以圆角面板排列在窗口内，最大化时 `html[data-window-maximized='true']` 去掉面板间距与圆角。桌面可用的紧凑布局保证 1280×820 首屏不裁切主页主卡片。
 - **自定义标题栏**（`src/renderer/components/TitleBar.tsx`）：左侧为渐变双星品牌图标（`BrandMarkGlyph`）+ 产品名「香香软软小南梁专属可爱学习大集吧」+ `v1.0 · 本地优先`；右侧为圆形最小化、最大化/还原、关闭按钮（`aria-label` 分别为 `最小化窗口` / `最大化窗口` / `还原窗口` / `关闭窗口`）。标题栏空白区域 `-webkit-app-region: drag` 可拖动、原生双击可最大化/还原，按钮区域 `no-drag`。
 - **侧边栏**：独立圆角玻璃面板，顶部品牌头「学习工作台 / `v1.0 · 本地优先`」；分组标签「快速工具」「工作区」；主页、待办（真实未完成计数徽标，仅加载成功且今日未完成数 > 0 时显示，`aria-hidden` 不污染可访问名）、计时（不显示假状态点）、更多（学习统计/每日灵感/预设与技巧管理，分别使用统计条形图/星光/滑杆图标；**默认展开**，可点击收起/展开，与 `docs/ui/home.jpg` / `docs/ui/home-light.jpg` 视觉基线一致）；工作区区块含标题行、模式切换药丸（原生 `select` 经样式改造）、新建工作区、工作区行与可展开的对话线程列表（备考模式展示真实线程并支持新建 / 切换 / 重命名 / 删除，探索模式保留占位且不显示线程列表）及「新建对话」；底部资料库、个人与主题快捷切换按钮。侧边栏不再显示假待办数字 6 或常亮计时状态点。
-- **主页视觉骨架**（`src/renderer/pages/HomePage.tsx`）：唯一 `h1` 为页面标题「主页」；英雄卡含眉题、单一文本节点的渐变标题「你好，今天想学什么？」、副标题、三枚置顶预设按钮（微积分 / 线性代数 / 英语）与「快速开始」CTA；下方三列布局为待办卡（`TodoCard`，第 06 张 ticket 真实数据，动态进度、快速添加、勾选/编辑/删除、卡内滚动）、计时器卡（含 `TimerRing` 渐变圆环与正计时/倒计时/番茄钟分段，仍为占位示意数据）以及右列的统计卡（`TrendChart` 趋势折线图）与灵感卡（编号条目与「换一批」）。计时器/统计/灵感的占位数据集中在 `src/renderer/pages/home-preview-data.ts`（不含待办），这些占位按钮为 `disabled` 且不触发后端写操作；真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，统计/灵感真实交互归后续票 09/10/11。卡片右上角的「打开待办 / 计时页 / 学习统计 / 每日灵感」只是普通路由链接。
-- **其它页面**：学习统计、每日灵感、预设与技巧管理、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实待办页 `TodoPage`、真实计时页 `TimerPage`（ticket 07，已合并 `master`）、真实资料库页 `LibraryPage`（ticket 12，资料库样式在 `app.css` 页面作用域且只消费令牌）、真实个人页 `ProfilePage`（ticket 02，四区：个人资料/外观/模型设置/关于，见「个人设置与 BYOK（ticket 02）」）、真实工作区页 `WorkspacePage`（ticket 03a：备考模式为最小对话界面，探索模式保留「探索模式 · 即将上线」占位）。
+- **主页视觉骨架**（`src/renderer/pages/HomePage.tsx`）：唯一 `h1` 为页面标题「主页」；英雄卡含眉题、单一文本节点的渐变标题「你好，今天想学什么？」、副标题、三枚置顶预设按钮（微积分 / 线性代数 / 英语）与「快速开始」CTA；下方三列布局为待办卡（`TodoCard`，第 06 张 ticket 真实数据，动态进度、快速添加、勾选/编辑/删除、卡内滚动）、计时器卡（含 `TimerRing` 渐变圆环与正计时/倒计时/番茄钟分段，仍为占位示意数据）以及右列的统计卡（`TrendChart` 趋势折线图）与灵感卡（编号条目与「换一批」）。计时器/统计/灵感的占位数据集中在 `src/renderer/pages/home-preview-data.ts`（不含待办），这些占位按钮为 `disabled` 且不触发后端写操作；真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，学习统计已在 ticket 09 的 `#/stats` 统计页与个人页学习统计卡片实现，主页统计卡仍为占位示意数据，每日灵感/预设与技巧管理等其余真实交互归后续票 10/11。卡片右上角的「打开待办 / 计时页 / 学习统计 / 每日灵感」只是普通路由链接（其中学习统计链接可进入已实现的统计页）。
+- **其它页面**：每日灵感、预设与技巧管理、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实待办页 `TodoPage`、真实计时页 `TimerPage`（ticket 07，已合并 `master`）、真实学习统计页 `StatsPage`（ticket 09，已从 `SimplePlaceholderPage` 拆出）、真实资料库页 `LibraryPage`（ticket 12，资料库样式在 `app.css` 页面作用域且只消费令牌）、真实个人页 `ProfilePage`（ticket 02 原四区：个人资料/外观/模型设置/关于 + ticket 09 学习统计卡片，见「个人设置与 BYOK（ticket 02）」）、真实工作区页 `WorkspacePage`（ticket 03a：备考模式为最小对话界面，探索模式保留「探索模式 · 即将上线」占位）。
 
-> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）张 ticket 已实现并合并至 `master`；第 03a（对话线程与 AgentRuntime 最小闭环）已在本分支实现（待合并 `master`）。
+> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）、第 09（学习统计）与第 13（本地消化：TXT/MD、PDF 文字层、PPTX 与资料详情安全渲染）张 ticket 已实现并合并至 `master`；第 03a（对话线程与 AgentRuntime 最小闭环）已在本分支实现（待合并 `master`）。
 - **计时页视觉与交互（ticket 07，基于 01 外壳与令牌）**：分段药丸模式切换（带 `aria-controls` 的 tablist/tabpanel，左右方向键切换，计时进行中/暂停时禁用）、渐变进度环表盘（外圈点状/光晕装饰，`TimerDial`）、绿点状态胶囊、大号时间、番茄钟阶段副标题、当前科目药丸、渐变主按钮（开始/暂停/继续）与描边结束按钮、科目管理面板（`SubjectPanel` / `DeleteSubjectDialog`）、最近计时记录（`TimerRecords`）与计时设置；全局应用内提示横幅跨页面可见（`TimerNoticeBanner`，`role="status"`，可「知道了」关闭）。`TimerProvider` / `useTimerController` 暴露状态接口供后续主页计时器卡复用，`TimerControllerValue` 既有字段保持不变。
-- **个人页视觉与交互（ticket 02，基于 01 新外壳与令牌）**：`ProfilePage` 置于 `.app-backdrop > .window-frame > TitleBar + .app-body` 壳内（最小 960×640，已检查 960px 窄宽响应式），四张卡片：个人资料（昵称输入/保存与当前昵称、圆形头像预览、可聚焦的「选择头像」label 与移除按钮）、外观（深/浅两张大按钮，`aria-pressed`，即时切换并同步原生窗口底色）、模型设置（空态引导、配置列表项展示服务商/模型/Base URL/「API Key 已保存（不回显）」或「未设置 API Key」、设为默认/测试连接/编辑/删除；新增/编辑表单含模板选择、Base URL 警告提示、模型建议、密码框不回显 Key、编辑时的「清除已保存的 API Key」复选框与 `aria-describedby` 提示；删除确认对话框 `role="dialog"` 支持焦点陷阱、焦点恢复与 Escape）、关于（产品名、`版本 0.1.0`、12 项开源许可）。`profile.css` / `model-settings.css` 只消费现有设计令牌，不硬编码颜色。
+- **学习统计页与统计样式（ticket 09）**：`StatsPage` 使用 `PageShell`（页眉 meta「仅基于计时记录 · 共 N 条」），趋势卡含「最近 7 天 / 最近 30 天」分段按钮（`aria-pressed`）、区间累计/学习天数摘要与 `TrendLineChart`（折线/面积/数据点/坐标轴与 `<title>` 提示，30 天稀疏日期标签），科目占比卡含日期输入与前一天/后一天按钮（今天为上限）、当日累计与 `SubjectShareChart`（SVG 饼图 + 图例显示科目/时长/占比，已删除科目并入「（已删除）」）；无数据时展示带「去计时」链接的空态，加载中显示状态文本，载入失败显示 `role="alert"` 与重试按钮。个人页 `StudyStatsCard` 展示学习统计概览与「查看学习统计」入口。`src/renderer/styles/stats.css` 只消费设计令牌，所有类名统一使用 `study-stats-*` 唯一前缀（含 `.page.study-stats-page`、`.context-line.study-stats-page-meta` 等共享类复合限定），避免与 `app.css` 的主页 `.stats-card` / `.stats-summary` 冲突；`tokens.css` 暗/亮各新增 `--color-chart-slice-1..8` 扇区语义令牌；`profile.css` 追加 `.profile-stats-*` 样式。
+- **个人页视觉与交互（ticket 02，基于 01 新外壳与令牌）**：`ProfilePage` 置于 `.app-backdrop > .window-frame > TitleBar + .app-body` 壳内（最小 960×640，已检查 960px 窄宽响应式），五张卡片：个人资料（昵称输入/保存与当前昵称、圆形头像预览、可聚焦的「选择头像」label 与移除按钮）、学习统计（`StudyStatsCard`：累计学习时长/今日学习/学习天数与「查看学习统计」`#/stats` 入口，加载/错误重试/空态）、外观（深/浅两张大按钮，`aria-pressed`，即时切换并同步原生窗口底色）、模型设置（空态引导、配置列表项展示服务商/模型/Base URL/「API Key 已保存（不回显）」或「未设置 API Key」、设为默认/测试连接/编辑/删除；新增/编辑表单含模板选择、Base URL 警告提示、模型建议、密码框不回显 Key、编辑时的「清除已保存的 API Key」复选框与 `aria-describedby` 提示；删除确认对话框 `role="dialog"` 支持焦点陷阱、焦点恢复与 Escape）、关于（产品名、`版本 0.1.0`、12 项开源许可）。`profile.css` / `model-settings.css` 只消费现有设计令牌，不硬编码颜色。
 - **对话工作区视觉与交互（ticket 03a，最小闭环）**：备考模式 `WorkspacePage` 沿用 `PageShell` 卡片风格，内部为 `ChatPanel`（线程标题与重命名/删除按钮、`role="log"` 消息日志、用户/助手气泡、流式状态「正在生成…」、停止后的「已停止生成」、错误 `role="alert"` 与重试按钮、底部粘性输入区与发送/停止按钮），空态显示「开始新的备考对话」引导；侧边栏线程列表展示真实线程并支持新建/切换/内联重命名/删除；样式 `src/renderer/styles/chat.css` 只消费令牌。探索模式占位保持「探索模式 · 即将上线」不变；Markdown/数学公式渲染与 Codex 式完整布局归 03b，真实模型运行时归 03c。
-- **设计令牌**：暗/亮两套配色均经 `src/renderer/styles/tokens.css` 的 CSS 变量定义；计时页样式 `src/renderer/styles/timer.css` 与计时组件、个人页样式 `src/renderer/styles/profile.css` / `model-settings.css` 与个人页组件、对话样式 `src/renderer/styles/chat.css` 与对话组件只消费令牌，不硬编码颜色（允许在 `tokens.css` 以加法方式增补 `--timer-*` 语义令牌，现有令牌不删不改）。
-- **截图资产**：主页截图 `docs/ui/screenshots/home-dark-1512x982.png` / `home-light-1512x982.png`（01/06 合并后外观，1512×982）；ticket 07 计时页截图 `docs/ui/timer-page-dark.png` / `docs/ui/timer-page-light.png`（已按合并后的 01 新外壳在 1512×982 视口重拍，含暗/亮两套主题与最近记录卡）；ticket 02 个人页截图 `docs/ui/profile-dark-1512x982.png` / `docs/ui/profile-light-1512x982.png`（真实 Electron 44、01 新外壳、1512×982 暗/亮两套主题，含个人资料/外观/模型设置/关于四区）；ticket 03a 备考对话页截图 `docs/ui/screenshots/chat-light-1512x982.png` / `chat-dark-1512x982.png`（真实 Electron 44、01 新外壳、1512×982 暗/亮两套主题，含侧边栏真实线程列表、Mock 流式回答与输入区）。
+- **设计令牌**：暗/亮两套配色均经 `src/renderer/styles/tokens.css` 的 CSS 变量定义；计时页样式 `src/renderer/styles/timer.css` 与计时组件、个人页样式 `src/renderer/styles/profile.css` / `model-settings.css` 与个人页组件、学习统计页样式 `src/renderer/styles/stats.css` 与统计组件、对话样式 `src/renderer/styles/chat.css` 与对话组件只消费令牌，不硬编码颜色（允许在 `tokens.css` 以加法方式增补 `--timer-*`、`--color-chart-slice-1..8` 语义令牌，现有令牌不删不改）；`stats.css` 全部选择器限定在 `study-stats-*` 唯一前缀下。
+- **截图资产**：主页截图 `docs/ui/screenshots/home-dark-1512x982.png` / `home-light-1512x982.png`（01/06 合并后外观，1512×982）；ticket 07 计时页截图 `docs/ui/timer-page-dark.png` / `docs/ui/timer-page-light.png`（已按合并后的 01 新外壳在 1512×982 视口重拍，含暗/亮两套主题与最近记录卡）；ticket 02 个人页截图 `docs/ui/profile-dark-1512x982.png` / `docs/ui/profile-light-1512x982.png`（真实 Electron 44、01 新外壳、1512×982 暗/亮两套主题，含个人资料/外观/模型设置/关于四区）；ticket 09 学习统计截图 `docs/ui/stats-dark.png` / `docs/ui/stats-light.png`（统计页，Electron 44 真机、1512×982 暗/亮）与 `docs/ui/profile-stats-dark.png` / `docs/ui/profile-stats-light.png`（含学习统计卡片的个人页，同尺寸暗/亮）；ticket 03a 备考对话页截图 `docs/ui/screenshots/chat-light-1512x982.png` / `chat-dark-1512x982.png`（真实 Electron 44、01 新外壳、1512×982 暗/亮两套主题，含侧边栏真实线程列表、Mock 流式回答与输入区）。
 
 ### 设计令牌与主题
 
-- 所有颜色、渐变、阴影/光晕、圆角、间距、字体排印、过渡与焦点环集中定义在 `src/renderer/styles/tokens.css`：`:root` 放字体、字号、间距、圆角等尺度令牌，`[data-theme='dark']` 与 `[data-theme='light']` 各定义同一组语义令牌（`--color-bg`、`--color-surface`、`--color-text*`、`--color-accent*`、`--gradient-brand`、`--gradient-aurora`、`--gradient-hero`、`--shadow-card`、`--radius-card`、`--titlebar-height` 及 `--timer-*` 计时页语义令牌等）。暗色表面使用提亮后的玻璃层次与描边光晕。
+- 所有颜色、渐变、阴影/光晕、圆角、间距、字体排印、过渡与焦点环集中定义在 `src/renderer/styles/tokens.css`：`:root` 放字体、字号、间距、圆角等尺度令牌，`[data-theme='dark']` 与 `[data-theme='light']` 各定义同一组语义令牌（`--color-bg`、`--color-surface`、`--color-text*`、`--color-accent*`、`--gradient-brand`、`--gradient-aurora`、`--gradient-hero`、`--shadow-card`、`--radius-card`、`--titlebar-height` 及 `--timer-*` 计时页、`--color-chart-slice-1..8` 图表扇区语义令牌等）。暗色表面使用提亮后的玻璃层次与描边光晕。
 - 默认暗色：`index.html` 的 `<html lang="zh-CN">` 不预设静态 `data-theme`；preload 在页面脚本执行前通过同步 IPC 读取并写入持久化主题（异常/非法时回退到 `additionalArguments`/`process.argv` 中的 `--workbench-theme` 参数），`App.tsx` 只在拿到真实快照后才同步 `data-theme`（加载/失败态不覆盖 boot 主题），切换主题通过 `window.workbench.setTheme({ theme })` 写入 `settings.json`、同步原生窗口底色并在下次启动/重载恢复。
-- `src/renderer/styles/app.css`、`todo.css`、`timer.css`、`profile.css`、`model-settings.css`、`chat.css` 与各组件只消费 `var(--...)` 令牌，不硬编码颜色、渐变或阴影字面量；间距、圆角、字号、过渡分别来自 `--space-*`、`--radius-*`、`--text-*`/`--font-*`、`--transition-*` 与 `--focus-ring`。`tests/renderer/design-tokens.test.ts` 会扫描 `src/renderer` 下**全部 CSS**（含 `tokens.css` 以外的 `app.css`、`todo.css`、`timer.css`、`profile.css`、`model-settings.css`、`chat.css` 及后续页面样式）与 TSX，检查两套主题令牌、`--color-bg` 一致性、所有 `var(--*)` 均有定义、无硬编码颜色/渐变，并按 WCAG 2.1 断言正文/辅助文字、状态色（success/warning/danger）与渐变按钮文字的对比度阈值均不低于 4.5:1。
+- `src/renderer/styles/app.css`、`todo.css`、`timer.css`、`profile.css`、`model-settings.css`、`stats.css`、`chat.css` 与各组件只消费 `var(--...)` 令牌，不硬编码颜色、渐变或阴影字面量；间距、圆角、字号、过渡分别来自 `--space-*`、`--radius-*`、`--text-*`/`--font-*`、`--transition-*` 与 `--focus-ring`。`tests/renderer/design-tokens.test.ts` 会扫描 `src/renderer` 下**全部 CSS**（含 `tokens.css` 以外的 `app.css`、`todo.css`、`timer.css`、`profile.css`、`model-settings.css`、`stats.css`、`chat.css` 及后续页面样式）与 TSX，检查两套主题令牌、`--color-bg` 一致性、所有 `var(--*)` 均有定义、无硬编码颜色/渐变，并按 WCAG 2.1 断言正文/辅助文字、状态色（success/warning/danger）与渐变按钮文字的对比度阈值均不低于 4.5:1。
 - **首帧主题无闪烁**：主进程维护当前持久化主题，通过独立的同步 IPC 通道 `BOOT_THEME_CHANNEL`（`workbench:get-boot-theme`，`src/shared/contract.ts`；`src/main/backend/ipc.ts` 的 `registerBootThemeIpc`，复用发送方主帧/导航白名单校验，独立于 `IPC_CHANNELS` 的 invoke 通道、不进入 `window.workbench`）向 preload 返回当前主题；preload 用 `ipcRenderer.sendSync` 读取并校验，异常/非法时回退到主进程经 `webPreferences.additionalArguments` 注入、出现在 `process.argv` 中的 `--workbench-theme=<theme>` 参数（`src/shared/theme-bootstrap.ts` 的 `formatThemeArgument` / `parseThemeArgument`）。`applyBootThemeToDocument` 在 `<html>` 一出现时即写入 `data-theme`（MutationObserver + `readystatechange`/`DOMContentLoaded` 兜底），因此亮色重载/冷启动首帧只出现 light，不依赖内联脚本，生产 CSP 仍保持 `script-src 'self'`、`connect-src 'self'`。
 - 运行期切换主题后，后端快照变化经 `onSnapshot` 回调同步原生 `BrowserWindow.setBackgroundColor(WINDOW_BACKGROUND_BY_THEME[theme])`，原生窗口底色与页面主题保持一致。
 - `--color-bg` 必须与主进程 `src/main/window-options.ts` 的 `WINDOW_BACKGROUND_BY_THEME` 严格一致：暗色 `#17151f`、亮色 `#f3f0e8`（首帧窗口底色与页面底色一致）。
@@ -283,7 +296,7 @@ pnpm install
 1. 对照 `docs/ui/home.jpg`（暗色）与 `docs/ui/home-light.jpg`（亮色），确定需要调整的是暗色块还是亮色块。
 2. 只改 `src/renderer/styles/tokens.css` 中 `[data-theme='dark']` / `[data-theme='light']` 内对应语义令牌；新增语义令牌时两套主题都要补齐同名变量，避免组件里写回退颜色，并删除不再引用的令牌。
 3. 若调整了 `--color-bg`，同步修改 `src/main/window-options.ts` 的 `WINDOW_BACKGROUND_BY_THEME`，保持首帧窗口底色与页面一致。
-4. 尽量在 `app.css` / `todo.css` / `timer.css` / `profile.css` / `model-settings.css` / `chat.css` 中复用现有类与令牌；确需新样式时只引用 `var(--...)`，不写十六进制、`rgb()`/`rgba()`、`hsl()` 或渐变字面量；若改变正文/状态色或渐变按钮文字，请重新跑对比度断言确保 ≥ 4.5:1。
+4. 尽量在 `app.css` / `todo.css` / `timer.css` / `profile.css` / `model-settings.css` / `stats.css` / `chat.css` 中复用现有类与令牌（`stats.css` 内新增类必须保持 `study-stats-*` 唯一前缀）；确需新样式时只引用 `var(--...)`，不写十六进制、`rgb()`/`rgba()`、`hsl()` 或渐变字面量；若改变正文/状态色或渐变按钮文字，请重新跑对比度断言确保 ≥ 4.5:1。
 5. 运行 `pnpm test`（含设计令牌与对比度回归测试）、`pnpm typecheck` 与 `pnpm build`，再用 `node scripts/smoke.mjs` 生成暗/亮截图与基线对照（完整模式同时生成主页与备考对话页截图）。
 
 ## 安全边界与架构
@@ -343,9 +356,10 @@ src/
       library-manifest.ts    # 资料库清单解析、校验、版本与损坏备份（纯逻辑）
       library-index.ts       # INDEX.md 渲染（纯函数）
       library-recovery.ts    # 启动恢复：源文件对账（共享大小写-only 临时名 helper）、孤儿/临时文件/历史 .trash 清理
-      safe-fs.ts             # 资料库安全路径解析（lstat/realpath）、原子写、备份与串行队列
+      safe-fs.ts             # 资料库安全路径解析（lstat/realpath）、原子写、备份、安全读取与串行队列
       digest-scheduler.ts    # 消化并发队列、超时/AbortSignal、取消等待与槽位释放
-      digest.ts              # 消化管线接口（DigestProcessor 支持 AbortSignal/超时、并发配置）
+      digest.ts              # 消化管线接口（DigestProcessor 支持 AbortSignal/超时/readSource、并发配置）
+      digest/                # 本地消化：错误类型/表格 helper、元数据、TXT/MD/PDF/PPTX 解析模块与 worker_threads 客户端/入口
       fs-utils.ts            # 原子写文件、严格 JSON 读取（区分缺失/损坏/IO 错误）
       ipc.ts                 # 工作台 IPC 通道（含资料库）、首帧主题同步通道、发送方守卫、系统 shell 与原生窗口底色同步
       timer-ipc.ts           # 计时/科目 IPC 通道注册与关窗确认
@@ -361,6 +375,7 @@ src/
     todo.ts                 # 待办领域类型与按日顺延纯函数
     timer.ts                # 计时/科目类型、格式化与统计口径、异常会话恢复辅助
     timer-engine.ts         # 纯函数计时状态机（三模式、暂停/继续、阶段轮转、上限防护）
+    stats.ts                # 学习统计纯聚合（7/30 天每日序列、按日科目占比、学习概览）与日期/占比格式化
     library.ts              # 资料类型/扩展名、条目与消化状态类型、搜索与类型筛选
     library-limits.ts       # 导入大小/数量/目录深度与预览/读取上限、跳过原因与摘要格式化
     contract.ts             # IPC 通道、固定事件名（APP_CLOSE_REQUEST_EVENT / CHAT_STREAM_EVENT / WORKBENCH_EVENT_LISTENERS）与请求/响应类型契约（含待办、个人资料/模型、计时、资料库、对话、BOOT_THEME_CHANNEL 与 WindowState / WindowControlsApi）
@@ -390,6 +405,7 @@ src/
       PageShell.tsx / ComingSoonPanel.tsx
       profile/
         IdentityCard.tsx       # 个人资料卡（昵称保存、头像上传/移除、空 MIME 魔数嗅探）
+        StudyStatsCard.tsx     # 个人页学习统计卡（累计/今日/学习天数、#/stats 入口、加载/错误/空态）
         AppearanceCard.tsx     # 外观卡（深/浅按钮 aria-pressed、即时切换并持久化）
         ModelSettingsSection.tsx # 模型设置区（空态引导、配置列表、表单/删除确认切换）
         AboutCard.tsx          # 关于卡（产品名/版本/12 项开源许可）
@@ -398,6 +414,9 @@ src/
           ModelConfigItem.tsx  # 配置项（服务商/模型/Base URL/凭据状态、设为默认/测试连接/编辑/删除）
           ConfirmDeleteDialog.tsx # 删除配置确认对话框（role=dialog、焦点陷阱/恢复、Escape）
           useIsMounted.ts
+      stats/
+        TrendLineChart.tsx     # 7/30 天每日学习时长趋势折线/面积图（SVG，令牌着色）
+        SubjectShareChart.tsx  # 所选日期科目占比饼图与图例（SVG，令牌着色）
       todo/
         TodoList.tsx         # 待办列表（page / card 变体）
         TodoCard.tsx         # 主页待办卡片（第 06 张 ticket 真实待办）
@@ -412,17 +431,20 @@ src/
       home-preview-data.ts   # 主页占位示意数据（不含待办）
       TodoPage.tsx           # 待办页（第 06 张 ticket）
       TimerPage.tsx          # 计时页（第 07 张 ticket）
-      ProfilePage.tsx        # 个人页（第 02 张 ticket：个人资料/外观/模型设置/关于）
+      StatsPage.tsx          # 学习统计页（第 09 张 ticket：7/30 天趋势、日期科目占比、空态与重试）
+      ProfilePage.tsx        # 个人页（第 02 张 ticket 四区 + 第 09 张 ticket 学习统计卡片）
       WorkspacePage.tsx      # 工作区页（第 03a 张 ticket：备考模式为最小对话界面，探索模式保留占位）
-      LibraryPage.tsx / SimplePlaceholderPage.tsx / NotFoundPage.tsx
+      LibraryPage.tsx / NotFoundPage.tsx
+      SimplePlaceholderPage.tsx # 每日灵感/预设与技巧管理占位页
     styles/
-      tokens.css             # 尺度令牌 + [data-theme='dark'] / [data-theme='light'] 语义令牌（含 --timer-*）
+      tokens.css             # 尺度令牌 + [data-theme='dark'] / [data-theme='light'] 语义令牌（含 --timer-*、--color-chart-slice-1..8）
       app.css                # 全幅窗口背景、标题栏、侧边栏、主页卡片、资料库与占位样式（只消费令牌）
       todo.css               # 待办页与主页待办卡片样式（只消费令牌）
       timer.css              # 计时页/表盘/科目/记录/提示横幅样式（只消费令牌）
-      profile.css            # 个人页卡片/头像/外观/关于样式（只消费令牌）
+      profile.css            # 个人页卡片/头像/外观/关于与 .profile-stats-* 统计卡样式（只消费令牌）
       model-settings.css     # 模型设置列表/表单/删除对话框样式（只消费令牌）
       chat.css               # 备考对话面板/线程头/消息气泡/输入区样式（只消费令牌）
+      stats.css              # 学习统计页/卡片/折线图/饼图与图例样式（study-stats-* 唯一前缀，只消费令牌）
 scripts/
   build-main.mjs             # esbuild 打包主进程与 preload（electron 与 @napi-rs/keyring external）
   dev.mjs                    # 开发启动（Vite + Electron）
@@ -434,18 +456,21 @@ tests/
   backend/                   # 工作区/待办/计时/个人资料与模型配置/凭据存储/提供者适配器/资料库存储与备份/对话后端（按职责拆分为线程仓库、Mock 运行时、领域/状态存储、运行生命周期、服务与 IPC 测试）、写失败注入、崩溃收敛、结构与 IPC 契约动态派生/全通道信任边界测试
     personal-settings.test.ts # 个人资料/头像/模型配置/默认模型/凭据存储与 A1/A3/A5/A6/A7 回归
     provider-adapter.test.ts  # 提供者适配器（状态码/超时/重定向/响应校验/Base URL 安全）与 mock 提供者
-  shared/                    # 待办与计时领域规则、计时引擎、统计口径、资料库限额、共享校验与提供者规则纯函数测试
+  shared/                    # 待办与计时领域规则、计时引擎、学习统计聚合（stats.test.ts）、资料库限额、共享校验与提供者规则纯函数测试
   main/                      # 窗口安全、preload 暴露、首帧主题、关窗握手、窗口控制、窗口底色同步、启动门闩、退出协调与退出接线测试
-  renderer/                  # 壳层/主页/待办/计时页与控制器、跨页集成、资料库页面/弹窗/剪贴板、个人页、对话流程、设计令牌、标题栏、侧边栏视觉、可访问性与对话框测试
+  renderer/                  # 壳层/主页/待办/计时页与控制器、跨页集成、学习统计页与个人页统计卡片、统计样式隔离、资料库页面/弹窗/剪贴板、个人页、对话流程、设计令牌、标题栏、侧边栏视觉、可访问性与对话框测试
     chat-sidebar.test.tsx     # 侧边栏真实对话线程列表（新建/切换/重命名/删除、模式隔离、探索占位）
     chat-workspace.test.tsx   # 备考工作区对话流程（流式、停止、重试、可读错误、重载恢复、探索占位）
     profile.test.tsx          # 个人页界面集成（个人资料/外观/模型设置/关于，含 A1/A4/A6/A7）
+    stats-page.test.tsx       # 学习统计页集成（7/30 天与日期切换、空态、加载/错误重试、已删除科目）
+    profile-study-stats.test.tsx # 个人页学习统计卡片集成（概览、入口、空态、加载/错误重试）
+    stats-styles.test.ts      # stats.css 的 study-stats-* 唯一前缀与主页/统计页样式隔离回归
   smoke/                     # 冒烟辅助库（electron-harness）单测
   helpers/                   # 临时目录、假 IPC/window、窗口控制 stub、工作台与计时 harness、对话测试 harness（chat-harness.ts：可注入 Mock 运行时/文件仓库/内存状态）
 docs/
   agents/                    # agent 协作约定（并行施工、术语、tracker 等）
   adr/                       # 架构决策记录
-  ui/                        # 视觉基线图 home.jpg / home-light.jpg；计时页/个人页截图与 screenshots/ 下的主页与备考对话页暗/亮截图（home-*/chat-*-1512x982.png）
+  ui/                        # 视觉基线图 home.jpg / home-light.jpg；主页、计时页、个人页、学习统计与备考对话页截图（profile-dark/light-1512x982.png、timer-page-dark/light.png、stats-dark/light.png、profile-stats-dark/light.png、screenshots/ 下的 home-*/chat-*-1512x982.png）
 .scratch/v1-foundation/      # v1 规格、路线图与 22 张施工 tickets
 ```
 
@@ -458,6 +483,7 @@ docs/
   - 待办：存储持久化与输入校验、领域单测（跨日顺延、连续多天未完成、完成当天顺延标识消失、早于完成日的只读历史视角等）、写盘失败一致性与损坏文件备份/备份失败保护、跨午夜自动刷新与历史完成态界面、待办页与主页待办卡片集成（增删改、勾选/取消、按天查看、重启恢复、跨工作区/跨模式数据一致、无通知弹窗）；
   - `timer.json` 存储：缺失/首次写入、重启恢复、损坏 JSON/未知版本/部分非法条目先备份再规范化、备份失败不覆盖原文件、unique 备份、写盘失败注入不改内存/文件且队列继续、科目增删改与删除科目统计口径、计时中拒绝修改设置、活动会话模式一致性与模式时长/设置一致性校验、未来时间戳 paused 会话拒绝、stopwatch/全模式累计时长墙钟上限（含 1e15 与超墙钟时长拒绝）、记录校验与原子拒绝、历史记录豁免、异常退出 running→paused 恢复；
   - 计时引擎与控制器：三模式、暂停不计时、边界竞态暂停按自然完成处理、大时间跳跃补完上限与单次提示/响铃合并、周期心跳、重载不补写、关窗握手暂停落盘及落盘失败不确认交由超时兜底、提示与响铃、加速时钟测试、异常退出恢复为 paused 且不自动补写、跨页持续计时；
+  - 学习统计：共享聚合单测（无记录补零、跨天/跨月/跨年、闰年与闰日日期键及平移、已删除科目归入「（已删除）」、科目重命名、零时长记录过滤、7/30 天范围与占比/日期格式化）；统计页 UI 集成（默认最近 7 天与今天、7/30 天切换、日期切换与未来日期钳制、折线图/饼图/图例、空态引导、加载态与错误重试、已删除科目展示）；个人页学习统计卡片集成（累计学习时长/今日学习/学习天数、`#/stats` 入口、空态、加载/错误重试）；`stats.css` 样式隔离回归（全部选择器限定 `study-stats-*` 唯一前缀，不覆盖主页 `.stats-card` / `.stats-summary` 且保留既有主页/统计页样式）；
   - 资料库存储与结构收敛：全部支持类型的导入与原始字节保留、索引字段与相对链接、消化管线完成/失败/重试/重启恢复、重命名与重名校验、删除清理、工作区与模式隔离、越界路径拒绝；manifest 提交点与派生 `INDEX.md`、提交前/后中断的崩溃重启收敛、启动对账与 GC/历史 `.trash` 清理、单条目清理失败隔离与下次启动收敛、损坏清单/未知版本/无效条目备份与 `-1` 起后缀、备份失败保留原文件、EACCES/EBUSY 读写错误、Windows junction/符号链接越界拒绝、主进程导入数量/单文件/整批上限与读取上限、消化并发上限/超时槽位释放/取消/dispose 等待/旧产物清理、重命名 manifest 先提交与物理改名失败后的启动对账收敛/共享大小写-only 临时名 helper、写盘失败回滚与一致性；
   - 个人设置与 BYOK：昵称/头像持久化与重启恢复、头像魔数/大小/格式/移除/损坏回退、空 `File.type` 嗅探（A4）、损坏或非对象 `profile.json` 安全回退；模型配置 CRUD/默认模型与策略校验、`models.json` 损坏/丢弃字段/孤儿凭据清理与 `hasApiKey` 对齐、`KeyringCredentialStore`（默认 service/账号映射、惰性导入、not-found 幂等删除、错误不泄漏 secret）、API Key 不落任何数据文件/错误信息/DOM；A1（改模板/端点留空 Key 拒绝且不迁移旧凭据；切免 Key 模板自动移除旧 Key）、A3（61 个 emoji 模型名可保存且可测试）、A5（仅 ENOENT/SyntaxError 回退，其余 I/O 失败使初始化失败）、A6（远程 http 拒绝、回环/局域网 http 允许、链路本地/元数据地址拒绝）、A7（`clearApiKey` 清除、不能与新 Key 同提交、孤儿凭据与状态校正）；提供者适配器（OpenAI 兼容/Anthropic 成功、参数与码点校验、状态码 400/401/403/404/408/429/5xx/3xx 映射、请求头不泄漏、超时/网络错误、`redirect:'manual'`、64 KiB 响应体上限、2xx HTML/纯文本/非法 JSON 判非预期响应、响应体/Key 不回显）与 mock 提供者确定性规则；测试连接网络等待不占后端串行写队列、已保存 Key 只发往绑定端点、缺失/读取失败凭据可读错误；模型配置/头像写盘失败回滚凭据；
   - 对话线程仓库与遗留恢复：`threads.json` 持久化与重启重载、完整线程与消息历史恢复、按工作区与模式（exam / exploration）隔离、线程 CRUD 与 `activeThreadId` 维护、损坏 JSON/非法结构唯一备份（`-1`/`-2` 后缀）并重置为空状态与告警、备份失败不覆盖原文件、非 `ENOENT`/语法 I/O 错误向上抛出、写入前深拷贝与写盘失败不污染内存/不残留临时文件、写入失败不重建已删工作区目录、遗留 `streaming` 消息加载时恢复为可重试 `stopped` 终态并写回持久化（含终态写盘失败/崩溃后重启恢复与无效 `activeThreadId` 归一化）；
@@ -469,7 +495,7 @@ docs/
   - 退出协调器与 `before-quit` 单入口接线：单次执行、防重入、单任务超时与错误隔离、保底退出（资料库 `dispose()` 与对话服务 `dispose()` 独立 5 秒超时），与窗口关窗握手职责分离、互不竞争；
   - 计时页 UI 与跨页集成：计时页视觉结构/分段模式药丸 tablist/表盘/状态胶囊/科目管理/记录/设置/提示横幅、页面路由与占位壳、跨页面计时连续性集成（切页不中断、倒计时结束在其它页面弹出提示、暂停跨页不丢且不计时）；
   - 资料库页面集成：多选/拖拽/文件夹/粘贴截图导入、导入限制与跳过原因、导入中提示、轮询退避与刷新失败提示、源文件预览与超大预览保护、系统打开/定位、重命名/删除/重新消化、搜索与类型筛选、索引弹窗类名与样式作用域、工作区与模式隔离、无工作区引导、拖拽回退边界与跳过记录保留、加载失败后导入恢复显示、重新消化防重复点击、弹窗焦点约束/背景隔离/互斥与焦点恢复、剪贴板回退清理与选区恢复、提示与错误互斥清理；
-  - 界面与可访问性：标题栏交互（标签、状态同步、点击调用）、删除确认框与 `InlineNameForm` 可访问性（焦点陷阱/恢复、Escape、IME composing）、设计令牌（亮/暗两套变量、`--color-bg` 与 `WINDOW_BACKGROUND_BY_THEME` 一致、全部渲染 CSS（含 `profile.css` / `model-settings.css` / `chat.css`）无硬编码颜色/渐变且 `var(--*)` 均有定义、WCAG 对比度 ≥ 4.5:1）、主页视觉骨架（唯一 `h1`、英雄卡与三列卡片、真实待办卡与占位按钮无副作用）、侧边栏视觉（品牌头、分组、真实待办徽标与无假状态点、模式切换与主题切换、真实对话线程列表）、启动直达主页与全部侧边栏入口、工作区新建/重命名/删除确认/模式隔离/主题切换、备考工作区最小对话界面与探索模式占位、个人页集成（关于区版本与产品名单一来源、空态配置引导、昵称/头像/主题跨重启、模板自动填充、Key 不回显/不落盘、emoji 名称校验、留空保留/填写替换/清除 Key、连接测试、默认模型、删除确认焦点陷阱与焦点恢复）。
+  - 界面与可访问性：标题栏交互（标签、状态同步、点击调用）、删除确认框与 `InlineNameForm` 可访问性（焦点陷阱/恢复、Escape、IME composing）、设计令牌（亮/暗两套变量、`--color-bg` 与 `WINDOW_BACKGROUND_BY_THEME` 一致、全部渲染 CSS（含 `profile.css` / `model-settings.css` / `stats.css` / `chat.css`）无硬编码颜色/渐变且 `var(--*)` 均有定义、WCAG 对比度 ≥ 4.5:1）、主页视觉骨架（唯一 `h1`、英雄卡与三列卡片、真实待办卡与占位按钮无副作用）、侧边栏视觉（品牌头、分组、真实待办徽标与无假状态点、模式切换与主题切换、真实对话线程列表）、启动直达主页与全部侧边栏入口、工作区新建/重命名/删除确认/模式隔离/主题切换、备考工作区最小对话界面与探索模式占位、个人页集成（关于区版本与产品名单一来源、空态配置引导、昵称/头像/主题跨重启、模板自动填充、Key 不回显/不落盘、emoji 名称校验、留空保留/填写替换/清除 Key、连接测试、默认模型、删除确认焦点陷阱与焦点恢复）。
 - 静态检查：`pnpm typecheck`（严格模式）与 `pnpm build` 均须通过。
 
 ### 真机冒烟与截图（`scripts/smoke.mjs`）
@@ -532,7 +558,8 @@ node scripts/smoke-keyring.mjs
 - **CRUD 与数据布局（完整模式，非 `--screenshots-only`）**：备考/探索两模式创建工作区、重命名并落盘 `workspace.json`，核对 `settings.json`、`todos.json`、`workspaces/<mode>/<id>/workspace.json`、`学习档案.md`、`library/INDEX.md`、`artifacts/`、`threads/threads.json` 布局完整；跨模式重命名与空名称被拒绝；删除后目录清理且列表恢复仅剩「默认工作区」。
 - **待办与侧栏**：主页待办卡与待办页共用 `TodoProvider` 数据；初始真实数据为空时主页待办卡与待办页显示空态，不造示例数据；真实新增/勾选/取消/编辑/删除后侧栏真实未完成徽标同步变化（仅加载成功且今日未完成数 > 0 时显示，无待办或加载失败时不显示假数字）；计时项不再显示常亮状态点；「更多」子项默认展开，可点击收起/展开。
 - **计时页（ticket 07，已按 01 新外壳对齐）**：路由 `#/timer` 可完成科目新增/重命名/删除、三模式切换与计时开始/暂停/继续/结束、记录展示与设置修改；暗/亮实机截图资产为 `docs/ui/timer-page-dark.png` / `docs/ui/timer-page-light.png`（合并后的 01 新外壳、1512×982 视口，含暗/亮主题与最近记录卡）。
-- **个人页与 BYOK（ticket 02，A8 新外壳）**：路由 `#/profile` 在新外壳内展示四区（个人资料 / 外观 / 模型设置 / 关于）；昵称保存与头像上传/移除跨重启保留；外观深/浅切换即时生效、`aria-pressed` 同步并持久化；模型设置展示 11 个模板（10 预置 + 自定义），可新增/编辑/删除/设为默认/测试连接，Key 仅显示「API Key 已保存（不回显）」或「未设置 API Key」，编辑时留空保留、填写替换、勾选「清除已保存的 API Key」清除，改模板/端点且留空 Key 时给出可读提示（A1），测试连接成功/失败原因可读且不回显 Key；关于区显示产品名与和 `package.json` 一致的版本及 12 项开源许可；暗/亮实机截图 `docs/ui/profile-dark-1512x982.png` / `docs/ui/profile-light-1512x982.png`（Electron 44、01 新外壳、1512×982），并已检查 960px 最小宽度响应式布局；真实凭据管理器证据使用 `node scripts/smoke-keyring.mjs`（要求 Windows Credential Manager 可用）。
+- **学习统计（ticket 09）**：路由 `#/stats` 仅基于计时记录展示最近 7/30 天每日学习时长折线图（可切换）与所选日期（默认今天、可切换、不可选未来）各科目时长占比饼图与图例，数据与计时记录一致，已删除科目并入「（已删除）」；无记录时显示引导空态并可跳转计时页，计时数据加载中显示状态提示、载入失败显示错误与重试；个人页 `#/profile` 展示学习统计卡片（累计学习时长、今日学习、学习天数）与「查看学习统计」`#/stats` 入口；暗/亮真机截图资产为 `docs/ui/stats-dark.png` / `docs/ui/stats-light.png`（统计页）与 `docs/ui/profile-stats-dark.png` / `docs/ui/profile-stats-light.png`（含统计卡的个人页），Electron 44、1512×982 视口。
+- **个人页与 BYOK（ticket 02，A8 新外壳）**：路由 `#/profile` 在新外壳内展示原四区（个人资料 / 外观 / 模型设置 / 关于）及 ticket 09 学习统计卡片；昵称保存与头像上传/移除跨重启保留；外观深/浅切换即时生效、`aria-pressed` 同步并持久化；模型设置展示 11 个模板（10 预置 + 自定义），可新增/编辑/删除/设为默认/测试连接，Key 仅显示「API Key 已保存（不回显）」或「未设置 API Key」，编辑时留空保留、填写替换、勾选「清除已保存的 API Key」清除，改模板/端点且留空 Key 时给出可读提示（A1），测试连接成功/失败原因可读且不回显 Key；关于区显示产品名与和 `package.json` 一致的版本及 12 项开源许可；暗/亮实机截图 `docs/ui/profile-dark-1512x982.png` / `docs/ui/profile-light-1512x982.png`（Electron 44、01 新外壳、1512×982），并已检查 960px 最小宽度响应式布局；真实凭据管理器证据使用 `node scripts/smoke-keyring.mjs`（要求 Windows Credential Manager 可用）。
 - **备考对话（ticket 03a）**：路由 `#/workspace` 在默认备考工作区展示最小对话界面；侧边栏展开工作区显示真实线程列表（新建/切换/重命名/删除）；新建线程发送消息后 Mock 运行时流式回答逐步出现，可中途停止并保留部分内容，停止/错误的最新助手消息可重试并得到带新 `attempt` 的回答，网络/鉴权/模型不存在错误显示可读中文；重启/重载后线程与消息仍在，`threads.json` 位于该工作区 `threads/` 目录；切换工作区或模式互不可见，探索模式保持「探索模式 · 即将上线」占位；暗/亮实机截图 `docs/ui/screenshots/chat-light-1512x982.png` / `chat-dark-1512x982.png`（Electron 44、01 新外壳、1512×982）。
 - **环境**：Node 22 在 PATH 中（`node -v` 为 v22.24.0）、`pnpm -v` 为 11.22.0、Electron 锁定 `44.10.2`。
 

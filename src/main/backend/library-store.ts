@@ -764,7 +764,15 @@ export class FileLibrary {
             fileName: entry.fileName,
             extension: entry.extension,
             type: entry.type,
-            sourcePath
+            sourcePath,
+            readSource: (readOptions) =>
+              this.safeFs.readFileBytes([LIBRARY_SOURCES_DIR, entry.id, entry.fileName], {
+                signal: readOptions?.signal ?? signal,
+                maxBytes: LIBRARY_MAX_FILE_BYTES,
+                missingError: '源文件不存在',
+                invalidPathError: '源文件路径不能经过符号链接或重解析点',
+                tooLargeError: LIBRARY_READ_LIMIT_ERRORS.source
+              })
           },
           { signal, timeoutMs }
         );
