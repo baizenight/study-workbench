@@ -4,7 +4,7 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；03b：工作界面渲染与布局骨架
 
-**Status:** ready-to-merge
+**Status:** done
 
 ## Testing Decisions
 
