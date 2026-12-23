@@ -1,91 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { playChime } from '../../src/renderer/timer/chime';
-
-class FakeAudioParam {
-  value = 0;
-  calls: Array<{ method: string; value: number; time: number }> = [];
-
-  setValueAtTime(value: number, time: number): this {
-    this.calls.push({ method: 'setValueAtTime', value, time });
-    return this;
-  }
-
-  exponentialRampToValueAtTime(value: number, time: number): this {
-    this.calls.push({ method: 'exponentialRampToValueAtTime', value, time });
-    return this;
-  }
-}
-
-class FakeNode {
-  connections: unknown[] = [];
-  disconnected = false;
-
-  connect(target: unknown): void {
-    this.connections.push(target);
-  }
-
-  disconnect(): void {
-    this.disconnected = true;
-  }
-}
-
-class FakeGainNode extends FakeNode {
-  gain = new FakeAudioParam();
-}
-
-class FakeOscillatorNode extends FakeNode {
-  type = 'sine';
-  frequency = new FakeAudioParam();
-  startedAt: number[] = [];
-  stoppedAt: number[] = [];
-
-  start(when: number): void {
-    this.startedAt.push(when);
-  }
-
-  stop(when: number): void {
-    this.stoppedAt.push(when);
-  }
-}
-
-class FakeAudioContext {
-  static instances: FakeAudioContext[] = [];
-
-  currentTime = 12;
-  state = 'running';
-  destination = { kind: 'destination' };
-  oscillators: FakeOscillatorNode[] = [];
-  gains: FakeGainNode[] = [];
-  resumeCalls = 0;
-  closed = false;
-
-  constructor() {
-    FakeAudioContext.instances.push(this);
-  }
-
-  createGain(): FakeGainNode {
-    const gain = new FakeGainNode();
-    this.gains.push(gain);
-    return gain;
-  }
-
-  createOscillator(): FakeOscillatorNode {
-    const oscillator = new FakeOscillatorNode();
-    this.oscillators.push(oscillator);
-    return oscillator;
-  }
-
-  resume(): Promise<void> {
-    this.resumeCalls += 1;
-    return Promise.resolve();
-  }
-
-  close(): Promise<void> {
-    this.closed = true;
-    return Promise.resolve();
-  }
-}
+import {
+  FakeAudioContext,
+  FakeOscillatorNode,
+  installFakeAudioContext,
+  resetFakeAudioContext
+} from '../helpers/fake-web-audio';
 
 function installAudioContext(ctor: unknown): void {
   Object.defineProperty(window, 'AudioContext', {
@@ -97,9 +18,7 @@ function installAudioContext(ctor: unknown): void {
 
 afterEach(() => {
   vi.useRealTimers();
-  Reflect.deleteProperty(window, 'AudioContext');
-  Reflect.deleteProperty(window, 'webkitAudioContext');
-  FakeAudioContext.instances.length = 0;
+  resetFakeAudioContext();
 });
 
 describe('计时提示音 playChime', () => {
@@ -120,7 +39,7 @@ describe('计时提示音 playChime', () => {
 
   it('存在 AudioContext 时合成三音上行提示，播放结束后关闭上下文', () => {
     vi.useFakeTimers();
-    installAudioContext(FakeAudioContext);
+    installFakeAudioContext();
 
     expect(FakeAudioContext.instances).toHaveLength(0);
     playChime();
@@ -131,6 +50,7 @@ describe('计时提示音 playChime', () => {
     // 1 个主增益 + 3 个单音包络增益
     expect(context.gains).toHaveLength(4);
     expect(context.gains[0]!.connections).toContain(context.destination);
+    expect(context.gains[0]!.gain.value).toBe(0.9);
 
     for (const oscillator of context.oscillators) {
       expect(oscillator.type).toBe('sine');
@@ -155,8 +75,10 @@ describe('计时提示音 playChime', () => {
     }
 
     expect(context.closed).toBe(false);
+    expect(context.closeCalls).toBe(0);
     vi.advanceTimersByTime(2_000);
     expect(context.closed).toBe(true);
+    expect(context.closeCalls).toBe(1);
   });
 
   it('没有 AudioContext 但存在 webkitAudioContext 时使用回退构造器', () => {
@@ -173,7 +95,7 @@ describe('计时提示音 playChime', () => {
     expect(FakeAudioContext.instances[0]!.closed).toBe(true);
   });
 
-  it('suspended 状态下尝试恢复；中途出错也会关闭上下文且不抛错', () => {
+  it('suspended 状态下尝试恢复；中途出错也会清理已建节点并关闭上下文且不抛错', () => {
     vi.useFakeTimers();
     class SuspendedFlakyAudioContext extends FakeAudioContext {
       constructor() {
@@ -188,12 +110,18 @@ describe('计时提示音 playChime', () => {
         return super.createOscillator();
       }
     }
-    installAudioContext(SuspendedFlakyAudioContext);
+    installFakeAudioContext(SuspendedFlakyAudioContext);
 
     expect(() => playChime()).not.toThrow();
     const context = FakeAudioContext.instances[0]!;
     expect(context.resumeCalls).toBe(1);
     expect(context.oscillators).toHaveLength(1);
+    // 主增益 + 第一个音的包络增益已创建，随后第二个 oscillator 创建失败
+    expect(context.gains).toHaveLength(2);
+    expect(context.gains[0]!.disconnected).toBe(true);
+    expect(context.gains[1]!.disconnected).toBe(true);
+    expect(context.oscillators[0]!.disconnected).toBe(true);
     expect(context.closed).toBe(true);
+    expect(context.closeCalls).toBe(1);
   });
 });

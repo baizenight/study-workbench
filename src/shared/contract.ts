@@ -10,6 +10,14 @@ import type {
 import type { ProviderTemplateId } from './providers';
 import type { ActiveTimerSession, TimerMode, TimerRecord, TimerSnapshot } from './timer';
 import type { DateKey, TodoSnapshot } from './todo';
+import type {
+  DeleteWhiteNoiseTrackRequest,
+  ImportWhiteNoiseFilesRequest,
+  ReadWhiteNoiseAudioRequest,
+  WhiteNoiseAudioContent,
+  WhiteNoiseImportResult,
+  WhiteNoiseSnapshot
+} from './white-noise';
 
 export const IPC_CHANNELS = {
   getSnapshot: 'workbench:get-snapshot',
@@ -49,7 +57,11 @@ export const IPC_CHANNELS = {
   updateTimerSettings: 'timer:update-settings',
   saveTimerSession: 'timer:save-session',
   commitTimerRecords: 'timer:commit-records',
-  confirmAppClose: 'timer:confirm-close'
+  confirmAppClose: 'timer:confirm-close',
+  getWhiteNoiseSnapshot: 'white-noise:get-snapshot',
+  importWhiteNoiseFiles: 'white-noise:import-files',
+  deleteWhiteNoiseTrack: 'white-noise:delete-track',
+  readWhiteNoiseAudio: 'white-noise:read-audio'
 } as const;
 
 /** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；请求在关窗前暂停并落盘计时。 */
@@ -248,6 +260,10 @@ export interface WorkbenchApi {
   commitTimerRecords(input: CommitTimerRecordsRequest): Promise<TimerSnapshot>;
   /** 主进程关窗握手：渲染层完成暂停落盘后调用，主进程才销毁窗口。 */
   confirmAppClose(): Promise<void>;
+  getWhiteNoiseSnapshot(): Promise<WhiteNoiseSnapshot>;
+  importWhiteNoiseFiles(input: ImportWhiteNoiseFilesRequest): Promise<WhiteNoiseImportResult>;
+  deleteWhiteNoiseTrack(input: DeleteWhiteNoiseTrackRequest): Promise<WhiteNoiseSnapshot>;
+  readWhiteNoiseAudio(input: ReadWhiteNoiseAudioRequest): Promise<WhiteNoiseAudioContent>;
   /**
    * 订阅主进程关窗请求事件（仅固定事件通道，不接受任意通道名）；返回取消订阅函数。
    * 非 Electron 环境（如测试 harness）下为空实现。

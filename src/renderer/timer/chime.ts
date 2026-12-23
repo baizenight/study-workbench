@@ -1,11 +1,20 @@
 /**
- * 计时结束/阶段切换的提示音（Web Audio 合成，不依赖任何音频资源文件）。
+ * 计时结束/阶段切换的提示音（Web Audio 程序化合成，不依赖任何音频资源文件）。
+ * 这是计时完成提示音，不是白噪音播放；共享的 Web Audio 辅助来自 ../audio/web-audio。
  * 设计约束：
  * - 不在模块导入时创建 AudioContext；
  * - 运行环境没有 Web Audio（如 jsdom 测试环境）时静默跳过；
  * - 任何环节出错都不能影响计时流程（全部 try/catch 吞掉）；
  * - 播放完毕后关闭 AudioContext，避免泄漏音频硬件句柄。
  */
+
+import {
+  disconnectQuietly,
+  resolveAudioContextCtor,
+  safeClose,
+  safeResume,
+  swallow
+} from '../audio/web-audio';
 
 interface ChimeTone {
   frequency: number;
@@ -21,23 +30,6 @@ const CHIME_TONES: readonly ChimeTone[] = [
   { frequency: 1318.51, startOffset: 0.28, duration: 0.34, peakGain: 0.16 }
 ];
 
-type AudioContextCtor = new () => AudioContext;
-
-function resolveAudioContextCtor(): AudioContextCtor | null {
-  if (typeof window === 'undefined') {
-    return null;
-  }
-  const scope = window as unknown as { AudioContext?: unknown; webkitAudioContext?: unknown };
-  const candidate = scope.AudioContext ?? scope.webkitAudioContext;
-  return typeof candidate === 'function' ? (candidate as AudioContextCtor) : null;
-}
-
-function swallow(promise: unknown): void {
-  if (promise && typeof (promise as Promise<unknown>).catch === 'function') {
-    void (promise as Promise<unknown>).catch(() => undefined);
-  }
-}
-
 /** 播放一段简短的三音提示音；任何环境下都不会抛出异常。 */
 export function playChime(): void {
   try {
@@ -48,37 +40,26 @@ export function playChime(): void {
 
     const context = new Ctor();
     let closed = false;
-    let master: GainNode | null = null;
+    const createdNodes: Array<{ disconnect?: () => void }> = [];
 
     const closeContext = (): void => {
       if (closed) {
         return;
       }
       closed = true;
-      try {
-        master?.disconnect();
-      } catch {
-        // 忽略断开失败
+      for (const node of createdNodes) {
+        disconnectQuietly(node);
       }
-      try {
-        swallow(context.close());
-      } catch {
-        // 忽略关闭失败
-      }
+      createdNodes.length = 0;
+      safeClose(context);
     };
 
     try {
       // 某些浏览器策略下上下文可能处于 suspended；尝试恢复，失败则静默放弃。
-      try {
-        if (context.state === 'suspended' && typeof context.resume === 'function') {
-          swallow(context.resume());
-        }
-      } catch {
-        // 忽略恢复失败
-      }
+      swallow(safeResume(context));
 
       const masterNode = context.createGain();
-      master = masterNode;
+      createdNodes.push(masterNode);
       masterNode.gain.value = 0.9;
       masterNode.connect(context.destination);
 
@@ -88,7 +69,9 @@ export function playChime(): void {
 
       for (const tone of CHIME_TONES) {
         const oscillator = context.createOscillator();
+        createdNodes.push(oscillator);
         const gain = context.createGain();
+        createdNodes.push(gain);
         oscillator.type = 'sine';
 
         const start = baseTime + tone.startOffset;
