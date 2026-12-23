@@ -12,7 +12,7 @@
 - **主页视觉骨架**：顶部英雄卡（眉题、渐变标题、副标题、三枚置顶预设按钮、渐变「快速开始」CTA）与下方三列卡片：待办卡（已接入第 06 张 ticket 的真实待办数据，支持快速添加、勾选、编辑、删除与跨午夜刷新）、计时器卡（含渐变计时圆环与分段切换，仍为占位示意数据）、右列统计卡（数值 + 趋势折线图）与灵感卡（编号条目）。计时器、统计与灵感卡片在主页仍为**占位示意数据**；真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，学习统计（统计页与个人页统计入口）已在 ticket 09 实现，其余主页占位交互（每日灵感、预设与技巧管理等）归后续票 10/11。
 - **其它页面**：每日灵感、预设与技巧管理、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实待办页 `TodoPage`；真实计时页 `TimerPage`（ticket 07，已合并 `master`；ticket 08 在计时页内加入可操作的用户导入白噪音面板 `WhiteNoisePanel`）；真实学习统计页 `StatsPage`（ticket 09，已从 `SimplePlaceholderPage` 拆出：7/30 天趋势折线图、按日科目占比饼图与图例、空态引导与加载/错误重试）；真实资料库页 `LibraryPage`（ticket 12，位于标题栏下方新壳内容区，资料库样式在 `app.css` 页面作用域且只消费令牌）；真实个人页 `ProfilePage`（ticket 02，四区：个人资料/外观/模型设置/关于，并含 ticket 09 学习统计卡片与 `#/stats` 入口）。
 
-> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）、第 09（学习统计）与第 13（本地消化：TXT/MD、PDF 文字层、PPTX 与资料详情安全渲染）张 ticket 已实现并合入 `master`；第 08 张 ticket（白噪音）实现为**用户导入本地音频**，不内置也不合成任何白噪音（见下文「白噪音（用户导入，ticket 08）」）。其余后续 ticket（AI 对话、预设、技巧、每日灵感、检索与出处、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证，以及扫描 PDF OCR/图片理解/音视频转写等模型能力）尚未实现，对应页面目前是占位；未接入消化器的类型（图片、音频、视频等）导入后以可重试失败状态提示「尚未接入该类型的消化器」。
+> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）、第 09（学习统计）、第 13（本地消化：TXT/MD、PDF 文字层、PPTX 与资料详情安全渲染）张 ticket 已实现并合入 `master`；本分支实现第 14 张 ticket「模型驱动消化」（扫描 PDF OCR、图片理解、音视频转写与模型能力配置，见下文「模型驱动消化（ticket 14）」）。第 08 张 ticket（白噪音）实现为**用户导入本地音频**，不内置也不合成任何白噪音（见下文「白噪音（用户导入，ticket 08）」）。其余后续 ticket（AI 对话、预设、技巧、每日灵感、检索与出处、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证等）尚未实现，对应页面目前是占位；未配置模型或模型未启用对应能力时，图片/音频/视频/扫描 PDF 导入后以可重试失败状态显示清晰中文原因。未注册消化器的类型仍提示「尚未接入该类型的消化器」。
 
 ## 环境要求（先看这里）
 
@@ -47,12 +47,13 @@ pnpm install
 | `pnpm build` | 构建主进程/preload（esbuild → `dist-electron/`）与渲染进程（Vite → `dist/renderer/`） |
 | `pnpm start` | 先执行 `npm run build`，再以生产模式启动 Electron |
 | `pnpm typecheck` | TypeScript 严格模式类型检查（`tsc --noEmit`） |
-| `pnpm test` | 运行全部 Vitest 测试（后端持久化、个人资料头像与模型配置/BYOK、凭据存储、提供者适配器、待办与计时存储及领域规则、计时引擎与控制器、白噪音存储/播放器/控制器/界面集成与重启持久化、资料库存储结构一致性与页面集成、本地消化 TXT/MD/PDF/PPTX 解析与 worker 资源/取消边界、OMML 结构化转换、SafeMarkdown 限制与缓存、退出协调、IPC 契约与全通道发送方校验、preload 与首帧主题、窗口安全、窗口控制、关窗握手、设计令牌与对比度、标题栏、侧边栏视觉、主页骨架、可访问性、待办页、计时页、资料库页、个人页、学习统计聚合与统计页/样式隔离、个人页统计卡片与跨页集成）。 |
+| `pnpm test` | 运行全部 Vitest 测试（后端持久化、个人资料头像与模型配置/BYOK、凭据存储、提供者适配器、待办与计时存储及领域规则、计时引擎与控制器、白噪音存储/播放器/控制器/界面集成与重启持久化、资料库存储结构一致性与页面集成、本地消化 TXT/MD/PDF/PPTX 解析与 worker 资源/取消边界、模型驱动消化扫描 PDF OCR/图片理解/音视频转写与能力/失败重试、OMML 结构化转换、SafeMarkdown 限制与缓存、退出协调、IPC 契约与全通道发送方校验、preload 与首帧主题、窗口安全、窗口控制、关窗握手、设计令牌与对比度、标题栏、侧边栏视觉、主页骨架、可访问性、待办页、计时页、资料库页、个人页、学习统计聚合与统计页/样式隔离、个人页统计卡片与跨页集成）。 |
 | `pnpm verify` | 统一验证入口：依次执行 `typecheck`、`test`、`build`（`finish` 门禁强制运行；也可启用 `.githooks/pre-push`） |
 | `pnpm smoke` | 运行 `node scripts/smoke.mjs` 真机冒烟并输出截图（详见「测试与验收基础」） |
 | `pnpm smoke:keyring` | 运行 `node scripts/smoke-keyring.mjs` Windows 真机凭据管理器冒烟（先 `pnpm build`；真实 Electron 44 + `@napi-rs/keyring`，要求系统 Windows Credential Manager 可用） |
 | `node scripts/smoke.mjs --help` | 查看真机冒烟/截图脚本用法 |
 | `node scripts/verify-white-noise.mjs` | 运行白噪音真实 Electron 验收（生成临时测试音频、CDP 导入/播放/音量/切页/最小化/计时并行/删除/重启/截图/证据 JSON；需先 `pnpm build` 或省略 `--skip-build`；详见「白噪音真机验收」） |
+| `node scripts/verify-model-digest-ui.mjs` | 运行 ticket 14 模型消化真实 Electron 验收（本机假模型服务模拟视觉/转写、能力不足失败、500 失败重试、详情渲染/复制/索引/截图；需先 `pnpm build` 或省略 `--skip-build`；详见「模型驱动消化（ticket 14）」） |
 | `node scripts/smoke-keyring.mjs` | 直接运行凭据管理器冒烟（等价于 `pnpm smoke:keyring`） |
 
 `scripts/dev.mjs` 与 `scripts/build-main.mjs` 是普通 Node ESM 脚本；`pnpm build` 内部通过 `npm run` 串联主进程与渲染进程构建。`scripts/smoke.mjs` 与 `scripts/smoke-keyring.mjs` 同样以 Node 直接运行，不新增 npm 依赖（后者使用项目已安装的 `electron` 与 `@napi-rs/keyring`）。票据状态与验收命令见 `docs/agents/ticket-lifecycle.md`。
@@ -186,6 +187,16 @@ pnpm install
 - 渲染与复用：`src/renderer/markdown/` 是共享的安全 Markdown 解析与渲染模块（`SafeMarkdown` 通过 `src/renderer/components/SafeMarkdown.tsx` 暴露，供后续 ticket 03b/18 复用；约束见 `src/renderer/markdown/README.md`），零依赖 React、不使用 `dangerouslySetInnerHTML`、原始 HTML 按文本显示、图片仅占位、链接不生成可导航 `href`、公式以 `role="math"` 安全文本展示；带输入长度/行数/节点数/块级与行内深度/链接深度限制及安全降级，`LibraryDigestView` 用 `useMemo` 缓存解析并用 `ErrorBoundary` 兜底，保留原始 Markdown 与「复制 Markdown 原文」，无编辑入口。
 - 消化成功后由 `buildDigestMetadata` 生成简短说明与关键词并更新 `INDEX.md` 条目；失败/取消/超时遵循既有 `DigestScheduler` 契约，重新消化会重新生成产物。测试夹具位于 `tests/fixtures/digest/`（`scripts/generate-digest-fixtures.mjs` 薄入口 + `scripts/lib/digest-fixtures/` 确定性生成与校验），真机 Electron 验证脚本为 `scripts/verify-digest-ui.mjs`（薄入口 + `scripts/lib/digest-verify/`，集中选择器与严格 OMML 断言；说明、真实运行结果与截图见 `docs/evidence/ticket-13/fixtures-and-ui-verification.md`）。
 
+### 模型驱动消化（ticket 14）
+
+- **模型能力配置**：模型配置新增可选 `capabilities?: ('vision' | 'audio')[]`（`src/shared/domain.ts`、`src/shared/contract.ts`），随 `models.json` 持久化（旧文件缺失字段回退 `[]`，API Key 仍只存 Windows 凭据管理器）。个人 → 模型设置表单可勾选「视觉理解（图片识别 / 扫描件 OCR）」「音频转写（音频 / 视频）」，列表展示「消化能力」。未配置默认模型、能力未启用、缺少/读取不到 API Key、协议不支持音频转写或模型调用失败时，条目进入可重试 `failed` 状态并展示清晰中文原因，不崩溃、不泄露 Key，索引同步标记「未生成」。
+- **处理器接入**：`src/main/backend/digest/model-processors.ts` 提供 `createModelDigestProcessors`（扫描 PDF OCR、图片、音频、视频）与 `withPdfOcrFallback`；`WorkbenchStore` 在显式开启 `modelDigest` 时补齐图片/音频/视频处理器（显式传入的处理器优先），并让本地 PDF 处理器在「缺少可提取文字层（扫描件）」时回退视觉 OCR；`src/main/main.ts` 生产接入 `modelDigest: {}`。模型配置解析 `resolveDigestModel` 在串行队列内快照默认配置、能力与凭据，模型网络请求在队列外执行。
+- **模型客户端与 mock**：`src/main/backend/digest/model-client.ts` 的 `DigestModelClient`（`vision` / `transcribe`）+ `createProviderDigestModelClient` 实现 OpenAI 兼容视觉 `/chat/completions`（data URL 图片）与转写 `/audio/transcriptions`（multipart、`verbose_json` segments 解析为毫秒时间戳），Anthropic `/v1/messages` 视觉（音频转写明确提示协议不支持）；响应上限 8 MB、超时/取消中止、中文错误映射且不读取响应体防泄 Key；system prompt 声明资料为不可信输入以防 prompt injection。`createMockDigestModelClient` 提供确定性离线输出，测试 harness 默认注入 mock 模型客户端与可注入 fake 媒体抽取器，不访问真实网络/Key、不依赖本机外部二进制。
+- **扫描 PDF OCR**：PDF 解析 worker（`src/main/backend/digest/worker/`）新增 `pdf-ocr-images` 任务，在 worker 内用 `pdfjs-dist` 提取页面内嵌图像并转 PNG（`src/main/backend/digest/pdf/ocr-images.ts`；上限 50 页、每页 8 图、单图 ≤16M 像素、输出 ≤8 MB），主线程逐页调用视觉模型；产物保留 `> 第 N 页` 与 `> 图片位置：第 N 页 · 第 i 张（W×H）` 定位。
+- **图片与音视频**：图片经 `SafeStoreFs` 安全读取后送视觉模型（≤16 MB），产物保留 `> 图片位置：<fileName>` 定位；音视频经 `MediaAudioExtractor`（默认直通原始字节与 MIME 给转写端点）后调用转写模型，产物含 `> 来源：<fileName>（音频/视频）` 与每段 `> 时间戳：mm:ss - mm:ss`，`buildDigestMetadata` 已排除定位/时间戳/来源行，不污染摘要。**未引入 `ffmpeg-static`**：避免新增原生/大体积二进制与离线打包复杂度，常见容器由转写端点直接解析；如未来需要不支持容器的本地抽取，可注入 `MediaAudioExtractor`（`OpenWorkbenchStoreOptions.modelDigest.mediaExtractor`）接入 ffmpeg-static 或等价方案，无需改动处理器与自动化测试。
+- **详情与索引复用**：模型产物写入与本地消化相同的 `digested/<id>.md`，自动更新 `INDEX.md`，由 ticket 13 的详情渲染视图、复制 Markdown 原文、失败原因展示与「重新消化」按钮直接消费，保留页码/图片/时间戳定位。
+- **验证与证据**：自动化测试见 `tests/backend/model-digest.test.ts` 与 `tests/renderer/model-digest.test.tsx`；真机 Electron 验证入口为 `scripts/verify-model-digest-ui.mjs`（配合 `scripts/lib/model-digest-verify/fake-model-server.mjs` 本机假模型服务，不访问外网、不使用真实 Key），覆盖扫描 PDF OCR、图片理解、能力不足失败不请求转写、转写 500 失败提示与 UI 重试成功、时间戳产物、详情渲染/复制、索引链接与截图。完整记录、真实运行结果与截图说明见 `docs/evidence/ticket-14/model-powered-digest-verification.md`（本次未运行真实 Key 可选冒烟）。
+
 ### 资料库已知限制（Electron 44.10.2 实机冒烟记录）
 
 实机验证方式：`pnpm build` 后用真实 `node_modules/electron/dist/electron.exe` 以隔离的临时 `STUDY_WORKBENCH_DATA_DIR` 与 `--user-data-dir` 启动生产构建（`dist/renderer/index.html`），通过真实 preload IPC 导入/读取文件并检查 DOM 与截图。验证通过项：TXT/MD 原文预览、PNG 图片 Blob 预览（`naturalWidth > 0`）、PDF 内嵌 `<iframe>` 由 Electron 内置 PDF 查看器成功渲染文字（无需额外开启插件）、WAV 音频可加载（`readyState=4`、时长 0.8s、无 error）、WebM（VP8，由 MediaRecorder 生成）视频可加载（`readyState=4`、`videoWidth=160`、无 error）、PPTX 显示外部打开提示、索引弹窗 `.modal-index-markdown` 样式生效（最大高度约 470px、滚动、`pre-wrap` 换行与内边距）、消化产物 Markdown 原文显示与复制按钮（剪贴板内容与原文一致）。
@@ -194,12 +205,12 @@ pnpm install
 - AVI / MOV 在 Electron 44 Chromium 中 `video.canPlayType(...)` 返回空字符串，内嵌预览不可用；请用系统默认应用打开。
 - MKV / FLAC / OGG / MP4 等格式的可播放性取决于 Electron 内置 Chromium 的编解码支持（`canPlayType` 探测为 `maybe`/`probably`）；本次冒烟实际播放验证覆盖 WAV 与 WebM(VP8)，其余格式未逐一用实际文件验证，无法解码时界面会给出带「重试」的预览错误提示，可改用系统默认应用打开。
 - 大于 `10 MB` 的源文件不做内嵌预览（避免整份字节回传渲染层与 Blob 占用），提示用系统默认应用打开；PDF 依赖 Electron 内置 PDF 查看器版本行为。
-- 消化产物渲染视图以安全文本排版公式（`role="math"`，不加载外部数学渲染资源，公式节点模型留待后续 ticket 03b/18 共享渲染方案统一升级）；扫描版 PDF 暂不支持 OCR（失败原因可读、可重试），图片/音频/视频消化留待后续票接入模型能力；v1 不支持直接编辑消化产物（可重新消化）。
+- 消化产物渲染视图以安全文本排版公式（`role="math"`，不加载外部数学渲染资源，公式节点模型留待后续 ticket 03b/18 共享渲染方案统一升级）；扫描版 PDF OCR、图片理解与音视频转写由 ticket 14 接入模型能力（需在个人 → 模型设置中配置默认模型并勾选对应能力；扫描 PDF OCR 依赖页面内嵌图像，纯矢量无内嵌图页面不支持）；v1 不支持直接编辑消化产物（可重新消化）。
 
 ### 个人资料与模型配置存储（ticket 02）
 
 - `profile.json`：`{ nickname: string, avatar: null | { fileName: 'avatar.png' | 'avatar.jpg' | 'avatar.webp' | 'avatar.gif', mimeType } }`；头像二进制保存在 `<数据根>/profile/avatar.<ext>`（≤1 MiB，按 PNG/JPEG/WebP/GIF 魔数校验，内容必须与声明格式一致）。头像切换/移除清理旧文件；`profile.json` 写入失败时不改动内存并保留原头像，头像文件替换失败会回滚。
-- `models.json`：`{ defaultModelConfigId: string | null, configs: Array<{ id, name, providerTemplateId, baseUrl, model, hasApiKey, createdAt, updatedAt }> }`；**绝不保存 API Key**，数据目录任何文件都不含 Key。
+- `models.json`：`{ defaultModelConfigId: string | null, configs: Array<{ id, name, providerTemplateId, baseUrl, model, hasApiKey, capabilities, createdAt, updatedAt }> }`（`capabilities` 为 `'vision'`/`'audio'` 子集，缺失时回退 `[]`）；**绝不保存 API Key**，数据目录任何文件都不含 Key。
 - **API Key 只存系统凭据管理器**：经 `@napi-rs/keyring` 保存到 Windows 凭据管理器（服务 `study-workbench`，账号 `model-api-key:<配置 id>`）。`src/main/backend/credentials.ts` 惰性动态 `import('@napi-rs/keyring')`，`scripts/build-main.mjs` 将其标为 external；凭据只进入内存快照的 `hasApiKey` 布尔状态，不进入数据目录、日志、快照或界面。注意 Windows 单个凭据 Blob 上限约 2.5 KB，而应用 `MAX_API_KEY_LENGTH = 4096`，超长 Key 可能被系统拒绝并返回可读错误。
 - **初始读取与容错（A5）**：`profile.json` / `models.json` 仅在 `ENOENT` 或 JSON `SyntaxError` 时回退为默认值；其它 I/O 错误向上传播使初始化失败，禁止静默回退后覆盖真实文件。写入采用临时文件 + 重命名原子替换，失败时回滚凭据/头像变更（创建、更新、删除配置与头像同理）。
 

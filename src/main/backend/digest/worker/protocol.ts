@@ -1,6 +1,8 @@
+import type { PdfOcrPage } from '../pdf/ocr-images';
+
 /** worker_threads 消化协议（主线程 ↔ 解析 worker）。 */
 
-export type DigestWorkerKind = 'txt' | 'md' | 'pdf' | 'pptx';
+export type DigestWorkerKind = 'txt' | 'md' | 'pdf' | 'pptx' | 'pdf-ocr-images';
 
 export interface DigestWorkerRequest {
   readonly kind: DigestWorkerKind;
@@ -15,13 +17,21 @@ export interface DigestWorkerSuccess {
   readonly markdown: string;
 }
 
+export interface DigestWorkerPagesSuccess {
+  readonly ok: true;
+  readonly pages: readonly PdfOcrPage[];
+}
+
 export interface DigestWorkerFailure {
   readonly ok: false;
   readonly message: string;
   readonly errorName?: string;
 }
 
-export type DigestWorkerResponse = DigestWorkerSuccess | DigestWorkerFailure;
+export type DigestWorkerResponse =
+  | DigestWorkerSuccess
+  | DigestWorkerPagesSuccess
+  | DigestWorkerFailure;
 
 /** 单个解析 worker 的默认资源上限（避免异常输入拖垮主进程）。 */
 export const DEFAULT_WORKER_RESOURCE_LIMITS = {

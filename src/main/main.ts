@@ -84,7 +84,9 @@ async function ensureBackend(): Promise<WorkbenchStore> {
   if (!workbenchStore) {
     workbenchStore = await openWorkbenchStore({
       dataRoot: resolveDataRoot(),
-      digestProcessors: createLocalDigestProcessors()
+      digestProcessors: createLocalDigestProcessors(),
+      // 启用图片/音视频/扫描 PDF 的模型消化（真实 provider 客户端，凭据来自用户 BYOK 配置）。
+      modelDigest: {}
     });
     store = workbenchStore;
     // 资料库存储一打开就登记退出清理，避免随后打开计时存储失败/退出时漏释放。

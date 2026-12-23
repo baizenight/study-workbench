@@ -9,10 +9,12 @@ import {
   isTheme,
   MAX_AVATAR_BYTES,
   MAX_WORKSPACE_NAME_LENGTH,
+  MODEL_CAPABILITIES,
   MODES,
   type ConnectionTestResult,
   type LocalProfile,
   type Mode,
+  type ModelCapability,
   type ModelConfig,
   type Settings,
   type Snapshot,
@@ -57,6 +59,13 @@ import {
   type TodoSnapshot
 } from '../../shared/todo';
 import type { DigestPipelineOptions, DigestProcessorRegistry } from './digest';
+import { createProviderDigestModelClient } from './digest/model-client';
+import {
+  createModelDigestProcessors,
+  withPdfOcrFallback,
+  type ModelDigestRuntimeOptions,
+  type ResolvedDigestModel
+} from './digest/model-processors';
 import {
   isRecord,
   readJsonIfPossible,
@@ -172,8 +181,13 @@ export interface OpenWorkbenchStoreOptions {
   now?: () => string;
   credentialStore?: CredentialStore;
   providerAdapter?: ProviderAdapter;
-  /** 消化器按源文件类型注册；未注册的类型会被标记为失败，可重新消化。 */
+  /** 资料库消化器按源文件类型注册；未注册的类型会被标记为失败，可重新消化。 */
   digestProcessors?: DigestProcessorRegistry;
+  /**
+   * 启用模型驱动消化（图片理解、音视频转写、扫描 PDF OCR）：
+   * 缺省关闭；启用后使用默认模型配置与已保存的 BYOK 凭据，测试可注入 mock 客户端与媒体抽取器。
+   */
+  modelDigest?: ModelDigestRuntimeOptions;
   /** 资料库系统文件操作前钩子（测试故障注入用，生产不传）。 */
   libraryHooks?: LibraryFileHooks;
   /** 资料库消化管线并发/超时设置。 */
@@ -297,6 +311,30 @@ async function readAvatarBytes(filePath: string, mimeType: AvatarMimeType): Prom
   }
 }
 
+function normalizeModelCapabilities(value: unknown): ModelCapability[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error('模型能力配置无效');
+  const seen = new Set<ModelCapability>();
+  for (const item of value) {
+    if (typeof item !== 'string' || !(MODEL_CAPABILITIES as readonly string[]).includes(item)) {
+      throw new Error('模型能力配置无效');
+    }
+    seen.add(item as ModelCapability);
+  }
+  return MODEL_CAPABILITIES.filter((capability) => seen.has(capability));
+}
+
+function parseStoredModelCapabilities(raw: unknown): ModelCapability[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<ModelCapability>();
+  for (const item of raw) {
+    if (typeof item === 'string' && (MODEL_CAPABILITIES as readonly string[]).includes(item)) {
+      seen.add(item as ModelCapability);
+    }
+  }
+  return MODEL_CAPABILITIES.filter((capability) => seen.has(capability));
+}
+
 function parseStoredModelConfig(raw: unknown, fallbackTimestamp: string): ModelConfig | undefined {
   if (!isRecord(raw)) return undefined;
   const id = raw.id;
@@ -328,6 +366,7 @@ function parseStoredModelConfig(raw: unknown, fallbackTimestamp: string): ModelC
     baseUrl,
     model,
     hasApiKey: raw.hasApiKey,
+    capabilities: parseStoredModelCapabilities(raw.capabilities),
     createdAt,
     updatedAt
   };
@@ -524,6 +563,7 @@ class FileWorkbenchStore implements WorkbenchStore {
   private todos: TodoItem[] = [];
   private queue: Promise<unknown> = Promise.resolve();
   private readonly libraries = new Map<string, FileLibrary>();
+  private readonly effectiveDigestProcessors: DigestProcessorRegistry;
   private disposed = false;
 
   constructor(
@@ -535,8 +575,31 @@ class FileWorkbenchStore implements WorkbenchStore {
     private readonly digestProcessors: DigestProcessorRegistry,
     private readonly libraryHooks?: LibraryFileHooks,
     private readonly digestOptions?: DigestPipelineOptions,
-    private readonly onWarning?: (warning: string) => void
-  ) {}
+    private readonly onWarning?: (warning: string) => void,
+    modelDigest?: ModelDigestRuntimeOptions
+  ) {
+    if (!modelDigest) {
+      this.effectiveDigestProcessors = digestProcessors;
+      return;
+    }
+    const modelProcessors = createModelDigestProcessors({
+      resolveModel: (capability) => this.resolveDigestModel(capability),
+      modelClient: modelDigest.modelClient ?? createProviderDigestModelClient(),
+      mediaExtractor: modelDigest.mediaExtractor,
+      workerPath: modelDigest.workerPath,
+      resourceLimits: modelDigest.resourceLimits
+    });
+    // 显式注入的处理器优先；模型处理器仅补齐缺失类型，并为本地 PDF 叠加扫描件 OCR 回退。
+    const additions: DigestProcessorRegistry = {
+      image: digestProcessors.image ?? modelProcessors.image,
+      audio: digestProcessors.audio ?? modelProcessors.audio,
+      video: digestProcessors.video ?? modelProcessors.video,
+      pdf: digestProcessors.pdf
+        ? withPdfOcrFallback(digestProcessors.pdf, modelProcessors.pdf)
+        : modelProcessors.pdf
+    };
+    this.effectiveDigestProcessors = { ...digestProcessors, ...additions };
+  }
 
   async init(): Promise<void> {
     await fs.mkdir(this.dataRoot, { recursive: true });
@@ -743,7 +806,7 @@ class FileWorkbenchStore implements WorkbenchStore {
       workspaceId: workspace.id,
       makeId: this.makeId,
       now: this.now,
-      processors: this.digestProcessors,
+      processors: this.effectiveDigestProcessors,
       hooks: this.libraryHooks,
       digestOptions: this.digestOptions,
       onWarning: this.onWarning
@@ -851,6 +914,7 @@ class FileWorkbenchStore implements WorkbenchStore {
       const baseUrl = normalizeBaseUrl(input.baseUrl);
       const model = normalizeModelName(input.model);
       const apiKey = normalizeApiKey(input.apiKey);
+      const capabilities = normalizeModelCapabilities(input.capabilities);
 
       if (template.requiresApiKey && apiKey === null) {
         throw new Error('请填写 API Key');
@@ -865,6 +929,7 @@ class FileWorkbenchStore implements WorkbenchStore {
         baseUrl,
         model,
         hasApiKey: apiKey !== null,
+        capabilities,
         createdAt: timestamp,
         updatedAt: timestamp
       };
@@ -904,6 +969,10 @@ class FileWorkbenchStore implements WorkbenchStore {
       const baseUrl = normalizeBaseUrl(input.baseUrl);
       const model = normalizeModelName(input.model);
       const apiKey = normalizeApiKey(input.apiKey);
+      const capabilities =
+        input.capabilities === undefined
+          ? config.capabilities ?? []
+          : normalizeModelCapabilities(input.capabilities);
       if (input.clearApiKey !== undefined && typeof input.clearApiKey !== 'boolean') {
         throw new Error('参数无效');
       }
@@ -949,6 +1018,7 @@ class FileWorkbenchStore implements WorkbenchStore {
         baseUrl,
         model,
         hasApiKey,
+        capabilities,
         createdAt: config.createdAt,
         updatedAt: this.now()
       };
@@ -1179,6 +1249,71 @@ class FileWorkbenchStore implements WorkbenchStore {
           apiKey
         },
         apiKey
+      };
+    });
+  }
+
+  /**
+   * 运行时解析默认模型配置、能力声明与已保存 BYOK 凭据：
+   * 在串行队列内完成快照与凭据读取，模型网络请求在队列外由处理器执行，避免阻塞其它 IPC。
+   * 已保存的 Key 只会发往配置绑定的模板与 Base URL；错误消息绝不包含 Key。
+   */
+  private resolveDigestModel(capability: ModelCapability): Promise<ResolvedDigestModel> {
+    return this.enqueue(async () => {
+      if (!this.defaultModelConfigId) {
+        throw new Error('尚未配置默认模型，请先在「个人 → 模型设置」中添加并配置默认模型');
+      }
+      const config = this.modelConfigs.find((candidate) => candidate.id === this.defaultModelConfigId);
+      if (!config) {
+        throw new Error('默认模型配置已失效，请在「个人 → 模型设置」中重新选择默认模型');
+      }
+      const capabilities = config.capabilities ?? [];
+      if (!capabilities.includes(capability)) {
+        const label =
+          capability === 'vision' ? '视觉理解（图片识别/扫描件 OCR）' : '音频转写（音频/视频）';
+        throw new Error(
+          `默认模型「${config.name}」未启用${label}能力，请在「个人 → 模型设置」中编辑该模型并勾选对应能力，或切换默认模型`
+        );
+      }
+      const template = requireProviderTemplate(config.providerTemplateId);
+      if (capability === 'audio' && template.protocol !== 'openai-compatible') {
+        throw new Error(
+          `默认模型「${config.name}」的服务协议不支持音频转写，请改用支持音频转写的 OpenAI 兼容模型`
+        );
+      }
+
+      let apiKey: string | null = null;
+      if (config.hasApiKey) {
+        let saved: string | null = null;
+        try {
+          saved = await this.credentialStore.getSecret(modelApiKeyAccount(config.id));
+        } catch (error) {
+          throw toReadableCredentialError(
+            error,
+            null,
+            `无法读取默认模型「${config.name}」的 API Key，请在「个人 → 模型设置」中重新填写 API Key，或检查 Windows 凭据管理器是否可用`
+          );
+        }
+        if (typeof saved !== 'string' || saved.length === 0) {
+          throw new Error(
+            `默认模型「${config.name}」的 API Key 缺失，请在「个人 → 模型设置」中重新填写 API Key`
+          );
+        }
+        apiKey = saved;
+      } else if (template.requiresApiKey) {
+        throw new Error(
+          `默认模型「${config.name}」尚未填写 API Key，请在「个人 → 模型设置」中填写 API Key`
+        );
+      }
+
+      return {
+        capability,
+        config: {
+          providerTemplateId: config.providerTemplateId,
+          baseUrl: config.baseUrl,
+          model: config.model,
+          apiKey
+        }
       };
     });
   }
@@ -1675,6 +1810,7 @@ class FileWorkbenchStore implements WorkbenchStore {
         baseUrl: config.baseUrl,
         model: config.model,
         hasApiKey: config.hasApiKey,
+        capabilities: config.capabilities ?? [],
         createdAt: config.createdAt,
         updatedAt: config.updatedAt
       }))
@@ -1700,7 +1836,8 @@ export async function openWorkbenchStore(options: OpenWorkbenchStoreOptions): Pr
     options.digestProcessors ?? {},
     options.libraryHooks,
     options.digestOptions,
-    options.onWarning
+    options.onWarning,
+    options.modelDigest
   );
   await store.init();
   return store;

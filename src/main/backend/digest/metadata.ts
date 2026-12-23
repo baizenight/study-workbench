@@ -3,7 +3,7 @@ import { truncateText } from '../../../shared/library';
 const MAX_SUMMARY_LENGTH = 120;
 const MAX_KEYWORDS = 8;
 const MAX_KEYWORD_LENGTH = 30;
-const LOCATOR_LINE = /^>\s*(?:第\s*\d+\s*页(?:幻灯片)?|图片位置[:：])/;
+const LOCATOR_LINE = /^>\s*(?:第\s*\d+\s*页(?:幻灯片)?|图片位置[:：]|时间戳[:：]|来源[:：])/;
 const GENERIC_SEGMENTS = new Set([
   'txt',
   'md',

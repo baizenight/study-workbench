@@ -9,6 +9,7 @@ import {
   cancellationReason,
   throwIfAborted
 } from '../errors';
+import type { PdfOcrPage } from '../pdf/ocr-images';
 import {
   DEFAULT_WORKER_RESOURCE_LIMITS,
   type DigestWorkerKind,
@@ -84,13 +85,10 @@ function mapWorkerFailure(response: Extract<DigestWorkerResponse, { ok: false }>
   return new Error(response.message || '本地消化失败');
 }
 
-/**
- * 在独立 worker_threads 中执行本地解析：
- * - 解析期间主进程事件循环保持可用，可继续响应 IPC；
- * - 外部取消、超时或 dispose 时立即 terminate worker，不等待同步解析自然结束；
- * - 传递字节时转移所有权，避免额外拷贝；worker 不持有任何文件系统入口。
- */
-export async function runDigestWorker(options: RunDigestWorkerOptions): Promise<string> {
+function runWorkerTask<T>(
+  options: RunDigestWorkerOptions,
+  parseSuccess: (message: Extract<DigestWorkerResponse, { ok: true }>) => T
+): Promise<T> {
   const timeoutMs = Math.max(1, Math.floor(options.timeoutMs ?? DEFAULT_TIMEOUT_MS));
   throwIfAborted(options.signal);
   const workerPath = resolveDigestWorkerPath({ workerPath: options.workerPath });
@@ -112,7 +110,7 @@ export async function runDigestWorker(options: RunDigestWorkerOptions): Promise<
     stackSizeMb: options.resourceLimits?.stackSizeMb ?? DEFAULT_WORKER_RESOURCE_LIMITS.stackSizeMb
   };
 
-  return new Promise<string>((resolve, reject) => {
+  return new Promise<T>((resolve, reject) => {
     let settled = false;
     let timer: NodeJS.Timeout | undefined;
     const worker = new Worker(pathToFileURL(workerPath), {
@@ -138,12 +136,12 @@ export async function runDigestWorker(options: RunDigestWorkerOptions): Promise<
       reject(error);
     };
 
-    const succeed = (markdown: string): void => {
+    const succeed = (value: T): void => {
       if (settled) return;
       settled = true;
       clear();
       terminate();
-      resolve(markdown);
+      resolve(value);
     };
 
     const onAbort = (): void => {
@@ -157,11 +155,11 @@ export async function runDigestWorker(options: RunDigestWorkerOptions): Promise<
         return;
       }
       if (message.ok) {
-        if (typeof message.markdown !== 'string') {
-          fail(new Error('本地消化工作线程返回了无效消化产物'));
-          return;
+        try {
+          succeed(parseSuccess(message));
+        } catch (error) {
+          fail(toError(error, '本地消化工作线程返回了无效消化产物'));
         }
-        succeed(message.markdown);
         return;
       }
       fail(mapWorkerFailure(message, timeoutMs));
@@ -191,5 +189,34 @@ export async function runDigestWorker(options: RunDigestWorkerOptions): Promise<
       if (options.signal.aborted) onAbort();
       else options.signal.addEventListener('abort', onAbort, { once: true });
     }
+  });
+}
+
+/**
+ * 在独立 worker_threads 中执行本地解析：
+ * - 解析期间主进程事件循环保持可用，可继续响应 IPC；
+ * - 外部取消、超时或 dispose 时立即 terminate worker，不等待同步解析自然结束；
+ * - 传递字节时转移所有权，避免额外拷贝；worker 不持有任何文件系统入口。
+ */
+export async function runDigestWorker(options: RunDigestWorkerOptions): Promise<string> {
+  return runWorkerTask(options, (message) => {
+    if (!('markdown' in message) || typeof message.markdown !== 'string') {
+      throw new Error('本地消化工作线程返回了无效消化产物');
+    }
+    return message.markdown;
+  });
+}
+
+export type RunPdfOcrImagesWorkerOptions = Omit<RunDigestWorkerOptions, 'kind'>;
+
+/** 在 worker 中提取扫描 PDF 页面图片（PNG base64），供模型 OCR。 */
+export async function runPdfOcrImagesWorker(
+  options: RunPdfOcrImagesWorkerOptions
+): Promise<readonly PdfOcrPage[]> {
+  return runWorkerTask({ ...options, kind: 'pdf-ocr-images' }, (message) => {
+    if (!('pages' in message) || !Array.isArray(message.pages)) {
+      throw new Error('扫描 PDF 图片提取返回了无效结果');
+    }
+    return message.pages;
   });
 }

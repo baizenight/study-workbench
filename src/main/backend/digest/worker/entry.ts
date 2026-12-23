@@ -1,5 +1,6 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { DigestTimeoutError, throwIfAborted } from '../errors';
+import { extractPdfOcrImages } from '../pdf/ocr-images';
 import { digestPdf } from '../pdf-digest';
 import { digestPptx } from '../pptx-digest';
 import { digestTextDocument } from '../text-digest';
@@ -25,6 +26,8 @@ async function run(request: DigestWorkerRequest, signal: AbortSignal): Promise<s
       return await digestPdf(request.bytes, { title: request.title, signal });
     case 'pptx':
       return await digestPptx(request.bytes, { title: request.title, signal });
+    case 'pdf-ocr-images':
+      throw new Error('扫描 PDF 图片提取不应调用本地解析入口');
     default: {
       const unknownKind: never = request.kind;
       throw new Error(`不支持的本地消化类型：${String(unknownKind)}`);
@@ -45,9 +48,15 @@ async function main(): Promise<void> {
   }, Math.max(1, request.timeoutMs));
   timer.unref?.();
   try {
-    const markdown = await run(request, controller.signal);
-    throwIfAborted(controller.signal);
-    post({ ok: true, markdown });
+    if (request.kind === 'pdf-ocr-images') {
+      const pages = await extractPdfOcrImages(request.bytes, { signal: controller.signal });
+      throwIfAborted(controller.signal);
+      post({ ok: true, pages });
+    } else {
+      const markdown = await run(request, controller.signal);
+      throwIfAborted(controller.signal);
+      post({ ok: true, markdown });
+    }
   } catch (error) {
     const failure: DigestWorkerFailure = {
       ok: false,
