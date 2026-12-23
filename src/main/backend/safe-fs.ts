@@ -34,7 +34,8 @@ export type LibraryFileOperation =
   | 'write-audio'
   | 'remove-audio'
   | 'cleanup-audio'
-  | 'quarantine-audio';
+  | 'quarantine-audio'
+  | 'write-artifact';
 
 export interface LibraryFileHooks {
   beforeOperation?: (operation: LibraryFileOperation, targetPath: string) => void | Promise<void>;

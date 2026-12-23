@@ -1,5 +1,5 @@
-import { chatErrorMessage, type ChatErrorCode } from '../../shared/chat';
-import type { Preset } from '../../shared/presets';
+import { chatErrorMessage, type ChatErrorCode, type ChatScope } from '../../shared/chat';
+import type { Preset, ToolPermissions } from '../../shared/presets';
 import type { Skill } from '../../shared/skills';
 import type { ProviderTemplateId } from '../../shared/providers';
 
@@ -23,6 +23,29 @@ export interface AgentRuntimeModelConfig {
 
 export type ChatModelResolver = (modelConfigId: string | null) => Promise<AgentRuntimeModelConfig>;
 
+/** 应用内工具返回值：output 回传给模型，displayMarkdown 追加到当前助手消息并随对话渲染。 */
+export interface AgentRuntimeToolResult {
+  output: unknown;
+  displayMarkdown?: string;
+}
+
+/** 由主进程按权限注入运行时的应用内工具（绘图、产物文件写入等），绝不由模型直接访问文件系统。 */
+export interface AgentRuntimeTool {
+  name: string;
+  description: string;
+  /** 传给模型服务商的输入 JSON Schema。 */
+  inputSchema: Record<string, unknown>;
+  execute(input: unknown): Promise<AgentRuntimeToolResult>;
+}
+
+export interface AgentRuntimeToolEvent {
+  type: 'tool-result';
+  toolName: string;
+  toolCallId: string;
+  output: unknown;
+  displayMarkdown?: string;
+}
+
 export interface AgentRuntimeRequest {
   threadId: string;
   messages: AgentRuntimeMessage[];
@@ -39,6 +62,14 @@ export interface AgentRuntimeRequest {
   autoSkills?: Skill[];
   /** 用户本次手动调用的已启用技巧；其指令注入系统提示词，不进入自动工具列表。 */
   invokedSkill?: Skill | null;
+  /** 当前对话所属工作区作用域，供应用内工具定位产物文件等资源。 */
+  scope?: ChatScope;
+  /** 本次请求生效的预设工具权限；缺省视为全部关闭（fail-closed）。 */
+  toolPermissions?: ToolPermissions;
+  /** 已按权限过滤、可供本次运行调用的应用内工具。 */
+  tools?: readonly AgentRuntimeTool[];
+  /** 工具执行完成时回调（用于把绘图结果追加到消息）。 */
+  onToolEvent?: (event: AgentRuntimeToolEvent) => void | Promise<void>;
 }
 
 /**

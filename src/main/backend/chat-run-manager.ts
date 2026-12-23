@@ -1,14 +1,16 @@
 import type { ChatScope, ChatStreamEvent, ChatMessage, ChatErrorCode } from '../../shared/chat';
-import type { Preset } from '../../shared/presets';
+import type { Preset, ToolPermissions } from '../../shared/presets';
 import type { Skill } from '../../shared/skills';
 import { chatErrorMessage } from '../../shared/chat';
 import type {
   AgentRuntime,
   AgentRuntimeMessage,
   AgentRuntimeModelConfig,
+  AgentRuntimeToolEvent,
   ChatModelResolver
 } from './agent-runtime';
 import { AgentRuntimeError, isAbortError } from './agent-runtime';
+import { createBuiltinTools, type ArtifactToolStore } from './builtin-tools';
 import { cloneMessage, cloneState, findThread, formatRunKey, formatScopeKey } from './chat-domain';
 import { ChatStateStore, ScopeDeletedError } from './chat-state-store';
 
@@ -32,11 +34,16 @@ export interface StartChatRunInput {
   modelConfigId?: string | null;
   resolveModel?: ChatModelResolver;
   systemPrompt?: string;
+  /** 当前线程生效的预设（只读快照），用于运行时按预设约束执行。 */
   preset?: Preset;
   /** 本次请求提供给模型的已启用自动触发技巧工具。 */
   autoSkills?: Skill[];
   /** 本次请求由用户手动调用的已启用技巧。 */
   invokedSkill?: Skill | null;
+  /** 本次请求生效的预设工具权限；缺省视为全部关闭（fail-closed）。 */
+  toolPermissions?: ToolPermissions;
+  /** 产物文件存储端口；提供时 save_artifact 工具可用（仍受 artifact-write 权限门控）。 */
+  artifactStore?: ArtifactToolStore;
 }
 
 type RunOutcome =
@@ -178,6 +185,37 @@ export class ChatRunManager {
       }
       if (run.controller.signal.aborted) return { status: 'stopped' };
     }
+
+    const toolPermissions = input.toolPermissions ?? [];
+    const tools = createBuiltinTools({
+      scope,
+      permissions: toolPermissions,
+      ...(input.artifactStore ? { artifactStore: input.artifactStore } : {})
+    });
+    const appendDelta = async (delta: string): Promise<boolean> => {
+      if (run.controller.signal.aborted || this.store.isDeleted(scope)) return false;
+      const applied = await this.store.applyDelta(scope, threadId, messageId, delta);
+      if (this.store.isDeleted(scope) || !applied || run.controller.signal.aborted) {
+        return false;
+      }
+      this.emit(
+        {
+          type: 'message-delta',
+          mode: scope.mode,
+          workspaceId: scope.workspaceId,
+          threadId,
+          messageId,
+          delta
+        },
+        scope
+      );
+      return true;
+    };
+    const onToolEvent = async (event: AgentRuntimeToolEvent): Promise<void> => {
+      if (!event.displayMarkdown) return;
+      await appendDelta(event.displayMarkdown);
+    };
+
     try {
       for await (const delta of input.executor.stream({
         threadId,
@@ -188,24 +226,21 @@ export class ChatRunManager {
         ...(input.preset !== undefined ? { preset: input.preset } : {}),
         ...(input.autoSkills !== undefined ? { autoSkills: input.autoSkills } : {}),
         ...(input.invokedSkill !== undefined ? { invokedSkill: input.invokedSkill } : {}),
-        ...(model !== undefined ? { model } : {})
+        ...(model !== undefined ? { model } : {}),
+        scope,
+        toolPermissions,
+        tools,
+        onToolEvent
       })) {
         if (run.controller.signal.aborted) break;
         if (typeof delta !== 'string' || delta.length === 0) continue;
-        const applied = await this.store.applyDelta(scope, threadId, messageId, delta);
-        if (this.store.isDeleted(scope)) return { status: 'stopped' };
-        if (!applied || run.controller.signal.aborted) break;
-        this.emit(
-          {
-            type: 'message-delta',
-            mode: scope.mode,
-            workspaceId: scope.workspaceId,
-            threadId,
-            messageId,
-            delta
-          },
-          scope
-        );
+        const applied = await appendDelta(delta);
+        if (!applied) {
+          if (run.controller.signal.aborted || this.store.isDeleted(scope)) {
+            return { status: 'stopped' };
+          }
+          break;
+        }
       }
       if (run.controller.signal.aborted) {
         return { status: 'stopped' };

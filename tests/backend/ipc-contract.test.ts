@@ -11,6 +11,8 @@ import { FileThreadRepository } from '../../src/main/backend/thread-repository';
 import { openTimerStore } from '../../src/main/backend/timer-store';
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
 import { openWhiteNoiseStore } from '../../src/main/backend/white-noise-store';
+import { registerArtifactIpc } from '../../src/main/backend/artifact-ipc';
+import { ArtifactService } from '../../src/main/backend/artifact-service';
 import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
 import { openPresetStore } from '../../src/main/backend/preset-store';
 import { registerPresetIpc } from '../../src/main/backend/preset-ipc';
@@ -63,6 +65,23 @@ function createTestChatService(dataRoot: string, store: Awaited<ReturnType<typeo
   });
 }
 
+function createTestArtifactService(dataRoot: string, store: Awaited<ReturnType<typeof openTestStore>>) {
+  return new ArtifactService({
+    dataRoot,
+    resolveWorkspace: async (mode, workspaceId) => {
+      const snapshot = await store.getSnapshot();
+      return snapshot.workspaces.some(
+        (workspace) => workspace.id === workspaceId && workspace.mode === mode
+      );
+    }
+  });
+}
+
+const ARTIFACT_IPC_DEFAULTS = {
+  shell: { openPath: async () => '' },
+  exportDialog: { chooseExportPath: async () => null }
+};
+
 function makePausedPomodoroSession(subjectId: string, subjectName: string): ActiveTimerSession {
   const startedAt = '2020-01-01T01:00:00.000Z';
   return {
@@ -113,6 +132,7 @@ describe('typed IPC 约定与 preload API', () => {
     const timerStore = await openTimerStore({ dataRoot });
     const chatService = createTestChatService(dataRoot, store);
     const whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
+    const artifactService = createTestArtifactService(dataRoot, store);
     const presetStore = await openPresetStore({ dataRoot });
     const skillStore = await openSkillStore({ dataRoot });
     const workspaceFiles = new WorkspaceFileService({
@@ -124,6 +144,7 @@ describe('typed IPC 约定与 preload API', () => {
     registerTimerIpc(ipcMain, timerStore, { ...TRUST_ALL, onAppCloseConfirmed });
     registerChatIpc(ipcMain, chatService, { ...TRUST_ALL, sendEvent: () => undefined });
     registerWhiteNoiseIpc(ipcMain, whiteNoiseStore, TRUST_ALL);
+    registerArtifactIpc(ipcMain, artifactService, { ...TRUST_ALL, ...ARTIFACT_IPC_DEFAULTS });
     registerPresetIpc(ipcMain, presetStore, TRUST_ALL);
     registerSkillIpc(ipcMain, skillStore, TRUST_ALL);
     registerWorkspaceFilesIpc(ipcMain, workspaceFiles, TRUST_ALL);
@@ -253,6 +274,44 @@ describe('typed IPC 约定与 preload API', () => {
     expect(deletedSubject.records).toHaveLength(1);
     expect(deletedSubject.records[0]?.subjectName).toBe('高数');
 
+    const initialArtifacts = await api.listArtifacts({ mode: 'exam', workspaceId: exam.id });
+    expect(initialArtifacts.artifacts).toEqual([]);
+    const savedArtifact = await api.saveArtifact({
+      mode: 'exam',
+      workspaceId: exam.id,
+      title: '复习笔记',
+      kind: 'markdown',
+      content: '# 复习笔记'
+    });
+    expect(savedArtifact.artifact).toMatchObject({
+      fileName: '复习笔记.md',
+      title: '复习笔记',
+      kind: 'markdown'
+    });
+    expect(
+      await api.readArtifact({ mode: 'exam', workspaceId: exam.id, fileName: '复习笔记.md' })
+    ).toMatchObject({ content: '# 复习笔记' });
+    await expect(
+      api.exportArtifact({ mode: 'exam', workspaceId: exam.id, fileName: '复习笔记.md' })
+    ).resolves.toEqual({ exported: false });
+
+    const presetSnapshot = await api.getPresetSnapshot();
+    expect(presetSnapshot.presets.length).toBeGreaterThan(0);
+    const workspaceFilesSnapshot = await api.getWorkspaceFiles({
+      mode: 'exam',
+      workspaceId: exam.id
+    });
+    expect(workspaceFilesSnapshot).toMatchObject({ mode: 'exam', workspaceId: exam.id });
+    expect(Array.isArray(workspaceFilesSnapshot.files)).toBe(true);
+    const watchedSnapshot = await api.watchWorkspaceFiles({
+      mode: 'exam',
+      workspaceId: exam.id
+    });
+    expect(watchedSnapshot.workspaceId).toBe(exam.id);
+    await expect(
+      api.unwatchWorkspaceFiles({ mode: 'exam', workspaceId: exam.id })
+    ).resolves.toBeUndefined();
+
     await expect(api.confirmAppClose()).resolves.toBeUndefined();
     expect(onAppCloseConfirmed).toHaveBeenCalledTimes(1);
   });
@@ -373,6 +432,7 @@ describe('typed IPC 约定与 preload API', () => {
     const timerStore = await openTimerStore({ dataRoot });
     const chatService = createTestChatService(dataRoot, store);
     const whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
+    const artifactService = createTestArtifactService(dataRoot, store);
     const presetStore = await openPresetStore({ dataRoot });
     const skillStore = await openSkillStore({ dataRoot });
     const workspaceFiles = new WorkspaceFileService({
@@ -387,6 +447,10 @@ describe('typed IPC 约定与 preload API', () => {
     registerTimerIpc(ipcMain, timerStore, { isTrustedSender, onAppCloseConfirmed });
     registerChatIpc(ipcMain, chatService, { isTrustedSender, sendEvent: () => undefined });
     registerWhiteNoiseIpc(ipcMain, whiteNoiseStore, { isTrustedSender });
+    registerArtifactIpc(ipcMain, artifactService, {
+      isTrustedSender,
+      ...ARTIFACT_IPC_DEFAULTS
+    });
     registerPresetIpc(ipcMain, presetStore, { isTrustedSender });
     registerSkillIpc(ipcMain, skillStore, { isTrustedSender });
     registerWorkspaceFilesIpc(ipcMain, workspaceFiles, { isTrustedSender });

@@ -8,6 +8,8 @@ import {
   IPC_CHANNELS,
   WINDOW_CONTROL_CHANNELS,
   type AddSubjectRequest,
+  type ArtifactFileRequest,
+  type ArtifactScopeRequest,
   type ChatScopeRequest,
   type ChatThreadRequest,
   type CommitTimerRecordsRequest,
@@ -24,6 +26,7 @@ import {
   type DeleteSubjectRequest,
   type DeleteTodoRequest,
   type DeleteWorkspaceRequest,
+  type ExportArtifactRequest,
   type ExportPresetRequest,
   type ExportSkillRequest,
   type ImportLibraryFilesRequest,
@@ -39,6 +42,7 @@ import {
   type RestoreSkillRequest,
   type RetryChatMessageRequest,
   type SaveTimerSessionRequest,
+  type SaveArtifactRequest,
   type SelectChatModelRequest,
   type SelectChatPresetRequest,
   type SelectWorkspaceRequest,
@@ -67,6 +71,12 @@ import type {
   LibrarySnapshot,
   LibrarySourceContent
 } from '../shared/library';
+import type {
+  ArtifactContent,
+  ArtifactSnapshot,
+  ExportArtifactResult,
+  SaveArtifactResult
+} from '../shared/artifacts';
 import type {
   DeleteWhiteNoiseTrackRequest,
   ImportWhiteNoiseFilesRequest,
@@ -270,6 +280,16 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.deleteWhiteNoiseTrack, input) as Promise<WhiteNoiseSnapshot>,
     readWhiteNoiseAudio: (input: ReadWhiteNoiseAudioRequest) =>
       invoke(IPC_CHANNELS.readWhiteNoiseAudio, input) as Promise<WhiteNoiseAudioContent>,
+    listArtifacts: (input: ArtifactScopeRequest) =>
+      invoke(IPC_CHANNELS.listArtifacts, input) as Promise<ArtifactSnapshot>,
+    saveArtifact: (input: SaveArtifactRequest) =>
+      invoke(IPC_CHANNELS.saveArtifact, input) as Promise<SaveArtifactResult>,
+    readArtifact: (input: ArtifactFileRequest) =>
+      invoke(IPC_CHANNELS.readArtifact, input) as Promise<ArtifactContent>,
+    openArtifact: (input: ArtifactFileRequest) =>
+      invoke(IPC_CHANNELS.openArtifact, input) as Promise<void>,
+    exportArtifact: (input: ExportArtifactRequest) =>
+      invoke(IPC_CHANNELS.exportArtifact, input) as Promise<ExportArtifactResult>,
     getWorkspaceFiles: (input: WorkspaceFilesScopeRequest) =>
       invoke(IPC_CHANNELS.getWorkspaceFiles, input) as Promise<WorkspaceFilesSnapshot>,
     readWorkspaceFile: (input: ReadWorkspaceFileRequest) =>

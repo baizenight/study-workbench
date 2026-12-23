@@ -1,0 +1,6 @@
+<svg viewBox="0 0 200 120" width="200" height="120">
+  <rect x="16" y="18" width="72" height="46" fill="#e0f2fe" stroke="#0369a1"/>
+  <circle cx="142" cy="41" r="23" fill="#fde68a" stroke="#b45309"/>
+  <line x1="20" y1="88" x2="180" y2="88" stroke="#334155" stroke-width="2"/>
+  <text x="100" y="110" text-anchor="middle" font-size="12" fill="#334155">示例图形</text>
+</svg>

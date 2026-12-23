@@ -6,10 +6,17 @@ import {
   type AgentRuntimeRequest
 } from './agent-runtime';
 
+export interface MockToolCallDirective {
+  name: string;
+  input: unknown;
+}
+
 export interface MockAgentRuntimeOptions {
   chunkDelayMs?: number;
   chunks?: (request: AgentRuntimeRequest) => string[];
   fail?: (request: AgentRuntimeRequest) => ChatErrorCode | null | undefined;
+  /** 可选：在流式文本前按顺序调用 request.tools；缺失的工具会报错，便于验证权限门控。 */
+  toolCalls?: (request: AgentRuntimeRequest) => MockToolCallDirective[];
 }
 
 const DEFAULT_CHUNK_DELAY_MS = 5;
@@ -99,6 +106,32 @@ export function createMockAgentRuntime(options: MockAgentRuntimeOptions = {}): A
       const failureCode = options.fail?.(request) ?? detectDefaultFailure(request);
       if (failureCode !== null && failureCode !== undefined) {
         throw new AgentRuntimeError(failureCode);
+      }
+
+      throwIfAborted(request.signal);
+
+      const toolCalls = options.toolCalls?.(request) ?? [];
+      for (let index = 0; index < toolCalls.length; index += 1) {
+        throwIfAborted(request.signal);
+        const call = toolCalls[index];
+        if (!call) continue;
+        const tool = request.tools?.find((candidate) => candidate.name === call.name);
+        if (!tool) {
+          throw new AgentRuntimeError('unknown', `工具不可用：${call.name}`);
+        }
+        const result = await tool.execute(call.input);
+        throwIfAborted(request.signal);
+        if (request.onToolEvent) {
+          await request.onToolEvent({
+            type: 'tool-result',
+            toolName: call.name,
+            toolCallId: `mock-tool-${index + 1}`,
+            output: result.output,
+            ...(result.displayMarkdown !== undefined
+              ? { displayMarkdown: result.displayMarkdown }
+              : {})
+          });
+        }
       }
 
       throwIfAborted(request.signal);
