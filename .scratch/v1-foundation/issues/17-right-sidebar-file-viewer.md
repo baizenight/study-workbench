@@ -4,7 +4,7 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；03b：工作界面渲染与布局骨架；03c：真实运行时与模型切换；12：资料库基础与源文件操控
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 - [ ] 右侧边栏可折叠/展开、可调宽
 - [ ] 可预览图片、Markdown 渲染、HTML（沙箱）、工作区产物、学习档案与资料库资料/消化产物
