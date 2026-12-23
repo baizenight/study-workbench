@@ -4,7 +4,7 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；23：架构 prefactor：共享 fs-store 内核与统一退出协调（用户确认 03a 后插入，再开 03b/03c）
 
-**Status:** needs-rework
+**Status:** ready-to-merge
 
 ## Testing Decisions
 
@@ -22,13 +22,13 @@
 
 ## 验收标准
 
-- [ ] 备考工作区呈现 Codex 式布局：中栏顶部显示当前对话标题与工作区信息；右上角有右栏折叠按钮，可折叠/展开空壳右栏容器且不丢失对话状态
-- [ ] 消息流支持 Markdown 标题、列表、表格、代码块、引用渲染，以及行内/块级数学公式正确渲染（不显示未解析的 `$` 定界符）；原始 HTML 不被执行
-- [ ] 流式输出、停止、重试在 Markdown/公式渲染下仍正常；线程重命名、删除有可操作的界面入口
-- [ ] 底部 Composer 包含 `+` 附件入口占位、预设选择占位、模型选择占位（不声称已实现后续功能）、发送/停止按钮，发送行为与 03a 一致
-- [ ] 侧边栏真实线程列表与工作界面线程状态一致（切换工作区/模式时正确更新）
-- [ ] 新样式只消费现有设计令牌，亮/暗主题对比度测试通过；原有 01/02/06/07/12 页面与测试不回归
-- [ ] `pnpm verify` 通过；测试覆盖 Markdown/公式 fixture、右栏折叠、Composer 占位与线程重命名/删除入口
+- [x] 备考工作区呈现 Codex 式布局：中栏顶部显示当前对话标题与工作区信息；右上角有右栏折叠按钮，可折叠/展开空壳右栏容器且不丢失对话状态
+- [x] 消息流支持 Markdown 标题、列表、表格、代码块、引用渲染，以及行内/块级数学公式正确渲染（不显示未解析的 `$` 定界符）；原始 HTML 不被执行
+- [x] 流式输出、停止、重试在 Markdown/公式渲染下仍正常；线程重命名、删除有可操作的界面入口
+- [x] 底部 Composer 包含 `+` 附件入口占位、预设选择占位、模型选择占位（不声称已实现后续功能）、发送/停止按钮，发送行为与 03a 一致
+- [x] 侧边栏真实线程列表与工作界面线程状态一致（切换工作区/模式时正确更新）
+- [x] 新样式只消费现有设计令牌，亮/暗主题对比度测试通过；原有 01/02/06/07/12 页面与测试不回归
+- [x] `pnpm verify` 通过；测试覆盖 Markdown/公式 fixture、右栏折叠、Composer 占位与线程重命名/删除入口
 
 ## Comments
 
@@ -42,3 +42,8 @@
   - **阻塞项（Standards 轴 P1-1，巨型验证脚本）**：新增 `scripts/verify-chat-markdown-ui.mjs` 单文件 1732 行混合 CLI 解析、fixture/注入探针、Electron 启动/主题/滚动、32 项校验、报告默认值/摘要、证据/截图/清理等多职责；`runVerification`（`:861-1698`）约 839 行，`COLLECT_EXPRESSION`（`:166-437`）内嵌 272 行页面 JS，报告默认值与探针结构重复；与既有 `scripts/lib/digest-verify/{cli,summary}.mjs` 的 `parseCliArgs`/`formatHelp`/`formatSummary` 重复；`fallbackCount===0` 在 `:1320` 与 `:1350` 重复；暗/亮校验块在循环内复制粘贴（`:1240-1461`）。功能上不是自证测试，但违反仓库「不新建 >500 行且混合职责模块、抽共享 helper」的 Standards 要求（对比 13/14 已拆脚本先例）。
   - **返工范围（仅修阻塞项）**：把 `scripts/verify-chat-markdown-ui.mjs` 拆成薄入口 + `scripts/lib/chat-markdown-verify/` 下小模块（至少 CLI/参数与 fixture、浏览器探针表达式、报告默认值与摘要、暗/亮校验阶段），把 `runVerification` 拆为可读的 stage 函数，复用或抽取与 `digest-verify` 共享的 CLI/摘要 helper，删除重复的 `fallbackCount` 断言与重复空报告定义；保持 CLI 用法、32 项校验语义与证据 JSON 结构兼容；重跑真机脚本更新证据/截图并确保工作树干净；跑 `pnpm verify` 与真机脚本，commit 带 `(ticket 03b)`，不改票文件，不合并 master。
   - 非阻塞 backlog（P2，不混入本轮返工）：`expectOnlyKatexInlineStyles`/`DANGEROUS_SELECTOR`/harness 辅助在多个渲染测试重复，可抽共享 helper；`.katex` 内 style 黑名单可改白名单；`aria-label` 使用原始 LaTeX 预览且兜底重复播报，可改为可读公式文本；公式预算下极端宏展开与兜底预览可再补边界测试；`trust:false` 下 `\href` 显示为字面红色文本而 README 称不显示原始源码，可统一文案或兜底；markdown README 称无 fetch/XHR/WebSocket 但测试只 spy fetch/XHR，可补 WebSocket 断言或收窄文案；根 README:328 仍称 WorkspacePage 使用 PageShell 卡片样式（实际仅探索态使用）、:336 称「仅令牌」但新增相对字号；证据 JSON 的 `generatedAt`/耗时/随机 workspaceId 会造成重跑噪声（产物 artifact 噪声，非阻塞）；KaTeX 全量 59 个字体约 1.07 MB 离线可接受，后续可评估按需子集。
+- 2026-12-23 PM 返工复审（二次返工，基于 `ticket/03b-chat-ui-rendering-and-layout` @ `ec8bd12`，已合入 master `597aeee` 为 `79d490e`；Spec 轴沿用上轮通过结论复核 + Standards 轴复核 + PM 复跑）：**通过（ready-to-merge）**。
+  - 上轮唯一阻塞项 Standards P1-1（1732 行巨型验证脚本）已闭环：`scripts/verify-chat-markdown-ui.mjs` 缩为 55 行薄入口；拆出 `scripts/lib/chat-markdown-verify/` 下 12 个小模块（`cli` 62、`fixture` 70、`helpers` 36、`probes` 374、`browser` 141、`pipeline` 163、`report` 177、`assertions` 216、`stages/lifecycle` 202、`stages/theme` 271、`stages/global` 72、`stages/cleanup` 89 行），全部 ≤374 行、职责单一，`runVerification` 缩为 33 行阶段编排；`stage/theme` 按主题循环复用校验阶段，不再复制暗/亮检查块；`fallbackCount===0` 断言收口为 `assertNoRawMathFallback` 单点；空报告默认值收口为单一定义。
+  - 共享 helper 已抽取：`scripts/lib/verify-cli.mjs`（`parseArgv`/`parsePositiveInteger`）与 `scripts/lib/verify-summary.mjs`（`formatDurationMs`/`formatCheckList`），`scripts/lib/digest-verify/{cli,summary}.mjs` 改为复用且保持原 flag、取整语义与摘要输出格式不变。原 `ec8bd12` 仅改脚本与共享 helper，渲染层/KaTeX 公式实现未改动，Spec 轴上轮通过结论保持有效。
+  - 验证：PM 在工作树复跑 `pnpm verify` 全绿（93 文件 / 1090 用例 + build）；复跑真机 `node scripts/verify-chat-markdown-ui.mjs --skip-build` 32/32 项通过（暗/亮各 2 个 `role=math`/2 个 `.katex`/1 个 `.katex-display`/0 fallback、字体加载、`scrollTop=0`、无危险节点、无非法内联样式、无外部请求、12 个本地 `file://` 请求；截图尺寸 1512×982 与哈希写入证据）。证据重跑仅产生时间戳/耗时/随机 workspaceId 及亮色截图字节差异（234190 字节，截图时机导致的非阻塞产物噪声），已还原以保持工作树干净；功能与 32 项校验语义未变。
+  - 验收 7 项全部勾选通过。残留 P2 backlog 沿用上轮并补充：真机验证脚本重跑会因时间戳/随机工作区 ID/亮色截图捕获时机产生证据抖动；渲染脚本未改动，本轮不阻塞合并。
