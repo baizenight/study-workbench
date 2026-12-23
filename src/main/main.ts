@@ -20,13 +20,9 @@ import { ChatService } from './backend/chat-service';
 import { registerChatIpc } from './backend/chat-ipc';
 import { createMockAgentRuntime } from './backend/mock-agent-runtime';
 import { FileThreadRepository } from './backend/thread-repository';
-import { appShutdownCoordinator, registerShutdownTask } from './shutdown';
-import { createQuitCoordinator } from './quit-coordinator';
-import {
-  createCloseHandshake,
-  pauseRunningTimerForClose,
-  type CloseHandshake
-} from './timer-close';
+import { appShutdownCoordinator } from './shutdown';
+import { createAppShutdownCoordinator } from './shutdown-coordinator';
+import { pauseRunningTimerForClose } from './timer-close';
 import {
   bindWindowStateEvents,
   readWindowState,
@@ -41,10 +37,17 @@ let timerStore: TimerStore | null = null;
 let chatService: ChatService | null = null;
 let whiteNoiseStore: WhiteNoiseStore | null = null;
 let ipcRegistered = false;
-let libraryDisposeTaskRegistered = false;
-let whiteNoiseDisposeTaskRegistered = false;
-let activeCloseHandshake: CloseHandshake | null = null;
 let currentTheme: Theme = 'dark';
+
+// 唯一退出/关窗接线：before-quit 清理、window-all-closed 判定与活动窗口关窗握手统一在此协调。
+// 首次 before-quit 拦截退出并等待清理任务（各自独立超时与错误兜底）完成后放行第二次 app.quit()。
+const shutdownCoordinator = createAppShutdownCoordinator({
+  app,
+  shutdown: appShutdownCoordinator,
+  onError: (error: unknown) => {
+    console.error('应用退出清理异常：', error);
+  }
+});
 
 const devServerUrl = process.env.ELECTRON_RENDERER_URL;
 const isDev = Boolean(devServerUrl);
@@ -63,16 +66,6 @@ function resolveDataRoot(): string {
   return path.join(app.getPath('userData'), 'workbench-data');
 }
 
-function registerLibraryDisposeTask(workbenchStore: WorkbenchStore): void {
-  if (libraryDisposeTaskRegistered) return;
-  libraryDisposeTaskRegistered = true;
-  registerShutdownTask({
-    name: 'library-store-dispose',
-    run: () => workbenchStore.dispose(),
-    timeoutMs: 5000
-  });
-}
-
 function createChatService(workbenchStore: WorkbenchStore): ChatService {
   const service = new ChatService({
     repository: new FileThreadRepository({
@@ -88,7 +81,7 @@ function createChatService(workbenchStore: WorkbenchStore): ChatService {
     },
     onWarning: (warning) => console.warn(warning)
   });
-  registerShutdownTask({
+  shutdownCoordinator.register({
     name: 'chat-service-dispose',
     run: () => service.dispose(),
     timeoutMs: 5000
@@ -101,31 +94,26 @@ function sendChatStreamEvent(event: ChatStreamEvent): void {
   mainWindow.webContents.send(CHAT_STREAM_EVENT, event);
 }
 
-function registerWhiteNoiseDisposeTask(noiseStore: WhiteNoiseStore): void {
-  if (whiteNoiseDisposeTaskRegistered) return;
-  whiteNoiseDisposeTaskRegistered = true;
-  registerShutdownTask({
-    name: 'white-noise-store-dispose',
-    run: () => noiseStore.dispose(),
-    timeoutMs: 5000
-  });
-}
-
 async function ensureBackend(): Promise<WorkbenchStore> {
   let workbenchStore = store;
   let activeTimerStore = timerStore;
   let activeWhiteNoiseStore = whiteNoiseStore;
   if (!workbenchStore) {
-    workbenchStore = await openWorkbenchStore({
+    const openedStore = await openWorkbenchStore({
       dataRoot: resolveDataRoot(),
       digestProcessors: createLocalDigestProcessors(),
       beforeWorkspaceDelete: async (workspace) => {
         await chatService?.discardWorkspaceScope(workspace.mode, workspace.id);
       }
     });
-    store = workbenchStore;
+    workbenchStore = openedStore;
+    store = openedStore;
     // 资料库存储一打开就登记退出清理，避免随后打开计时存储失败/退出时漏释放。
-    registerLibraryDisposeTask(workbenchStore);
+    shutdownCoordinator.register({
+      name: 'library-store-dispose',
+      run: () => openedStore.dispose(),
+      timeoutMs: 5000
+    });
   }
   if (!chatService) {
     chatService = createChatService(workbenchStore);
@@ -135,9 +123,14 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     timerStore = activeTimerStore;
   }
   if (!activeWhiteNoiseStore) {
-    activeWhiteNoiseStore = await openWhiteNoiseStore({ dataRoot: resolveDataRoot() });
-    whiteNoiseStore = activeWhiteNoiseStore;
-    registerWhiteNoiseDisposeTask(activeWhiteNoiseStore);
+    const openedWhiteNoiseStore = await openWhiteNoiseStore({ dataRoot: resolveDataRoot() });
+    activeWhiteNoiseStore = openedWhiteNoiseStore;
+    whiteNoiseStore = openedWhiteNoiseStore;
+    shutdownCoordinator.register({
+      name: 'white-noise-store-dispose',
+      run: () => openedWhiteNoiseStore.dispose(),
+      timeoutMs: 5000
+    });
   }
   if (!ipcRegistered) {
     const isTrustedSender = createIpcSenderGuard(navigationPolicy);
@@ -156,9 +149,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     registerChatIpc(ipcMain, chatService, { isTrustedSender, sendEvent: sendChatStreamEvent });
     registerTimerIpc(ipcMain, activeTimerStore, {
       isTrustedSender,
-      onAppCloseConfirmed: () => {
-        activeCloseHandshake?.confirm();
-      }
+      onAppCloseConfirmed: () => shutdownCoordinator.confirmActiveWindowClose()
     });
     registerWhiteNoiseIpc(ipcMain, activeWhiteNoiseStore, { isTrustedSender });
     registerBootThemeIpc(ipcMain, () => currentTheme, { isTrustedSender });
@@ -206,7 +197,7 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
   });
 
   // 正常关窗/退出握手：先让渲染层在退出时刻暂停并落盘，确认或超时兜底后再销毁窗口。
-  const closeHandshake = createCloseHandshake({
+  const windowClose = shutdownCoordinator.attachWindow({
     sendCloseRequest: () => {
       if (!window.isDestroyed()) {
         window.webContents.send(APP_CLOSE_REQUEST_EVENT);
@@ -223,12 +214,10 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
       }
     }
   });
-  activeCloseHandshake = closeHandshake;
 
   window.on('close', (event) => {
     // 始终先阻止默认关闭，由握手在渲染层暂停落盘（或超时兜底）后 destroy。
-    event.preventDefault();
-    closeHandshake.begin();
+    shutdownCoordinator.handleWindowClose(event);
   });
 
   window.on('closed', () => {
@@ -239,9 +228,7 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
     if (mainWindow === window) {
       mainWindow = null;
     }
-    if (activeCloseHandshake === closeHandshake) {
-      activeCloseHandshake = null;
-    }
+    windowClose.release();
   });
 
   bindWindowStateEvents(window, (state) => {
@@ -279,22 +266,6 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
   }
 }
 
-// 唯一退出入口：自定义标题栏关闭窗口经 window-all-closed、系统退出/Alt+F4、
-// 启动失败等路径最终都会调用 app.quit() 并触发 before-quit。
-// 首次事件先拦截退出，等待协调器完成所有清理任务（含独立超时与错误兜底），
-// 完成后置位 quitAllowed 再调用 app.quit()，让第二次 before-quit 直接放行。
-const quitCoordinator = createQuitCoordinator({
-  runShutdown: () => appShutdownCoordinator.run(),
-  quit: () => app.quit(),
-  onError: (error: unknown) => {
-    console.error('应用退出清理异常：', error);
-  }
-});
-
-app.on('before-quit', (event) => {
-  quitCoordinator.handleBeforeQuit(event);
-});
-
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!hasSingleInstanceLock) {
@@ -328,11 +299,4 @@ if (!hasSingleInstanceLock) {
       console.error('启动学习工作台失败：', error);
       app.quit();
     });
-
-  app.on('window-all-closed', () => {
-    // macOS 普通关窗只隐藏应用；但退出协调器已放行（Cmd+Q/显式退出）时必须继续退出。
-    if (process.platform !== 'darwin' || quitCoordinator.isQuitAllowed()) {
-      app.quit();
-    }
-  });
 }

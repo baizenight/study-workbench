@@ -58,12 +58,16 @@ import {
 } from '../../shared/todo';
 import type { DigestPipelineOptions, DigestProcessorRegistry } from './digest';
 import {
+  SerialQueue,
   isRecord,
+  readBytesFileIfExists,
   readJsonIfPossible,
+  sanitizeBackupStamp,
   writeJsonAtomic,
   writeTextAtomic,
-  writeTextIfMissing
-} from './fs-utils';
+  writeTextIfMissing,
+  writeUniqueBackup
+} from './fs-store';
 import { FileLibrary, type LibraryFileHooks } from './library-store';
 
 const SETTINGS_FILE = 'settings.json';
@@ -483,26 +487,15 @@ function normalizeTodoData(raw: unknown): { items: TodoItem[]; needsWrite: boole
   };
 }
 
-function sanitizeBackupTimestamp(timestamp: string): string {
-  const sanitized = timestamp.replace(/[^0-9A-Za-z]+/g, '-').replace(/^-+|-+$/g, '');
-  return sanitized.length > 0 ? sanitized : 'unknown';
-}
-
 async function writeUniqueTodoBackup(todosPath: string, content: Buffer, timestamp: string): Promise<string> {
-  const base = `${todosPath}.bak-${sanitizeBackupTimestamp(timestamp)}`;
-  for (let attempt = 0; attempt < 1000; attempt += 1) {
-    const candidate = attempt === 0 ? base : `${base}-${attempt}`;
-    try {
-      await fs.writeFile(candidate, content, { flag: 'wx' });
-      return candidate;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue;
-      throw error;
-    }
-  }
-  throw new Error('无法生成唯一的待办备份文件');
+  return writeUniqueBackup({
+    basePath: `${todosPath}.bak-${sanitizeBackupStamp(timestamp)}`,
+    data: content,
+    startIndex: 0,
+    maxAttempts: 1000,
+    conflictError: '无法生成唯一的待办备份文件'
+  });
 }
-
 
 async function ensureWorkspaceLayout(workspaceDir: string): Promise<void> {
   await fs.mkdir(path.join(workspaceDir, LIBRARY_DIR), { recursive: true });
@@ -524,7 +517,7 @@ class FileWorkbenchStore implements WorkbenchStore {
   private modelConfigs: ModelConfig[] = [];
   private defaultModelConfigId: string | null = null;
   private todos: TodoItem[] = [];
-  private queue: Promise<unknown> = Promise.resolve();
+  private readonly queue = new SerialQueue();
   private readonly libraries = new Map<string, FileLibrary>();
   private disposed = false;
 
@@ -1294,12 +1287,7 @@ class FileWorkbenchStore implements WorkbenchStore {
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
-    const result = this.queue.then(operation, operation);
-    this.queue = result.then(
-      () => undefined,
-      () => undefined
-    );
-    return result;
+    return this.queue.enqueue(operation);
   }
 
   private snapshot(): Snapshot {
@@ -1331,14 +1319,7 @@ class FileWorkbenchStore implements WorkbenchStore {
 
   private async loadTodos(): Promise<void> {
     const todosPath = path.join(this.dataRoot, TODOS_FILE);
-    let rawBuffer: Buffer | null = null;
-    try {
-      rawBuffer = await fs.readFile(todosPath);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw error;
-      }
-    }
+    const rawBuffer = (await readBytesFileIfExists(todosPath)) ?? null;
 
     if (rawBuffer === null) {
       const emptyItems: TodoItem[] = [];

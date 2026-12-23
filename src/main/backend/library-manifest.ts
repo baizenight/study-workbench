@@ -11,7 +11,7 @@ import {
   type LibraryEntry,
   type LibraryFileType
 } from '../../shared/library';
-import { isRecord, readJsonFile } from './fs-utils';
+import { isRecord, readJsonFile } from './fs-store';
 import { lstatIfExists, type SafeStoreFs } from './safe-fs';
 
 export const LIBRARY_MANIFEST_FILE = 'library.json';

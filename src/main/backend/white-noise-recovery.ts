@@ -4,7 +4,7 @@ import {
   isWhiteNoiseExtension,
   type WhiteNoiseTrack
 } from '../../shared/white-noise';
-import { isRecord, readJsonFile } from './fs-utils';
+import { isRecord, isTempFileName, readJsonFile, sanitizeFilenameStamp } from './fs-store';
 import { SafeStoreFs, lstatIfExists } from './safe-fs';
 
 export const AUDIO_DIR = 'white-noise';
@@ -125,10 +125,6 @@ function isAudioName(name: string): boolean {
   return isWhiteNoiseExtension(path.extname(name.toLowerCase()));
 }
 
-function isTempName(name: string): boolean {
-  return name.toLowerCase().endsWith('.tmp');
-}
-
 /**
  * 只扫描 white-noise/ 顶层普通文件：逐项经 resolveSafePath 校验且拒绝任何符号链接。
  * recovered-* 子目录等目录项一律跳过，绝不进入或删除其中的内容。
@@ -149,7 +145,7 @@ async function listTopLevelFiles(safeFs: SafeStoreFs): Promise<TopLevelFile[]> {
 }
 
 async function createRecoveryDir(safeFs: SafeStoreFs, stampText: string): Promise<string> {
-  const stamp = stampText.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'recovery';
+  const stamp = sanitizeFilenameStamp(stampText, 'recovery', 40);
   for (let attempt = 1; attempt <= 100; attempt += 1) {
     const dirName =
       attempt === 1
@@ -205,7 +201,7 @@ async function reconcileCleanDirectory(
   const referenced = referencedNames(tracks);
   for (const file of files) {
     if (referenced.has(file.name.toLowerCase())) continue;
-    if (!isAudioName(file.name) && !isTempName(file.name)) continue;
+    if (!isAudioName(file.name) && !isTempFileName(file.name)) continue;
     await safeFs.removeFile(file.target, 'cleanup-audio').catch(() => undefined);
   }
 }
@@ -219,7 +215,7 @@ async function reconcileMissingManifest(safeFs: SafeStoreFs, stampText: string):
     return;
   }
   for (const file of files) {
-    if (!isTempName(file.name)) continue;
+    if (!isTempFileName(file.name)) continue;
     await safeFs.removeFile(file.target, 'cleanup-audio').catch(() => undefined);
   }
 }

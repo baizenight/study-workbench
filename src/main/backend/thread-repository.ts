@@ -3,7 +3,13 @@ import path from 'node:path';
 import type { ChatScope, ChatThreadState } from '../../shared/chat';
 import { parseThreadState } from './chat-domain';
 import { isMode } from '../../shared/domain';
-import { isRecord, readJsonFile, writeJsonAtomic } from './fs-utils';
+import {
+  isRecord,
+  readJsonFile,
+  sanitizeBackupStamp,
+  writeJsonAtomic,
+  writeUniqueBackup
+} from './fs-store';
 
 export interface ThreadRepository {
   /** 读取某个工作区独立的线程状态；文件缺失返回空状态，损坏时备份后恢复为空状态。 */
@@ -41,11 +47,6 @@ function validateScope(scope: ChatScope): void {
   if (typeof scope.workspaceId !== 'string' || !SAFE_WORKSPACE_ID.test(scope.workspaceId)) {
     throw new Error('工作区不存在');
   }
-}
-
-function sanitizeBackupTimestamp(timestamp: string): string {
-  const sanitized = timestamp.replace(/[^0-9A-Za-z]+/g, '-').replace(/^-+|-+$/g, '');
-  return sanitized.length > 0 ? sanitized : 'unknown';
 }
 
 export class FileThreadRepository implements ThreadRepository {
@@ -129,20 +130,13 @@ export class FileThreadRepository implements ThreadRepository {
   }
 
   private async writeBackup(filePath: string, rawBytes: Buffer): Promise<string> {
-    const stamp = sanitizeBackupTimestamp(this.now());
-    const base = `${filePath}.bak-${stamp}`;
-    for (let attempt = 0; attempt < MAX_BACKUP_NAME_ATTEMPTS; attempt += 1) {
-      const candidate = attempt === 0 ? base : `${base}-${attempt}`;
-      try {
-        await fs.writeFile(candidate, rawBytes, { flag: 'wx' });
-        return candidate;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
-          continue;
-        }
-        throw error;
-      }
-    }
-    throw new Error('无法生成唯一的对话线程备份文件');
+    const stamp = sanitizeBackupStamp(this.now());
+    return writeUniqueBackup({
+      basePath: `${filePath}.bak-${stamp}`,
+      data: rawBytes,
+      startIndex: 0,
+      maxAttempts: MAX_BACKUP_NAME_ATTEMPTS,
+      conflictError: '无法生成唯一的对话线程备份文件'
+    });
   }
 }
