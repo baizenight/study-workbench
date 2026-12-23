@@ -344,14 +344,16 @@ export function createAiSdkAgentRuntime(
         const model = createLanguageModel(modelConfig, resolved, options);
         let streamError: unknown;
         let hasStreamError = false;
-        const tools = createAiSdkTools(request);
-
-        const tools = buildSkillTools(request.autoSkills, request.preset);
+        const builtinTools = createAiSdkTools(request);
+        const skillTools = buildSkillTools(request.autoSkills, request.preset);
+        const tools =
+          builtinTools || skillTools
+            ? { ...(builtinTools ?? {}), ...(skillTools ?? {}) }
+            : undefined;
         const agent = new ToolLoopAgent({
           id: AGENT_ID,
           model,
           instructions: request.systemPrompt ?? CHAT_BASE_SYSTEM_PROMPT,
-          ...(tools ? { tools } : {}),
           maxRetries: 0,
           ...(tools ? { tools, stopWhen: stepCountIs(8) } : {}),
           onError: (event) => {

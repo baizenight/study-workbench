@@ -809,9 +809,15 @@ async function runChecks(ctx, runner) {
     );
     assert(systemPrompt.includes('必须优先服从预设'), '系统提示词缺少预设优先规则');
     assert(systemPrompt.includes('## 当前预设：通用'), '系统提示词应保留当前预设');
+    for (const skillId of ENABLED_AUTO_SKILLS) {
+      assert(
+        toolNames.includes(skillId),
+        `已启用自动技巧应作为工具提供：${skillId}（实际 ${JSON.stringify(toolNames)}）`
+      );
+    }
     assert(
-      JSON.stringify(toolNames) === JSON.stringify([...ENABLED_AUTO_SKILLS].sort()),
-      `自动技巧工具列表应仅包含已启用自动技巧：${JSON.stringify(toolNames)}`
+      toolNames.includes('draw_svg') && toolNames.includes('save_artifact'),
+      `预设允许的内置工具应保留在工具列表：${JSON.stringify(toolNames)}`
     );
     const manualNames = ['builtin-compare', 'builtin-mindmap', 'builtin-bilingual', 'builtin-essay', 'builtin-cheatsheet'];
     assert(
@@ -892,9 +898,21 @@ async function runChecks(ctx, runner) {
     const firstTools = first.tools ?? [];
     const firstToolNames = firstTools.map((tool) => tool.function?.name ?? tool.name).sort();
     assert(!firstSystem.includes('## 当前调用技巧：'), '未手动调用时不应注入手动技巧段');
+    for (const skillId of ENABLED_AUTO_SKILLS) {
+      assert(
+        firstToolNames.includes(skillId),
+        `已启用自动技巧应作为工具提供：${skillId}（实际 ${JSON.stringify(firstToolNames)}）`
+      );
+    }
     assert(
-      JSON.stringify(firstToolNames) === JSON.stringify([...ENABLED_AUTO_SKILLS].sort()),
-      `自动工具列表不符：${JSON.stringify(firstToolNames)}`
+      firstToolNames.includes('draw_svg') && firstToolNames.includes('save_artifact'),
+      `预设允许的内置工具应保留：${JSON.stringify(firstToolNames)}`
+    );
+    assert(
+      ['builtin-feynman', 'builtin-compare', 'builtin-mindmap', 'builtin-bilingual', 'builtin-essay', 'builtin-cheatsheet'].every(
+        (name) => !firstToolNames.includes(name)
+      ),
+      `停用或手动技巧不得进入自动工具列表：${JSON.stringify(firstToolNames)}`
     );
     const explainTool = firstTools.find(
       (tool) => (tool.function?.name ?? tool.name) === 'builtin-explain'

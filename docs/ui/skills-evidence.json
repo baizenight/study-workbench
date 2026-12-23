@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-23T13:43:21.081Z",
-  "durationMs": 13478,
+  "generatedAt": "2026-12-23T13:52:09.233Z",
+  "durationMs": 7024,
   "script": "scripts/verify-skills-ui.mjs",
-  "command": "node scripts/verify-skills-ui.mjs --rebuild",
+  "command": "node scripts/verify-skills-ui.mjs",
   "viewport": {
     "width": 1440,
     "height": 900,
@@ -48,12 +48,12 @@
     },
     "customSkill": {
       "created": {
-        "id": "skill-0b2416cd-efee-409a-b4e0-24fb311fa3be",
+        "id": "skill-f6be6098-3dc6-479b-893d-9db149a40bdd",
         "name": "自定义手动技巧",
         "trigger": "manual"
       },
       "edited": {
-        "id": "skill-0b2416cd-efee-409a-b4e0-24fb311fa3be",
+        "id": "skill-f6be6098-3dc6-479b-893d-9db149a40bdd",
         "name": "自定义自动技巧",
         "trigger": "auto"
       },
@@ -71,7 +71,7 @@
     },
     "import": {
       "sourceFile": "思维导图.skill.json",
-      "importedId": "skill-5a89954f-0cd6-4212-a792-13c9bb8d566b",
+      "importedId": "skill-abd95ea7-88d9-41da-b846-565fca6f71cf",
       "importedName": "思维导图（导入）",
       "duplicateNameSuffixApplied": true,
       "trigger": "manual",
@@ -259,8 +259,8 @@
         "path": "docs/ui/screenshots/skills-management-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 300799,
-        "sha256": "dcd770c77ef037abf95c0de8f8f9901ceb681fb708bca45de2b3cec8e501fc2f"
+        "bytes": 300661,
+        "sha256": "83d791a23d804eeb5a898db5f404f43ee16fc17976add6b06ebc3cd0d2c85d27"
       },
       "light": {
         "name": "skills-management-light",
@@ -269,8 +269,8 @@
         "path": "docs/ui/screenshots/skills-management-light-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 315453,
-        "sha256": "f7cfa6431292983891259c9153989267192f1f22bb1e0af443d4cb3deb5df92a"
+        "bytes": 315154,
+        "sha256": "955e438b81aaa11f6b1d57a7cfe824c0f41f141956d407b2ecea37d45c255f4a"
       }
     }
   },
@@ -293,7 +293,12 @@
         "builtin-error-analysis",
         "builtin-explain",
         "builtin-quiz",
-        "builtin-socratic"
+        "builtin-socratic",
+        "draw_function",
+        "draw_geometry",
+        "draw_mermaid",
+        "draw_svg",
+        "save_artifact"
       ],
       "assistantText": "已按手动技巧完成回答。"
     },
@@ -302,7 +307,12 @@
         "builtin-error-analysis",
         "builtin-explain",
         "builtin-quiz",
-        "builtin-socratic"
+        "builtin-socratic",
+        "draw_function",
+        "draw_geometry",
+        "draw_mermaid",
+        "draw_svg",
+        "save_artifact"
       ],
       "explainToolDescriptionHasNameAndPrecedence": true,
       "manualSkillNotExposedAsTool": true,
@@ -344,16 +354,16 @@
         "path": "docs/ui/screenshots/skills-chat-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 205261,
-        "sha256": "423965785d9fe200a97f82e6319ae12d4425ed8f522d86b3918d4daa338f1ef4"
+        "bytes": 206504,
+        "sha256": "aabc51d293f1c48da596225373fd6b4d91c7865153f198b9dadf6afbc4cc3e2e"
       }
     }
   },
   "restart": {
     "skillsJson": {
-      "relativePath": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-skills-verify-Y4lrAF/data/skills.json",
+      "relativePath": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-skills-verify-tjM2Jf/data/skills.json",
       "bytes": 9670,
-      "sha256": "e3b550e5a54ee1dcfda856ab9d117e6cff8b62dc560ff6f4c5643e4aba586c9b",
+      "sha256": "339e25b200d67931d72d7e6cd105d4f6deb971bbdaae8e63b339930daf8741ae",
       "version": 1,
       "skillCount": 11
     },
@@ -391,8 +401,8 @@
       "path": "docs/ui/screenshots/skills-management-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 300799,
-      "sha256": "dcd770c77ef037abf95c0de8f8f9901ceb681fb708bca45de2b3cec8e501fc2f"
+      "bytes": 300661,
+      "sha256": "83d791a23d804eeb5a898db5f404f43ee16fc17976add6b06ebc3cd0d2c85d27"
     },
     {
       "name": "skills-management-light",
@@ -401,8 +411,8 @@
       "path": "docs/ui/screenshots/skills-management-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 315453,
-      "sha256": "f7cfa6431292983891259c9153989267192f1f22bb1e0af443d4cb3deb5df92a"
+      "bytes": 315154,
+      "sha256": "955e438b81aaa11f6b1d57a7cfe824c0f41f141956d407b2ecea37d45c255f4a"
     },
     {
       "name": "skills-chat-dark",
@@ -411,16 +421,16 @@
       "path": "docs/ui/screenshots/skills-chat-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 205261,
-      "sha256": "423965785d9fe200a97f82e6319ae12d4425ed8f522d86b3918d4daa338f1ef4"
+      "bytes": 206504,
+      "sha256": "aabc51d293f1c48da596225373fd6b4d91c7865153f198b9dadf6afbc4cc3e2e"
     }
   ],
   "network": {
     "requestCount": 3,
     "requests": [
       "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/index.html",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-CjBYXBdG.js",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-DqbLw_4N.css"
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-BJJvXF2q.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-Dc2XNG5S.css"
     ],
     "externalRequests": [],
     "mockModelRequestCount": 3,
@@ -436,6 +446,11 @@
           "user"
         ],
         "toolNames": [
+          "draw_mermaid",
+          "draw_svg",
+          "draw_function",
+          "draw_geometry",
+          "save_artifact",
           "builtin-explain",
           "builtin-socratic",
           "builtin-quiz",
@@ -460,6 +475,11 @@
           "user"
         ],
         "toolNames": [
+          "draw_mermaid",
+          "draw_svg",
+          "draw_function",
+          "draw_geometry",
+          "save_artifact",
           "builtin-explain",
           "builtin-socratic",
           "builtin-quiz",
@@ -486,6 +506,11 @@
           "tool"
         ],
         "toolNames": [
+          "draw_mermaid",
+          "draw_svg",
+          "draw_function",
+          "draw_geometry",
+          "save_artifact",
           "builtin-explain",
           "builtin-socratic",
           "builtin-quiz",
