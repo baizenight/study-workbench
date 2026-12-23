@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** in-progress
+**Status:** ready-to-merge
 
 ## Testing Decisions
 
@@ -20,8 +20,23 @@
 
 ## 验收标准
 
-- [ ] vitest 中默认 digest worker 路径确定指向 `tests/global-setup.ts` 刚构建的缓存 worker，不再受 `dist-electron/main/digest-worker.mjs` 是否存在或是否陈旧影响；显式 `workerPath` 仍最高优先
-- [ ] 真实应用（生产/`pnpm dev`）仍从 `dist-electron/main/digest-worker.mjs` 加载 worker，不会被测试缓存或测试环境变量污染
-- [ ] 新增可重复回归测试覆盖上述场景（旧实现应失败、修复后通过），不依赖本机已有 `dist-electron`，不污染真实构建产物
-- [ ] 在放置陈旧/损坏 `dist-electron/main/digest-worker.mjs` 后，`pnpm test` 与 `pnpm verify` 均通过；记录命令结果与清理证据
-- [ ] 未修改票文件；工作树干净；commit 带 `(ticket 24)`
+- [x] vitest 中默认 digest worker 路径确定指向 `tests/global-setup.ts` 刚构建的缓存 worker，不再受 `dist-electron/main/digest-worker.mjs` 是否存在或是否陈旧影响；显式 `workerPath` 仍最高优先
+- [x] 真实应用（生产/`pnpm dev`）仍从 `dist-electron/main/digest-worker.mjs` 加载 worker，不会被测试缓存或测试环境变量污染
+- [x] 新增可重复回归测试覆盖上述场景（旧实现应失败、修复后通过），不依赖本机已有 `dist-electron`，不污染真实构建产物
+- [x] 在放置陈旧/损坏 `dist-electron/main/digest-worker.mjs` 后，`pnpm test` 与 `pnpm verify` 均通过；记录命令结果与清理证据
+- [x] 未修改票文件；工作树干净；commit 带 `(ticket 24)`
+
+## Comments
+
+- 2026-12-23 审核（PM，固定基点 `master...ticket/24-digest-worker-test-freshness`，commit `4a0f6ed`）：
+  - **Spec 轴：通过（PM 独立复现验证证据后）**。分支已实现 `resolveDigestWorkerPathWithContext` 测试上下文优先使用 globalSetup 构建的缓存 worker、显式 `workerPath` 最高优先、生产/开发上下文仍仅解析 `dist-electron/main/digest-worker.mjs`；新增回归测试覆盖解析优先级、隔离临时目录与真实运行 worker。施工提交本身未附验证记录，PM 已独立复现并记录如下：
+    - 完整验证：`pnpm verify`（Node 22）通过 — typecheck 通过；94 files / 1096 tests 通过；build 通过。
+    - 陈旧产物复现：将 gitignored `dist-electron/main/digest-worker.mjs` 替换为 51 字节 `throw new Error('STALE DIST WORKER SENTINEL');` 后执行 `pnpm test`，94 files / 1096 tests 通过（不再误报 `model-digest`/OCR 失败）。
+    - 损坏产物 + 完整门禁复现：再次写入同一 51 字节陈旧 worker 后执行 `pnpm verify`，退出码 0，94 files / 1096 tests 通过，build 重建并将 `dist-electron/main/digest-worker.mjs` 恢复为 108226 字节；工作树无 tracked 改动，无真实 `dist-electron` 污染。
+  - **Standards 轴：通过**。无硬性规范违规，无安全/生命周期 P1；实现收敛于统一的路径上下文解析。非阻塞记录（P2 backlog，不进入本轮返工）：
+    1. `DigestWorkerPathContext.fileExists` 未在测试中以 fake 注入，仅使用真实 `existsSync`。
+    2. worker 相对路径常量在 `client.ts`、`tests/helpers/digest-worker-build.ts` 与 `scripts/build-main.mjs` 各维护一份，后续可集中。
+    3. 测试中的 `process.chdir` 依赖 forks pool；若未来切 threads 需改注入 cwd。
+    4. vitest 编译常量直接注入生产模块（已有 `typeof` 守卫与注释），可选补一个构建产物级回归测试。
+    5. 已移除 `STUDY_DIGEST_WORKER_PATH` 环境变量覆盖；仓库内无脚本/文档依赖，行为符合本票“生产/开发仅从 dist-electron 加载”的边界，在此备案。
+  - **结论：通过，待合并。**
