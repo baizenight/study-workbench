@@ -22,13 +22,22 @@ import {
   type ChatMessageStatus
 } from '../../shared/chat';
 import { getUserFacingErrorMessage } from '../error-message';
+import { ArtifactPanel } from '../artifacts/ArtifactPanel';
 import { Icon } from '../components/Icon';
 import { InlineNameForm } from '../components/InlineNameForm';
 import { MarkdownErrorBoundary, SafeMarkdown } from '../markdown';
+import type { DrawingKind } from '../../shared/drawings';
 import { useChat } from './ChatProvider';
 
 const FALLBACK_ACTION_ERROR = '操作失败，请重试';
 const FALLBACK_MESSAGE_ERROR = '生成回答时出现未知错误，请重试';
+
+const DRAWING_ARTIFACT_TITLES: Readonly<Record<DrawingKind, string>> = {
+  mermaid: 'Mermaid 图',
+  svg: 'SVG 图',
+  function: '函数图像',
+  geometry: '几何图形'
+};
 
 interface ChatMessageCustomMetadata {
   chatStatus?: ChatMessageStatus;
@@ -78,10 +87,24 @@ function resolveChatStatus(
 }
 
 function ChatMessageMarkdownPart({ text }: TextMessagePartProps): React.JSX.Element {
+  const { scope } = useChat();
+  const handleSaveDrawing = useCallback(
+    async (kind: DrawingKind, source: string): Promise<void> => {
+      if (scope === null) throw new Error('请先选择工作区');
+      await window.workbench.saveArtifact({
+        mode: scope.mode,
+        workspaceId: scope.workspaceId,
+        title: DRAWING_ARTIFACT_TITLES[kind],
+        kind,
+        content: source
+      });
+    },
+    [scope]
+  );
   return (
     <div className="chat-message-content chat-markdown">
       <MarkdownErrorBoundary>
-        <SafeMarkdown markdown={text} />
+        <SafeMarkdown markdown={text} drawings onSaveDrawing={handleSaveDrawing} />
       </MarkdownErrorBoundary>
     </div>
   );
@@ -156,6 +179,7 @@ const CHAT_MESSAGE_COMPONENTS = {
 
 export function ChatPanel(): React.JSX.Element {
   const {
+    scope,
     snapshot,
     loading,
     error,
@@ -165,6 +189,7 @@ export function ChatPanel(): React.JSX.Element {
     runtimeError,
     clearRuntimeError
   } = useChat();
+  const [artifactPanelOpen, setArtifactPanelOpen] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [savingModel, setSavingModel] = useState(false);
   const [retryingMessageId, setRetryingMessageId] = useState<string | null>(null);
@@ -294,6 +319,15 @@ export function ChatPanel(): React.JSX.Element {
             <div className="chat-thread-header-row">
               <h2 className="chat-thread-title">{activeThread.title}</h2>
               <div className="chat-thread-actions">
+                <button
+                  type="button"
+                  className="button button-ghost button-small chat-artifacts-button"
+                  aria-label="查看产物文件"
+                  title="查看产物文件"
+                  onClick={() => setArtifactPanelOpen(true)}
+                >
+                  产物文件
+                </button>
                 <button
                   type="button"
                   className="icon-button"
@@ -456,6 +490,13 @@ export function ChatPanel(): React.JSX.Element {
           ) : null}
         </ComposerPrimitive.Root>
       </ThreadPrimitive.Root>
+      {scope !== null ? (
+        <ArtifactPanel
+          scope={scope}
+          open={artifactPanelOpen}
+          onClose={() => setArtifactPanelOpen(false)}
+        />
+      ) : null}
     </ChatMessageActionsContext.Provider>
   );
 }

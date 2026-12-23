@@ -2,11 +2,17 @@ import { randomUUID } from 'node:crypto';
 import type { ChatMessage, ChatScope, ChatSnapshot, ChatStreamEvent } from '../../shared/chat';
 import { DEFAULT_THREAD_TITLE } from '../../shared/chat';
 import { isMode, type Mode } from '../../shared/domain';
+import {
+  DEFAULT_TOOL_PERMISSIONS,
+  normalizeToolPermissions,
+  type ToolPermissions
+} from '../../shared/tool-permissions';
 import type {
   AgentRuntime,
   AgentRuntimeMessage,
   ChatModelResolver
 } from './agent-runtime';
+import type { ArtifactToolStore } from './builtin-tools';
 import {
   buildRuntimeMessages,
   cloneMessage,
@@ -45,6 +51,13 @@ export interface ChatServiceOptions {
   hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
   /** 系统提示词拼装器；默认为基础提示词 + 空扩展点。 */
   systemPromptAssembler?: SystemPromptAssembler;
+  /** 预设工具权限解析器（04 接入）；省略时使用默认全开权限。 */
+  resolveToolPermissions?: (context: {
+    scope: ChatScope;
+    threadId: string;
+  }) => ToolPermissions | Promise<ToolPermissions>;
+  /** 工作区产物文件写入端口；提供时 save_artifact 工具可用（仍受 artifactWrite 权限控制）。 */
+  artifactStore?: ArtifactToolStore;
   makeId?: () => string;
   now?: () => string;
   onStreamEvent?: (event: ChatStreamEvent) => void;
@@ -58,6 +71,8 @@ export class ChatService {
   private readonly resolveModel?: ChatModelResolver;
   private readonly hasModelConfig?: ChatServiceOptions['hasModelConfig'];
   private readonly systemPromptAssembler: SystemPromptAssembler;
+  private readonly resolveToolPermissions?: ChatServiceOptions['resolveToolPermissions'];
+  private readonly artifactStore?: ArtifactToolStore;
   private readonly makeId: () => string;
   private readonly now: () => string;
   private readonly onWarning?: (warning: string) => void;
@@ -70,6 +85,8 @@ export class ChatService {
     this.resolveModel = options.resolveModel;
     this.hasModelConfig = options.hasModelConfig;
     this.systemPromptAssembler = options.systemPromptAssembler ?? createSystemPromptAssembler();
+    this.resolveToolPermissions = options.resolveToolPermissions;
+    this.artifactStore = options.artifactStore;
     this.makeId = options.makeId ?? randomUUID;
     this.now = options.now ?? (() => new Date().toISOString());
     this.onWarning = options.onWarning;
@@ -211,6 +228,7 @@ export class ChatService {
     const scope = await this.resolveScope(rawScope);
     return this.withScopeOp(scope, async () => {
       this.assertNoActiveRun(scope, threadId);
+      const toolPermissions = await this.loadToolPermissions(scope, threadId);
       const systemPrompt = await this.systemPromptAssembler({ threadId });
       const now = this.now();
       const userMessage: ChatMessage = {
@@ -259,6 +277,8 @@ export class ChatService {
         messages: runtimeMessages,
         modelConfigId,
         systemPrompt,
+        toolPermissions,
+        ...(this.artifactStore ? { artifactStore: this.artifactStore } : {}),
         ...(this.resolveModel ? { resolveModel: this.resolveModel } : {})
       });
       return toChatSnapshot(scope, state);
@@ -272,6 +292,7 @@ export class ChatService {
     const scope = await this.resolveScope(rawScope);
     return this.withScopeOp(scope, async () => {
       this.assertNoActiveRun(scope, threadId);
+      const toolPermissions = await this.loadToolPermissions(scope, threadId);
       const systemPrompt = await this.systemPromptAssembler({ threadId });
       const now = this.now();
       const newMessageId = this.makeId();
@@ -312,6 +333,8 @@ export class ChatService {
         messages: runtimeMessages,
         modelConfigId,
         systemPrompt,
+        toolPermissions,
+        ...(this.artifactStore ? { artifactStore: this.artifactStore } : {}),
         ...(this.resolveModel ? { resolveModel: this.resolveModel } : {})
       });
       return toChatSnapshot(scope, state);
@@ -355,6 +378,12 @@ export class ChatService {
     if (this.runs.hasActiveRun(scope, threadId)) {
       throw new Error(ACTIVE_RUN_ERROR);
     }
+  }
+
+  private async loadToolPermissions(scope: ChatScope, threadId: string): Promise<ToolPermissions> {
+    if (!this.resolveToolPermissions) return DEFAULT_TOOL_PERMISSIONS;
+    const resolved = await this.resolveToolPermissions({ scope, threadId });
+    return normalizeToolPermissions(resolved);
   }
 
   private async resolveScope(rawScope: ChatScope): Promise<ChatScope> {

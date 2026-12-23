@@ -4,7 +4,7 @@ import type {
   ChatModelResolver
 } from '../../src/main/backend/agent-runtime';
 import type { SystemPromptAssembler } from '../../src/main/backend/system-prompt';
-import { ChatService } from '../../src/main/backend/chat-service';
+import { ChatService, type ChatServiceOptions } from '../../src/main/backend/chat-service';
 import {
   FileThreadRepository,
   type FileThreadRepositoryOptions,
@@ -462,6 +462,8 @@ export interface CoreHarnessOptions {
   resolveModel?: ChatModelResolver;
   hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
   systemPromptAssembler?: SystemPromptAssembler;
+  resolveToolPermissions?: ChatServiceOptions['resolveToolPermissions'];
+  artifactStore?: ChatServiceOptions['artifactStore'];
   makeId?: () => string;
   now?: () => string;
   onStreamEvent?: (event: ChatStreamEvent) => void;
@@ -489,6 +491,8 @@ interface HarnessContext {
   resolveModel?: ChatModelResolver;
   hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
   systemPromptAssembler?: SystemPromptAssembler;
+  resolveToolPermissions?: ChatServiceOptions['resolveToolPermissions'];
+  artifactStore?: ChatServiceOptions['artifactStore'];
   onStreamEvent?: (event: ChatStreamEvent) => void;
   onWarning?: (warning: string) => void;
 }
@@ -506,6 +510,8 @@ function createContext(options: CoreHarnessOptions): HarnessContext {
     resolveModel: options.resolveModel,
     hasModelConfig: options.hasModelConfig,
     systemPromptAssembler: options.systemPromptAssembler,
+    resolveToolPermissions: options.resolveToolPermissions,
+    artifactStore: options.artifactStore,
     onStreamEvent: options.onStreamEvent,
     onWarning: options.onWarning
   };
@@ -526,6 +532,10 @@ function createServiceFor(repository: ThreadRepository, context: HarnessContext)
     ...(context.systemPromptAssembler
       ? { systemPromptAssembler: context.systemPromptAssembler }
       : {}),
+    ...(context.resolveToolPermissions
+      ? { resolveToolPermissions: context.resolveToolPermissions }
+      : {}),
+    ...(context.artifactStore ? { artifactStore: context.artifactStore } : {}),
     onStreamEvent: (event) => {
       context.events.push(event);
       context.onStreamEvent?.(event);
