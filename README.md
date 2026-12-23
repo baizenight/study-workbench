@@ -1,8 +1,8 @@
 # 香香软软小南梁专属可爱学习大集吧
 
-面向个人长期学习的独立桌面学习工作台（Electron 桌面应用，Windows 优先）。当前 `master` 已合并 v1 第 01 张 ticket「应用骨架与工作区」（含 2026-12-22 美术风格返工与第二轮复审返工）、第 06 张 ticket「待办」、第 07 张 ticket「计时器与科目」、第 02 张 ticket「个人设置与模型配置（BYOK）」与第 12 张 ticket「资料库基础与源文件操控」：可启动的桌面应用外壳、自定义标题栏与无边框全幅窗口、固定左侧边栏、全部页面路由与占位、亮/暗设计令牌与首帧主题同步、本地 JSON 持久化后端与 typed IPC、两种模式隔离的工作区 CRUD；全局共享的每日待办清单；正计时/倒计时/番茄钟计时引擎、计时页、科目/记录与关窗握手；本地昵称/头像、模型配置/BYOK/凭据管理器/提供者适配器与关于区；当前工作区资料库、导入/拖拽/粘贴、源文件预览与系统操作、`INDEX.md` 与消化管线/存储一致性与退出协调；本分支新增第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」（待合并 `master`）：备考工作区的对话线程持久化、统一 `AgentRuntime` 接口与可注入确定性 Mock 运行时、固定对话 IPC 与流式事件、最小可用对话界面；以及第 09 张 ticket「学习统计」：仅基于计时记录的 7/30 天学习趋势与按日科目占比统计页、个人页学习统计卡片与共享聚合口径；以及第 08 张 ticket「白噪音」：**只做用户导入的本地音频播放，不内置、不合成任何白噪音音频**（多选导入、本地持久化列表、选择/切换/播放/暂停/音量/删除、失败可读可重试、与计时并行且切页/最小化不中断、完全离线）。
+面向个人长期学习的独立桌面学习工作台（Electron 桌面应用，Windows 优先）。当前 `master` 已合并 v1 第 01 张 ticket「应用骨架与工作区」（含 2026-12-22 美术风格返工与第二轮复审返工）、第 06 张 ticket「待办」、第 07 张 ticket「计时器与科目」、第 02 张 ticket「个人设置与模型配置（BYOK）」与第 12 张 ticket「资料库基础与源文件操控」：可启动的桌面应用外壳、自定义标题栏与无边框全幅窗口、固定左侧边栏、全部页面路由与占位、亮/暗设计令牌与首帧主题同步、本地 JSON 持久化后端与 typed IPC、两种模式隔离的工作区 CRUD；全局共享的每日待办清单；正计时/倒计时/番茄钟计时引擎、计时页、科目/记录与关窗握手；本地昵称/头像、模型配置/BYOK/凭据管理器/提供者适配器与关于区；当前工作区资料库、导入/拖拽/粘贴、源文件预览与系统操作、`INDEX.md` 与消化管线/存储一致性与退出协调；本分支并入第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」并实现第 03b 张 ticket「工作界面渲染与布局骨架」：Codex 式对话布局（顶部对话标题与工作区信息、右栏折叠空壳）、消息流 Markdown 与本地打包 KaTeX 行内/块级公式真实排版、Composer 占位入口与线程重命名/删除入口；以及第 09 张 ticket「学习统计」：仅基于计时记录的 7/30 天学习趋势与按日科目占比统计页、个人页学习统计卡片与共享聚合口径；以及第 08 张 ticket「白噪音」：**只做用户导入的本地音频播放，不内置、不合成任何白噪音音频**（多选导入、本地持久化列表、选择/切换/播放/暂停/音量/删除、失败可读可重试、与计时并行且切页/最小化不中断、完全离线）。
 
-- **主仓库 `master` 已合并**：v1 第 01 张 ticket「应用骨架与工作区」（含 2026-12-22 美术风格返工与第二轮复审返工）、第 06 张 ticket「待办」、第 07 张 ticket「计时器与科目」、第 02 张 ticket「个人设置与模型配置（BYOK）」与第 12 张 ticket「资料库基础与源文件操控」——可启动桌面外壳与无边框全幅窗口、自定义标题栏、侧边栏、路由与占位页、亮/暗令牌与首帧主题同步、本地 JSON 持久化后端与 typed IPC、工作区 CRUD；全局待办；正计时/倒计时/番茄钟与科目/记录/关窗握手；昵称头像、模型配置/BYOK/凭据管理器/提供者适配与关于区；当前工作区资料库、导入/拖拽/粘贴、源文件预览与系统操作、`INDEX.md`、消化管线、存储一致性与退出协调；本分支新增第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」（待合并 `master`）——备考工作区对话线程 CRUD 与 `threads.json` 持久化、`AgentRuntime` 接口与可注入 Mock 运行时、固定对话 IPC 通道与 `CHAT_STREAM_EVENT` 流事件、最小对话界面与错误/重试/停止闭环；以及第 09 张 ticket「学习统计」：仅基于计时记录的 7/30 天每日学习时长折线图、按所选日期各科目时长占比饼图与图例、空态/加载/错误重试、个人页学习统计卡片与 `#/stats` 入口，以及共享聚合 `src/shared/stats.ts`。后续未实现票见下文占位说明。
+- **主仓库 `master` 已合并**：v1 第 01 张 ticket「应用骨架与工作区」（含 2026-12-22 美术风格返工与第二轮复审返工）、第 06 张 ticket「待办」、第 07 张 ticket「计时器与科目」、第 02 张 ticket「个人设置与模型配置（BYOK）」与第 12 张 ticket「资料库基础与源文件操控」——可启动桌面外壳与无边框全幅窗口、自定义标题栏、侧边栏、路由与占位页、亮/暗令牌与首帧主题同步、本地 JSON 持久化后端与 typed IPC、工作区 CRUD；全局待办；正计时/倒计时/番茄钟与科目/记录/关窗握手；昵称头像、模型配置/BYOK/凭据管理器/提供者适配与关于区；当前工作区资料库、导入/拖拽/粘贴、源文件预览与系统操作、`INDEX.md`、消化管线、存储一致性与退出协调；本分支并入第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」——备考工作区对话线程 CRUD 与 `threads.json` 持久化、`AgentRuntime` 接口与可注入 Mock 运行时、固定对话 IPC 通道与 `CHAT_STREAM_EVENT` 流事件、最小对话界面与错误/重试/停止闭环；并实现第 03b 张 ticket「工作界面渲染与布局骨架」（对话内真实 Markdown 与本地 KaTeX 公式排版、Codex 式布局）；以及第 09 张 ticket「学习统计」：仅基于计时记录的 7/30 天每日学习时长折线图、按所选日期各科目时长占比饼图与图例、空态/加载/错误重试、个人页学习统计卡片与 `#/stats` 入口，以及共享聚合 `src/shared/stats.ts`。后续未实现票见下文占位说明。
 
 美术返工后的外壳与界面范围：
 
@@ -12,7 +12,7 @@
 - **主页视觉骨架**：顶部英雄卡（眉题、渐变标题、副标题、三枚置顶预设按钮、渐变「快速开始」CTA）与下方三列卡片：待办卡（已接入第 06 张 ticket 的真实待办数据，支持快速添加、勾选、编辑、删除与跨午夜刷新）、计时器卡（含渐变计时圆环与分段切换，仍为占位示意数据）、右列统计卡（数值 + 趋势折线图）与灵感卡（编号条目）。计时器、统计与灵感卡片在主页仍为**占位示意数据**；真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，学习统计（统计页与个人页统计入口）已在 ticket 09 实现，其余主页占位交互（每日灵感、预设与技巧管理等）归后续票 10/11。
 - **其它页面**：每日灵感、预设与技巧管理、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实待办页 `TodoPage`；真实计时页 `TimerPage`（ticket 07，已合并 `master`；ticket 08 在计时页内加入可操作的用户导入白噪音面板 `WhiteNoisePanel`）；真实学习统计页 `StatsPage`（ticket 09，已从 `SimplePlaceholderPage` 拆出：7/30 天趋势折线图、按日科目占比饼图与图例、空态引导与加载/错误重试）；真实资料库页 `LibraryPage`（ticket 12，位于标题栏下方新壳内容区，资料库样式在 `app.css` 页面作用域且只消费令牌）；真实个人页 `ProfilePage`（ticket 02，四区：个人资料/外观/模型设置/关于，并含 ticket 09 学习统计卡片与 `#/stats` 入口）；真实工作区页 `WorkspacePage`（ticket 03a：备考模式替换为最小对话界面，探索模式保留「探索模式 · 即将上线」占位）。
 
-> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）、第 09（学习统计）、第 13（本地消化：TXT/MD、PDF 文字层、PPTX 与资料详情安全渲染）张 ticket 已实现并合入 `master`；第 08 张 ticket（白噪音）实现为**用户导入本地音频**，不内置也不合成任何白噪音（见下文「白噪音（用户导入，ticket 08）」）；第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」与第 23 张 ticket（共享 fs-store/SerialQueue 与统一退出协调）已合入 `master`。本分支实现第 14 张 ticket「模型驱动消化」（扫描 PDF OCR、图片理解、音视频转写与模型能力配置，见下文「模型驱动消化（ticket 14）」）。其余后续 ticket（AI 对话 03b 的 Markdown/公式渲染与 Codex 完整布局、03c 的 AI SDK 7 真实运行时与模型切换、预设、技巧、每日灵感、检索与出处、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证等）尚未实现，对应页面目前是占位；未配置模型或模型未启用对应能力时，图片/音频/视频/扫描 PDF 导入后以可重试失败状态显示清晰中文原因。未注册消化器的类型仍提示「尚未接入该类型的消化器」。
+> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）、第 09（学习统计）、第 13（本地消化：TXT/MD、PDF 文字层、PPTX 与资料详情安全渲染）张 ticket 已实现并合入 `master`；第 08 张 ticket（白噪音）实现为**用户导入本地音频**，不内置也不合成任何白噪音（见下文「白噪音（用户导入，ticket 08）」）；第 03a 张 ticket「对话线程与 AgentRuntime 最小闭环」与第 23 张 ticket（共享 fs-store/SerialQueue 与统一退出协调）已合入 `master`。本分支同时包含第 14 张 ticket「模型驱动消化」（扫描 PDF OCR、图片理解、音视频转写与模型能力配置，见下文「模型驱动消化（ticket 14）」）与第 03b 张 ticket「工作界面渲染与布局骨架」（见下文「对话界面渲染与布局（ticket 03b）」）。其余后续 ticket（03c 的 AI SDK 7 真实运行时与模型切换、预设、技巧、每日灵感、检索与出处、绘图、Markdown 编辑、附件、探索模式、数据管理、端到端验证等）尚未实现，对应页面目前是占位；未配置模型或模型未启用对应能力时，图片/音频/视频/扫描 PDF 导入后以可重试失败状态显示清晰中文原因。未注册消化器的类型仍提示「尚未接入该类型的消化器」。
 
 ## 环境要求（先看这里）
 
@@ -47,16 +47,17 @@ pnpm install
 | `pnpm build` | 构建主进程/preload（esbuild → `dist-electron/`）与渲染进程（Vite → `dist/renderer/`） |
 | `pnpm start` | 先执行 `npm run build`，再以生产模式启动 Electron |
 | `pnpm typecheck` | TypeScript 严格模式类型检查（`tsc --noEmit`） |
-| `pnpm test` | 运行全部 Vitest 测试（后端持久化、个人资料头像与模型配置/BYOK、凭据存储、提供者适配器、待办与计时存储及领域规则、计时引擎与控制器、白噪音存储/播放器/控制器/界面集成与重启持久化、资料库存储结构一致性与页面集成、本地消化 TXT/MD/PDF/PPTX 解析与 worker 资源/取消边界、模型驱动消化扫描 PDF OCR/图片理解/音视频转写与能力/失败重试、OMML 结构化转换、SafeMarkdown 限制与缓存、对话线程仓库/领域与状态存储/运行生命周期/Mock 运行时/对话 IPC 与流事件、渲染层对话流程、退出协调、IPC 契约与全通道发送方校验、preload 与首帧主题、窗口安全、窗口控制、关窗握手、设计令牌与对比度、标题栏、侧边栏视觉、主页骨架、可访问性、待办页、计时页、资料库页、个人页、学习统计聚合与统计页/样式隔离、个人页统计卡片与跨页集成）。 |
+| `pnpm test` | 运行全部 Vitest 测试（后端持久化、个人资料头像与模型配置/BYOK、凭据存储、提供者适配器、待办与计时存储及领域规则、计时引擎与控制器、白噪音存储/播放器/控制器/界面集成与重启持久化、资料库存储结构一致性与页面集成、本地消化 TXT/MD/PDF/PPTX 解析与 worker 资源/取消边界、模型驱动消化扫描 PDF OCR/图片理解/音视频转写与能力/失败重试、OMML 结构化转换、SafeMarkdown 限制/缓存与真实 KaTeX 排版/无效公式降级/公式预算/离线渲染、对话线程仓库/领域与状态存储/运行生命周期/Mock 运行时/对话 IPC 与流事件、渲染层对话流程与 Markdown/公式流式渲染、退出协调、IPC 契约与全通道发送方校验、preload 与首帧主题、窗口安全、窗口控制、关窗握手、设计令牌与对比度、标题栏、侧边栏视觉、主页骨架、可访问性、待办页、计时页、资料库页、个人页、学习统计聚合与统计页/样式隔离、个人页统计卡片与跨页集成）。 |
 | `pnpm verify` | 统一验证入口：依次执行 `typecheck`、`test`、`build`（`finish` 门禁强制运行；也可启用 `.githooks/pre-push`） |
 | `pnpm smoke` | 运行 `node scripts/smoke.mjs` 真机冒烟并输出截图（详见「测试与验收基础」） |
 | `pnpm smoke:keyring` | 运行 `node scripts/smoke-keyring.mjs` Windows 真机凭据管理器冒烟（先 `pnpm build`；真实 Electron 44 + `@napi-rs/keyring`，要求系统 Windows Credential Manager 可用） |
 | `node scripts/smoke.mjs --help` | 查看真机冒烟/截图脚本用法 |
 | `node scripts/verify-white-noise.mjs` | 运行白噪音真实 Electron 验收（生成临时测试音频、CDP 导入/播放/音量/切页/最小化/计时并行/删除/重启/截图/证据 JSON；需先 `pnpm build` 或省略 `--skip-build`；详见「白噪音真机验收」） |
 | `node scripts/verify-model-digest-ui.mjs` | 运行 ticket 14 模型消化真实 Electron 验收（本机假模型服务模拟视觉/转写、能力不足失败、500 失败重试、详情渲染/复制/索引/截图；需先 `pnpm build` 或省略 `--skip-build`；详见「模型驱动消化（ticket 14）」） |
+| `node scripts/verify-chat-markdown-ui.mjs` | 运行 ticket 03b 对话 Markdown + KaTeX 公式真机验收（真实 Electron 1512×982 暗/亮截图、真实 `.katex` 排版 DOM/字体/可见性与零外部请求检查、生成 `docs/ui/chat-markdown-evidence.json`；需先 `pnpm build` 或省略 `--skip-build`；详见「对话 Markdown 与公式真机验收」） |
 | `node scripts/smoke-keyring.mjs` | 直接运行凭据管理器冒烟（等价于 `pnpm smoke:keyring`） |
 
-`scripts/dev.mjs` 与 `scripts/build-main.mjs` 是普通 Node ESM 脚本；`pnpm build` 内部通过 `npm run` 串联主进程与渲染进程构建。`scripts/smoke.mjs` 与 `scripts/smoke-keyring.mjs` 同样以 Node 直接运行，不新增 npm 依赖（后者使用项目已安装的 `electron` 与 `@napi-rs/keyring`）。票据状态与验收命令见 `docs/agents/ticket-lifecycle.md`。
+`scripts/dev.mjs` 与 `scripts/build-main.mjs` 是普通 Node ESM 脚本；`pnpm build` 内部通过 `npm run` 串联主进程与渲染进程构建。`scripts/smoke.mjs`、`scripts/smoke-keyring.mjs` 与 `scripts/verify-chat-markdown-ui.mjs` 同样以 Node 直接运行，不新增 npm 依赖（后者使用项目已安装的 `electron` 与 `src/renderer/markdown` 本地打包的 KaTeX）。票据状态与验收命令见 `docs/agents/ticket-lifecycle.md`。
 
 ## 数据存储
 
@@ -179,7 +180,7 @@ pnpm install
 - 导入上限（`src/shared/library-limits.ts`，渲染层读前预检 + 主进程权威校验）：单文件 `50 MB`、单批总计 `200 MB`、单批最多 `500` 个文件、单个文件夹最多导入 `500` 个文件、单次拖拽最多遍历 `2000` 个条目且目录深度不超过 `32`；单文件读取失败或超限只跳过该文件并继续导入其余文件，不中断整批。主进程 `importFiles` 复用同一组限额常量：超出单批数量 / 单文件大小 / 单批累计大小的项逐项进入 `skipped`（`LIBRARY_IMPORT_SKIP_REASONS` 给出原因），只写入通过校验的文件并把实际写入字节计入批量上限。批量导入中不支持、超限或读取失败的项会被跳过（同名导入不跳过，而是自动追加「 (2)」等序号），提示中汇总跳过数量与原因（最多展示前 3 条详情）；源文件保持原始字节。
 - 后端读取上限：`readSource` 单份源文件不超过 `50 MB`、`readDigest` 消化产物不超过 `20 MB`、`readIndex` 索引不超过 `5 MB`（超限返回带「读取上限」的明确错误，不再无上限返回完整字节）；预览层另对大于 `10 MB` 的源文件直接提示用系统默认应用打开，不整包载入渲染层。
 - 源文件按原始字节保存在 `library/sources/<资料 id>/<文件名>`，重命名只改 `library/sources/<资料 id>/` 内的文件名并保留扩展名，重名（不区分大小写）与非法文件名会被拒绝。删除需要确认，并同步删除对应源文件、消化产物与索引条目。
-- 详情区可切换「消化产物」与「源文件预览」：文本/Markdown 直接显示 UTF-8 原文，图片/PDF/音频/视频使用本地 Blob 预览（不加载网络资源），PPTX 提示用系统默认应用打开；消化产物同时提供安全渲染视图（标题、表格、公式、列表、引用、代码块与图片位置占位；不执行原始 HTML、不加载网络资源）与复制 Markdown 原文（`navigator.clipboard.writeText`，失败时回退 `execCommand('copy')` 并在异常时清理临时节点、恢复焦点与选区），v1 不提供直接编辑消化产物入口。源文件大于 `10 MB` 时不读取进渲染层做内嵌预览，提示改用「用系统默认应用打开」。
+- 详情区可切换「消化产物」与「源文件预览」：文本/Markdown 直接显示 UTF-8 原文，图片/PDF/音频/视频使用本地 Blob 预览（不加载网络资源），PPTX 提示用系统默认应用打开；消化产物同时提供安全渲染视图（标题、表格、公式、列表、引用、代码块与图片位置占位；公式经本地打包 KaTeX 真实排版、不执行原始 HTML、不加载网络资源）与复制 Markdown 原文（`navigator.clipboard.writeText`，失败时回退 `execCommand('copy')` 并在异常时清理临时节点、恢复焦点与选区），v1 不提供直接编辑消化产物入口。源文件大于 `10 MB` 时不读取进渲染层做内嵌预览，提示改用「用系统默认应用打开」。
 - 源文件可「用系统默认应用打开」或在资源管理器中定位；这两个操作由主进程解析出位于当前资料库内的绝对路径后调用 Electron `shell`，渲染层拿不到任意路径。
 - 消化管线：`src/main/backend/digest.ts` 定义 `DigestProcessor` / `DigestResult` / `DigestProcessorRegistry`（按资料类型注册），处理器签名为 `digest(input, options?: { signal: AbortSignal; timeoutMs: number })`（第二参数可选，兼容旧处理器）；调度由 `src/main/backend/digest-scheduler.ts` 的 `DigestScheduler` 负责：并发上限默认 `2`（可配置 `1-32`）、单任务超时默认 `120000 ms`（可配置 `1-1800000 ms`）。`FileLibrary` 状态机为 `digesting`（消化中）→ `done`（已完成）或 `failed`（失败，可重新消化）；导入后自动进入消化并持久化状态；若应用在消化中被关闭，重启后该条会恢复为可重试的失败状态并清理残留产物。
 - 取消与重新消化：删除条目、删除工作区或 `dispose()` 会中止在途任务（`AbortController.abort`），并尽量等待任务收尾（忽略取消/超时信号的处理器最多等待 `500 ms` 宽限）后再释放并发槽位与清理源文件/工作区；若失控处理器超过宽限仍不返回，槽位会释放，此时并发上限仅为尽力约束而非绝对保证。资料消化中会拒绝重命名，避免与在途处理器使用的旧路径冲突。开始重新消化前会取消残留任务并先持久化 `digesting`，随后以 best-effort 清理旧消化产物（清理失败可能短暂残留，由启动 GC 兜底）；`digesting`/`failed` 状态不引用任何旧产物，若重新消化失败，条目为 `failed` 且不会展示旧产物，可再次「重新消化」。`main.ts` 通过 `openWorkbenchStore` 的 `digestProcessors` 注入本地解析器（ticket 13，见下节）；图片、音频、视频等仍未注册的类型会失败并显示「尚未接入 <类型>（<扩展名>）类型的消化器」，点击「重新消化」可重试。界面在存在消化中条目时轮询刷新状态（从 300 ms 逐步退避至 2000 ms；刷新失败显示可重试提示并保留上次快照）。
@@ -192,7 +193,7 @@ pnpm install
 - TXT/MD：识别/保留标题层级、表格与公式；Markdown 保留标题、表格、`$...$`/`$$...$$`、图片引用位置与行尾硬换行（两个空格/反斜杠）；TXT 支持 UTF-8（含 BOM，回退 GB18030）与 UTF-16 LE/BE BOM，嵌套列表缩进保留为规范层级，制表符表格转 GFM，纯数学行/LaTeX 定界符规范化。
 - PDF 文字层：对文字层做版面分析（非自研 PDF 对象/流解析器），保留多页结构与页码定位（`> 第 N 页`）、按字号识别标题、对齐文本识别表格、独立公式行转 `$$` 块，并记录图片位置（`> 图片位置：第 N 页 · 第 K 张（宽×高）`）；非法/加密/缺少文字层的扫描 PDF 失败并给出可读原因（扫描 PDF 暂不支持 OCR）；真实语料中内置 CJK 字体 `china-s` 的个别表格表头解码限制已如实记录在 ADR。
 - PPTX：使用 `fflate` 按需解压（只解压所需 XML/rels，不解压/校验媒体条目，仅取关系目标名）与 `fast-xml-parser` 严格校验 XML 良构/根标签/闭合栈并拒绝 `DOCTYPE`/`ENTITY`；损坏的 `presentation.xml`/slide XML 会失败并给出包含部件名的可读原因。按演示文稿顺序输出幻灯片（`## 第 N 页幻灯片`）、标题层级、多级项目符号、表格、结构化 OMML 到 LaTeX 转换（至少 `sSup/sSub/sSubSup/f/rad/nary/d/func/limLow` 等，如 `E = mc^2`、`\frac{a}{b}`）以及图片位置（`> 图片位置：第 N 页幻灯片 · 第 K 张（名称/媒体）`）。
-- 渲染与复用：`src/renderer/markdown/` 是共享的安全 Markdown 解析与渲染模块（`SafeMarkdown` 通过 `src/renderer/components/SafeMarkdown.tsx` 暴露，供后续 ticket 03b/18 复用；约束见 `src/renderer/markdown/README.md`），零依赖 React、不使用 `dangerouslySetInnerHTML`、原始 HTML 按文本显示、图片仅占位、链接不生成可导航 `href`、公式以 `role="math"` 安全文本展示；带输入长度/行数/节点数/块级与行内深度/链接深度限制及安全降级，`LibraryDigestView` 用 `useMemo` 缓存解析并用 `ErrorBoundary` 兜底，保留原始 Markdown 与「复制 Markdown 原文」，无编辑入口。
+- 渲染与复用：`src/renderer/markdown/` 是共享的安全 Markdown 解析与渲染模块（`SafeMarkdown` 通过 `src/renderer/components/SafeMarkdown.tsx` 暴露，供 ticket 03b/18 等共享复用；约束见 `src/renderer/markdown/README.md`），不使用 `dangerouslySetInnerHTML`、原始 HTML 按文本显示、图片仅占位、链接不生成可导航 `href`；公式由精确锁定并本地打包的 `katex@0.19.1`（`katex/dist/katex.min.css` 在 `src/renderer/main.tsx` 引入，字体随 Vite 产物本地加载、无 CDN/远程字体/网络请求）在 `role="math"` 包裹内真实排版，`trust:false`、`throwOnError:true`、`strict:'ignore'`、`output:'html'`，并带输入长度/行数/节点数/块级与行内深度/链接深度限制及公式长度/数量/总字符/宏展开预算，无效或超限公式显示可读降级提示而非裸源码或未解析 `$`；`LibraryDigestView` 用 `useMemo` 缓存解析并用 `ErrorBoundary` 兜底，保留原始 Markdown 与「复制 Markdown 原文」，无编辑入口。
 - 消化成功后由 `buildDigestMetadata` 生成简短说明与关键词并更新 `INDEX.md` 条目；失败/取消/超时遵循既有 `DigestScheduler` 契约，重新消化会重新生成产物。测试夹具位于 `tests/fixtures/digest/`（`scripts/generate-digest-fixtures.mjs` 薄入口 + `scripts/lib/digest-fixtures/` 确定性生成与校验），真机 Electron 验证脚本为 `scripts/verify-digest-ui.mjs`（薄入口 + `scripts/lib/digest-verify/`，集中选择器与严格 OMML 断言；说明、真实运行结果与截图见 `docs/evidence/ticket-13/fixtures-and-ui-verification.md`）。
 
 ### 模型驱动消化（ticket 14）
@@ -213,7 +214,7 @@ pnpm install
 - AVI / MOV 在 Electron 44 Chromium 中 `video.canPlayType(...)` 返回空字符串，内嵌预览不可用；请用系统默认应用打开。
 - MKV / FLAC / OGG / MP4 等格式的可播放性取决于 Electron 内置 Chromium 的编解码支持（`canPlayType` 探测为 `maybe`/`probably`）；本次冒烟实际播放验证覆盖 WAV 与 WebM(VP8)，其余格式未逐一用实际文件验证，无法解码时界面会给出带「重试」的预览错误提示，可改用系统默认应用打开。
 - 大于 `10 MB` 的源文件不做内嵌预览（避免整份字节回传渲染层与 Blob 占用），提示用系统默认应用打开；PDF 依赖 Electron 内置 PDF 查看器版本行为。
-- 消化产物渲染视图以安全文本排版公式（`role="math"`，不加载外部数学渲染资源，公式节点模型留待后续 ticket 03b/18 共享渲染方案统一升级）；扫描版 PDF OCR、图片理解与音视频转写由 ticket 14 接入模型能力（需在个人 → 模型设置中配置默认模型并勾选对应能力；扫描 PDF OCR 依赖页面内嵌图像，纯矢量无内嵌图页面不支持）；v1 不支持直接编辑消化产物（可重新消化）。
+- 消化产物渲染视图使用共享 `src/renderer/markdown/` 模块，公式由本地打包 `katex@0.19.1` 真实排版（`role="math"` 包裹保留可访问标签，不加载外部数学渲染资源，无效/超限公式可读降级）；扫描版 PDF OCR、图片理解与音视频转写由 ticket 14 接入模型能力（需在个人 → 模型设置中配置默认模型并勾选对应能力；扫描 PDF OCR 依赖页面内嵌图像，纯矢量无内嵌图页面不支持）；v1 不支持直接编辑消化产物（可重新消化）。
 
 ### 个人资料与模型配置存储（ticket 02）
 
@@ -298,7 +299,16 @@ pnpm install
 - 备考模式的工作区页（`#/workspace`，`WorkspacePage` + `ChatPanel` + `ChatProvider`）替换原占位：左侧边栏展开工作区后显示真实对话线程列表，可新建对话、切换线程、内联重命名与删除线程；主区域展示线程标题与操作、消息日志（`role="log"`、`aria-label="对话消息"`）、底部输入框（Enter 发送、Shift+Enter 换行，IME 组合输入不误发送）与发送按钮，载入中/载入失败可重新载入，无线程时显示空态引导且页内不重复放置新建按钮。
 - 发送消息后用户消息与空的助手消息先落盘并返回快照，随后通过 `AgentRuntime` 流式推送增量逐步显示；生成中禁用输入与发送并显示「停止生成」，停止后保留已生成的部分内容并标记「已停止生成」；助手消息处于 `stopped` 或 `error` 且为线程最新助手消息时显示「重试」，重试追加一条新的助手消息（`attempt` 递增），旧消息保留原状态且不再显示重试按钮；后端同样只允许重试最新助手消息并返回可读中文原因。
 - 网络/鉴权/模型不存在等错误以可读中文提示（`role="alert"`）展示并可重试；操作失败（如参数非法、线程/消息校验失败）显示可读错误且不破坏已有内容；终态写盘失败时当前会话内立即把该助手消息恢复为可重试错误「回答保存失败，请重试」并广播一致的 `message-updated`，输入与发送解禁、旧回答保留为错误并可立即重试或继续发送（若恢复终态也写盘失败，缓存读取仍自愈为可重试错误；后续成功写盘会合并落盘，未写盘而直接下次载入时磁盘残留的 `streaming` 会规范化为 `stopped`）。无活动运行却残留 `streaming` 的孤儿消息点击「停止生成」时修复为 `stopped` 并持久化广播。无需配置 API Key 即可用默认 Mock 运行时完成发送、流式、停止、重试与错误流程。
-- 探索模式工作区保持原「探索模式 · 即将上线」占位（`ComingSoonPanel`），不显示线程列表、不创建线程；本票不包含 Markdown/数学公式渲染、Codex 完整布局与右栏折叠壳、Composer 附件/预设/模型选择占位（归 03b），也不包含真实模型运行时（归 03c）。新增样式 `src/renderer/styles/chat.css` 只消费现有设计令牌，无硬编码颜色/渐变。
+- 探索模式工作区保持原「探索模式 · 即将上线」占位（`ComingSoonPanel`），不显示线程列表、不创建线程；03a 原范围不含 Markdown/数学公式渲染、Codex 完整布局与右栏折叠壳、Composer 附件/预设/模型选择占位（这些已由 03b 补齐），也不包含真实模型运行时（归 03c）。新增样式 `src/renderer/styles/chat.css` 只消费现有设计令牌，无硬编码颜色/渐变。
+
+### 对话界面渲染与布局（ticket 03b）
+
+- 备考工作区 `WorkspacePage` + `ChatPanel` 采用 Codex 式布局：中栏顶部展示当前工作区名称/备考模式与线程标题，右上角提供右栏折叠按钮（`aria-expanded` / `aria-controls`）折叠/展开空壳右栏容器（真实文件列表归 17）；折叠/展开与切换不丢失对话草稿与消息状态。
+- 消息流复用共享 `SafeMarkdown` 渲染 Markdown 标题、列表、表格、代码块、引用与行内 `$...$` / 块级 `$$...$$` 公式；公式由本地打包 `katex@0.19.1` 真实排版为 `.katex` / `.katex-display` 结构，保留 `role="math"` 与 `aria-label`，原始 HTML 只显示为文本、不执行脚本，链接不生成可导航 `href`，不发起网络请求；流式输出、停止、重试期间持续按同一安全管道渲染且不显示未解析 `$`。
+- 公式安全与降级：`MATH_LIMITS`（单条 ≤ 2000 字符、每文档 ≤ 200 条 / 总长 ≤ 20000 字符、宏展开 ≤ 1000、尺寸上限 20em）与 `MATH_LIMIT_NOTICES`；无效 LaTeX、超长公式或超预算公式显示可读 `.library-md-math-fallback` 提示，不崩溃、不把裸源码当作正常公式误导用户。
+- Composer 骨架：`+` 附件入口占位、预设选择占位、模型选择占位（均禁用并标注后续接入，不声称已实现）与发送/停止按钮；发送行为、流式/停止/重试与线程持久化保持 03a 契约不变。
+- 线程管理入口：工作区线程标题旁提供重命名/删除按钮，侧边栏同步展示真实线程列表并支持新建/切换/内联重命名/删除，重命名/删除与侧边栏状态一致。
+- 验证与证据：行为测试见 `tests/renderer/chat-rendering.test.tsx`（真实 `.katex` DOM、流式/停止/重试）、`tests/renderer/safe-markdown.test.tsx`（真实排版、XSS、无 fetch/XHR 网络）与 `tests/renderer/safe-markdown-limits.test.tsx`（无效/超长/超预算公式降级、深度/节点/扫描预算）；真机 Electron 1512×982 暗/亮截图 `docs/ui/screenshots/chat-markdown-dark-1512x982.png` / `chat-markdown-light-1512x982.png` 与证据 `docs/ui/chat-markdown-evidence.json` 由 `node scripts/verify-chat-markdown-ui.mjs` 生成，记录真实 `.katex` / 字体 / 可见性 / 滚动与零外部请求。
 
 ## 界面与设计令牌
 
@@ -311,19 +321,19 @@ pnpm install
 - **主页视觉骨架**（`src/renderer/pages/HomePage.tsx`）：唯一 `h1` 为页面标题「主页」；英雄卡含眉题、单一文本节点的渐变标题「你好，今天想学什么？」、副标题、三枚置顶预设按钮（微积分 / 线性代数 / 英语）与「快速开始」CTA；下方三列布局为待办卡（`TodoCard`，第 06 张 ticket 真实数据，动态进度、快速添加、勾选/编辑/删除、卡内滚动）、计时器卡（含 `TimerRing` 渐变圆环与正计时/倒计时/番茄钟分段，仍为占位示意数据）以及右列的统计卡（`TrendChart` 趋势折线图）与灵感卡（编号条目与「换一批」）。计时器/统计/灵感的占位数据集中在 `src/renderer/pages/home-preview-data.ts`（不含待办），这些占位按钮为 `disabled` 且不触发后端写操作；真实计时交互已在 ticket 07 的计时页实现并随 `master` 合并，学习统计已在 ticket 09 的 `#/stats` 统计页与个人页学习统计卡片实现，主页统计卡仍为占位示意数据，每日灵感/预设与技巧管理等其余真实交互归后续票 10/11。卡片右上角的「打开待办 / 计时页 / 学习统计 / 每日灵感」只是普通路由链接（其中学习统计链接可进入已实现的统计页）。
 - **其它页面**：每日灵感、预设与技巧管理、工作区与 404 沿用同一套卡片、标题、按钮与空状态样式；真实待办页 `TodoPage`、真实计时页 `TimerPage`（ticket 07，已合并 `master`）、真实学习统计页 `StatsPage`（ticket 09，已从 `SimplePlaceholderPage` 拆出）、真实资料库页 `LibraryPage`（ticket 12，资料库样式在 `app.css` 页面作用域且只消费令牌）、真实个人页 `ProfilePage`（ticket 02 原四区：个人资料/外观/模型设置/关于 + ticket 09 学习统计卡片，见「个人设置与 BYOK（ticket 02）」）、真实工作区页 `WorkspacePage`（ticket 03a：备考模式为最小对话界面，探索模式保留「探索模式 · 即将上线」占位）。
 
-> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）、第 09（学习统计）与第 13（本地消化：TXT/MD、PDF 文字层、PPTX 与资料详情安全渲染）张 ticket 已实现并合并至 `master`；第 03a（对话线程与 AgentRuntime 最小闭环）已在本分支实现（待合并 `master`）。
+> 第 07（计时器与科目）、第 02（个人设置与 BYOK）、第 12（资料库基础与源文件操控）、第 09（学习统计）与第 13（本地消化：TXT/MD、PDF 文字层、PPTX 与资料详情安全渲染）张 ticket 已实现并合并至 `master`；第 03a（对话线程与 AgentRuntime 最小闭环）与第 03b（工作界面渲染与布局骨架）已在本分支实现（待合并 `master`）。
 - **计时页视觉与交互（ticket 07，基于 01 外壳与令牌）**：分段药丸模式切换（带 `aria-controls` 的 tablist/tabpanel，左右方向键切换，计时进行中/暂停时禁用）、渐变进度环表盘（外圈点状/光晕装饰，`TimerDial`）、绿点状态胶囊、大号时间、番茄钟阶段副标题、当前科目药丸、渐变主按钮（开始/暂停/继续）与描边结束按钮、科目管理面板（`SubjectPanel` / `DeleteSubjectDialog`）、最近计时记录（`TimerRecords`）与计时设置；全局应用内提示横幅跨页面可见（`TimerNoticeBanner`，`role="status"`，可「知道了」关闭）。`TimerProvider` / `useTimerController` 暴露状态接口供后续主页计时器卡复用，`TimerControllerValue` 既有字段保持不变。
 - **学习统计页与统计样式（ticket 09）**：`StatsPage` 使用 `PageShell`（页眉 meta「仅基于计时记录 · 共 N 条」），趋势卡含「最近 7 天 / 最近 30 天」分段按钮（`aria-pressed`）、区间累计/学习天数摘要与 `TrendLineChart`（折线/面积/数据点/坐标轴与 `<title>` 提示，30 天稀疏日期标签），科目占比卡含日期输入与前一天/后一天按钮（今天为上限）、当日累计与 `SubjectShareChart`（SVG 饼图 + 图例显示科目/时长/占比，已删除科目并入「（已删除）」）；无数据时展示带「去计时」链接的空态，加载中显示状态文本，载入失败显示 `role="alert"` 与重试按钮。个人页 `StudyStatsCard` 展示学习统计概览与「查看学习统计」入口。`src/renderer/styles/stats.css` 只消费设计令牌，所有类名统一使用 `study-stats-*` 唯一前缀（含 `.page.study-stats-page`、`.context-line.study-stats-page-meta` 等共享类复合限定），避免与 `app.css` 的主页 `.stats-card` / `.stats-summary` 冲突；`tokens.css` 暗/亮各新增 `--color-chart-slice-1..8` 扇区语义令牌；`profile.css` 追加 `.profile-stats-*` 样式。
 - **个人页视觉与交互（ticket 02，基于 01 新外壳与令牌）**：`ProfilePage` 置于 `.app-backdrop > .window-frame > TitleBar + .app-body` 壳内（最小 960×640，已检查 960px 窄宽响应式），五张卡片：个人资料（昵称输入/保存与当前昵称、圆形头像预览、可聚焦的「选择头像」label 与移除按钮）、学习统计（`StudyStatsCard`：累计学习时长/今日学习/学习天数与「查看学习统计」`#/stats` 入口，加载/错误重试/空态）、外观（深/浅两张大按钮，`aria-pressed`，即时切换并同步原生窗口底色）、模型设置（空态引导、配置列表项展示服务商/模型/Base URL/「API Key 已保存（不回显）」或「未设置 API Key」、设为默认/测试连接/编辑/删除；新增/编辑表单含模板选择、Base URL 警告提示、模型建议、密码框不回显 Key、编辑时的「清除已保存的 API Key」复选框与 `aria-describedby` 提示；删除确认对话框 `role="dialog"` 支持焦点陷阱、焦点恢复与 Escape）、关于（产品名、`版本 0.1.0`、12 项开源许可）。`profile.css` / `model-settings.css` 只消费现有设计令牌，不硬编码颜色。
-- **对话工作区视觉与交互（ticket 03a，最小闭环）**：备考模式 `WorkspacePage` 沿用 `PageShell` 卡片风格，内部为 `ChatPanel`（线程标题与重命名/删除按钮、`role="log"` 消息日志、用户/助手气泡、流式状态「正在生成…」、停止后的「已停止生成」、错误 `role="alert"` 与重试按钮、底部粘性输入区与发送/停止按钮），空态显示「开始新的备考对话」引导；侧边栏线程列表展示真实线程并支持新建/切换/内联重命名/删除；样式 `src/renderer/styles/chat.css` 只消费令牌。探索模式占位保持「探索模式 · 即将上线」不变；Markdown/数学公式渲染与 Codex 式完整布局归 03b，真实模型运行时归 03c。
+- **对话工作区视觉与交互（ticket 03a，最小闭环；ticket 03b 已补齐布局与 Markdown/公式渲染）**：备考模式 `WorkspacePage` 沿用 `PageShell` 卡片风格，内部为 `ChatPanel`（线程标题与重命名/删除按钮、`role="log"` 消息日志、用户/助手气泡、流式状态「正在生成…」、停止后的「已停止生成」、错误 `role="alert"` 与重试按钮、底部粘性输入区与发送/停止按钮），空态显示「开始新的备考对话」引导；侧边栏线程列表展示真实线程并支持新建/切换/内联重命名/删除；样式 `src/renderer/styles/chat.css` 只消费令牌。探索模式占位保持「探索模式 · 即将上线」不变；Markdown/数学公式渲染与 Codex 式完整布局由 ticket 03b 补齐（见上文「对话界面渲染与布局（ticket 03b）」），真实模型运行时归 03c。
 - **设计令牌**：暗/亮两套配色均经 `src/renderer/styles/tokens.css` 的 CSS 变量定义；计时页样式 `src/renderer/styles/timer.css` 与计时组件、个人页样式 `src/renderer/styles/profile.css` / `model-settings.css` 与个人页组件、学习统计页样式 `src/renderer/styles/stats.css` 与统计组件、对话样式 `src/renderer/styles/chat.css` 与对话组件只消费令牌，不硬编码颜色（允许在 `tokens.css` 以加法方式增补 `--timer-*`、`--color-chart-slice-1..8` 语义令牌，现有令牌不删不改）；`stats.css` 全部选择器限定在 `study-stats-*` 唯一前缀下。
-- **截图资产**：主页截图 `docs/ui/screenshots/home-dark-1512x982.png` / `home-light-1512x982.png`（01/06 合并后外观，1512×982）；ticket 07 计时页截图 `docs/ui/timer-page-dark.png` / `docs/ui/timer-page-light.png`（已按合并后的 01 新外壳在 1512×982 视口重拍，含暗/亮两套主题与最近记录卡）；ticket 08 白噪音真机截图 `docs/ui/screenshots/white-noise-timer-dark-1512x1400.png` / `white-noise-timer-light-1512x1400.png`（真实 Electron、计时进行中 + 用户导入白噪音播放中，含音频列表与音量控制）及对应证据 JSON `docs/ui/white-noise-evidence.json`；ticket 02 个人页截图 `docs/ui/profile-dark-1512x982.png` / `docs/ui/profile-light-1512x982.png`（真实 Electron 44、01 新外壳、1512×982 暗/亮两套主题，含个人资料/外观/模型设置/关于四区）；ticket 09 学习统计截图 `docs/ui/stats-dark.png` / `docs/ui/stats-light.png`（统计页，Electron 44 真机、1512×982 暗/亮）与 `docs/ui/profile-stats-dark.png` / `docs/ui/profile-stats-light.png`（含学习统计卡片的个人页，同尺寸暗/亮）；ticket 03a 备考对话页截图 `docs/ui/screenshots/chat-light-1512x982.png` / `chat-dark-1512x982.png`（真实 Electron 44、01 新外壳、1512×982 暗/亮两套主题，含侧边栏真实线程列表、Mock 流式回答与输入区），`docs/ui/screenshots/` 保留主页截图。
+- **截图资产**：主页截图 `docs/ui/screenshots/home-dark-1512x982.png` / `home-light-1512x982.png`（01/06 合并后外观，1512×982）；ticket 07 计时页截图 `docs/ui/timer-page-dark.png` / `docs/ui/timer-page-light.png`（已按合并后的 01 新外壳在 1512×982 视口重拍，含暗/亮两套主题与最近记录卡）；ticket 08 白噪音真机截图 `docs/ui/screenshots/white-noise-timer-dark-1512x1400.png` / `white-noise-timer-light-1512x1400.png`（真实 Electron、计时进行中 + 用户导入白噪音播放中，含音频列表与音量控制）及对应证据 JSON `docs/ui/white-noise-evidence.json`；ticket 02 个人页截图 `docs/ui/profile-dark-1512x982.png` / `docs/ui/profile-light-1512x982.png`（真实 Electron 44、01 新外壳、1512×982 暗/亮两套主题，含个人资料/外观/模型设置/关于四区）；ticket 09 学习统计截图 `docs/ui/stats-dark.png` / `docs/ui/stats-light.png`（统计页，Electron 44 真机、1512×982 暗/亮）与 `docs/ui/profile-stats-dark.png` / `docs/ui/profile-stats-light.png`（含学习统计卡片的个人页，同尺寸暗/亮）；ticket 03a 备考对话页截图 `docs/ui/screenshots/chat-light-1512x982.png` / `chat-dark-1512x982.png`（真实 Electron 44、01 新外壳、1512×982 暗/亮两套主题，含侧边栏真实线程列表、Mock 流式回答与输入区）；ticket 03b 对话 Markdown/公式截图 `docs/ui/screenshots/chat-markdown-dark-1512x982.png` / `chat-markdown-light-1512x982.png` 及证据 `docs/ui/chat-markdown-evidence.json`（真实 Electron 44、1512×982、固定 Markdown+公式夹具、真实 `.katex` 排版 DOM/字体/可见性与零外部请求），`docs/ui/screenshots/` 保留主页截图。
 
 ### 设计令牌与主题
 
 - 所有颜色、渐变、阴影/光晕、圆角、间距、字体排印、过渡与焦点环集中定义在 `src/renderer/styles/tokens.css`：`:root` 放字体、字号、间距、圆角等尺度令牌，`[data-theme='dark']` 与 `[data-theme='light']` 各定义同一组语义令牌（`--color-bg`、`--color-surface`、`--color-text*`、`--color-accent*`、`--gradient-brand`、`--gradient-aurora`、`--gradient-hero`、`--shadow-card`、`--radius-card`、`--titlebar-height` 及 `--timer-*` 计时页、`--color-chart-slice-1..8` 图表扇区语义令牌等）。暗色表面使用提亮后的玻璃层次与描边光晕。
 - 默认暗色：`index.html` 的 `<html lang="zh-CN">` 不预设静态 `data-theme`；preload 在页面脚本执行前通过同步 IPC 读取并写入持久化主题（异常/非法时回退到 `additionalArguments`/`process.argv` 中的 `--workbench-theme` 参数），`App.tsx` 只在拿到真实快照后才同步 `data-theme`（加载/失败态不覆盖 boot 主题），切换主题通过 `window.workbench.setTheme({ theme })` 写入 `settings.json`、同步原生窗口底色并在下次启动/重载恢复。
-- `src/renderer/styles/app.css`、`todo.css`、`timer.css`、`profile.css`、`model-settings.css`、`stats.css`、`chat.css` 与各组件只消费 `var(--...)` 令牌，不硬编码颜色、渐变或阴影字面量；间距、圆角、字号、过渡分别来自 `--space-*`、`--radius-*`、`--text-*`/`--font-*`、`--transition-*` 与 `--focus-ring`。`tests/renderer/design-tokens.test.ts` 会扫描 `src/renderer` 下**全部 CSS**（含 `tokens.css` 以外的 `app.css`、`todo.css`、`timer.css`、`profile.css`、`model-settings.css`、`stats.css`、`chat.css` 及后续页面样式）与 TSX，检查两套主题令牌、`--color-bg` 一致性、所有 `var(--*)` 均有定义、无硬编码颜色/渐变，并按 WCAG 2.1 断言正文/辅助文字、状态色（success/warning/danger）与渐变按钮文字的对比度阈值均不低于 4.5:1。
+- `src/renderer/styles/app.css`、`todo.css`、`timer.css`、`profile.css`、`model-settings.css`、`stats.css`、`chat.css` 与各组件只消费 `var(--...)` 令牌，不硬编码颜色、渐变或阴影字面量；间距、圆角、字号、过渡分别来自 `--space-*`、`--radius-*`、`--text-*`/`--font-*`、`--transition-*` 与 `--focus-ring`。`tests/renderer/design-tokens.test.ts` 会扫描 `src/renderer` 下**全部 CSS**（含 `tokens.css` 以外的 `app.css`、`todo.css`、`timer.css`、`profile.css`、`model-settings.css`、`stats.css`、`chat.css` 及后续页面样式）与 TSX，检查两套主题令牌、`--color-bg` 一致性、所有 `var(--*)` 均有定义、无硬编码颜色/渐变，并按 WCAG 2.1 断言正文/辅助文字、状态色（success/warning/danger）与渐变按钮文字的对比度阈值均不低于 4.5:1。KaTeX 官方样式由 `src/renderer/main.tsx` 从 `node_modules` 引入（不在 `src/renderer` 扫描目录内，字体由 Vite 随产物本地打包）；自定义公式/降级样式位于 `app.css`，仍只消费设计令牌。
 - **首帧主题无闪烁**：主进程维护当前持久化主题，通过独立的同步 IPC 通道 `BOOT_THEME_CHANNEL`（`workbench:get-boot-theme`，`src/shared/contract.ts`；`src/main/backend/ipc.ts` 的 `registerBootThemeIpc`，复用发送方主帧/导航白名单校验，独立于 `IPC_CHANNELS` 的 invoke 通道、不进入 `window.workbench`）向 preload 返回当前主题；preload 用 `ipcRenderer.sendSync` 读取并校验，异常/非法时回退到主进程经 `webPreferences.additionalArguments` 注入、出现在 `process.argv` 中的 `--workbench-theme=<theme>` 参数（`src/shared/theme-bootstrap.ts` 的 `formatThemeArgument` / `parseThemeArgument`）。`applyBootThemeToDocument` 在 `<html>` 一出现时即写入 `data-theme`（MutationObserver + `readystatechange`/`DOMContentLoaded` 兜底），因此亮色重载/冷启动首帧只出现 light，不依赖内联脚本，生产 CSP 仍保持 `script-src 'self'`、`connect-src 'self'`。
 - 运行期切换主题后，后端快照变化经 `onSnapshot` 回调同步原生 `BrowserWindow.setBackgroundColor(WINDOW_BACKGROUND_BY_THEME[theme])`，原生窗口底色与页面主题保持一致。
 - `--color-bg` 必须与主进程 `src/main/window-options.ts` 的 `WINDOW_BACKGROUND_BY_THEME` 严格一致：暗色 `#17151f`、亮色 `#f3f0e8`（首帧窗口底色与页面底色一致）。
@@ -334,7 +344,7 @@ pnpm install
 2. 只改 `src/renderer/styles/tokens.css` 中 `[data-theme='dark']` / `[data-theme='light']` 内对应语义令牌；新增语义令牌时两套主题都要补齐同名变量，避免组件里写回退颜色，并删除不再引用的令牌。
 3. 若调整了 `--color-bg`，同步修改 `src/main/window-options.ts` 的 `WINDOW_BACKGROUND_BY_THEME`，保持首帧窗口底色与页面一致。
 4. 尽量在 `app.css` / `todo.css` / `timer.css` / `profile.css` / `model-settings.css` / `stats.css` / `chat.css` 中复用现有类与令牌（`stats.css` 内新增类必须保持 `study-stats-*` 唯一前缀）；确需新样式时只引用 `var(--...)`，不写十六进制、`rgb()`/`rgba()`、`hsl()` 或渐变字面量；若改变正文/状态色或渐变按钮文字，请重新跑对比度断言确保 ≥ 4.5:1。
-5. 运行 `pnpm test`（含设计令牌与对比度回归测试）、`pnpm typecheck` 与 `pnpm build`，再用 `node scripts/smoke.mjs` 生成暗/亮截图与基线对照（完整模式同时生成主页与备考对话页截图）。
+5. 运行 `pnpm test`（含设计令牌与对比度回归测试）、`pnpm typecheck` 与 `pnpm build`，再用 `node scripts/smoke.mjs` 生成暗/亮截图与基线对照（完整模式同时生成主页与备考对话页截图），并可用 `node scripts/verify-chat-markdown-ui.mjs --skip-build` 重新生成对话 Markdown/公式截图与证据 JSON。
 
 ## 安全边界与架构
 
@@ -500,6 +510,7 @@ scripts/
   smoke.mjs                  # 零依赖真机冒烟 + 截图脚本（CDP 驱动）
   smoke-keyring.mjs          # 真机 Windows 凭据管理器冒烟（Electron 44 + @napi-rs/keyring，隔离数据目录）
   verify-white-noise.mjs     # 白噪音真实 Electron 验收：生成临时 WAV、CDP 导入/播放/音量/切页/最小化/计时并行/删除/重启/截图与证据 JSON
+  verify-chat-markdown-ui.mjs # 对话 Markdown + KaTeX 真机验收：固定夹具、1512×982 暗/亮截图、真实排版/字体/可见性/零外部请求证据 JSON
   lib/electron-harness.mjs   # 冒烟辅助库（参数解析、CDP 客户端、截图、CSP 分析、主题时间线等）
   ticket-worktree.ps1        # 并行施工 worktree 脚本（见 docs/agents/parallel-workflow.md）
 tests/
@@ -510,8 +521,11 @@ tests/
   main/                      # 窗口安全、preload 暴露、首帧主题、关窗握手、窗口控制、窗口底色同步、启动门闩、退出协调与退出接线测试
   renderer/                  # 壳层/主页/待办/计时页与控制器、跨页集成、学习统计页与个人页统计卡片、统计样式隔离、资料库页面/弹窗/剪贴板、个人页、对话流程、设计令牌、标题栏、侧边栏视觉、可访问性与对话框测试
     chat-sidebar.test.tsx     # 侧边栏真实对话线程列表（新建/切换/重命名/删除、模式隔离、探索占位）
-    chat-workspace.test.tsx   # 备考工作区对话流程（流式、停止、重试、可读错误、重载恢复、探索占位）
+    chat-workspace.test.tsx   # 备考工作区对话流程与 ticket 03b 布局（流式、停止、重试、可读错误、重载恢复、探索占位、右栏折叠、Composer 占位）
+    chat-rendering.test.tsx   # 对话消息 Markdown 与真实 KaTeX 公式排版（标题/列表/表格/代码/引用、流式/停止/重试、XSS 防护）
     chat-write-failure.test.tsx # 终态写盘失败恢复测试（可读错误、输入解禁、重试得到新回答）
+    safe-markdown.test.tsx    # 共享 SafeMarkdown 真实公式排版、GFM、安全边界、恶意公式/原始 HTML 与无网络请求
+    safe-markdown-limits.test.tsx # 无效/超长/超预算公式降级与输入/节点/深度/扫描上限
     profile.test.tsx          # 个人页界面集成（个人资料/外观/模型设置/关于，含 A1/A4/A6/A7）
     stats-page.test.tsx       # 学习统计页集成（7/30 天与日期切换、空态、加载/错误重试、已删除科目）
     profile-study-stats.test.tsx # 个人页学习统计卡片集成（概览、入口、空态、加载/错误重试）
@@ -521,7 +535,7 @@ tests/
 docs/
   agents/                    # agent 协作约定（并行施工、术语、tracker 等）
   adr/                       # 架构决策记录
-  ui/                        # 视觉基线图 home.jpg / home-light.jpg；主页、计时页、个人页、学习统计与备考对话页截图（profile-dark/light-1512x982.png、timer-page-dark/light.png、stats-dark/light.png、profile-stats-dark/light.png、screenshots/ 下的 home-*/chat-*-1512x982.png），白噪音截图与真机证据（screenshots/white-noise-timer-dark/light-1512x1400.png、white-noise-evidence.json）
+  ui/                        # 视觉基线图 home.jpg / home-light.jpg；主页、计时页、个人页、学习统计与备考对话页截图（profile-dark/light-1512x982.png、timer-page-dark/light.png、stats-dark/light.png、profile-stats-dark/light.png、screenshots/ 下的 home-*/chat-*-1512x982.png、chat-markdown-*-1512x982.png），白噪音截图与真机证据（screenshots/white-noise-timer-dark/light-1512x1400.png、white-noise-evidence.json），ticket 03b 对话 Markdown/公式真机证据（chat-markdown-evidence.json）
 .scratch/v1-foundation/      # v1 规格、路线图与 22 张施工 tickets
 ```
 
@@ -585,6 +599,21 @@ node scripts/smoke.mjs --skip-build --screenshots-only --out docs/ui/screenshots
 - 对话闭环（完整模式，非 `--screenshots-only`）：在默认备考工作区通过 `createChatThread` 新建线程（初始无线程，创建后恰有 1 条且成为 `activeThreadId`），用 `sendChatMessage` 发送测试问题并轮询 `getChatSnapshot` 直到 Mock 运行时助手消息 `status: "complete"`（回答包含「第1次」且非空），核对用户消息原文、共两条消息、助手回答与磁盘 `workspaces/exam/<id>/threads/threads.json` 持久化内容一致；随后切换到浅色主题、打开 `#/workspace` 重载并确认输入框可见且页面展示 Mock 回答，再切暗色重载，分别截取对话页截图后恢复浅色继续重启首帧检查。
 - 输出截图（完整模式默认 `1512×982`，文件名随 `--width`/`--height` 变化）：主页 `docs/ui/screenshots/home-dark-1512x982.png`、`docs/ui/screenshots/home-light-1512x982.png`，备考对话页 `docs/ui/screenshots/chat-light-1512x982.png`、`docs/ui/screenshots/chat-dark-1512x982.png`；脚本日志与最终摘要会列出路径、尺寸与字节数。`--screenshots-only` 仅生成两张主页截图。
 
+### 对话 Markdown 与公式真机验收（`scripts/verify-chat-markdown-ui.mjs`）
+
+`scripts/verify-chat-markdown-ui.mjs` 是零额外依赖的 Node 22 ESM 脚本，复用 `scripts/lib/electron-harness.mjs` 与 `scripts/lib/digest-verify/runtime.mjs`，以隔离临时数据目录与 Chromium profile 启动**真实 Electron 44 生产构建**，验证共享 Markdown 模块在对话消息中的真实 KaTeX 排版。脚本先启动一次取得默认备考工作区 ID 并退出，再把固定夹具写入该工作区的 `threads/threads.json`（含「牛顿第二定律」标题、段落、行内 `$F = ma$`、块级 `$$\na = \frac{F}{m}\n$$`、无序/有序列表、表格、TS 代码块、引用），重新启动 Electron 加载夹具后分别切换暗/亮主题、等待 KaTeX 字体加载完成并截取 1512×982 截图：
+
+```powershell
+$env:PATH = 'D:\devtools\node-v22.24.0-win-x64;' + $env:PATH
+pnpm build
+node scripts/verify-chat-markdown-ui.mjs --skip-build
+# 或省略 --skip-build 自动构建；--help 查看全部选项
+```
+
+- 输出截图：`docs/ui/screenshots/chat-markdown-dark-1512x982.png` / `docs/ui/screenshots/chat-markdown-light-1512x982.png`（PNG 实际尺寸由脚本按 IHDR 校验）。
+- 输出证据：`docs/ui/chat-markdown-evidence.json`，含 `generatedAt`、脚本路径/命令、视口、夹具哈希、暗/亮两套主题完整字段（`dataset.theme`、页面/线程标题、布局与 overflow、`.chat-messages` 滚动位置、每个 `[role="math"]` 的 `.katex`/`.katex-html`/块级 `.katex-display` 结构、文本与矩形、可见/裁切判定、`hasDollarText`、危险 DOM 计数、KaTeX 之外内联样式计数、字体加载状态与 KaTeX 字体列表、截图路径/尺寸/字节/SHA-256）、网络请求（全部本地 `file://`，`externalRequests` 必须为空）与运行时诊断（异常/控制台错误/日志错误/dialog 必须为空）。
+- 失败条件：无真实 `.katex` 排版、公式文本仍为原始 LaTeX/含 `$`、出现危险元素或非 KaTeX 内联样式、字体验证未通过、公式矩形超出视口或 `.chat-messages` 可见区域、出现外部网络请求或诊断错误、截图尺寸不符等任一情况都会令 `ok: false` 并以非零码退出。失败时仍尽量写出证据 JSON 便于排查。
+
 ### 真机凭据管理器冒烟（`scripts/smoke-keyring.mjs`）
 
 `scripts/smoke-keyring.mjs` 用于在 Windows 真机上验证 `@napi-rs/keyring` 经系统凭据管理器实际保存/读取/删除 API Key，**要求系统 Windows Credential Manager 可用**。先构建，再以 Node 22 直接运行（不新增 npm 依赖，使用项目已安装的 `electron` 与 `@napi-rs/keyring`）：
@@ -628,11 +657,12 @@ node scripts/verify-white-noise.mjs --skip-build --out docs/ui/screenshots --evi
 - **学习统计（ticket 09）**：路由 `#/stats` 仅基于计时记录展示最近 7/30 天每日学习时长折线图（可切换）与所选日期（默认今天、可切换、不可选未来）各科目时长占比饼图与图例，数据与计时记录一致，已删除科目并入「（已删除）」；无记录时显示引导空态并可跳转计时页，计时数据加载中显示状态提示、载入失败显示错误与重试；个人页 `#/profile` 展示学习统计卡片（累计学习时长、今日学习、学习天数）与「查看学习统计」`#/stats` 入口；暗/亮真机截图资产为 `docs/ui/stats-dark.png` / `docs/ui/stats-light.png`（统计页）与 `docs/ui/profile-stats-dark.png` / `docs/ui/profile-stats-light.png`（含统计卡的个人页），Electron 44、1512×982 视口。
 - **个人页与 BYOK（ticket 02，A8 新外壳）**：路由 `#/profile` 在新外壳内展示原四区（个人资料 / 外观 / 模型设置 / 关于）及 ticket 09 学习统计卡片；昵称保存与头像上传/移除跨重启保留；外观深/浅切换即时生效、`aria-pressed` 同步并持久化；模型设置展示 11 个模板（10 预置 + 自定义），可新增/编辑/删除/设为默认/测试连接，Key 仅显示「API Key 已保存（不回显）」或「未设置 API Key」，编辑时留空保留、填写替换、勾选「清除已保存的 API Key」清除，改模板/端点且留空 Key 时给出可读提示（A1），测试连接成功/失败原因可读且不回显 Key；关于区显示产品名与和 `package.json` 一致的版本及 12 项开源许可；暗/亮实机截图 `docs/ui/profile-dark-1512x982.png` / `docs/ui/profile-light-1512x982.png`（Electron 44、01 新外壳、1512×982），并已检查 960px 最小宽度响应式布局；真实凭据管理器证据使用 `node scripts/smoke-keyring.mjs`（要求 Windows Credential Manager 可用）。
 - **备考对话（ticket 03a）**：路由 `#/workspace` 在默认备考工作区展示最小对话界面；侧边栏展开工作区显示真实线程列表（新建/切换/重命名/删除）；新建线程发送消息后 Mock 运行时流式回答逐步出现，可中途停止并保留部分内容，停止/错误的最新助手消息可重试并得到带新 `attempt` 的回答，网络/鉴权/模型不存在错误显示可读中文；重启/重载后线程与消息仍在，`threads.json` 位于该工作区 `threads/` 目录；切换工作区或模式互不可见，探索模式保持「探索模式 · 即将上线」占位；暗/亮实机截图 `docs/ui/screenshots/chat-light-1512x982.png` / `chat-dark-1512x982.png`（Electron 44、01 新外壳、1512×982）。
+- **对话 Markdown 与公式（ticket 03b）**：`node scripts/verify-chat-markdown-ui.mjs --skip-build` 在真实 Electron 44 中验证固定 Markdown + 公式夹具：行内 `$F = ma$` 与块级 `$$a = \frac{F}{m}$$` 均生成真实 `.katex` / `.katex-display` 排版 DOM 与 KaTeX 字体（`document.fonts` 状态 loaded、`KaTeX_Main` 可检查），页面文本无 `$` 与未解析 LaTeX 源码，原始 HTML 不执行，KaTeX 之外无内联样式，公式矩形完全位于视口与 `.chat-messages` 可见区域；暗/亮截图资产 `docs/ui/screenshots/chat-markdown-dark-1512x982.png` / `chat-markdown-light-1512x982.png` 与证据 `docs/ui/chat-markdown-evidence.json` 同步刷新，运行期无外部网络请求与未处理异常/错误日志。
 - **环境**：Node 22 在 PATH 中（`node -v` 为 v22.24.0）、`pnpm -v` 为 11.22.0、Electron 锁定 `44.10.2`。
 
 ### 手工验收记录（2026-12-22，Windows 11 Build 26300，150% 缩放）
 
-> 以下为主仓库已合并的 01/06 基线验收记录；ticket 07（计时页/截图）、ticket 02（个人页/暗亮截图/真机凭据冒烟）、ticket 12（资料库存储一致性与页面）与 ticket 08（白噪音导入与真机验收）已集成至 master；ticket 03a（对话线程与 AgentRuntime 最小闭环）在 ticket 分支实现，最终联调与整体验收记录以 PM 集成结果为准（测试与用例数量以 `pnpm test` 实际输出为准）。
+> 以下为主仓库已合并的 01/06 基线验收记录；ticket 07（计时页/截图）、ticket 02（个人页/暗亮截图/真机凭据冒烟）、ticket 12（资料库存储一致性与页面）与 ticket 08（白噪音导入与真机验收）已集成至 master；ticket 03a（对话线程与 AgentRuntime 最小闭环）与 ticket 03b（工作界面渲染与布局骨架，含本地 KaTeX 公式渲染）在 ticket 分支实现，最终联调与整体验收记录以 PM 集成结果为准（测试与用例数量以 `pnpm test` 实际输出为准）。
 
 - **亮色重载与冷启动首帧无闪回（自动）**：`node scripts/smoke.mjs --skip-build --out docs/ui/screenshots` 完整模式全部检查通过、0 失败、无 warnings（检查项数量以脚本实际输出为准）；切换浅色主题后 `Page.reload` 采集的 `data-theme` 时间线仅为 `['light']`，`settings.json` 持久化为 `light`；完整模式重启实例时设置 `STUDY_WORKBENCH_SMOKE_START_GATE` 门闩，待主进程创建窗口并加载 `about:blank` 后轮询 `/json/list` 找到该 page target，直连其 `webSocketDebuggerUrl` 执行 `Page.enable` 与 `Page.addScriptToEvaluateOnNewDocument` 注入时间线脚本，再写入门闩放行业务导航；业务首文档在自身脚本执行前即被时间线观察，重启后 `dataset.theme`、快照与磁盘主题均为 `light`，首帧时间线只出现 `['light']`、无暗色闪回。正常路径不进入 `Page.reload` 回退、无「首帧需人工确认」warning；降级回退仅作为异常保护保留，出现 warning 不能视为自动通过。曾记录的真机手势验收方式（真实鼠标最小化、拖动标题栏、双击最大化/还原等）保留在下一条。
 - **窗口手势（真实鼠标输入 + User32 窗口状态校验）**：

@@ -1,0 +1,1245 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-23T08:32:50.401Z",
+  "durationMs": 5325,
+  "script": "scripts/verify-chat-markdown-ui.mjs",
+  "command": "node scripts/verify-chat-markdown-ui.mjs",
+  "viewport": {
+    "width": 1512,
+    "height": 982,
+    "devicePixelRatio": 1
+  },
+  "fixture": {
+    "name": "牛顿第二定律 Markdown + KaTeX 真机排版夹具",
+    "workspaceId": "4f095030-cc01-42be-a01c-2f062742386b",
+    "threadId": "thread-newton-2",
+    "assistantChars": 235,
+    "markdownSha256": "9c8beb32d100ee3bc74b73d7ac51fd9ff87890b731cb314329b9ea1314fe5ed9"
+  },
+  "dark": {
+    "theme": "dark",
+    "datasetTheme": "dark",
+    "viewport": {
+      "innerWidth": 1512,
+      "innerHeight": 982,
+      "devicePixelRatio": 1
+    },
+    "hash": "#/workspace",
+    "scroll": {
+      "scrollTop": 0,
+      "scrollHeight": 655,
+      "clientHeight": 655,
+      "scrollWidth": 860,
+      "clientWidth": 860,
+      "maxScrollTop": 0,
+      "messagesRect": {
+        "top": 174,
+        "bottom": 828.54,
+        "left": 300,
+        "right": 1160,
+        "width": 860,
+        "height": 654.54
+      }
+    },
+    "screenshot": {
+      "theme": "dark",
+      "path": "docs/ui/screenshots/chat-markdown-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 228705,
+      "sha256": "974ad2a82daf31eef7a26926a98fba1d076dafba9da8ee544e9bdcd1e29cd3e7"
+    },
+    "layout": {
+      "rects": {
+        "page": {
+          "x": 260.67,
+          "y": 48.67,
+          "top": 48.67,
+          "left": 260.67,
+          "width": 1238.67,
+          "height": 920.67,
+          "right": 1499.33,
+          "bottom": 969.33
+        },
+        "topbar": {
+          "x": 260.67,
+          "y": 48.67,
+          "top": 48.67,
+          "left": 260.67,
+          "width": 1238.67,
+          "height": 52.67,
+          "right": 1499.33,
+          "bottom": 101.33
+        },
+        "workspace": {
+          "x": 260.67,
+          "y": 101.33,
+          "top": 101.33,
+          "left": 260.67,
+          "width": 1238.67,
+          "height": 868,
+          "right": 1499.33,
+          "bottom": 969.33
+        },
+        "column": {
+          "x": 260.67,
+          "y": 101.33,
+          "top": 101.33,
+          "left": 260.67,
+          "width": 938.67,
+          "height": 868,
+          "right": 1199.33,
+          "bottom": 969.33
+        },
+        "panel": {
+          "x": 300,
+          "y": 117.33,
+          "top": 117.33,
+          "left": 300,
+          "width": 860,
+          "height": 852,
+          "right": 1160,
+          "bottom": 969.33
+        },
+        "threadHeader": {
+          "x": 300,
+          "y": 117.33,
+          "top": 117.33,
+          "left": 300,
+          "width": 860,
+          "height": 40.67,
+          "right": 1160,
+          "bottom": 158
+        },
+        "messages": {
+          "x": 300,
+          "y": 174,
+          "top": 174,
+          "left": 300,
+          "width": 860,
+          "height": 654.54,
+          "right": 1160,
+          "bottom": 828.54
+        },
+        "assistant": {
+          "x": 300,
+          "y": 260.52,
+          "top": 260.52,
+          "left": 300,
+          "width": 382.1,
+          "height": 489.84,
+          "right": 682.1,
+          "bottom": 750.36
+        },
+        "user": {
+          "x": 866.98,
+          "y": 178,
+          "top": 178,
+          "left": 866.98,
+          "width": 289.02,
+          "height": 70.52,
+          "right": 1156,
+          "bottom": 248.52
+        },
+        "composer": {
+          "x": 300,
+          "y": 844.54,
+          "top": 844.54,
+          "left": 300,
+          "width": 860,
+          "height": 124.79,
+          "right": 1160,
+          "bottom": 969.33
+        },
+        "composerRow": {
+          "x": 300,
+          "y": 895.21,
+          "top": 895.21,
+          "left": 300,
+          "width": 860,
+          "height": 62.13,
+          "right": 1160,
+          "bottom": 957.33
+        },
+        "input": {
+          "x": 300,
+          "y": 895.21,
+          "top": 895.21,
+          "left": 300,
+          "width": 796.67,
+          "height": 62.13,
+          "right": 1096.67,
+          "bottom": 957.33
+        },
+        "send": {
+          "x": 1104.67,
+          "y": 923.33,
+          "top": 923.33,
+          "left": 1104.67,
+          "width": 55.33,
+          "height": 34,
+          "right": 1160,
+          "bottom": 957.33
+        },
+        "toggle": {
+          "x": 1455.33,
+          "y": 60.67,
+          "top": 60.67,
+          "left": 1455.33,
+          "width": 28,
+          "height": 28,
+          "right": 1483.33,
+          "bottom": 88.67
+        },
+        "rightPanel": {
+          "x": 1199.33,
+          "y": 101.33,
+          "top": 101.33,
+          "left": 1199.33,
+          "width": 300,
+          "height": 868,
+          "right": 1499.33,
+          "bottom": 969.33
+        },
+        "sidebar": {
+          "x": 12,
+          "y": 48,
+          "top": 48,
+          "left": 12,
+          "width": 236,
+          "height": 922,
+          "right": 248,
+          "bottom": 970
+        },
+        "pageHeading": {
+          "x": 276.67,
+          "y": 64.67,
+          "top": 64.67,
+          "left": 276.67,
+          "width": 70,
+          "height": 19.59,
+          "right": 346.67,
+          "bottom": 84.26
+        },
+        "threadTitle": {
+          "x": 300,
+          "y": 120.53,
+          "top": 120.53,
+          "left": 300,
+          "width": 192,
+          "height": 21.59,
+          "right": 492,
+          "bottom": 142.13
+        }
+      },
+      "rightPanelVisible": true,
+      "toggleExpanded": "true",
+      "toggleAriaLabel": "收起右侧栏",
+      "toolButtons": [
+        {
+          "label": "添加附件（即将上线）",
+          "disabled": true,
+          "text": ""
+        },
+        {
+          "label": "预设选择（即将上线）",
+          "disabled": true,
+          "text": "预设（占位）"
+        },
+        {
+          "label": "模型选择（即将上线）",
+          "disabled": true,
+          "text": "模型（占位）"
+        }
+      ],
+      "sidebarThreads": [
+        "新建对话",
+        "牛顿第二定律：公式与排版"
+      ],
+      "sidebarThreadTitles": [
+        "牛顿第二定律：公式与排版"
+      ],
+      "bodyScroll": {
+        "scrollWidth": 1512,
+        "clientWidth": 1512,
+        "scrollHeight": 982,
+        "clientHeight": 982
+      },
+      "docScroll": {
+        "scrollWidth": 1512,
+        "clientWidth": 1512,
+        "scrollHeight": 982,
+        "clientHeight": 982
+      },
+      "overflowX": false,
+      "overflowY": false,
+      "composerOverflowX": false,
+      "rightPanelOverflowX": false,
+      "messagesOverflowX": false,
+      "composerScrollWidth": 860,
+      "composerClientWidth": 860,
+      "rightPanelScrollWidth": 299,
+      "rightPanelClientWidth": 299
+    },
+    "markdown": {
+      "h1Text": "默认工作区",
+      "threadTitle": "牛顿第二定律：公式与排版",
+      "headingCount": 1,
+      "headings": [
+        {
+          "tag": "h2",
+          "text": "牛顿第二定律"
+        }
+      ],
+      "heading": "牛顿第二定律",
+      "headingTag": "h2",
+      "counts": {
+        "ul": 1,
+        "ol": 1,
+        "table": 1,
+        "pre": 1,
+        "code": 1,
+        "blockquote": 1,
+        "headings": 1
+      },
+      "preLanguages": [
+        "language-ts"
+      ],
+      "math": [
+        {
+          "index": 0,
+          "kind": "inline",
+          "className": "library-md-math-inline",
+          "ariaLabel": "行内公式：F = ma",
+          "hasKatex": true,
+          "katexCount": 1,
+          "hasKatexHtml": true,
+          "hasKatexDisplay": false,
+          "katexText": "F=ma",
+          "wrapperText": "F=ma",
+          "wrapperScrollWidth": 64,
+          "wrapperClientWidth": 64,
+          "wrapperOverflowX": false,
+          "rect": {
+            "x": 544.51,
+            "y": 329.99,
+            "top": 329.99,
+            "left": 544.51,
+            "width": 63.79,
+            "height": 21.64,
+            "right": 608.3,
+            "bottom": 351.63
+          },
+          "katexRect": {
+            "x": 550.51,
+            "y": 331.66,
+            "top": 331.66,
+            "left": 550.51,
+            "width": 51.79,
+            "height": 17.33,
+            "right": 602.3,
+            "bottom": 348.99
+          },
+          "katexInsideWrapper": true,
+          "fullyInMessages": true,
+          "fullyInViewport": true
+        },
+        {
+          "index": 1,
+          "kind": "block",
+          "className": "library-md-math-block",
+          "ariaLabel": "块级公式：a = \\frac{F}{m}",
+          "hasKatex": true,
+          "katexCount": 1,
+          "hasKatexHtml": true,
+          "hasKatexDisplay": true,
+          "katexText": "a=mF​",
+          "wrapperText": "a=mF​",
+          "wrapperScrollWidth": 347,
+          "wrapperClientWidth": 347,
+          "wrapperOverflowX": false,
+          "rect": {
+            "x": 316.67,
+            "y": 361.63,
+            "top": 361.63,
+            "left": 316.67,
+            "width": 348.77,
+            "height": 54.59,
+            "right": 665.44,
+            "bottom": 416.22
+          },
+          "katexRect": {
+            "x": 333.33,
+            "y": 374.29,
+            "top": 374.29,
+            "left": 333.33,
+            "width": 315.44,
+            "height": 29.26,
+            "right": 648.77,
+            "bottom": 403.55
+          },
+          "katexInsideWrapper": true,
+          "fullyInMessages": true,
+          "fullyInViewport": true
+        }
+      ],
+      "mathCount": 2,
+      "roleMathCount": 2,
+      "totalKatex": 2,
+      "katexDisplayCount": 1,
+      "fallbackCount": 0,
+      "hasDollarText": false,
+      "rawLatexVisible": false,
+      "dangerousCount": 0,
+      "dangerousTags": [],
+      "styledElementCount": 19,
+      "katexStyledElementCount": 19,
+      "nonKatexStyledCount": 0,
+      "unsafeStyleCount": 0,
+      "onlyKatexInlineStyles": true
+    },
+    "fonts": {
+      "status": "loaded",
+      "ready": true,
+      "checkMain": true,
+      "checkSize1": false,
+      "katexFaceCount": 20,
+      "katexLoadedCount": 2,
+      "katexLoadedFamilies": [
+        "KaTeX_Main",
+        "KaTeX_Math"
+      ],
+      "katexFaces": [
+        {
+          "family": "KaTeX_AMS",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Caligraphic",
+          "status": "unloaded",
+          "weight": "700",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Caligraphic",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Fraktur",
+          "status": "unloaded",
+          "weight": "700",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Fraktur",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Main",
+          "status": "unloaded",
+          "weight": "700",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Main",
+          "status": "unloaded",
+          "weight": "700",
+          "style": "italic"
+        },
+        {
+          "family": "KaTeX_Main",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "italic"
+        },
+        {
+          "family": "KaTeX_Main",
+          "status": "loaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Math",
+          "status": "unloaded",
+          "weight": "700",
+          "style": "italic"
+        },
+        {
+          "family": "KaTeX_Math",
+          "status": "loaded",
+          "weight": "400",
+          "style": "italic"
+        },
+        {
+          "family": "KaTeX_SansSerif",
+          "status": "unloaded",
+          "weight": "700",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_SansSerif",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "italic"
+        },
+        {
+          "family": "KaTeX_SansSerif",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Script",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Size1",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Size2",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Size3",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Size4",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Typewriter",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        }
+      ]
+    },
+    "network": {
+      "requestCount": 5,
+      "requests": [
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/KaTeX_Main-Regular-B22Nviop.woff2",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/KaTeX_Math-Italic-t53AETM-.woff2",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/index-COPeTT4I.css",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/index-D2YC7Rt7.js",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/index.html"
+      ],
+      "externalRequests": [],
+      "resourceCount": 0,
+      "externalResources": []
+    }
+  },
+  "light": {
+    "theme": "light",
+    "datasetTheme": "light",
+    "viewport": {
+      "innerWidth": 1512,
+      "innerHeight": 982,
+      "devicePixelRatio": 1
+    },
+    "hash": "#/workspace",
+    "scroll": {
+      "scrollTop": 0,
+      "scrollHeight": 655,
+      "clientHeight": 655,
+      "scrollWidth": 860,
+      "clientWidth": 860,
+      "maxScrollTop": 0,
+      "messagesRect": {
+        "top": 174,
+        "bottom": 828.54,
+        "left": 300,
+        "right": 1160,
+        "width": 860,
+        "height": 654.54
+      }
+    },
+    "screenshot": {
+      "theme": "light",
+      "path": "docs/ui/screenshots/chat-markdown-light-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 232658,
+      "sha256": "2f194e6aa800f4d0d584c192fb0872908dc1b83a0fe83a5f2ae931d6923df384"
+    },
+    "layout": {
+      "rects": {
+        "page": {
+          "x": 260.67,
+          "y": 48.67,
+          "top": 48.67,
+          "left": 260.67,
+          "width": 1238.67,
+          "height": 920.67,
+          "right": 1499.33,
+          "bottom": 969.33
+        },
+        "topbar": {
+          "x": 260.67,
+          "y": 48.67,
+          "top": 48.67,
+          "left": 260.67,
+          "width": 1238.67,
+          "height": 52.67,
+          "right": 1499.33,
+          "bottom": 101.33
+        },
+        "workspace": {
+          "x": 260.67,
+          "y": 101.33,
+          "top": 101.33,
+          "left": 260.67,
+          "width": 1238.67,
+          "height": 868,
+          "right": 1499.33,
+          "bottom": 969.33
+        },
+        "column": {
+          "x": 260.67,
+          "y": 101.33,
+          "top": 101.33,
+          "left": 260.67,
+          "width": 938.67,
+          "height": 868,
+          "right": 1199.33,
+          "bottom": 969.33
+        },
+        "panel": {
+          "x": 300,
+          "y": 117.33,
+          "top": 117.33,
+          "left": 300,
+          "width": 860,
+          "height": 852,
+          "right": 1160,
+          "bottom": 969.33
+        },
+        "threadHeader": {
+          "x": 300,
+          "y": 117.33,
+          "top": 117.33,
+          "left": 300,
+          "width": 860,
+          "height": 40.67,
+          "right": 1160,
+          "bottom": 158
+        },
+        "messages": {
+          "x": 300,
+          "y": 174,
+          "top": 174,
+          "left": 300,
+          "width": 860,
+          "height": 654.54,
+          "right": 1160,
+          "bottom": 828.54
+        },
+        "assistant": {
+          "x": 300,
+          "y": 260.52,
+          "top": 260.52,
+          "left": 300,
+          "width": 382.1,
+          "height": 489.84,
+          "right": 682.1,
+          "bottom": 750.36
+        },
+        "user": {
+          "x": 866.98,
+          "y": 178,
+          "top": 178,
+          "left": 866.98,
+          "width": 289.02,
+          "height": 70.52,
+          "right": 1156,
+          "bottom": 248.52
+        },
+        "composer": {
+          "x": 300,
+          "y": 844.54,
+          "top": 844.54,
+          "left": 300,
+          "width": 860,
+          "height": 124.79,
+          "right": 1160,
+          "bottom": 969.33
+        },
+        "composerRow": {
+          "x": 300,
+          "y": 895.21,
+          "top": 895.21,
+          "left": 300,
+          "width": 860,
+          "height": 62.13,
+          "right": 1160,
+          "bottom": 957.33
+        },
+        "input": {
+          "x": 300,
+          "y": 895.21,
+          "top": 895.21,
+          "left": 300,
+          "width": 796.67,
+          "height": 62.13,
+          "right": 1096.67,
+          "bottom": 957.33
+        },
+        "send": {
+          "x": 1104.67,
+          "y": 923.33,
+          "top": 923.33,
+          "left": 1104.67,
+          "width": 55.33,
+          "height": 34,
+          "right": 1160,
+          "bottom": 957.33
+        },
+        "toggle": {
+          "x": 1455.33,
+          "y": 60.67,
+          "top": 60.67,
+          "left": 1455.33,
+          "width": 28,
+          "height": 28,
+          "right": 1483.33,
+          "bottom": 88.67
+        },
+        "rightPanel": {
+          "x": 1199.33,
+          "y": 101.33,
+          "top": 101.33,
+          "left": 1199.33,
+          "width": 300,
+          "height": 868,
+          "right": 1499.33,
+          "bottom": 969.33
+        },
+        "sidebar": {
+          "x": 12,
+          "y": 48,
+          "top": 48,
+          "left": 12,
+          "width": 236,
+          "height": 922,
+          "right": 248,
+          "bottom": 970
+        },
+        "pageHeading": {
+          "x": 276.67,
+          "y": 64.67,
+          "top": 64.67,
+          "left": 276.67,
+          "width": 70,
+          "height": 19.59,
+          "right": 346.67,
+          "bottom": 84.26
+        },
+        "threadTitle": {
+          "x": 300,
+          "y": 120.53,
+          "top": 120.53,
+          "left": 300,
+          "width": 192,
+          "height": 21.59,
+          "right": 492,
+          "bottom": 142.13
+        }
+      },
+      "rightPanelVisible": true,
+      "toggleExpanded": "true",
+      "toggleAriaLabel": "收起右侧栏",
+      "toolButtons": [
+        {
+          "label": "添加附件（即将上线）",
+          "disabled": true,
+          "text": ""
+        },
+        {
+          "label": "预设选择（即将上线）",
+          "disabled": true,
+          "text": "预设（占位）"
+        },
+        {
+          "label": "模型选择（即将上线）",
+          "disabled": true,
+          "text": "模型（占位）"
+        }
+      ],
+      "sidebarThreads": [
+        "新建对话",
+        "牛顿第二定律：公式与排版"
+      ],
+      "sidebarThreadTitles": [
+        "牛顿第二定律：公式与排版"
+      ],
+      "bodyScroll": {
+        "scrollWidth": 1512,
+        "clientWidth": 1512,
+        "scrollHeight": 982,
+        "clientHeight": 982
+      },
+      "docScroll": {
+        "scrollWidth": 1512,
+        "clientWidth": 1512,
+        "scrollHeight": 982,
+        "clientHeight": 982
+      },
+      "overflowX": false,
+      "overflowY": false,
+      "composerOverflowX": false,
+      "rightPanelOverflowX": false,
+      "messagesOverflowX": false,
+      "composerScrollWidth": 860,
+      "composerClientWidth": 860,
+      "rightPanelScrollWidth": 299,
+      "rightPanelClientWidth": 299
+    },
+    "markdown": {
+      "h1Text": "默认工作区",
+      "threadTitle": "牛顿第二定律：公式与排版",
+      "headingCount": 1,
+      "headings": [
+        {
+          "tag": "h2",
+          "text": "牛顿第二定律"
+        }
+      ],
+      "heading": "牛顿第二定律",
+      "headingTag": "h2",
+      "counts": {
+        "ul": 1,
+        "ol": 1,
+        "table": 1,
+        "pre": 1,
+        "code": 1,
+        "blockquote": 1,
+        "headings": 1
+      },
+      "preLanguages": [
+        "language-ts"
+      ],
+      "math": [
+        {
+          "index": 0,
+          "kind": "inline",
+          "className": "library-md-math-inline",
+          "ariaLabel": "行内公式：F = ma",
+          "hasKatex": true,
+          "katexCount": 1,
+          "hasKatexHtml": true,
+          "hasKatexDisplay": false,
+          "katexText": "F=ma",
+          "wrapperText": "F=ma",
+          "wrapperScrollWidth": 64,
+          "wrapperClientWidth": 64,
+          "wrapperOverflowX": false,
+          "rect": {
+            "x": 544.51,
+            "y": 329.99,
+            "top": 329.99,
+            "left": 544.51,
+            "width": 63.79,
+            "height": 21.64,
+            "right": 608.3,
+            "bottom": 351.63
+          },
+          "katexRect": {
+            "x": 550.51,
+            "y": 331.66,
+            "top": 331.66,
+            "left": 550.51,
+            "width": 51.79,
+            "height": 17.33,
+            "right": 602.3,
+            "bottom": 348.99
+          },
+          "katexInsideWrapper": true,
+          "fullyInMessages": true,
+          "fullyInViewport": true
+        },
+        {
+          "index": 1,
+          "kind": "block",
+          "className": "library-md-math-block",
+          "ariaLabel": "块级公式：a = \\frac{F}{m}",
+          "hasKatex": true,
+          "katexCount": 1,
+          "hasKatexHtml": true,
+          "hasKatexDisplay": true,
+          "katexText": "a=mF​",
+          "wrapperText": "a=mF​",
+          "wrapperScrollWidth": 347,
+          "wrapperClientWidth": 347,
+          "wrapperOverflowX": false,
+          "rect": {
+            "x": 316.67,
+            "y": 361.63,
+            "top": 361.63,
+            "left": 316.67,
+            "width": 348.77,
+            "height": 54.59,
+            "right": 665.44,
+            "bottom": 416.22
+          },
+          "katexRect": {
+            "x": 333.33,
+            "y": 374.29,
+            "top": 374.29,
+            "left": 333.33,
+            "width": 315.44,
+            "height": 29.26,
+            "right": 648.77,
+            "bottom": 403.55
+          },
+          "katexInsideWrapper": true,
+          "fullyInMessages": true,
+          "fullyInViewport": true
+        }
+      ],
+      "mathCount": 2,
+      "roleMathCount": 2,
+      "totalKatex": 2,
+      "katexDisplayCount": 1,
+      "fallbackCount": 0,
+      "hasDollarText": false,
+      "rawLatexVisible": false,
+      "dangerousCount": 0,
+      "dangerousTags": [],
+      "styledElementCount": 19,
+      "katexStyledElementCount": 19,
+      "nonKatexStyledCount": 0,
+      "unsafeStyleCount": 0,
+      "onlyKatexInlineStyles": true
+    },
+    "fonts": {
+      "status": "loaded",
+      "ready": true,
+      "checkMain": true,
+      "checkSize1": false,
+      "katexFaceCount": 20,
+      "katexLoadedCount": 2,
+      "katexLoadedFamilies": [
+        "KaTeX_Main",
+        "KaTeX_Math"
+      ],
+      "katexFaces": [
+        {
+          "family": "KaTeX_AMS",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Caligraphic",
+          "status": "unloaded",
+          "weight": "700",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Caligraphic",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Fraktur",
+          "status": "unloaded",
+          "weight": "700",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Fraktur",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Main",
+          "status": "unloaded",
+          "weight": "700",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Main",
+          "status": "unloaded",
+          "weight": "700",
+          "style": "italic"
+        },
+        {
+          "family": "KaTeX_Main",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "italic"
+        },
+        {
+          "family": "KaTeX_Main",
+          "status": "loaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Math",
+          "status": "unloaded",
+          "weight": "700",
+          "style": "italic"
+        },
+        {
+          "family": "KaTeX_Math",
+          "status": "loaded",
+          "weight": "400",
+          "style": "italic"
+        },
+        {
+          "family": "KaTeX_SansSerif",
+          "status": "unloaded",
+          "weight": "700",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_SansSerif",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "italic"
+        },
+        {
+          "family": "KaTeX_SansSerif",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Script",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Size1",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Size2",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Size3",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Size4",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        },
+        {
+          "family": "KaTeX_Typewriter",
+          "status": "unloaded",
+          "weight": "400",
+          "style": "normal"
+        }
+      ]
+    },
+    "network": {
+      "requestCount": 5,
+      "requests": [
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/KaTeX_Main-Regular-B22Nviop.woff2",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/KaTeX_Math-Italic-t53AETM-.woff2",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/index-COPeTT4I.css",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/index-D2YC7Rt7.js",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/index.html"
+      ],
+      "externalRequests": [],
+      "resourceCount": 0,
+      "externalResources": []
+    }
+  },
+  "network": {
+    "requestCount": 12,
+    "requests": [
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/KaTeX_Main-Regular-B22Nviop.woff2",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/KaTeX_Math-Italic-t53AETM-.woff2",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/index-COPeTT4I.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/index-D2YC7Rt7.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/index.html"
+    ],
+    "externalRequests": []
+  },
+  "diagnostics": {
+    "exceptions": [],
+    "consoleErrors": [],
+    "logErrors": [],
+    "dialogs": [],
+    "errors": []
+  },
+  "checks": [
+    {
+      "name": "构建主进程与渲染层并校验构建产物",
+      "ok": true
+    },
+    {
+      "name": "首次启动 Electron，解析备考工作区 ID",
+      "ok": true
+    },
+    {
+      "name": "关闭首次启动实例以释放单实例锁（保留隔离数据目录）",
+      "ok": true
+    },
+    {
+      "name": "写入 threads.json 对话夹具（牛顿第二定律）",
+      "ok": true
+    },
+    {
+      "name": "复用数据目录二次启动 Electron，连接 CDP 并应用视口",
+      "ok": true
+    },
+    {
+      "name": "进入备考工作区并等待夹具 Markdown 与 2 个 KaTeX 公式渲染",
+      "ok": true
+    },
+    {
+      "name": "暗色：切换主题、重载并等待夹具/公式/字体就绪",
+      "ok": true
+    },
+    {
+      "name": "暗色：定位 .chat-messages 滚动使 2 个公式完整可见",
+      "ok": true
+    },
+    {
+      "name": "暗色：采集 Markdown/公式/字体/布局 DOM 证据",
+      "ok": true
+    },
+    {
+      "name": "暗色：主题、标题、Markdown 结构与 2 个 KaTeX 公式排版 DOM",
+      "ok": true
+    },
+    {
+      "name": "暗色：安全与样式边界（无危险节点、仅 KaTeX 内联样式）",
+      "ok": true
+    },
+    {
+      "name": "暗色：文本无原始 $ / 裸 LaTeX 残留与降级回退",
+      "ok": true
+    },
+    {
+      "name": "暗色：2 个公式矩形非零且完整位于消息区与视口内",
+      "ok": true
+    },
+    {
+      "name": "暗色：KaTeX 字体加载完成（document.fonts.status=loaded，KaTeX_Main loaded）",
+      "ok": true
+    },
+    {
+      "name": "暗色：布局与溢出检查（右侧栏/输入区/消息区/页面滚动）",
+      "ok": true
+    },
+    {
+      "name": "暗色：截取 1512x982 PNG 并校验尺寸/哈希",
+      "ok": true
+    },
+    {
+      "name": "暗色：本主题窗口仅本地资源、无外部网络请求",
+      "ok": true
+    },
+    {
+      "name": "亮色：切换主题、重载并等待夹具/公式/字体就绪",
+      "ok": true
+    },
+    {
+      "name": "亮色：定位 .chat-messages 滚动使 2 个公式完整可见",
+      "ok": true
+    },
+    {
+      "name": "亮色：采集 Markdown/公式/字体/布局 DOM 证据",
+      "ok": true
+    },
+    {
+      "name": "亮色：主题、标题、Markdown 结构与 2 个 KaTeX 公式排版 DOM",
+      "ok": true
+    },
+    {
+      "name": "亮色：安全与样式边界（无危险节点、仅 KaTeX 内联样式）",
+      "ok": true
+    },
+    {
+      "name": "亮色：文本无原始 $ / 裸 LaTeX 残留与降级回退",
+      "ok": true
+    },
+    {
+      "name": "亮色：2 个公式矩形非零且完整位于消息区与视口内",
+      "ok": true
+    },
+    {
+      "name": "亮色：KaTeX 字体加载完成（document.fonts.status=loaded，KaTeX_Main loaded）",
+      "ok": true
+    },
+    {
+      "name": "亮色：布局与溢出检查（右侧栏/输入区/消息区/页面滚动）",
+      "ok": true
+    },
+    {
+      "name": "亮色：截取 1512x982 PNG 并校验尺寸/哈希",
+      "ok": true
+    },
+    {
+      "name": "亮色：本主题窗口仅本地资源、无外部网络请求",
+      "ok": true
+    },
+    {
+      "name": "全局网络：全程无外部 http(s)/ws 请求（仅本地资源）",
+      "ok": true
+    },
+    {
+      "name": "全局诊断：无未捕获异常、console.error、日志错误与意外弹窗",
+      "ok": true
+    },
+    {
+      "name": "截图产物：暗色与亮色各 1 张且文件/尺寸/哈希可复核",
+      "ok": true
+    },
+    {
+      "name": "清理 Electron 进程与临时目录",
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    {
+      "theme": "dark",
+      "path": "docs/ui/screenshots/chat-markdown-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 228705,
+      "sha256": "974ad2a82daf31eef7a26926a98fba1d076dafba9da8ee544e9bdcd1e29cd3e7"
+    },
+    {
+      "theme": "light",
+      "path": "docs/ui/screenshots/chat-markdown-light-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 232658,
+      "sha256": "2f194e6aa800f4d0d584c192fb0872908dc1b83a0fe83a5f2ae931d6923df384"
+    }
+  ]
+}

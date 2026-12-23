@@ -28,11 +28,25 @@ const MALICIOUS_MARKDOWN = [
   '',
   '| 列 | 值 |',
   '| --- | --- |',
-  '| 公式 | $a^2+b^2=c^2$ |'
+  '| 公式 | $a^2+b^2=c^2$ |',
+  '',
+  '恶意公式 $\\href{javascript:alert(1)}{x}$ 不应生成链接或执行脚本',
+  '',
+  '图片公式 $\\includegraphics{https://evil.example/pixel.png}$ 不应生成图片或发起请求'
 ].join('\n');
 
 const DANGEROUS_SELECTOR =
-  'script, img, iframe, svg, object, embed, a, link, style, [onerror], [onload], [onclick], [src], [href], [style]';
+  'script, img, iframe, svg, object, embed, a, link, style, [onerror], [onload], [onclick], [src], [href]';
+
+/** KaTeX 会在自身排版节点上写入仅含数值/颜色的内联样式；其他元素不允许携带内联样式。 */
+function expectOnlyKatexInlineStyles(root: HTMLElement): void {
+  const styled = Array.from(root.querySelectorAll<HTMLElement>('[style]'));
+  for (const element of styled) {
+    expect(element.closest('.katex')).not.toBeNull();
+    const style = element.getAttribute('style') ?? '';
+    expect(style).not.toMatch(/url\s*\(|expression\s*\(|javascript:|@import/i);
+  }
+}
 
 function makeEntry(): LibraryEntry {
   return {
@@ -109,7 +123,9 @@ describe('SafeMarkdown', () => {
     expect(cells).toHaveLength(4);
     expect(cells[0]).toHaveTextContent('勾股定理');
     const cellMath = within(cells[1] as HTMLElement).getByRole('math');
-    expect(cellMath).toHaveTextContent('a^2 + b^2 = c^2');
+    expect(cellMath.querySelector('.katex .katex-html')).not.toBeNull();
+    expect(cellMath.textContent?.replace(/\s+/g, '')).toBe('a2+b2=c2');
+    expect(cellMath).not.toHaveTextContent('$');
     expect(cells[2]).toHaveTextContent('导数');
     expect(cells[3]!.querySelector('strong')).toHaveTextContent("f'(x)");
   });
@@ -166,13 +182,40 @@ describe('SafeMarkdown', () => {
     ].join('\n');
     const { container } = render(<SafeMarkdown markdown={markdown} />);
 
-    const formulas = container.querySelectorAll('[role="math"]');
+    const formulas = container.querySelectorAll<HTMLElement>('[role="math"]');
     expect(formulas).toHaveLength(2);
-    expect(formulas[0]).toHaveTextContent('E = mc^2');
-    expect(formulas[0]!.getAttribute('aria-label')).toContain('E = mc^2');
-    expect(formulas[1]).toHaveTextContent('\\int_0^1 x \\, dx = \\frac{1}{2}');
-    expect(formulas[1]!.getAttribute('aria-label')).toContain('\\int_0^1');
+    const inlineFormula = formulas[0]!;
+    const blockFormula = formulas[1]!;
+    expect(inlineFormula.querySelector('.library-md-math-inline .katex .katex-html')).not.toBeNull();
+    expect(inlineFormula.querySelector('.katex-display')).toBeNull();
+    expect(inlineFormula.textContent?.replace(/\s+/g, '')).toBe('E=mc2');
+    expect(inlineFormula.getAttribute('aria-label')).toContain('E = mc^2');
+    expect(blockFormula.querySelector('.library-md-math-block .katex-display .katex')).not.toBeNull();
+    expect(blockFormula.querySelector('.katex .mop .op-symbol')).not.toBeNull();
+    expect(blockFormula.querySelector('.katex .mfrac')).not.toBeNull();
+    expect(blockFormula.textContent).not.toContain('\\int_0^1');
+    expect(blockFormula.getAttribute('aria-label')).toContain('\\int_0^1');
+    expectOnlyKatexInlineStyles(container);
     expect(container.querySelector('img, script, iframe')).toBeNull();
+  });
+
+  it('渲染 Markdown 与公式时不发起网络请求（无 fetch/XHR）', () => {
+    const fetchSpy = vi.fn(() => Promise.reject(new Error('不应发起网络请求')));
+    const openSpy = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    try {
+      const { container } = render(
+        <SafeMarkdown markdown={'公式 $\\frac{a}{b} + \\int_0^1 x \\, dx$，**正文**。'} />
+      );
+      expect(container.querySelector('.library-md-math-inline .katex .katex-html')).not.toBeNull();
+      expect(container.querySelector('img, script, iframe')).toBeNull();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(openSpy).not.toHaveBeenCalled();
+    } finally {
+      globalThis.fetch = originalFetch;
+      openSpy.mockRestore();
+    }
   });
 });
 
@@ -181,6 +224,7 @@ describe('SafeMarkdown 安全边界', () => {
     const { container } = render(<SafeMarkdown markdown={MALICIOUS_MARKDOWN} />);
 
     expect(container.querySelectorAll(DANGEROUS_SELECTOR)).toHaveLength(0);
+    expectOnlyKatexInlineStyles(container);
     expect(container.querySelector('a')).toBeNull();
     expect(container.querySelector('img')).toBeNull();
 
@@ -195,6 +239,9 @@ describe('SafeMarkdown 安全边界', () => {
     expect(container.textContent).toContain('恶意链接');
     expect(container.textContent).toContain('正常链接');
     expect(container.textContent).not.toContain('javascript:');
+    expect(container.textContent).not.toContain('evil.example/pixel.png');
+    expect(container.querySelector('a[href]')).toBeNull();
+    expect(container.querySelectorAll('.library-md-math-inline .katex')).toHaveLength(3);
 
     expect(container.querySelector('h1')).toHaveTextContent('安全标题');
     expect(container.querySelector('strong')).toHaveTextContent('粗体');
@@ -229,6 +276,7 @@ describe('LibraryDigestView 消化产物安全渲染', () => {
     expect(within(rendered).getByRole('heading', { level: 1, name: '安全标题' })).toBeInTheDocument();
     expect(within(rendered).getByText('图片：示意图')).toBeInTheDocument();
     expect(rendered.querySelectorAll(DANGEROUS_SELECTOR)).toHaveLength(0);
+    expectOnlyKatexInlineStyles(rendered);
 
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /编辑|保存/ })).not.toBeInTheDocument();

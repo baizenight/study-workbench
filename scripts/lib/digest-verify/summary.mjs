@@ -1,19 +1,16 @@
 // 人类可读的验证结果摘要（纯文本，不直接写标准输出）。
+import { formatCheckList, formatDurationMs } from '../verify-summary.mjs';
+
 export function formatSummary(result) {
   const lines = [];
   lines.push('Ticket 13 本地消化 · Electron 真机 UI 验证');
   lines.push(`结论：${result.ok ? '通过' : '失败'}`);
-  lines.push(`耗时：${((result.durationMs ?? 0) / 1000).toFixed(1)}s`);
+  lines.push(`耗时：${formatDurationMs(result.durationMs)}`);
   lines.push(`视口：${result.options.width}x${result.options.height} @1x`);
   lines.push(`截图目录：${result.outDir}`);
   lines.push(`夹具目录：${result.fixturesDir}`);
   lines.push('');
-  const checks = Array.isArray(result.checks) ? result.checks : [];
-  const failed = checks.filter((check) => !check.ok);
-  lines.push(`检查：${checks.length - failed.length} 通过 / ${failed.length} 失败（共 ${checks.length} 项）`);
-  for (const check of checks) {
-    lines.push(check.ok ? `  ✓ ${check.name}` : `  ✗ ${check.name}：${check.error ?? '未知错误'}`);
-  }
+  lines.push(...formatCheckList(result.checks));
   const warnings = Array.isArray(result.warnings) ? result.warnings : [];
   if (warnings.length > 0) {
     lines.push('');

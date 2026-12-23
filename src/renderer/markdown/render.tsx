@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import katex from 'katex';
 import { isDangerousUrl } from './inline';
+import { MATH_LIMITS, MATH_LIMIT_NOTICES } from './limits';
 import type {
   MarkdownBlockNode,
   MarkdownDocument,
@@ -9,7 +11,119 @@ import type {
   TableAlignment
 } from './types';
 
-function renderInline(nodes: readonly MarkdownInlineNode[], keyPrefix: string): ReactNode[] {
+type MathRejection = 'too-long' | 'budget' | null;
+type MathFallbackReason = Exclude<MathRejection, null> | 'render-failed';
+
+interface MathBudget {
+  used: number;
+  totalChars: number;
+}
+
+interface MathFormulaProps {
+  value: string;
+  displayMode: boolean;
+  rejection: MathRejection;
+}
+
+const FORMULA_PREVIEW_CHARS = 160;
+
+function createMathBudget(): MathBudget {
+  return { used: 0, totalChars: 0 };
+}
+
+function reserveMathFormula(budget: MathBudget, value: string): MathRejection {
+  if (value.length > MATH_LIMITS.maxFormulaChars) return 'too-long';
+  if (
+    budget.used >= MATH_LIMITS.maxFormulasPerDocument ||
+    budget.totalChars + value.length > MATH_LIMITS.maxTotalFormulaChars
+  ) {
+    return 'budget';
+  }
+  budget.used += 1;
+  budget.totalChars += value.length;
+  return null;
+}
+
+function formulaPreview(value: string): string {
+  return value.length > FORMULA_PREVIEW_CHARS
+    ? `${value.slice(0, FORMULA_PREVIEW_CHARS)}…`
+    : value;
+}
+
+function fallbackNotice(reason: MathFallbackReason, value: string): string {
+  if (reason === 'too-long') return MATH_LIMIT_NOTICES.formulaTooLong(value.length);
+  if (reason === 'budget') return MATH_LIMIT_NOTICES.formulaBudget;
+  return MATH_LIMIT_NOTICES.renderFailed;
+}
+
+/**
+ * 本地 KaTeX 公式渲染组件：渲染前由调用方完成长度/文档预算检查；
+ * KaTeX 以 trust=false、throwOnError=true 在受控宿主节点内排版，失败时展示可读降级提示。
+ */
+function MathFormula({ value, displayMode, rejection }: MathFormulaProps): React.JSX.Element {
+  const hostRef = useRef<HTMLSpanElement>(null);
+  const [renderFailed, setRenderFailed] = useState(false);
+
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    if (!host) return undefined;
+    if (rejection !== null) {
+      host.replaceChildren();
+      setRenderFailed(false);
+      return () => {
+        host.replaceChildren();
+      };
+    }
+    try {
+      katex.render(value, host, {
+        displayMode,
+        output: 'html',
+        throwOnError: true,
+        trust: false,
+        strict: 'ignore',
+        maxExpand: MATH_LIMITS.maxMacroExpansions,
+        maxSize: MATH_LIMITS.maxDelimiterSizeEm
+      });
+      setRenderFailed(false);
+    } catch {
+      host.replaceChildren();
+      setRenderFailed(true);
+    }
+    return () => {
+      host.replaceChildren();
+    };
+  }, [displayMode, rejection, value]);
+
+  const fallbackReason: MathFallbackReason | null =
+    rejection ?? (renderFailed ? 'render-failed' : null);
+
+  return (
+    <>
+      <span
+        ref={hostRef}
+        className="library-md-math-visual"
+        aria-hidden="true"
+        hidden={fallbackReason !== null}
+      />
+      {fallbackReason !== null ? (
+        <span className="library-md-math-fallback">
+          {fallbackNotice(fallbackReason, value)}
+          {fallbackReason === 'too-long' ? null : (
+            <span className="library-md-math-fallback-source">
+              {`原文：${formulaPreview(value)}`}
+            </span>
+          )}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+function renderInline(
+  nodes: readonly MarkdownInlineNode[],
+  keyPrefix: string,
+  budget: MathBudget
+): ReactNode[] {
   return nodes.map((node, index) => {
     const key = `${keyPrefix}-i${index}`;
     switch (node.type) {
@@ -24,26 +138,28 @@ function renderInline(nodes: readonly MarkdownInlineNode[], keyPrefix: string): 
       case 'strong':
         return (
           <strong key={key} className="library-md-strong">
-            {renderInline(node.children, key)}
+            {renderInline(node.children, key, budget)}
           </strong>
         );
       case 'em':
         return (
           <em key={key} className="library-md-em">
-            {renderInline(node.children, key)}
+            {renderInline(node.children, key, budget)}
           </em>
         );
-      case 'math':
+      case 'math': {
+        const rejection = reserveMathFormula(budget, node.value);
         return (
           <span
             key={key}
             className="library-md-math-inline"
             role="math"
-            aria-label={`行内公式：${node.value}`}
+            aria-label={`行内公式：${formulaPreview(node.value)}`}
           >
-            {node.value}
+            <MathFormula value={node.value} displayMode={false} rejection={rejection} />
           </span>
         );
+      }
       case 'image': {
         const alt = node.alt.trim();
         const placeholder = alt.length > 0 ? `图片：${alt}` : '图片';
@@ -58,7 +174,7 @@ function renderInline(nodes: readonly MarkdownInlineNode[], keyPrefix: string): 
         const showUrl = url.length > 0 && !isDangerousUrl(url);
         return (
           <span key={key} className="library-md-link-text">
-            {renderInline(node.children, key)}
+            {renderInline(node.children, key, budget)}
             {showUrl ? (
               <span className="library-md-link-url">{` (${url})`}</span>
             ) : null}
@@ -121,26 +237,30 @@ function alignmentClass(alignment: TableAlignment | undefined): string | undefin
   return resolved === null ? undefined : `library-md-align-${resolved}`;
 }
 
-function renderListItems(items: readonly MarkdownListItem[], keyPrefix: string): ReactNode[] {
+function renderListItems(
+  items: readonly MarkdownListItem[],
+  keyPrefix: string,
+  budget: MathBudget
+): ReactNode[] {
   return items.map((item, index) => {
     const key = `${keyPrefix}-li${index}`;
     return (
       <li key={key}>
-        {renderInline(item.children, key)}
-        {item.nested.length > 0 ? renderBlocks(item.nested, key) : null}
+        {renderInline(item.children, key, budget)}
+        {item.nested.length > 0 ? renderBlocks(item.nested, key, budget) : null}
       </li>
     );
   });
 }
 
-function renderBlock(block: MarkdownBlockNode, key: string): ReactNode {
+function renderBlock(block: MarkdownBlockNode, key: string, budget: MathBudget): ReactNode {
   switch (block.type) {
     case 'heading':
-      return renderHeading(block.level, renderInline(block.children, key), key);
+      return renderHeading(block.level, renderInline(block.children, key, budget), key);
     case 'paragraph':
       return (
         <p key={key} className="library-md-paragraph">
-          {renderInline(block.children, key)}
+          {renderInline(block.children, key, budget)}
         </p>
       );
     case 'code':
@@ -151,23 +271,25 @@ function renderBlock(block: MarkdownBlockNode, key: string): ReactNode {
           </code>
         </pre>
       );
-    case 'math':
+    case 'math': {
+      const rejection = reserveMathFormula(budget, block.value);
       return (
         <div
           key={key}
           className="library-md-math-block"
           role="math"
-          aria-label={`块级公式：${block.value}`}
+          aria-label={`块级公式：${formulaPreview(block.value)}`}
         >
-          <span className="library-md-math-text">{block.value}</span>
+          <MathFormula value={block.value} displayMode rejection={rejection} />
         </div>
       );
+    }
     case 'hr':
       return <hr key={key} className="library-md-hr" />;
     case 'blockquote':
       return (
         <blockquote key={key} className="library-md-blockquote">
-          {renderBlocks(block.children, key)}
+          {renderBlocks(block.children, key, budget)}
         </blockquote>
       );
     case 'list':
@@ -178,13 +300,13 @@ function renderBlock(block: MarkdownBlockNode, key: string): ReactNode {
             className="library-md-list"
             start={block.start !== 1 ? block.start : undefined}
           >
-            {renderListItems(block.items, key)}
+            {renderListItems(block.items, key, budget)}
           </ol>
         );
       }
       return (
         <ul key={key} className="library-md-list">
-          {renderListItems(block.items, key)}
+          {renderListItems(block.items, key, budget)}
         </ul>
       );
     case 'table':
@@ -195,7 +317,7 @@ function renderBlock(block: MarkdownBlockNode, key: string): ReactNode {
               <tr>
                 {block.header.map((cell, cellIndex) => (
                   <th key={cellIndex} className={alignmentClass(block.alignments[cellIndex])}>
-                    {renderInline(cell, `${key}-th${cellIndex}`)}
+                    {renderInline(cell, `${key}-th${cellIndex}`, budget)}
                   </th>
                 ))}
               </tr>
@@ -208,7 +330,11 @@ function renderBlock(block: MarkdownBlockNode, key: string): ReactNode {
                       key={cellIndex}
                       className={alignmentClass(block.alignments[cellIndex])}
                     >
-                      {renderInline(row[cellIndex] ?? [], `${key}-td${rowIndex}-${cellIndex}`)}
+                      {renderInline(
+                        row[cellIndex] ?? [],
+                        `${key}-td${rowIndex}-${cellIndex}`,
+                        budget
+                      )}
                     </td>
                   ))}
                 </tr>
@@ -228,14 +354,19 @@ function renderBlock(block: MarkdownBlockNode, key: string): ReactNode {
   }
 }
 
-function renderBlocks(blocks: readonly MarkdownBlockNode[], keyPrefix: string): ReactNode[] {
-  return blocks.map((block, index) => renderBlock(block, `${keyPrefix}-b${index}`));
+function renderBlocks(
+  blocks: readonly MarkdownBlockNode[],
+  keyPrefix: string,
+  budget: MathBudget
+): ReactNode[] {
+  return blocks.map((block, index) => renderBlock(block, `${keyPrefix}-b${index}`, budget));
 }
 
 export function renderMarkdown(document: MarkdownDocument): React.JSX.Element {
+  const budget = createMathBudget();
   return (
     <div className="library-digest-markdown">
-      {renderBlocks(document.blocks, 'safe-markdown')}
+      {renderBlocks(document.blocks, 'safe-markdown', budget)}
     </div>
   );
 }
