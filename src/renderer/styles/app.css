@@ -3046,32 +3046,82 @@ html[data-window-maximized='true'] .app-main {
 
 .library-digest-markdown .library-md-math-inline {
   display: inline-block;
+  max-width: 100%;
   padding: 1px var(--space-1-5);
+  overflow-x: auto;
+  overflow-y: hidden;
   border-radius: var(--radius-xs);
   background: var(--color-accent-soft);
   color: var(--color-text);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  white-space: pre-wrap;
+  font-size: 1em;
+  line-height: 1.2;
+  vertical-align: middle;
+  white-space: normal;
 }
 
 .library-digest-markdown .library-md-math-block {
   display: block;
+  max-width: 100%;
   padding: var(--space-3) var(--space-4);
   overflow-x: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
   background: var(--color-bg);
   color: var(--color-text);
-  font-family: var(--font-mono);
   font-size: var(--text-sm);
-  line-height: 1.7;
+  line-height: 1.4;
   text-align: center;
-  white-space: pre-wrap;
+  white-space: normal;
 }
 
-.library-digest-markdown .library-md-math-text {
+.library-digest-markdown .library-md-math-visual {
   display: inline-block;
+  max-width: 100%;
+}
+
+.library-digest-markdown .library-md-math-block .library-md-math-visual {
+  display: block;
+}
+
+.library-digest-markdown .library-md-math-visual[hidden] {
+  display: none;
+}
+
+.library-digest-markdown .library-md-math-inline .katex {
+  font-size: 1.05em;
+}
+
+.library-digest-markdown .library-md-math-block .katex {
+  font-size: 1.1em;
+}
+
+.library-digest-markdown .library-md-math-block .katex-display {
+  margin: 0;
+}
+
+.library-digest-markdown .library-md-math-fallback {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--color-warning-soft);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.library-digest-markdown .library-md-math-fallback-source {
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .library-digest-markdown .library-md-image-placeholder {

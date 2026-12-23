@@ -20,6 +20,22 @@ export const MARKDOWN_LIMIT_NOTICES = {
   linkDepth: '链接嵌套层级超出安全上限，已降级为纯文本显示，请复制 Markdown 原文查看。'
 } as const;
 
+/** 单个公式与整篇文档的公式渲染预算（防止恶意/超大 LaTeX 拖垮界面）。 */
+export const MATH_LIMITS = {
+  maxFormulaChars: 2_000,
+  maxFormulasPerDocument: 200,
+  maxTotalFormulaChars: 20_000,
+  maxMacroExpansions: 1_000,
+  maxDelimiterSizeEm: 20
+} as const;
+
+export const MATH_LIMIT_NOTICES = {
+  formulaTooLong: (length: number): string =>
+    `公式过长（${length} 字符，超过上限 ${MATH_LIMITS.maxFormulaChars} 字符），已安全降级显示。`,
+  formulaBudget: '公式数量或总长度超出安全预算，已安全降级显示。',
+  renderFailed: '公式无法解析，已安全降级显示。'
+} as const;
+
 export interface ParseContext {
   nodeBudget: number;
   scanBudget: number;

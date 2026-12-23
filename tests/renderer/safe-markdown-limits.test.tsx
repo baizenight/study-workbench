@@ -7,6 +7,8 @@ import { parseInline } from '../../src/renderer/markdown/inline';
 import {
   MARKDOWN_LIMIT_NOTICES,
   MARKDOWN_LIMITS,
+  MATH_LIMITS,
+  MATH_LIMIT_NOTICES,
   createParseContext
 } from '../../src/renderer/markdown/limits';
 import { parseMarkdown } from '../../src/renderer/markdown/parser';
@@ -100,6 +102,65 @@ describe('SafeMarkdown 稳定性上限', () => {
 
     expect(container.textContent?.length).toBeGreaterThanOrEqual(5000);
     expect(container.querySelector('a')).toBeNull();
+  });
+
+  it('无效公式显示可读降级提示，不抛出且不显示未解析定界符', () => {
+    const markdown = [
+      '行内错误公式 $\\frac{1}{$ 后续正文。',
+      '',
+      '$$',
+      '\\notacommand{x}',
+      '$$'
+    ].join('\n');
+    const { container } = render(<SafeMarkdown markdown={markdown} />);
+
+    expect(container.querySelectorAll('.library-md-math-fallback')).toHaveLength(2);
+    expect(container.querySelectorAll('.katex')).toHaveLength(0);
+    expect(container.textContent).toContain(MATH_LIMIT_NOTICES.renderFailed);
+    expect(container.textContent).toContain('原文：\\frac{1}{');
+    expect(container.textContent).toContain('原文：\\notacommand{x}');
+    expect(container).not.toHaveTextContent('$');
+    expect(container.querySelectorAll('[role="math"]')).toHaveLength(2);
+  });
+
+  it('超过单条公式长度上限时跳过排版并显示可读降级提示', () => {
+    const overlong = 'x'.repeat(MATH_LIMITS.maxFormulaChars + 1);
+    const { container } = render(<SafeMarkdown markdown={`前文 $${overlong}$ 后文`} />);
+
+    expect(container.querySelectorAll('.library-md-math-fallback')).toHaveLength(1);
+    expect(container.querySelectorAll('.katex')).toHaveLength(0);
+    expect(container.textContent).toContain(
+      MATH_LIMIT_NOTICES.formulaTooLong(overlong.length)
+    );
+    expect(container).not.toHaveTextContent('$');
+    expect(container.textContent).toContain('后文');
+  });
+
+  it('公式数量超出文档预算时仅渲染预算内公式，其余显示可读降级提示', () => {
+    const markdown = Array.from({ length: MATH_LIMITS.maxFormulasPerDocument + 3 }, () => '$x$').join(
+      ' '
+    );
+    const { container } = render(<SafeMarkdown markdown={markdown} />);
+
+    expect(container.querySelectorAll('.katex')).toHaveLength(MATH_LIMITS.maxFormulasPerDocument);
+    expect(container.querySelectorAll('.library-md-math-fallback')).toHaveLength(3);
+    expect(container.textContent).toContain(MATH_LIMIT_NOTICES.formulaBudget);
+    expect(container.querySelectorAll('[role="math"]')).toHaveLength(
+      MATH_LIMITS.maxFormulasPerDocument + 3
+    );
+    expect(container).not.toHaveTextContent('$');
+  });
+
+  it('公式总字符数超出文档预算时后续公式降级显示', () => {
+    const body = 'x'.repeat(MATH_LIMITS.maxFormulaChars - 10);
+    const formula = `$\\text{${body}}$`;
+    const markdown = Array.from({ length: 11 }, () => formula).join(' ');
+    const { container } = render(<SafeMarkdown markdown={markdown} />);
+
+    expect(container.querySelectorAll('.katex')).toHaveLength(10);
+    expect(container.querySelectorAll('.library-md-math-fallback')).toHaveLength(1);
+    expect(container.textContent).toContain(MATH_LIMIT_NOTICES.formulaBudget);
+    expect(container).not.toHaveTextContent('$');
   });
 
   it('未闭合与畸形标记不会抛出且保留为安全文本', () => {

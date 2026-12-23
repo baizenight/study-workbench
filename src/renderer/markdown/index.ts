@@ -6,7 +6,7 @@
 export { SafeMarkdown, type SafeMarkdownProps } from './SafeMarkdown';
 export { parseMarkdown } from './parser';
 export { renderMarkdown } from './render';
-export { MARKDOWN_LIMITS, MARKDOWN_LIMIT_NOTICES } from './limits';
+export { MARKDOWN_LIMITS, MARKDOWN_LIMIT_NOTICES, MATH_LIMITS, MATH_LIMIT_NOTICES } from './limits';
 export { MarkdownErrorBoundary, MARKDOWN_RENDER_ERROR_MESSAGE } from './ErrorBoundary';
 export type {
   MarkdownDocument,

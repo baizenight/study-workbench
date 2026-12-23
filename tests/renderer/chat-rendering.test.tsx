@@ -48,7 +48,17 @@ const MARKDOWN_MATH_FIXTURE = [
 ].join('\n');
 
 const DANGEROUS_SELECTOR =
-  'script, img, iframe, svg, object, embed, a, link, style, [onerror], [onload], [onclick], [src], [href], [style]';
+  'script, img, iframe, svg, object, embed, a, link, style, [onerror], [onload], [onclick], [src], [href]';
+
+/** KaTeX 会在自身排版节点上写入纯数值的间距/高度内联样式；其他元素不允许携带内联样式。 */
+function expectOnlyKatexInlineStyles(root: HTMLElement): void {
+  const styled = Array.from(root.querySelectorAll<HTMLElement>('[style]'));
+  for (const element of styled) {
+    expect(element.closest('.katex')).not.toBeNull();
+    const style = element.getAttribute('style') ?? '';
+    expect(style).not.toMatch(/url\s*\(|expression\s*\(|javascript:|@import/i);
+  }
+}
 
 function createAbortError(): Error {
   const error = new Error('已取消生成');
@@ -224,11 +234,18 @@ describe('对话消息 Markdown 与数学公式渲染', () => {
 
     const mathNodes = within(assistant).getAllByRole('math');
     expect(mathNodes).toHaveLength(2);
-    expect(mathNodes[0]).toHaveTextContent('F = ma');
-    expect(mathNodes[0]).toHaveAttribute('aria-label', '行内公式：F = ma');
-    expect(mathNodes[1]).toHaveTextContent('a = \\frac{F}{m}');
-    expect(mathNodes[1]).toHaveAttribute('aria-label', '块级公式：a = \\frac{F}{m}');
+    const inlineMath = mathNodes[0]!;
+    const blockMath = mathNodes[1]!;
+    expect(inlineMath).toHaveAttribute('aria-label', '行内公式：F = ma');
+    expect(inlineMath.querySelector('.katex .katex-html')).not.toBeNull();
+    expect(inlineMath.querySelector('.katex-display')).toBeNull();
+    expect(inlineMath.textContent?.replace(/\s+/g, '')).toBe('F=ma');
+    expect(blockMath).toHaveAttribute('aria-label', '块级公式：a = \\frac{F}{m}');
+    expect(blockMath.querySelector('.katex-display .katex .katex-html')).not.toBeNull();
+    expect(blockMath.querySelector('.katex .mfrac')).not.toBeNull();
+    expect(blockMath.textContent).not.toContain('\\frac');
     expect(assistant).not.toHaveTextContent('$');
+    expectOnlyKatexInlineStyles(assistant);
 
     expect(assistant.querySelectorAll(DANGEROUS_SELECTOR)).toHaveLength(0);
     expect(assistant).toHaveTextContent('<script>window.__xss = true</script>');
@@ -239,7 +256,12 @@ describe('对话消息 Markdown 与数学公式渲染', () => {
   it('流式输出过程中逐步渲染 Markdown 与公式，停止后保留已生成片段并可重试', async () => {
     const gated = createGatedRuntime((attempt) =>
       attempt === 1
-        ? ['## 推导过程\n\n', '行内公式 $a^2 + b^2 = c^2$。\n\n', '$$\nE = mc^2\n$$']
+        ? [
+            '## 推导过程\n\n',
+            '行内公式 $a^2 + b^2 = c^2$。\n\n',
+            '$$\na = \\frac{F}{m}\n$$',
+            '\n\n停止后不应出现的结尾'
+          ]
         : ['## 重新推导\n\n', '结论 $F = ma$。']
     );
     await startHarness({ runtime: gated.runtime });
@@ -264,10 +286,28 @@ describe('对话消息 Markdown 与数学公式渲染', () => {
     });
     await waitFor(() => {
       const inlineMath = within(firstAssistant).getByRole('math');
-      expect(inlineMath).toHaveTextContent('a^2 + b^2 = c^2');
+      expect(inlineMath.querySelector('.katex .katex-html')).not.toBeNull();
+      expect(inlineMath.textContent?.replace(/\s+/g, '')).toBe('a2+b2=c2');
     });
     expect(within(firstAssistant).getAllByRole('math')).toHaveLength(1);
     expect(firstAssistant).not.toHaveTextContent('$');
+    expectOnlyKatexInlineStyles(firstAssistant);
+
+    await act(async () => {
+      gated.releaseNextChunk();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      const blockMath = firstAssistant.querySelector('.library-md-math-block');
+      expect(blockMath).not.toBeNull();
+      expect(blockMath?.querySelector('.katex-display .katex .katex-html')).not.toBeNull();
+      expect(blockMath?.querySelector('.mfrac')).not.toBeNull();
+    });
+    expect(within(firstAssistant).getAllByRole('math')).toHaveLength(2);
+    expect(within(firstAssistant).getByRole('status')).toHaveTextContent('正在生成…');
+    expect(firstAssistant).not.toHaveTextContent('$');
+    expect(firstAssistant).not.toHaveTextContent('\\frac');
+    expectOnlyKatexInlineStyles(firstAssistant);
 
     await user.click(within(getMain()).getByRole('button', { name: '停止生成' }));
     await waitFor(() => {
@@ -277,8 +317,16 @@ describe('对话消息 Markdown 与数学公式渲染', () => {
     expect(
       within(firstAssistant).getByRole('heading', { level: 2, name: '推导过程' })
     ).toBeInTheDocument();
-    expect(within(firstAssistant).getByRole('math')).toHaveTextContent('a^2 + b^2 = c^2');
-    expect(within(firstAssistant).queryByText(/E = mc/)).not.toBeInTheDocument();
+    const stoppedMathNodes = within(firstAssistant).getAllByRole('math');
+    expect(stoppedMathNodes).toHaveLength(2);
+    const stoppedInlineMath = stoppedMathNodes[0]!;
+    expect(stoppedInlineMath.querySelector('.katex .katex-html')).not.toBeNull();
+    expect(stoppedInlineMath.textContent?.replace(/\s+/g, '')).toBe('a2+b2=c2');
+    const stoppedBlockMath = firstAssistant.querySelector('.library-md-math-block');
+    expect(stoppedBlockMath?.querySelector('.katex-display .katex .katex-html')).not.toBeNull();
+    expect(stoppedBlockMath?.querySelector('.mfrac')).not.toBeNull();
+    expect(stoppedBlockMath).not.toHaveTextContent('\\frac');
+    expect(firstAssistant).not.toHaveTextContent('停止后不应出现的结尾');
     expect(within(getMain()).queryByRole('button', { name: '停止生成' })).not.toBeInTheDocument();
 
     gated.releaseAllChunks();
@@ -290,9 +338,13 @@ describe('对话消息 Markdown 与数学公式渲染', () => {
       expect(
         within(secondAssistant).getByRole('heading', { level: 2, name: '重新推导' })
       ).toBeInTheDocument();
-      expect(within(secondAssistant).getByRole('math')).toHaveTextContent('F = ma');
+      const retryMath = within(secondAssistant).getByRole('math');
+      expect(retryMath.querySelector('.katex .katex-html')).not.toBeNull();
+      expect(retryMath.textContent?.replace(/\s+/g, '')).toBe('F=ma');
       expect(within(secondAssistant).queryByRole('status')).not.toBeInTheDocument();
     });
+    expect(secondAssistant).not.toHaveTextContent('$');
+    expectOnlyKatexInlineStyles(secondAssistant);
     expect(within(firstAssistant).getByText('已停止生成')).toBeInTheDocument();
     expect(within(firstAssistant).queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
     expect(within(secondAssistant).queryByRole('button', { name: '重试' })).not.toBeInTheDocument();
