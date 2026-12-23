@@ -13,6 +13,8 @@ import { createMockProviderAdapter } from '../../src/main/backend/mock-provider'
 import type { ProviderAdapter } from '../../src/main/backend/provider-adapter';
 import { openTimerStore, type TimerStore } from '../../src/main/backend/timer-store';
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
+import { openWhiteNoiseStore, type WhiteNoiseStore } from '../../src/main/backend/white-noise-store';
+import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import { CHAT_STREAM_EVENT, type WorkbenchApi } from '../../src/shared/contract';
 import type { ChatStreamEvent } from '../../src/shared/chat';
@@ -112,6 +114,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
 
   let store: WorkbenchStore;
   let timerStore: TimerStore;
+  let whiteNoiseStore: WhiteNoiseStore;
   const ipc = createFakeIpcMain();
 
   const openStores = async (): Promise<void> => {
@@ -136,6 +139,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       ...(options.chatMakeId ? { makeId: options.chatMakeId } : {}),
       ...(options.chatNow ? { now: options.chatNow } : {})
     });
+    whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
   };
 
   const register = (): void => {
@@ -151,6 +155,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
         ipc.emit(CHAT_STREAM_EVENT, event);
       }
     });
+    registerWhiteNoiseIpc(ipc.ipcMain, whiteNoiseStore, { isTrustedSender: () => true });
   };
 
   await openStores();
@@ -169,12 +174,14 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     restart: async () => {
       await chatService.dispose();
       await store.dispose();
+      await whiteNoiseStore.dispose();
       await openStores();
       register();
     },
     dispose: async () => {
       await chatService.dispose();
       await store.dispose();
+      await whiteNoiseStore.dispose();
       await removeTempDir(dataRoot);
     }
   };

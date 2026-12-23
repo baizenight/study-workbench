@@ -1,0 +1,639 @@
+{
+  "script": "scripts/verify-white-noise.mjs",
+  "generatedAt": "2026-12-23T04:54:37.180Z",
+  "audibleListening": false,
+  "audibleNote": "本脚本仅验证真实 Electron 中的 Web Audio 节点、解码、状态与界面行为，不包含人工听测，可听性未由脚本验证。",
+  "checks": [
+    {
+      "name": "空态：未导入音频时显示空态引导且尚未创建 AudioContext",
+      "ok": true
+    },
+    {
+      "name": "导入音频：文件选择框一次导入多个文件，非法格式被跳过且不影响合法音频",
+      "ok": true
+    },
+    {
+      "name": "计时器与播放：新增科目开始计时，选择并播放雨声音频（真实 Web Audio 节点）",
+      "ok": true
+    },
+    {
+      "name": "音量：中间值、0 严格静音、100 与恢复 45%",
+      "ok": true
+    },
+    {
+      "name": "暂停/恢复：暂停释放节点并 suspend，恢复不重复解码且维持 45% 音量",
+      "ok": true
+    },
+    {
+      "name": "解码失败：损坏 WAV 给出可读错误、不显示播放中且可重试",
+      "ok": true
+    },
+    {
+      "name": "暗色截图：计时器运行 + 白噪音播放中（含列表、音量、跳过提示）",
+      "ok": true
+    },
+    {
+      "name": "切页不中断：切到主页再返回，白噪音源未停止、上下文未关闭且计时器继续",
+      "ok": true
+    },
+    {
+      "name": "真实最小化后计时持续推进、播放与音量保持：点击最小化按钮并通过第二实例恢复",
+      "ok": true
+    },
+    {
+      "name": "删除当前播放音频：停止播放、释放活动源并回退选中项",
+      "ok": true
+    },
+    {
+      "name": "亮色截图 + 重启持久化：关闭应用后用同一数据目录重启，列表保留且可继续播放",
+      "ok": true
+    },
+    {
+      "name": "删除全部剩余音频后恢复空态引导",
+      "ok": true
+    },
+    {
+      "name": "离线与安全：运行期间无外部网络请求、无未处理异常/错误日志",
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    {
+      "theme": "dark",
+      "path": "docs/ui/screenshots/white-noise-timer-dark-1512x1400.png",
+      "width": 1512,
+      "height": 1400,
+      "bytes": 542459
+    },
+    {
+      "theme": "light",
+      "path": "docs/ui/screenshots/white-noise-timer-light-1512x1400.png",
+      "width": 1512,
+      "height": 1400,
+      "bytes": 611064
+    }
+  ],
+  "probe": {
+    "playing": {
+      "contexts": [
+        {
+          "id": 1,
+          "state": "running",
+          "events": [],
+          "closed": false
+        }
+      ],
+      "sources": [
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
+        },
+        {
+          "started": true,
+          "stopped": false,
+          "loop": true,
+          "startAt": 1798001679783,
+          "stopAt": null
+        }
+      ],
+      "gains": [
+        0.6000000238418579,
+        0.6000000238418579,
+        0.6000000238418579
+      ],
+      "decodeCalls": 2,
+      "resumeCalls": 0,
+      "suspendCalls": 0,
+      "closeCalls": 0
+    },
+    "muted": {
+      "contexts": [
+        {
+          "id": 1,
+          "state": "running",
+          "events": [],
+          "closed": false
+        }
+      ],
+      "sources": [
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
+        },
+        {
+          "started": true,
+          "stopped": false,
+          "loop": true,
+          "startAt": 1798001679783,
+          "stopAt": null
+        }
+      ],
+      "gains": [
+        0.6000000238418579,
+        0.6000000238418579,
+        0
+      ],
+      "decodeCalls": 2,
+      "resumeCalls": 0,
+      "suspendCalls": 0,
+      "closeCalls": 0
+    },
+    "volume45": {
+      "contexts": [
+        {
+          "id": 1,
+          "state": "running",
+          "events": [],
+          "closed": false
+        }
+      ],
+      "sources": [
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
+        },
+        {
+          "started": true,
+          "stopped": false,
+          "loop": true,
+          "startAt": 1798001679783,
+          "stopAt": null
+        }
+      ],
+      "gains": [
+        0.6000000238418579,
+        0.6000000238418579,
+        0.44999998807907104
+      ],
+      "decodeCalls": 2,
+      "resumeCalls": 0,
+      "suspendCalls": 0,
+      "closeCalls": 0
+    },
+    "paused": {
+      "contexts": [
+        {
+          "id": 1,
+          "state": "suspended",
+          "events": [
+            "suspend"
+          ],
+          "closed": false
+        }
+      ],
+      "sources": [
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679783,
+          "stopAt": 1798001679799
+        }
+      ],
+      "gains": [
+        0.6000000238418579,
+        0.6000000238418579,
+        0.44999998807907104
+      ],
+      "decodeCalls": 2,
+      "resumeCalls": 0,
+      "suspendCalls": 1,
+      "closeCalls": 0
+    },
+    "resumed": {
+      "contexts": [
+        {
+          "id": 1,
+          "state": "running",
+          "events": [
+            "suspend",
+            "resume"
+          ],
+          "closed": false
+        }
+      ],
+      "sources": [
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679783,
+          "stopAt": 1798001679799
+        },
+        {
+          "started": true,
+          "stopped": false,
+          "loop": true,
+          "startAt": 1798001679822,
+          "stopAt": null
+        }
+      ],
+      "gains": [
+        0.6000000238418579,
+        0.6000000238418579,
+        0.44999998807907104,
+        0.44999998807907104
+      ],
+      "decodeCalls": 2,
+      "resumeCalls": 1,
+      "suspendCalls": 1,
+      "closeCalls": 0
+    },
+    "decodeFailed": {
+      "contexts": [
+        {
+          "id": 1,
+          "state": "suspended",
+          "events": [
+            "suspend",
+            "resume",
+            "suspend"
+          ],
+          "closed": false
+        }
+      ],
+      "sources": [
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679783,
+          "stopAt": 1798001679799
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679822,
+          "stopAt": 1798001679971
+        }
+      ],
+      "gains": [
+        0.6000000238418579,
+        0.6000000238418579,
+        0.44999998807907104,
+        0.44999998807907104
+      ],
+      "decodeCalls": 3,
+      "resumeCalls": 1,
+      "suspendCalls": 2,
+      "closeCalls": 0
+    },
+    "afterPageSwitch": {
+      "contexts": [
+        {
+          "id": 1,
+          "state": "running",
+          "events": [
+            "suspend",
+            "resume",
+            "suspend",
+            "resume"
+          ],
+          "closed": false
+        }
+      ],
+      "sources": [
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679783,
+          "stopAt": 1798001679799
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679822,
+          "stopAt": 1798001679971
+        },
+        {
+          "started": true,
+          "stopped": false,
+          "loop": true,
+          "startAt": 1798001680317,
+          "stopAt": null
+        }
+      ],
+      "gains": [
+        0.6000000238418579,
+        0.6000000238418579,
+        0.44999998807907104,
+        0.44999998807907104,
+        0.44999998807907104
+      ],
+      "decodeCalls": 4,
+      "resumeCalls": 2,
+      "suspendCalls": 2,
+      "closeCalls": 0
+    },
+    "afterMinimize": {
+      "contexts": [
+        {
+          "id": 1,
+          "state": "running",
+          "events": [
+            "suspend",
+            "resume",
+            "suspend",
+            "resume"
+          ],
+          "closed": false
+        }
+      ],
+      "sources": [
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679783,
+          "stopAt": 1798001679799
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679822,
+          "stopAt": 1798001679971
+        },
+        {
+          "started": true,
+          "stopped": false,
+          "loop": true,
+          "startAt": 1798001680317,
+          "stopAt": null
+        }
+      ],
+      "gains": [
+        0.6000000238418579,
+        0.6000000238418579,
+        0.44999998807907104,
+        0.44999998807907104,
+        0.44999998807907104
+      ],
+      "decodeCalls": 4,
+      "resumeCalls": 2,
+      "suspendCalls": 2,
+      "closeCalls": 0,
+      "timerText": "00:06"
+    },
+    "afterDelete": {
+      "contexts": [
+        {
+          "id": 1,
+          "state": "suspended",
+          "events": [
+            "suspend",
+            "resume",
+            "suspend",
+            "resume",
+            "suspend"
+          ],
+          "closed": false
+        }
+      ],
+      "sources": [
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679064,
+          "stopAt": 1798001679627
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679633,
+          "stopAt": 1798001679783
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679783,
+          "stopAt": 1798001679799
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001679822,
+          "stopAt": 1798001679971
+        },
+        {
+          "started": true,
+          "stopped": true,
+          "loop": true,
+          "startAt": 1798001680317,
+          "stopAt": 1798001685240
+        }
+      ],
+      "gains": [
+        0.6000000238418579,
+        0.6000000238418579,
+        0.44999998807907104,
+        0.44999998807907104,
+        0.44999998807907104
+      ],
+      "decodeCalls": 4,
+      "resumeCalls": 2,
+      "suspendCalls": 3,
+      "closeCalls": 0
+    }
+  },
+  "storage": {
+    "afterImport": {
+      "manifest": {
+        "version": 1,
+        "tracks": [
+          {
+            "id": "wn_77f2609c-33e7-44a5-b6e3-811bf24f37ef",
+            "name": "雨声测试.wav",
+            "extension": ".wav",
+            "mimeType": "audio/wav",
+            "size": 176444,
+            "importedAt": "2026-12-23T04:54:38.575Z"
+          },
+          {
+            "id": "wn_b91d352a-2eb4-4a4b-ac25-6b0b516a87e9",
+            "name": "海浪测试.wav",
+            "extension": ".wav",
+            "mimeType": "audio/wav",
+            "size": 176444,
+            "importedAt": "2026-12-23T04:54:38.578Z"
+          },
+          {
+            "id": "wn_45cbd29e-636b-42ca-bdaf-55007b420176",
+            "name": "坏文件.wav",
+            "extension": ".wav",
+            "mimeType": "audio/wav",
+            "size": 4096,
+            "importedAt": "2026-12-23T04:54:38.580Z"
+          }
+        ]
+      },
+      "audioFiles": [
+        "wn_45cbd29e-636b-42ca-bdaf-55007b420176.wav",
+        "wn_77f2609c-33e7-44a5-b6e3-811bf24f37ef.wav",
+        "wn_b91d352a-2eb4-4a4b-ac25-6b0b516a87e9.wav"
+      ]
+    },
+    "afterRestart": {
+      "manifest": {
+        "version": 1,
+        "tracks": [
+          {
+            "id": "wn_b91d352a-2eb4-4a4b-ac25-6b0b516a87e9",
+            "name": "海浪测试.wav",
+            "extension": ".wav",
+            "mimeType": "audio/wav",
+            "size": 176444,
+            "importedAt": "2026-12-23T04:54:38.578Z"
+          },
+          {
+            "id": "wn_45cbd29e-636b-42ca-bdaf-55007b420176",
+            "name": "坏文件.wav",
+            "extension": ".wav",
+            "mimeType": "audio/wav",
+            "size": 4096,
+            "importedAt": "2026-12-23T04:54:38.580Z"
+          }
+        ]
+      },
+      "audioFiles": [
+        "wn_45cbd29e-636b-42ca-bdaf-55007b420176.wav",
+        "wn_b91d352a-2eb4-4a4b-ac25-6b0b516a87e9.wav"
+      ]
+    },
+    "final": {
+      "manifest": {
+        "version": 1,
+        "tracks": []
+      },
+      "audioFiles": []
+    }
+  },
+  "minimize": {
+    "nativeMinimized": true,
+    "documentHidden": false,
+    "hiddenAfterClick": false,
+    "timerBefore": "00:03",
+    "restoredNativeMinimized": false,
+    "restoredDocumentHidden": false,
+    "timerAfter": "00:06",
+    "timerAdvanced": true
+  },
+  "network": {
+    "requestCount": 0,
+    "requestUrls": [],
+    "externalRequestCount": 0
+  },
+  "diagnostics": {
+    "errors": [],
+    "ignored": []
+  },
+  "notes": [],
+  "ok": true
+}

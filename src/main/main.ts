@@ -13,6 +13,8 @@ import {
 } from './backend/ipc';
 import { registerTimerIpc } from './backend/timer-ipc';
 import { openTimerStore, type TimerStore } from './backend/timer-store';
+import { registerWhiteNoiseIpc } from './backend/white-noise-ipc';
+import { openWhiteNoiseStore, type WhiteNoiseStore } from './backend/white-noise-store';
 import { openWorkbenchStore, type WorkbenchStore } from './backend/workbench-store';
 import { ChatService } from './backend/chat-service';
 import { registerChatIpc } from './backend/chat-ipc';
@@ -37,8 +39,10 @@ let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
 let timerStore: TimerStore | null = null;
 let chatService: ChatService | null = null;
+let whiteNoiseStore: WhiteNoiseStore | null = null;
 let ipcRegistered = false;
 let libraryDisposeTaskRegistered = false;
+let whiteNoiseDisposeTaskRegistered = false;
 let activeCloseHandshake: CloseHandshake | null = null;
 let currentTheme: Theme = 'dark';
 
@@ -97,9 +101,20 @@ function sendChatStreamEvent(event: ChatStreamEvent): void {
   mainWindow.webContents.send(CHAT_STREAM_EVENT, event);
 }
 
+function registerWhiteNoiseDisposeTask(noiseStore: WhiteNoiseStore): void {
+  if (whiteNoiseDisposeTaskRegistered) return;
+  whiteNoiseDisposeTaskRegistered = true;
+  registerShutdownTask({
+    name: 'white-noise-store-dispose',
+    run: () => noiseStore.dispose(),
+    timeoutMs: 5000
+  });
+}
+
 async function ensureBackend(): Promise<WorkbenchStore> {
   let workbenchStore = store;
   let activeTimerStore = timerStore;
+  let activeWhiteNoiseStore = whiteNoiseStore;
   if (!workbenchStore) {
     workbenchStore = await openWorkbenchStore({
       dataRoot: resolveDataRoot(),
@@ -118,6 +133,11 @@ async function ensureBackend(): Promise<WorkbenchStore> {
   if (!activeTimerStore) {
     activeTimerStore = await openTimerStore({ dataRoot: resolveDataRoot() });
     timerStore = activeTimerStore;
+  }
+  if (!activeWhiteNoiseStore) {
+    activeWhiteNoiseStore = await openWhiteNoiseStore({ dataRoot: resolveDataRoot() });
+    whiteNoiseStore = activeWhiteNoiseStore;
+    registerWhiteNoiseDisposeTask(activeWhiteNoiseStore);
   }
   if (!ipcRegistered) {
     const isTrustedSender = createIpcSenderGuard(navigationPolicy);
@@ -140,6 +160,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
         activeCloseHandshake?.confirm();
       }
     });
+    registerWhiteNoiseIpc(ipcMain, activeWhiteNoiseStore, { isTrustedSender });
     registerBootThemeIpc(ipcMain, () => currentTheme, { isTrustedSender });
     registerWindowControlIpc(ipcMain, () => mainWindow, { isTrustedSender });
     ipcRegistered = true;

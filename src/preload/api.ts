@@ -49,6 +49,14 @@ import type {
   LibrarySnapshot,
   LibrarySourceContent
 } from '../shared/library';
+import type {
+  DeleteWhiteNoiseTrackRequest,
+  ImportWhiteNoiseFilesRequest,
+  ReadWhiteNoiseAudioRequest,
+  WhiteNoiseAudioContent,
+  WhiteNoiseImportResult,
+  WhiteNoiseSnapshot
+} from '../shared/white-noise';
 
 export type InvokeFn = (channel: string, payload?: unknown) => Promise<unknown>;
 export type SubscribeAppCloseRequestFn = (listener: () => void) => () => void;
@@ -188,6 +196,14 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.stopChatMessage, input) as Promise<ChatSnapshot>,
     retryChatMessage: (input: RetryChatMessageRequest) =>
       invoke(IPC_CHANNELS.retryChatMessage, input) as Promise<ChatSnapshot>,
+    getWhiteNoiseSnapshot: () =>
+      invoke(IPC_CHANNELS.getWhiteNoiseSnapshot) as Promise<WhiteNoiseSnapshot>,
+    importWhiteNoiseFiles: (input: ImportWhiteNoiseFilesRequest) =>
+      invoke(IPC_CHANNELS.importWhiteNoiseFiles, input) as Promise<WhiteNoiseImportResult>,
+    deleteWhiteNoiseTrack: (input: DeleteWhiteNoiseTrackRequest) =>
+      invoke(IPC_CHANNELS.deleteWhiteNoiseTrack, input) as Promise<WhiteNoiseSnapshot>,
+    readWhiteNoiseAudio: (input: ReadWhiteNoiseAudioRequest) =>
+      invoke(IPC_CHANNELS.readWhiteNoiseAudio, input) as Promise<WhiteNoiseAudioContent>,
     onAppCloseRequest: (listener: () => void) => subscribeAppCloseRequest(listener),
     onChatStream: (listener: (event: ChatStreamEvent) => void) =>
       subscribeChatStream(listener)

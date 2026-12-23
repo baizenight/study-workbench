@@ -19,6 +19,7 @@ import { ROUTES, isKnownRoute } from './router';
 import { TimerProvider } from './timer/TimerContext';
 import { TodoProvider } from './todo/TodoProvider';
 import { useHashRoute } from './useHashRoute';
+import { WhiteNoiseProvider } from './white-noise/WhiteNoiseContext';
 
 function renderRoute(route: string, snapshot: Snapshot, actions: WorkbenchActions): React.JSX.Element {
   if (!isKnownRoute(route)) {
@@ -179,7 +180,9 @@ function WorkbenchShell(): React.JSX.Element {
 export function App(): React.JSX.Element {
   return (
     <TimerProvider api={window.workbench}>
-      <WorkbenchShell />
+      <WhiteNoiseProvider api={window.workbench}>
+        <WorkbenchShell />
+      </WhiteNoiseProvider>
     </TimerProvider>
   );
 }

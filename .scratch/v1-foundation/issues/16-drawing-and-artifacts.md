@@ -2,7 +2,7 @@
 
 **What to build:** 对话内绘图能力：可输出 Mermaid 图、SVG 图、函数图、几何图并在消息中直接渲染；可将绘图或生成内容保存为工作区**产物文件**；产物文件持久化在工作区中，可被查看与导出。绘图与产物写入作为应用内工具接入 `AgentRuntime`，按预设工具权限（绘图、产物文件写入）控制是否可用；渲染依赖本地打包资源，离线可用。
 
-**Blocked by:** 03：对话内核与 AgentRuntime
+**Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；03b：工作界面渲染与布局骨架；03c：真实运行时与模型切换
 
 **Status:** ready-for-agent
 

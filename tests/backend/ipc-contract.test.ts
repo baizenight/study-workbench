@@ -9,6 +9,8 @@ import { createMockAgentRuntime } from '../../src/main/backend/mock-agent-runtim
 import { FileThreadRepository } from '../../src/main/backend/thread-repository';
 import { openTimerStore } from '../../src/main/backend/timer-store';
 import { registerTimerIpc } from '../../src/main/backend/timer-ipc';
+import { openWhiteNoiseStore } from '../../src/main/backend/white-noise-store';
+import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import {
   BOOT_THEME_CHANNEL,
@@ -101,11 +103,13 @@ describe('typed IPC 约定与 preload API', () => {
     const store = await openTestStore(dataRoot);
     const timerStore = await openTimerStore({ dataRoot });
     const chatService = createTestChatService(dataRoot, store);
+    const whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
     const { ipcMain, invoke, channels } = createFakeIpcMain();
     const onAppCloseConfirmed = vi.fn();
     registerWorkbenchIpc(ipcMain, store, TRUST_ALL);
     registerTimerIpc(ipcMain, timerStore, { ...TRUST_ALL, onAppCloseConfirmed });
     registerChatIpc(ipcMain, chatService, { ...TRUST_ALL, sendEvent: () => undefined });
+    registerWhiteNoiseIpc(ipcMain, whiteNoiseStore, TRUST_ALL);
 
     const expectedChannels = Object.values(IPC_CHANNELS);
     const expectedChannelCount = Object.keys(IPC_CHANNELS).length;
@@ -348,6 +352,7 @@ describe('typed IPC 约定与 preload API', () => {
     const store = await openTestStore(dataRoot);
     const timerStore = await openTimerStore({ dataRoot });
     const chatService = createTestChatService(dataRoot, store);
+    const whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
     const { ipcMain, invoke } = createFakeIpcMain();
     const onAppCloseConfirmed = vi.fn();
     const isTrustedSender = createIpcSenderGuard({
@@ -356,6 +361,7 @@ describe('typed IPC 约定与 preload API', () => {
     registerWorkbenchIpc(ipcMain, store, { isTrustedSender });
     registerTimerIpc(ipcMain, timerStore, { isTrustedSender, onAppCloseConfirmed });
     registerChatIpc(ipcMain, chatService, { isTrustedSender, sendEvent: () => undefined });
+    registerWhiteNoiseIpc(ipcMain, whiteNoiseStore, { isTrustedSender });
     const rejection = '拒绝来自不受信任来源的请求';
 
     const channels = Object.values(IPC_CHANNELS);
