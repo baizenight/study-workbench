@@ -1,6 +1,12 @@
 import { promises as fs, type Stats } from 'node:fs';
 import path from 'node:path';
-import { writeTextAtomic } from './fs-utils';
+import {
+  sanitizeFilenameStamp,
+  writeTextAtomic,
+  writeUniqueBackup
+} from './fs-store';
+
+export { SerialQueue } from './fs-store';
 
 export const LIBRARY_SOURCES_DIR = 'sources';
 export const LIBRARY_DIGESTED_DIR = 'digested';
@@ -80,29 +86,10 @@ export async function lstatIfExists(target: string): Promise<Stats | undefined> 
   }
 }
 
-/** 可复用的串行队列：保证同一存储实例的写入/读取按调用顺序执行。 */
-export class SerialQueue {
-  private queue: Promise<unknown> = Promise.resolve();
-
-  enqueue<T>(task: () => Promise<T>): Promise<T> {
-    const run = this.queue.then(task, task);
-    this.queue = run.then(
-      () => undefined,
-      () => undefined
-    );
-    return run;
-  }
-
-  drain(): Promise<void> {
-    return this.enqueue(async () => undefined);
-  }
-}
-
 /**
  * 安全文件系统基础设施：
  * - 所有路径先做词法包含检查，再逐级 lstat 拒绝符号链接/重解析点，并用 realpath 二次确认未越界；
- * - 原子写、互斥备份、删除/重命名都经过可注入钩子，便于故障注入测试。
- * 设计为后续其它本地 store 可复用；本次不迁移其它票的存储。
+ * - 原子写、互斥备份、删除/重命名均复用共享 fs-store 内核，并都经过可注入钩子，便于故障注入测试。
  */
 export class SafeStoreFs {
   readonly rootDir: string;
@@ -279,19 +266,21 @@ export class SafeStoreFs {
     stampText: string
   ): Promise<{ fileName: string; filePath: string }> {
     const raw = await fs.readFile(sourcePath);
-    const stamp = stampText.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || 'backup';
-    for (let attempt = 1; attempt <= 100; attempt += 1) {
-      const fileName = `${sourceName}.bak-${stamp}-${attempt}`;
-      const filePath = await this.resolveSafePath(fileName);
-      await this.hooks.beforeOperation?.(operation, filePath);
-      try {
-        await fs.writeFile(filePath, raw, { flag: 'wx' });
-        return { fileName, filePath };
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue;
-        throw error;
+    const stamp = sanitizeFilenameStamp(stampText, 'backup', 40);
+    const baseName = `${sourceName}.bak-${stamp}`;
+    const filePath = await writeUniqueBackup({
+      basePath: `${sourcePath}.bak-${stamp}`,
+      data: raw,
+      startIndex: 1,
+      maxAttempts: 100,
+      conflictError: '备份文件名冲突过多，无法创建新备份',
+      resolveAttemptPath: async (_defaultPath, attempt) => {
+        const fileName = `${baseName}-${attempt}`;
+        const resolved = await this.resolveSafePath(fileName);
+        await this.hooks.beforeOperation?.(operation, resolved);
+        return resolved;
       }
-    }
-    throw new Error('备份文件名冲突过多，无法创建新备份');
+    });
+    return { fileName: path.basename(filePath), filePath };
   }
 }

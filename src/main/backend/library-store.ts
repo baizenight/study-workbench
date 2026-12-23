@@ -24,7 +24,7 @@ import {
 } from '../../shared/library-limits';
 import type { DigestPipelineOptions, DigestProcessorRegistry } from './digest';
 import { DigestScheduler, type DigestTaskOutcome } from './digest-scheduler';
-import { isRecord } from './fs-utils';
+import { SerialQueue, isRecord } from './fs-store';
 import { recoverLibraryOnStartup, renameSourceFile } from './library-recovery';
 import { renderLibraryIndex } from './library-index';
 import {
@@ -44,7 +44,6 @@ import {
   LIBRARY_SOURCES_DIR,
   SYMLINK_ERROR,
   SafeStoreFs,
-  SerialQueue,
   lstatIfExists,
   resolveLibraryPath,
   type LibraryFileHooks

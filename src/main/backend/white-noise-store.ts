@@ -20,8 +20,8 @@ import {
   type WhiteNoiseSnapshot,
   type WhiteNoiseTrack
 } from '../../shared/white-noise';
-import { isRecord } from './fs-utils';
-import { SafeStoreFs, SerialQueue, lstatIfExists } from './safe-fs';
+import { SerialQueue, isRecord } from './fs-store';
+import { SafeStoreFs, lstatIfExists } from './safe-fs';
 import {
   AUDIO_DIR,
   SAFE_TRACK_ID,

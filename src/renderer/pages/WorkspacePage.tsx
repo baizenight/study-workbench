@@ -1,4 +1,5 @@
 import { MODE_LABELS, selectedWorkspaceForMode, type Snapshot } from '../../shared/domain';
+import { ChatPanel } from '../chat/ChatPanel';
 import { ComingSoonPanel } from '../components/ComingSoonPanel';
 import { PageShell } from '../components/PageShell';
 
@@ -32,13 +33,12 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
   }
 
   return (
-    <PageShell title={workspace.name} meta={<span className="context-line">备考模式 · 工作区</span>}>
-      <ComingSoonPanel
-        icon="folder"
-        badge="备考模式"
-        title="备考工作界面"
-        description="对话区、输入框、预设与模型选择以及右侧文件栏将在后续版本呈现在这里。"
-      />
+    <PageShell
+      className="chat-page"
+      title={workspace.name}
+      meta={<span className="context-line">备考模式 · 工作区</span>}
+    >
+      <ChatPanel />
     </PageShell>
   );
 }

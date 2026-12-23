@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { APP_CLOSE_REQUEST_EVENT, BOOT_THEME_CHANNEL } from '../shared/contract';
+import {
+  APP_CLOSE_REQUEST_EVENT,
+  BOOT_THEME_CHANNEL,
+  CHAT_STREAM_EVENT,
+  type WorkbenchApi
+} from '../shared/contract';
+import type { ChatStreamEvent } from '../shared/chat';
 import { isTheme } from '../shared/domain';
 import { applyBootThemeToDocument, parseThemeArgument } from '../shared/theme-bootstrap';
 import { createWindowControlsApi, createWorkbenchApi, type OnFn } from './api';
@@ -23,13 +29,20 @@ if (preloadProcess.isMainFrame === true) {
     applyBootThemeToDocument(bootTheme, document);
   }
 
-  const workbench = createWorkbenchApi(
+  const workbench: WorkbenchApi = createWorkbenchApi(
     (channel, payload) => ipcRenderer.invoke(channel, payload),
     (listener) => {
       const wrapped = (): void => listener();
       ipcRenderer.on(APP_CLOSE_REQUEST_EVENT, wrapped);
       return () => {
         ipcRenderer.removeListener(APP_CLOSE_REQUEST_EVENT, wrapped);
+      };
+    },
+    (listener) => {
+      const wrapped = (_event: unknown, payload: ChatStreamEvent): void => listener(payload);
+      ipcRenderer.on(CHAT_STREAM_EVENT, wrapped);
+      return () => {
+        ipcRenderer.removeListener(CHAT_STREAM_EVENT, wrapped);
       };
     }
   );
