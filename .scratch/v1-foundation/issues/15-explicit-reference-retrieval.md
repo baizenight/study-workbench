@@ -72,3 +72,48 @@
 - 普通消息也走 `listEntries`/`SerialQueue`，`allowAllEntries` 空 query 全解析；消化定位格式双写；ChatReference 需与 ticket 19 衔接；harness/main 适配重复。
 
 **结论：Spec 轴（触发误判、证据断言夸大）与 Standards 轴（准上帝模块、权限/错误处理分裂、verify 脚本混合职责）均需要返工，共 5 项 P1，暂不合并。请施工会话逐项修复并在分支提交（带 `(ticket 15)`，勿改票据文件），重跑 `pnpm verify` 与 Electron 验证脚本更新证据，返回后 PM 按两轴复审。**
+
+### PM 2026-12-24 复审结论（第 2 轮）：仍需返工（needs-rework）
+
+审核对象：分支 `ticket/15-explicit-reference-retrieval`，HEAD `91858b8`（`fix: rework explicit reference retrieval triggers, permissions and verification (ticket 15)`），merge-base `f43d76d`；diff 53 files +5849/-46；工作树干净；未改票文件。按 `docs/agents/review-standards.md` 完成 Spec 轴与 Standards 轴复审。结论：**Spec 轴仍需返工（P1-1 未修复、P1-2 残余），Standards 轴通过（上轮 3 项 P1 已实质解决，余下为 P2 backlog）**，总体退回返工，暂不合并；6 项验收保持未勾选。
+
+**独立验证**
+
+- 在 ticket 15 工作树、Node 22.24.0 下运行 `pnpm verify`：**通过（EXITCODE=0）**；137 个测试文件 / 1476 个用例全部通过（74.21s），`pnpm typecheck` 通过，`pnpm build` 通过（仅既有 Vite chunk 体积提示）。
+- 证据核对：`docs/ui/explicit-retrieval-evidence.json` 合法，`ok:true`、8/8 项检查通过，mock 请求 11 次，`externalRequests: []`（仅 3 条本地 `file://` 资源），诊断全空，`durationMs: 9977`，视口 1512×982；4 张 PNG 的字节数与 SHA-256 均与 JSON 一致。真机脚本未独立重放（只读审查 + 脚本断言逐项核对，避免覆盖工作树内证据/截图）。
+- 触发判定独立探针：在工作树外用临时 esbuild 探针实际调用 `detectReferenceTrigger`（未修改工作树），确认下方 P1-1 的假阴性与逗号方法咨询误触发；Reasoning：不要仅凭测试通过判断。
+- 范围与仓库：`src/shared/contract.ts`/IPC/preload 为增量扩展，未改 `package.json`/锁文件，commit 带 `(ticket 15)`；工作树干净。
+
+**Spec 轴：仍需返工（P1-1 未修复、P1-2 残余）**
+
+**上轮问题已修复部分**：上轮 Spec P1-2 的 4 个具体缺口均已补真实断言/行为：种子检查实际断言 PDF `第 1/2/3 页` 与 PPTX `## 第 1/2/3 页幻灯片`（`seed.mjs` `assertDigestLocators`）；被引用来源正文不落盘（`scenarios/shared.mjs` `assertSourceBodiesNotPersisted`、`scenarios/name.mjs`）；后续轮次检查完整 `messages` 且不含注入文本（`scenarios/injection.mjs`、`mock-openai-server.mjs` 记录完整消息）；证据 JSON 写入失败置 `ok:false`/追加 `errors` 且 CLI 非零退出（`evidence.mjs`、`tests/backend/explicit-retrieval-evidence.test.ts`）。上轮测试覆盖的否定/咨询例句（`reference-trigger.test.ts:35-56`）继续不触发，6 条正向请求（`:58-71`）继续触发。
+
+**P1（阻塞，必须返工）**
+
+- **P1-1｜触发判定假阴性仍未修复：礼貌请求/问句中的「能不能/可不可以/需不需要/要不要」被否定词子串误杀，连带点名资料也不触发**
+  - 位置：`src/main/backend/reference-trigger.ts:26-27`（`NEGATION_PATTERN` 含 `不能`/`不可`/`不需要`/`不要`，会分别命中 `能不能`/`可不可以`/`需不需要`/`要不要` 的子串）→ `:65-67` `clauseHasNegation` 命中即整体跳过分句 → `:93`（显式查库请求）与 `:182`（点名资料 `findNonNegatedMention`）均跳过该分句。
+  - 实测 `triggered:false` 的句子（均明确是请求或点名资料）：`能不能帮我查一下资料库里的内容`、`能不能帮我查一下《物理讲义》第 2 页`、`可不可以查一下资料库里的物理试卷`、`可不可以帮我看看《物理讲义》第 2 页`、`能不能告诉我《物理讲义》第 2 页讲什么`、`可不可以总结一下《学习笔记》`。`能不能` 等礼貌问句是中文最常见的请求形式，且带 `《》` 点名的两句连 `focused` 都为空，直接违反验收项 2「点名资料名 / @ 选择资料或段落 / 明确要求查资料库时触发检索，回答附出处」及上轮 P1-1 返工要求「保留点名资料名、@/《》、选择器、明确查库请求的正确触发」。
+  - 另一处残余：`查一下资料库里的内容，应该注意什么`（逗号分隔的方法咨询）实测 `triggered:true`；`splitClauses`（`:24,52-63`）切分后 `hasExplicitLibraryRequest`（`:91-123`）只看第一个分句即返回 true，未识别跨分句的方法咨询。文档 `README.md:215` 与 `tests/backend/reference-trigger.test.ts:48` 只覆盖无逗号的 `查一下资料库里的内容时应该注意什么`，漏掉常见逗号写法。
+  - 当前 `tests/backend/reference-trigger.test.ts:34-107` 未覆盖任何礼貌问句或逗号分隔方法咨询，因此 `pnpm verify` 全绿不能证明验收项 2。
+  - **返工要求**：否定判定前先识别/剥离正向礼貌疑问结构（如 `能不能/可不可以/能否/可否/可不可以帮我`），或改为词边界/句式感知的否定规则，确保「不能/不可以」的否定语义不被「能不能/可不可以」误判；点名资料（含 `《》`/`@`）与显式查库请求在这些句式中都必须正常触发。方法咨询判定需能跨逗号分句识别（如「查一下资料库里的内容，应该注意什么」），同时不破坏「查一下资料库，然后总结」这类复合祈使。补齐正反测试：上述 6 句礼貌请求/点名必须触发并抽取定位；逗号方法咨询不触发；原有否定句（不要/不需要/别/禁止等）与方法咨询仍不触发；建议同时覆盖真实 `ChatService` 路径（`triggered` 后本轮出现规则与 `library_search`）。
+- **P1-2｜验证记录正文仍有一处具体结果与证据 JSON 不一致，且脚本未断言该结果（上轮 P1-2 类型残余）**
+  - 位置：`docs/evidence/ticket-15/explicit-reference-retrieval-verification.md:73` 称场景 5「工具返回 3 条『物理课件』幻灯片来源（第 2/3/1 页幻灯片）」；但 `docs/ui/explicit-retrieval-evidence.json:116-134` 实际 `scenarios.explicitLibraryQuery.sources` 为：`物理课件`·`第 2 页幻灯片`、`物理课件`·`第 3 页幻灯片`、`课堂笔记`·`第 2 段`（仅 2 条物理课件、且无第 1 页幻灯片，顺序也不是 2/3/1）。
+  - `scripts/lib/explicit-retrieval-verify/scenarios/library.mjs:34-40` 只断言 `sources.length > 0` 与「至少有一个 source 的 title/locator 为非空字符串」，未断言「3 条」「均为物理课件」「第 2/3/1 页幻灯片」；即文档声称的具体结果超出脚本实际断言，且与本次证据 JSON 直接矛盾。
+  - **返工要求**：修复 P1-1 后重新运行 `pnpm verify` 与 Electron 验证脚本更新证据 JSON/截图/文档；文档场景 5 必须按实际证据如实描述（若保留具体条数/标题/定位，就在 `scenarios/library.mjs` 中增加对应断言，否则如实写实际检索结果）。同时核对文档其余带具体数字/顺序/条数的陈述与最新证据 JSON 一致。
+
+**Spec P2（非阻塞，记录 backlog）**
+
+1. ChatProvider 同工作区切换线程时 `pendingReferences`/`referenceLabels` 不清理（`ChatProvider.tsx:244-248` 仅随 `mode/workspaceId` 的 `currentScopeKey` 清空；上轮 P2 仍未处理），选择器仍可引用资料且权限关闭时发送被忽略。
+2. 渲染端引用上限 10 与 key 格式硬编码重复（`ChatProvider.tsx:221-224`、`LibraryReferenceSelector.tsx:235`），`referenceLabels` 发送成功后不清空，达上限静默忽略；选择器/ChatProvider 引用状态仍无 renderer 单测。
+3. 普通未提及消息也会调用 `listEntries`（`chat-service.ts` `prepareRetrieval`），当前列表失败会直接阻断普通对话（`chat-reference-permissions.test.ts:205-227` 被动固化此行为），资料库异常时影响面偏大；建议仅显式/点名触发需要列表时再读取，或区分降级。
+4. 泛化「帮我查资料」这类未出现「资料库」且未点名资质的请求可能过宽触发 `allowAllEntries`（实测 `帮我查资料` → `triggered:true, allowAllEntries:true`），请结合产品意图评估是否收窄。
+5. 上轮 Spec P2 中未变的部分继续保留（无命中回退首段、`finalizeAnswer` 无条件补出处可能重复、`hh:mm:ss` 时间戳定位正则、>3 来源/单条目饥饿、真机场景覆盖不足等，按 backlog 处理）。
+
+**Standards 轴：通过（上轮 3 项 P1 均已解决；P2 backlog）**
+
+- **P1-1 已解决**：`reference-retrieval.ts:1-22` 为薄门面；职责拆为 `reference-trigger.ts`（约 241 行）、纯函数 `reference-search.ts`（分词/定位过滤/排序/fallback）、`retrieval-turn.ts`（工具 schema/缓存/不可信包装/出处）；`STOP_BIGRAMS` 已去重，`toSource` 收口，重复 `createEmptyRetrievalTurn` 删除，纯函数测试覆盖排序/定位过滤/空 query/fallback/`readDigest` 失败（`reference-search.test.ts`）。
+- **P1-2 已解决**：权限统一走共享 `isToolPermissionEnabled`/`toolPermissionsFromPreset`（`tool-permissions.ts`），`ChatRunManager` 对 `extraTools` 按权限标签再过滤、默认 fail-closed（`chat-run-manager.ts:193-202`）；`ChatService` send/retry 共用 `prepareTurn`/`startRunForTurn`（`chat-service.ts:478-542`）；引入 `ReferenceRetrievalError` 四类 code（`reference-errors.ts`），src 内无按错误字符串匹配，显式引用/读取失败抛领域错误而非静默降级；`describeError` 统一进 `error-utils.ts`；对照测试覆盖权限关闭保留绘图/产物、直接注入未授权 `extraTools` 被过滤、list/read/不存在引用失败与 send/retry 一致性（`chat-reference-permissions.test.ts`）。
+- **P1-3 已解决**：`pipeline.mjs` 降至 243 行，仅编排/启动/清理；seed/scenarios/evidence/support/probes/mock/CLI 拆分，显式传 context，无模块级可变 `SCOPE`；CLI 参数、8 项检查名、证据 JSON 结构与截图路径兼容；证据写入失败语义有行为测试。
+- **Standards P2 backlog**：死代码/未用导出（`reference-segments.ts:201-209` `stripMarkdownInline`、`:83-85` 空 if；`agent-runtime.ts:25-28` 未接入 `execute` 的上下文类型；`probes.mjs` 多个未用导出；`evidence.mjs:79` 向 `report.mjs` 传的死参 `ok:false`；`scenarios/selector.mjs` 重复 import）；`error-utils.ts` 与 `library-manifest.ts`/`library-recovery.ts`/`white-noise-recovery.ts` 仍有其他 `describeError` 副本待后续统一；`chat-service.ts:497` 可改走 `permissionsForPreset`、`:566` 去非空断言、`selectPermittedRuntimeTools` 校验 `entry.tool` 形状；`explicit-retrieval-evidence.test.ts:3` 的 `@ts-expect-error` 注释乱码 `????????????`；`retrieval-turn.ts:44` 与 `reference-segments.ts:152` 的定位标签正则重复。
+
+**结论：Spec 轴未通过（P1-1 触发假阴性仍未修复、P1-2 证据记录残余），Standards 轴通过；总体仍需返工（needs-rework），暂不合并。请施工会话仅修 Spec P1-1/P1-2 并补相应测试与验证证据，提交带 `(ticket 15)`，勿改票文件；返回后 PM 复审并决定是否合并。**
