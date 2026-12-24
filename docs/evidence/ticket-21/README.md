@@ -144,7 +144,8 @@
 ## 提交列表
 
 - `7cd978d` `merge: master into ticket 21 data management (ticket 21)`（整合 ticket 11、解决 8 个冲突文件）
-- 最新提交 `fix: harden data reset lifecycle and backup integrity (ticket 21)`（本轮 P1 返工实现、测试、证据与脚本更新；实际 commit hash 见 `git log` / 最终交付报告）
+- `fix: harden data reset lifecycle and backup integrity (ticket 21)`（本轮 P1 返工实现、测试、证据与脚本更新）
+- `test: strengthen reset guards and backup edge cases (ticket 21)`（子代理复查后的测试补强、边界修复与证据更新；实际 commit hash 见 `git log` / 最终交付报告）
 
 ## 子代理（本轮返工 6 个只读复查全部返回）
 
