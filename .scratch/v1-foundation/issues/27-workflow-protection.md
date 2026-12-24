@@ -2,7 +2,7 @@
 
 **Blocked by:** 26
 
-**Status:** ready-to-merge
+**Status:** in-review
 
 ## Acceptance criteria
 
@@ -35,3 +35,5 @@
 ## Comments
 
 <!-- workflow-approval: {"Version":1,"Round":1,"Decision":"approved","Ticket":"27","ReviewedHead":"e55445df1986472e116a14f93ba417ddedf757f7","ReviewedBase":"8edcc0b28da4606be3e6d160eb3a99c002e72847","Reviewer":"Codex","Evidence":"D:\\A资源\\AI智能开发\\在工程中学习\\review-27.md","EvidenceHash":"73df6fb381ea6f40057777a49896b92f7aaa82884a622d44f1d24ec47211d63b","SpecDecision":"PASS","StandardsDecision":"PASS","SkipReason":null,"SkipApprovedBy":null,"SkipFollowUp":null,"SkipExpiresUtc":null,"SpecHash":"e07f02e79e8f9192cf18cec7f643deb2b31660641f8cc462a36938e96c0ec0b1","ApprovedAtUtc":"2026-12-24T07:57:41.8231798Z"} -->
+
+Windows long path cleanup failed after full verification. Review isolated worktree cleanup fix before retry.
