@@ -25,13 +25,13 @@ describe('主页置顶预设展示与持久化', () => {
     await harness.dispose();
   });
 
-  it('主页按默认置顶展示 数学/语言/计算机（占位禁用），管理页修改置顶后主页同步并跨重启持久化', async () => {
+  it('主页按默认置顶展示可用的 数学/语言/计算机，管理页修改置顶后主页同步并跨重启持久化', async () => {
     const user = userEvent.setup();
     render(<App />);
     expect(await screen.findByRole('heading', { level: 1, name: '主页' })).toBeInTheDocument();
     const main = screen.getByRole('main');
     for (const name of ['数学', '语言', '计算机']) {
-      expect(await within(main).findByRole('button', { name: new RegExp(name) })).toBeDisabled();
+      expect(await within(main).findByRole('button', { name: new RegExp(name) })).toBeEnabled();
     }
 
     act(() => {
@@ -57,7 +57,7 @@ describe('主页置顶预设展示与持久化', () => {
     });
     expect(await screen.findByRole('heading', { level: 1, name: '主页' })).toBeInTheDocument();
     const homeMain = screen.getByRole('main');
-    expect(await within(homeMain).findByRole('button', { name: /水课/ })).toBeDisabled();
+    expect(await within(homeMain).findByRole('button', { name: /水课/ })).toBeEnabled();
     expect(within(homeMain).queryByRole('button', { name: /计算机/ })).not.toBeInTheDocument();
 
     await harness.restart();
@@ -70,7 +70,7 @@ describe('主页置顶预设展示与持久化', () => {
     const language = within(reloadedMain).getByRole('button', { name: /语言/ });
     const water = within(reloadedMain).getByRole('button', { name: /水课/ });
     for (const button of [math, language, water]) {
-      expect(button).toBeDisabled();
+      expect(button).toBeEnabled();
     }
     expect(
       within(reloadedMain).queryByRole('button', { name: /计算机/ })

@@ -16,6 +16,7 @@ import { useChat } from '../chat/ChatProvider';
 import { getUserFacingErrorMessage } from '../error-message';
 import { ROUTES, isMoreRoute, navigate } from '../router';
 import { useTodos } from '../todo/TodoProvider';
+import { useUnsavedGuard } from '../unsaved-guard';
 import { BrandMark } from './BrandMark';
 import { DeleteWorkspaceDialog } from './DeleteWorkspaceDialog';
 import { Icon, type IconName } from './Icon';
@@ -54,6 +55,8 @@ function NavLink({
       aria-current={active ? 'page' : undefined}
       onClick={(event) => {
         event.preventDefault();
+        if (active) return;
+        // 路由守卫集中在 useHashRoute：任何 hash 变化都会先询问未保存修改。
         navigate(path);
       }}
     >
@@ -69,6 +72,7 @@ function NavLink({
 }
 
 export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.Element {
+  const guard = useUnsavedGuard();
   const { todos, today, loading: todosLoading, error: todosError } = useTodos();
   const {
     snapshot: chatSnapshot,
@@ -95,20 +99,23 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
 
   const [moreOpen, setMoreOpen] = useState<boolean>(true);
   const [expandedId, setExpandedId] = useState<string | null>(selectedId ?? null);
+  const [trackedSelectedId, setTrackedSelectedId] = useState<string | undefined>(selectedId);
   const [sidebarError, setSidebarError] = useState<string | null>(null);
   const [editing, setEditing] = useState<EditingState>(null);
   const [editingThreadId, setEditingThreadId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Workspace | null>(null);
+
+  // 选中的工作区变化时在当次渲染内即时展开其线程列表，避免等待 passive effect 造成短暂折叠。
+  if (trackedSelectedId !== selectedId) {
+    setTrackedSelectedId(selectedId);
+    setExpandedId(selectedId ?? null);
+  }
 
   useEffect(() => {
     if (isMoreRoute(route)) {
       setMoreOpen(true);
     }
   }, [route]);
-
-  useEffect(() => {
-    setExpandedId(selectedId ?? null);
-  }, [selectedId]);
 
   useEffect(() => {
     setEditingThreadId(null);
@@ -135,6 +142,7 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   };
 
   const handleCreate = async (name: string): Promise<void> => {
+    if (guard && guard.isActive() && !(await guard.confirmLeave())) return;
     await actions.createWorkspace({ mode: activeMode, name });
     setEditing(null);
     navigate(ROUTES.workspace);
@@ -148,6 +156,13 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   const handleModeChange = async (event: ChangeEvent<HTMLSelectElement>): Promise<void> => {
     const nextMode = event.target.value;
     if (!isMode(nextMode) || nextMode === activeMode) return;
+    if (guard && guard.isActive()) {
+      const allowed = await guard.confirmLeave();
+      if (!allowed) {
+        event.target.value = activeMode;
+        return;
+      }
+    }
     closeEditing();
     setSidebarError(null);
     try {
@@ -159,6 +174,10 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
 
   const handleOpenWorkspace = async (workspace: Workspace): Promise<void> => {
     setSidebarError(null);
+    if (selectedId !== workspace.id && guard && guard.isActive()) {
+      const allowed = await guard.confirmLeave();
+      if (!allowed) return;
+    }
     try {
       if (selectedId !== workspace.id) {
         await actions.selectWorkspace({ mode: activeMode, id: workspace.id });
@@ -173,6 +192,10 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   const handleToggleThreads = async (workspace: Workspace): Promise<void> => {
     setSidebarError(null);
     if (selectedId !== workspace.id) {
+      if (guard && guard.isActive()) {
+        const allowed = await guard.confirmLeave();
+        if (!allowed) return;
+      }
       try {
         await actions.selectWorkspace({ mode: activeMode, id: workspace.id });
         setExpandedId(workspace.id);
@@ -191,6 +214,11 @@ export function Sidebar({ snapshot, route, actions }: SidebarProps): React.JSX.E
   };
 
   const handleDelete = async (workspace: Workspace): Promise<void> => {
+    const isCurrentWorkspace = workspace.mode === activeMode && workspace.id === selectedId;
+    if (isCurrentWorkspace && guard && guard.isActive()) {
+      const allowed = await guard.confirmLeave();
+      if (!allowed) return;
+    }
     await actions.deleteWorkspace({ mode: workspace.mode, id: workspace.id });
     setDeleteTarget(null);
   };

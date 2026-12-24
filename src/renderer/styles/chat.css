@@ -72,12 +72,25 @@
   padding: var(--space-4) var(--space-5) 0;
 }
 
-.chat-column > .chat-panel {
+.chat-column > .chat-panel,
+.chat-column-view > .chat-panel {
   width: 100%;
   max-width: 860px;
   min-width: 0;
   min-height: 0;
   margin: 0 auto;
+}
+
+.chat-column-view {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.chat-column-view[hidden] {
+  display: none;
 }
 
 .chat-right-panel-resizer {

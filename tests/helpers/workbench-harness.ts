@@ -22,8 +22,25 @@ import { ArtifactService } from '../../src/main/backend/artifact-service';
 import { registerArtifactIpc } from '../../src/main/backend/artifact-ipc';
 import { openPresetStore, type PresetStore } from '../../src/main/backend/preset-store';
 import { registerPresetIpc } from '../../src/main/backend/preset-ipc';
+import {
+  openInspirationService,
+  type InspirationService,
+  type InspirationServiceHooks
+} from '../../src/main/backend/inspiration-service';
+import { registerInspirationIpc } from '../../src/main/backend/inspiration-ipc';
+import { createInspirationModelResolver, createInspirationSourceResolver } from '../../src/main/backend/inspiration-runtime';
+import {
+  createMockInspirationModelClient,
+  type InspirationModelClient
+} from '../../src/main/backend/inspiration-model-client';
+import { openSkillStore, type SkillStore } from '../../src/main/backend/skill-store';
+import { registerSkillIpc } from '../../src/main/backend/skill-ipc';
 import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
 import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
+import { DataManagementService } from '../../src/main/backend/data-management';
+import { registerDataManagementIpc } from '../../src/main/backend/data-management-ipc';
+import { disposeBackendResources, performDataReset } from '../../src/main/backend/reset-lifecycle';
+import { RuntimeIpcRegistry } from '../../src/main/backend/runtime-ipc-registry';
 import { createWorkbenchApi } from '../../src/preload/api';
 import {
   CHAT_STREAM_EVENT,
@@ -42,6 +59,8 @@ import {
 } from '../../src/main/backend/thread-repository';
 import { ChatService } from '../../src/main/backend/chat-service';
 import { registerChatIpc } from '../../src/main/backend/chat-ipc';
+import { HomePresetEntryService } from '../../src/main/backend/home-preset-entry';
+import { registerHomePresetIpc } from '../../src/main/backend/home-preset-ipc';
 import { createFakeIpcMain } from './fake-ipc';
 import { createTempDir, removeTempDir } from './temp-dir';
 
@@ -51,6 +70,11 @@ export interface WorkbenchShellCall {
 }
 
 export interface ArtifactExportCall {
+  defaultFileName: string;
+  destinationPath: string | null;
+}
+
+export interface BackupExportCall {
   defaultFileName: string;
   destinationPath: string | null;
 }
@@ -78,8 +102,17 @@ export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStor
   chatMakeId?: () => string;
   chatNow?: () => string;
   chatRepositoryHooks?: FileThreadRepositoryHooks;
+  /** 每日灵感模型客户端；缺省使用离线确定性 mock。 */
+  inspirationModelClient?: InspirationModelClient;
+  inspirationNow?: () => Date;
+  inspirationHooks?: InspirationServiceHooks;
   /** 产物导出对话框返回的目标路径；省略/null 表示用户取消。 */
   artifactExportPath?:
+    | string
+    | null
+    | ((defaultFileName: string) => string | null | Promise<string | null>);
+  /** 数据备份保存对话框返回的目标路径；省略/null 表示用户取消。 */
+  backupExportPath?:
     | string
     | null
     | ((defaultFileName: string) => string | null | Promise<string | null>);
@@ -93,6 +126,7 @@ export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InM
   runtime: AgentRuntime;
   shellCalls: WorkbenchShellCall[];
   artifactExportCalls: ArtifactExportCall[];
+  backupExportCalls: BackupExportCall[];
   restart(): Promise<void>;
   dispose(): Promise<void>;
 }
@@ -114,6 +148,8 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   const runtime = options.runtime ?? createMockAgentRuntime();
   const shellCalls: WorkbenchShellCall[] = [];
   const artifactExportCalls: ArtifactExportCall[] = [];
+  const backupExportCalls: BackupExportCall[] = [];
+  const dataManagementService = new DataManagementService({ dataRoot });
   const shell: WorkbenchShellLike = options.shell ?? {
     openPath: async () => '',
     showItemInFolder: () => undefined
@@ -160,8 +196,11 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   let store: WorkbenchStore;
   let timerStore: TimerStore;
   let presetStore: PresetStore;
+  let inspirationService: InspirationService;
+  let skillStore: SkillStore;
   let whiteNoiseStore: WhiteNoiseStore;
   let artifactService: ArtifactService;
+  let homePresetEntryService: HomePresetEntryService;
   const ipc = createFakeIpcMain();
   const resolveWorkspace = async (
     mode: 'exam' | 'exploration',
@@ -187,6 +226,10 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       dataRoot,
       ...(options.onWarning ? { onWarning: options.onWarning } : {})
     });
+    skillStore = await openSkillStore({
+      dataRoot,
+      ...(options.onWarning ? { onWarning: options.onWarning } : {})
+    });
     const repository = new FileThreadRepository({
       dataRoot,
       onWarning: options.onWarning,
@@ -208,6 +251,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
         readDigest: async (scope, entryId) =>
           (await store.readLibraryDigest({ ...scope, entryId })).markdown
       },
+      resolveSkills: async () => (await skillStore.getSnapshot()).skills,
       ...(options.resolveModelFromStore
         ? {
             hasModelConfig: async (configId: string) => {
@@ -223,24 +267,60 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       ...(options.chatMakeId ? { makeId: options.chatMakeId } : {}),
       ...(options.chatNow ? { now: options.chatNow } : {})
     });
+    homePresetEntryService = new HomePresetEntryService({
+      store,
+      presets: presetStore,
+      chat: chatService
+    });
     whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
+    inspirationService = await openInspirationService({
+      dataRoot,
+      resolveModel: createInspirationModelResolver(store),
+      resolveSource: createInspirationSourceResolver({
+        dataRoot,
+        timerStore,
+        presetStore,
+        ...(options.inspirationNow ? { now: options.inspirationNow } : {}),
+        ...(options.onWarning ? { onWarning: options.onWarning } : {})
+      }),
+      modelClient: options.inspirationModelClient ?? createMockInspirationModelClient(),
+      ...(options.inspirationNow ? { now: options.inspirationNow } : {}),
+      ...(options.onWarning ? { onWarning: options.onWarning } : {}),
+      ...(options.inspirationHooks ? { hooks: options.inspirationHooks } : {})
+    });
   };
 
-  const register = (): void => {
-    ipc.clear();
-    registerWorkbenchIpc(ipc.ipcMain, store, {
+  const runtimeIpc = new RuntimeIpcRegistry(ipc.ipcMain);
+
+  async function closeStores(): Promise<void> {
+    await disposeBackendResources([
+      { name: 'workspaceFileService', resource: workspaceFileService },
+      { name: 'homePresetEntryService', resource: homePresetEntryService },
+      { name: 'chatService', resource: chatService },
+      { name: 'inspirationService', resource: inspirationService },
+      { name: 'timerStore', resource: timerStore },
+      { name: 'artifactService', resource: artifactService },
+      { name: 'store', resource: store },
+      { name: 'presetStore', resource: presetStore },
+      { name: 'skillStore', resource: skillStore },
+      { name: 'whiteNoiseStore', resource: whiteNoiseStore }
+    ]);
+  }
+
+  function registerRuntimeHandlers(): void {
+    registerWorkbenchIpc(runtimeIpc.ipcMain, store, {
       isTrustedSender: () => true,
       shell: recordingShell
     });
-    registerTimerIpc(ipc.ipcMain, timerStore, { isTrustedSender: () => true });
-    registerChatIpc(ipc.ipcMain, chatService, {
+    registerTimerIpc(runtimeIpc.ipcMain, timerStore, { isTrustedSender: () => true });
+    registerChatIpc(runtimeIpc.ipcMain, chatService, {
       isTrustedSender: () => true,
       sendEvent: (event: ChatStreamEvent) => {
         ipc.emit(CHAT_STREAM_EVENT, event);
       }
     });
-    registerWhiteNoiseIpc(ipc.ipcMain, whiteNoiseStore, { isTrustedSender: () => true });
-    registerArtifactIpc(ipc.ipcMain, artifactService, {
+    registerWhiteNoiseIpc(runtimeIpc.ipcMain, whiteNoiseStore, { isTrustedSender: () => true });
+    registerArtifactIpc(runtimeIpc.ipcMain, artifactService, {
       isTrustedSender: () => true,
       shell: {
         openPath: async (filePath) => recordingShell.openPath(filePath)
@@ -257,17 +337,55 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
         }
       }
     });
-    registerPresetIpc(ipc.ipcMain, presetStore, { isTrustedSender: () => true });
-    registerWorkspaceFilesIpc(ipc.ipcMain, workspaceFileService, {
+    registerPresetIpc(runtimeIpc.ipcMain, presetStore, { isTrustedSender: () => true });
+    registerInspirationIpc(runtimeIpc.ipcMain, inspirationService, { isTrustedSender: () => true });
+    registerSkillIpc(runtimeIpc.ipcMain, skillStore, { isTrustedSender: () => true });
+    registerWorkspaceFilesIpc(runtimeIpc.ipcMain, workspaceFileService, {
       isTrustedSender: () => true,
       sendEvent: (event: WorkspaceFilesChangedEvent) => {
         ipc.emit(WORKSPACE_FILES_CHANGED_EVENT, event);
       }
     });
-  };
+    registerHomePresetIpc(runtimeIpc.ipcMain, homePresetEntryService, { isTrustedSender: () => true });
+  }
+
+  async function resetAll(): Promise<Awaited<ReturnType<WorkbenchStore['getSnapshot']>>> {
+    await performDataReset({
+      beginIsolation: () => runtimeIpc.beginIsolation(),
+      endIsolation: () => runtimeIpc.endIsolation(),
+      removeRuntimeIpc: () => runtimeIpc.removeAll(),
+      closeBackend: closeStores,
+      resetData: async () => {
+        await dataManagementService.reset();
+      },
+      openBackend: async () => {
+        await openStores();
+      },
+      registerRuntimeIpc: registerRuntimeHandlers,
+      onRecoveryWarning: (message, error) => options.onWarning?.(`${message}：${String(error)}`)
+    });
+    return store.getSnapshot();
+  }
 
   await openStores();
-  register();
+  registerRuntimeHandlers();
+  // 与生产主进程一致：数据管理通道不纳入运行期 IPC 注册表，重置期间保持在线。
+  registerDataManagementIpc(ipc.ipcMain, dataManagementService, {
+    isTrustedSender: () => true,
+    shell: recordingShell,
+    backupDialog: {
+      chooseBackupPath: async (defaultFileName) => {
+        const configured = options.backupExportPath;
+        const destination =
+          typeof configured === 'function'
+            ? await configured(defaultFileName)
+            : configured ?? null;
+        backupExportCalls.push({ defaultFileName, destinationPath: destination });
+        return destination;
+      }
+    },
+    onReset: resetAll
+  });
   const api = createWorkbenchApi(
     ipc.invoke,
     undefined,
@@ -287,21 +405,15 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     runtime,
     shellCalls,
     artifactExportCalls,
+    backupExportCalls,
     restart: async () => {
-      await workspaceFileService.dispose();
-      await chatService.dispose();
-      await store.dispose();
-      await presetStore.dispose();
-      await whiteNoiseStore.dispose();
+      runtimeIpc.removeAll();
+      await closeStores();
       await openStores();
-      register();
+      registerRuntimeHandlers();
     },
     dispose: async () => {
-      await workspaceFileService.dispose();
-      await chatService.dispose();
-      await store.dispose();
-      await presetStore.dispose();
-      await whiteNoiseStore.dispose();
+      await closeStores();
       await removeTempDir(dataRoot);
     }
   };

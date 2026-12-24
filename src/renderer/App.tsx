@@ -1,18 +1,21 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import type { Snapshot } from '../shared/domain';
 import type { WorkbenchActions } from './actions';
 import { ChatProvider } from './chat/ChatProvider';
 import { Sidebar } from './components/Sidebar';
+import { createDataResetGate } from './data-reset-gate';
 import { TitleBar } from './components/TitleBar';
 import { TimerNoticeBanner } from './components/timer/TimerNoticeBanner';
 import { getUserFacingErrorMessage } from './error-message';
 import { PresetProvider } from './presets/PresetProvider';
+import { InspirationProvider } from './inspiration/InspirationProvider';
 import { HomePage } from './pages/HomePage';
+import { InspirationPage } from './pages/InspirationPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { PresetManagementPage } from './presets/PresetManagementPage';
-import { InspirationPage } from './pages/SimplePlaceholderPage';
+import { SkillProvider } from './skills/SkillProvider';
 import { StatsPage } from './pages/StatsPage';
 import { TimerPage } from './pages/TimerPage';
 import { TodoPage } from './pages/TodoPage';
@@ -21,12 +24,18 @@ import { ROUTES, isKnownRoute } from './router';
 import { TimerProvider } from './timer/TimerContext';
 import { TodoProvider } from './todo/TodoProvider';
 import { useHashRoute } from './useHashRoute';
+import {
+  UnsavedGuardProvider,
+  createUnsavedGuardRegistry,
+  useUnsavedGuard
+} from './unsaved-guard';
 import { WhiteNoiseProvider } from './white-noise/WhiteNoiseContext';
 
 function renderRoute(
   route: string,
   snapshot: Snapshot,
-  actions: WorkbenchActions
+  actions: WorkbenchActions,
+  resetNotice: string | null
 ): React.JSX.Element {
   if (!isKnownRoute(route)) {
     return <NotFoundPage />;
@@ -34,7 +43,7 @@ function renderRoute(
 
   switch (route) {
     case ROUTES.home:
-      return <HomePage />;
+      return <HomePage snapshot={snapshot} actions={actions} />;
     case ROUTES.todo:
       return <TodoPage />;
     case ROUTES.timer:
@@ -48,7 +57,7 @@ function renderRoute(
     case ROUTES.library:
       return <LibraryPage snapshot={snapshot} />;
     case ROUTES.profile:
-      return <ProfilePage snapshot={snapshot} actions={actions} />;
+      return <ProfilePage snapshot={snapshot} actions={actions} resetNotice={resetNotice} />;
     case ROUTES.workspace:
       return <WorkspacePage snapshot={snapshot} />;
     default:
@@ -56,8 +65,15 @@ function renderRoute(
   }
 }
 
-function WorkbenchShell(): React.JSX.Element {
-  const route = useHashRoute();
+function WorkbenchShell({
+  onResetData,
+  resetNotice
+}: {
+  onResetData: () => Promise<void>;
+  resetNotice: string | null;
+}): React.JSX.Element {
+  const unsavedGuard = useUnsavedGuard();
+  const route = useHashRoute(unsavedGuard);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -112,9 +128,18 @@ function WorkbenchShell(): React.JSX.Element {
       deleteModelConfig: (input) => applySnapshot(() => window.workbench.deleteModelConfig(input)),
       setDefaultModel: (input) => applySnapshot(() => window.workbench.setDefaultModel(input)),
       getProfileAvatar: () => window.workbench.getProfileAvatar(),
-      testModelConnection: (input) => window.workbench.testModelConnection(input)
+      testModelConnection: (input) => window.workbench.testModelConnection(input),
+      enterHomePreset: async (input) => {
+        const result = await window.workbench.enterHomePreset(input);
+        setSnapshot(result.snapshot);
+        return result;
+      },
+      getDataManagementInfo: () => window.workbench.getDataManagementInfo(),
+      openDataFolder: (input) => window.workbench.openDataFolder(input),
+      exportDataBackup: () => window.workbench.exportDataBackup(),
+      resetData: () => onResetData()
     }),
-    [applySnapshot]
+    [applySnapshot, onResetData]
   );
 
   if (loadError) {
@@ -151,46 +176,75 @@ function WorkbenchShell(): React.JSX.Element {
 
   return (
     <PresetProvider>
-      <TodoProvider>
-        <ChatProvider snapshot={snapshot}>
-          <div className="app-backdrop">
-            <div className="window-frame">
-              <TitleBar />
-              <div className="app-body">
-                <Sidebar snapshot={snapshot} route={route} actions={actions} />
-                <main className="app-main">{renderRoute(route, snapshot, actions)}</main>
-              </div>
-              {/* 提示层位于标题栏下方的内容区：transform 建立 fixed 包含块，避免全局计时提示遮挡标题栏窗口按钮。 */}
-              <div
-                style={{
-                  position: 'fixed',
-                  top: 'var(--titlebar-height)',
-                  right: 0,
-                  bottom: 0,
-                  left: 0,
-                  zIndex: 70,
-                  pointerEvents: 'none',
-                  transform: 'translateZ(0)'
-                }}
-              >
-                <div style={{ pointerEvents: 'auto' }}>
-                  <TimerNoticeBanner />
+      <SkillProvider>
+        <TodoProvider>
+          <ChatProvider snapshot={snapshot}>
+            <InspirationProvider>
+              <div className="app-backdrop">
+                <div className="window-frame">
+                  <TitleBar />
+                  <div className="app-body">
+                    <Sidebar snapshot={snapshot} route={route} actions={actions} />
+                    <main className="app-main">
+                      {renderRoute(route, snapshot, actions, resetNotice)}
+                    </main>
+                  </div>
+                  {/* 提示层位于标题栏下方的内容区：transform 建立 fixed 包含块，避免全局计时提示遮挡标题栏窗口按钮。 */}
+                  <div
+                    style={{
+                      position: 'fixed',
+                      top: 'var(--titlebar-height)',
+                      right: 0,
+                      bottom: 0,
+                      left: 0,
+                      zIndex: 70,
+                      pointerEvents: 'none',
+                      transform: 'translateZ(0)'
+                    }}
+                  >
+                    <div style={{ pointerEvents: 'auto' }}>
+                      <TimerNoticeBanner />
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </ChatProvider>
-      </TodoProvider>
+            </InspirationProvider>
+          </ChatProvider>
+        </TodoProvider>
+      </SkillProvider>
     </PresetProvider>
   );
 }
 
 export function App(): React.JSX.Element {
+  const guardRegistry = useMemo(() => createUnsavedGuardRegistry(), []);
+  // 数据重置后递增 epoch，整体重新挂载计时/白噪音/工作台与各领域 Provider，
+  // 让它们从重开后的后端重新载入快照、列表、主题并释放旧订阅/音频资源，避免陈旧内存态。
+  const [dataEpoch, setDataEpoch] = useState(0);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
+  // 每个 epoch 使用独立门控：发起重置前同步挂起当前树的写入型 Provider；
+  // 成功时旧门控保持挂起直至旧树卸载，新 epoch 获得全新未挂起门控；失败时恢复旧门控。
+  const resetGate = useMemo(() => createDataResetGate(), [dataEpoch]);
+  const handleResetData = useCallback(async (): Promise<void> => {
+    resetGate.suspend();
+    try {
+      await window.workbench.resetData();
+    } catch (error) {
+      resetGate.resume();
+      throw error;
+    }
+    setResetNotice('数据已重置，已恢复到初始状态');
+    setDataEpoch((epoch) => epoch + 1);
+  }, [resetGate]);
   return (
-    <TimerProvider api={window.workbench}>
-      <WhiteNoiseProvider api={window.workbench}>
-        <WorkbenchShell />
-      </WhiteNoiseProvider>
-    </TimerProvider>
+    <UnsavedGuardProvider registry={guardRegistry}>
+      <Fragment key={dataEpoch}>
+        <TimerProvider api={window.workbench} closeGuard={guardRegistry} resetGate={resetGate}>
+          <WhiteNoiseProvider api={window.workbench}>
+            <WorkbenchShell onResetData={handleResetData} resetNotice={resetNotice} />
+          </WhiteNoiseProvider>
+        </TimerProvider>
+      </Fragment>
+    </UnsavedGuardProvider>
   );
 }

@@ -15,6 +15,7 @@ import {
   type Preset,
   type ToolPermissions
 } from '../../shared/presets';
+import type { Skill } from '../../shared/skills';
 import type { AgentRuntimeMessage, ChatModelResolver } from './agent-runtime';
 import type { ArtifactToolStore } from './builtin-tools';
 import {
@@ -48,6 +49,12 @@ import {
 } from './reference-retrieval';
 import { libraryListFailedError, referenceNotFoundError } from './reference-errors';
 import {
+  buildManualSkillPromptSections,
+  MANUAL_SKILL_SELECTION_ERROR,
+  parseManualSkillId,
+  selectRuntimeAutoSkills
+} from './skill-prompt';
+import {
   isLibrarySearchEnabled,
   LIBRARY_SEARCH_TOOL_PERMISSION
 } from './tool-permissions';
@@ -68,8 +75,13 @@ interface PreparedChatTurn {
   toolPermissions: ToolPermissions;
   systemPrompt: string;
   presetModelConfigId: string | null;
+  autoSkills: Skill[];
+  invokedSkill: Skill | null;
   retrieval: RetrievalTurn | null;
 }
+
+/** 读取技巧库全部技巧；ChatService 只把已启用技巧按触发方式送入运行时请求。 */
+export type ChatSkillResolver = () => Promise<Skill[]> | Skill[];
 
 export interface ChatServiceOptions {
   repository: ThreadRepository;
@@ -87,6 +99,8 @@ export interface ChatServiceOptions {
    * 未提供或解析不到预设时工具权限全部关闭（fail-closed）。
    */
   resolvePreset?: ChatPresetResolver;
+  /** 技巧解析器（读取技巧库）；提供后自动触发技巧作为工具、手动技巧按请求注入。 */
+  resolveSkills?: ChatSkillResolver;
   /** 系统提示词拼装器覆盖（测试用）；省略时按当前模式的基础提示词、模式扩展点与线程预设拼装。 */
   systemPromptAssembler?: SystemPromptAssembler;
   /** 当前工作区资料库解析器（文件名/标题触发判断与按需检索）；省略时资料检索工具不可用。 */
@@ -107,6 +121,7 @@ export class ChatService {
   private readonly hasModelConfig?: ChatServiceOptions['hasModelConfig'];
   private readonly modes: ModeRuntimeRegistry<Mode>;
   private readonly resolvePreset?: ChatPresetResolver;
+  private readonly resolveSkills?: ChatSkillResolver;
   private readonly systemPromptAssembler?: SystemPromptAssembler;
   private readonly resolveLibrary?: ChatLibraryResolver;
   private readonly artifactStore?: ArtifactToolStore;
@@ -115,6 +130,8 @@ export class ChatService {
   private readonly store: ChatStateStore;
   private readonly runs: ChatRunManager;
   private readonly scopeOps = new Map<string, Promise<void>>();
+  private disposed = false;
+  private disposePromise: Promise<void> | null = null;
 
   constructor(options: ChatServiceOptions) {
     this.resolveWorkspace = options.resolveWorkspace;
@@ -122,6 +139,7 @@ export class ChatService {
     this.hasModelConfig = options.hasModelConfig;
     this.modes = options.modes;
     this.resolvePreset = options.resolvePreset;
+    this.resolveSkills = options.resolveSkills;
     this.systemPromptAssembler = options.systemPromptAssembler;
     this.resolveLibrary = options.resolveLibrary;
     this.artifactStore = options.artifactStore;
@@ -152,17 +170,32 @@ export class ChatService {
   }
 
   async createThread(input: unknown): Promise<ChatSnapshot> {
+    return this.createThreadRecord(input);
+  }
+
+  /** 主页进入预设时使用：新建对话线程并在创建时即绑定指定预设（原子写入，避免短暂落回默认预设）。 */
+  async createThreadWithPreset(input: unknown, presetId: string): Promise<ChatSnapshot> {
+    const normalizedPresetId = requirePresetSelectionId(presetId);
+    if (this.resolvePreset) {
+      const preset = await this.resolvePreset(normalizedPresetId);
+      if (!preset) throw new Error('预设不存在');
+    }
+    return this.createThreadRecord(input, normalizedPresetId);
+  }
+
+  private async createThreadRecord(input: unknown, presetId?: string): Promise<ChatSnapshot> {
     const record = requireRecord(input);
     const title = normalizeCreateTitle(record.title);
     const scope = await this.resolveScope(parseScope(record));
     return this.withScopeOp(scope, async () => {
       const now = this.now();
-      const thread = {
+      const thread: ChatThread = {
         id: this.makeId(),
         title,
         createdAt: now,
         updatedAt: now,
-        messages: []
+        messages: [],
+        ...(presetId ? { presetId } : {})
       };
       const state = await this.store.mutate(scope, (current) => ({
         threads: [...current.threads, cloneThread(thread)],
@@ -288,6 +321,7 @@ export class ChatService {
     const { scope: rawScope, threadId } = parseThreadRequest(record);
     const content = normalizeContent(record.content);
     const references = normalizeChatReferences(record.references);
+    const manualSkillId = parseManualSkillId(record.skillId);
     const scope = await this.resolveScope(rawScope);
     return this.withScopeOp(scope, async () => {
       this.assertNoActiveRun(scope, threadId);
@@ -295,13 +329,16 @@ export class ChatService {
       const currentThreadState = await this.store.get(scope);
       const threadBefore = findThread(currentThreadState, threadId);
       const preset = await this.resolvePresetForThread(threadBefore);
+      const { autoSkills, invokedSkill } = await this.resolveRequestSkills(preset, manualSkillId);
       const prepared = await this.prepareTurn({
         scope,
         modeChat,
         threadId,
         preset,
         content,
-        references
+        references,
+        autoSkills,
+        invokedSkill
       });
       const now = this.now();
       const userMessage: ChatMessage = {
@@ -371,13 +408,16 @@ export class ChatService {
       const preset = await this.resolvePresetForThread(threadBefore);
       const retryPreview = resolveRetryTarget(threadBefore, targetMessageId);
       const retryReferences = normalizeChatReferences(retryPreview.userMessage.references);
+      const { autoSkills, invokedSkill } = await this.resolveRequestSkills(preset, null);
       const prepared = await this.prepareTurn({
         scope,
         modeChat,
         threadId,
         preset,
         content: retryPreview.userMessage.content,
-        references: retryReferences
+        references: retryReferences,
+        autoSkills,
+        invokedSkill
       });
       const now = this.now();
       const newMessageId = this.makeId();
@@ -454,8 +494,17 @@ export class ChatService {
     this.scopeOps.delete(scopeKey);
   }
 
-  async dispose(): Promise<void> {
-    await this.runs.dispose();
+  dispose(): Promise<void> {
+    this.disposed = true;
+    this.disposePromise ??= (async () => {
+      await this.runs.dispose();
+      // 排空已进入串行作用域队列的线程读写（如重命名/删除/选择）；disposed 后不再接受新操作，
+      // 完成后再关闭 ChatStateStore，确保 dispose 返回后不会再有 threads.json 回写。
+      await Promise.allSettled([...this.scopeOps.values()]);
+      this.scopeOps.clear();
+      await this.store.drain();
+    })();
+    return this.disposePromise;
   }
 
   private assertNoActiveRun(scope: ChatScope, threadId: string): void {
@@ -482,10 +531,13 @@ export class ChatService {
     preset: Preset | null;
     content: string;
     references: readonly ChatReference[];
+    autoSkills: Skill[];
+    invokedSkill: Skill | null;
   }): Promise<PreparedChatTurn> {
     const baseSystemPrompt = await this.assembleSystemPrompt(input.modeChat, {
       threadId: input.threadId,
-      ...(input.preset ? { preset: input.preset } : {})
+      ...(input.preset ? { preset: input.preset } : {}),
+      ...(input.invokedSkill ? { invokedSkill: input.invokedSkill } : {})
     });
     const retrieval = await this.prepareRetrieval(
       input.scope,
@@ -499,6 +551,8 @@ export class ChatService {
         ? `${baseSystemPrompt}\n\n${retrieval.systemPromptSuffix}`
         : baseSystemPrompt,
       presetModelConfigId: input.preset?.defaultModelConfigId ?? null,
+      autoSkills: input.autoSkills,
+      invokedSkill: input.invokedSkill,
       retrieval
     };
   }
@@ -525,6 +579,8 @@ export class ChatService {
       executor: input.executor,
       modelConfigId: input.modelConfigId,
       systemPrompt: prepared.systemPrompt,
+      autoSkills: prepared.autoSkills,
+      invokedSkill: prepared.invokedSkill,
       ...(preset ? { preset } : {}),
       toolPermissions: prepared.toolPermissions,
       ...(this.artifactStore ? { artifactStore: this.artifactStore } : {}),
@@ -608,15 +664,58 @@ export class ChatService {
             }
           };
 
+    const skills: SystemPromptExtensionPoint | undefined =
+      modeChat.skills || this.resolveSkills
+        ? {
+            collect: async (promptContext) => {
+              const sections = [];
+              if (modeChat.skills) {
+                sections.push(...(await modeChat.skills.collect(promptContext)));
+              }
+              if (this.resolveSkills && promptContext.invokedSkill) {
+                sections.push(...buildManualSkillPromptSections(promptContext.invokedSkill));
+              }
+              return sections;
+            }
+          }
+        : undefined;
+
     const assembler = createSystemPromptAssembler({
       basePrompt: modeChat.basePrompt,
       ...(presets ? { presets } : {}),
-      ...(modeChat.skills ? { skills: modeChat.skills } : {})
+      ...(skills ? { skills } : {})
     });
     return assembler(context);
   }
 
+  private async resolveRequestSkills(
+    preset: Preset | null,
+    manualSkillId: string | null
+  ): Promise<{ autoSkills: Skill[]; invokedSkill: Skill | null }> {
+    if (!this.resolveSkills) {
+      if (manualSkillId !== null) throw new Error(MANUAL_SKILL_SELECTION_ERROR);
+      return { autoSkills: [], invokedSkill: null };
+    }
+    const skills = await this.resolveSkills();
+    const invokedSkill =
+      manualSkillId === null
+        ? null
+        : (skills.find(
+            (skill) => skill.id === manualSkillId && skill.enabled
+          ) ?? null);
+    if (manualSkillId !== null && invokedSkill === null) {
+      throw new Error(MANUAL_SKILL_SELECTION_ERROR);
+    }
+    return {
+      autoSkills: selectRuntimeAutoSkills(skills, preset),
+      invokedSkill
+    };
+  }
+
   private async withScopeOp<T>(scope: ChatScope, task: () => Promise<T>): Promise<T> {
+    if (this.disposed) {
+      throw new Error('对话服务已关闭');
+    }
     const key = formatScopeKey(scope);
     const previous = this.scopeOps.get(key) ?? Promise.resolve();
     let release!: () => void;

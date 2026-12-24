@@ -1,0 +1,178 @@
+{
+  "script": "scripts/verify-data-management.mjs",
+  "generatedAt": "2026-12-24T08:29:13.414Z",
+  "viewport": {
+    "width": 1512,
+    "height": 982
+  },
+  "checks": [
+    {
+      "name": "打开个人页并展示数据管理区域、数据目录与工作区存储位置",
+      "ok": true,
+      "detail": {
+        "buttons": [
+          "打开数据文件夹",
+          "打开工作区文件夹",
+          "导出备份",
+          "重置所有数据"
+        ]
+      }
+    },
+    {
+      "name": "暗色 1512x982 截图（数据管理区域）",
+      "ok": true,
+      "detail": {
+        "path": "docs/ui/screenshots/data-management-dark-1512x982.png",
+        "bytes": 216310,
+        "sha256": "e78438296b73d4aa0e43c9de0e4563f09218d81ce881c282de9cbb1300d8438f"
+      }
+    },
+    {
+      "name": "打开数据文件夹与工作区文件夹（走真实 shell/后端固定目录）",
+      "ok": true,
+      "detail": {
+        "openedDataFolder": true,
+        "openedWorkspaceFolder": true
+      }
+    },
+    {
+      "name": "导出备份：真实 IPC 生成归档，清单完整且无明文 API Key/凭据文件",
+      "ok": true,
+      "detail": {
+        "path": "<temp>/ticket21-backup.zip",
+        "bytes": 11581,
+        "sha256": "a5ed0ff07ee7f303456d9fab84ecc7ea2a992803d2d805b28e78f94acbc048a4",
+        "entryCount": 21,
+        "manifestFormat": "study-workbench-backup",
+        "manifestVersion": 1,
+        "manifestSha256Recomputed": true,
+        "hasCredentialFile": false,
+        "sentinelAbsentInRawBytes": true,
+        "sentinelAbsentInAllMembers": true,
+        "userContentPreservedByteExact": true,
+        "userContent": {
+          "userSourceRelative": "workspaces/exam/b4377f41-d86a-4792-874d-e29f5f396df7/library/sources/credentials.md",
+          "userArtifactRelative": "workspaces/exam/b4377f41-d86a-4792-874d-e29f5f396df7/artifacts/function.json"
+        },
+        "modelConfigNames": [
+          "真机验收模型"
+        ]
+      }
+    },
+    {
+      "name": "切换浅色主题并保存 1512x982 截图（数据管理区域）",
+      "ok": true,
+      "detail": {
+        "path": "docs/ui/screenshots/data-management-light-1512x982.png",
+        "bytes": 223108,
+        "sha256": "ad4f894ce401d979245dbd404b42a3dc93e23401bd640300621a7284f52d34c5"
+      }
+    },
+    {
+      "name": "重置二次确认：对话框可访问、确认后清空数据并重回初始状态",
+      "ok": true,
+      "detail": {
+        "filesRemaining": 9,
+        "credentialManagerUnchanged": true
+      }
+    },
+    {
+      "name": "重置后主页预设入口仍指向新 store 并可正常进入预设对话",
+      "ok": true,
+      "detail": {
+        "presetId": "builtin-math",
+        "workspaceId": "b6a0b038-5759-4bab-ac59-3529bbc6f9f2",
+        "threadId": "166e06a8-e2df-4e43-b953-4500f366543f"
+      }
+    },
+    {
+      "name": "运行期无未捕获异常/错误日志，无外部网络请求",
+      "ok": true,
+      "detail": {
+        "errors": 0
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "theme": "dark",
+      "path": "docs/ui/screenshots/data-management-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 216310,
+      "sha256": "e78438296b73d4aa0e43c9de0e4563f09218d81ce881c282de9cbb1300d8438f"
+    },
+    {
+      "theme": "light",
+      "path": "docs/ui/screenshots/data-management-light-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 223108,
+      "sha256": "ad4f894ce401d979245dbd404b42a3dc93e23401bd640300621a7284f52d34c5"
+    }
+  ],
+  "archive": {
+    "path": "<temp>/ticket21-backup.zip",
+    "bytes": 11581,
+    "sha256": "a5ed0ff07ee7f303456d9fab84ecc7ea2a992803d2d805b28e78f94acbc048a4",
+    "entryCount": 21,
+    "manifestFormat": "study-workbench-backup",
+    "manifestVersion": 1,
+    "manifestSha256Recomputed": true,
+    "hasCredentialFile": false,
+    "sentinelAbsentInRawBytes": true,
+    "sentinelAbsentInAllMembers": true,
+    "userContentPreservedByteExact": true,
+    "userContent": {
+      "userSourceRelative": "workspaces/exam/b4377f41-d86a-4792-874d-e29f5f396df7/library/sources/credentials.md",
+      "userArtifactRelative": "workspaces/exam/b4377f41-d86a-4792-874d-e29f5f396df7/artifacts/function.json"
+    },
+    "modelConfigNames": [
+      "真机验收模型"
+    ]
+  },
+  "reset": {
+    "preResetUi": {
+      "nicknameValue": "真机验收用户",
+      "modelArticles": 1,
+      "workspaceVisible": true
+    },
+    "workspaceFilesRemaining": [
+      "presets.json",
+      "settings.json",
+      "skills.json",
+      "todos.json",
+      "workspaces/exam/b6a0b038-5759-4bab-ac59-3529bbc6f9f2/library/INDEX.md",
+      "workspaces/exam/b6a0b038-5759-4bab-ac59-3529bbc6f9f2/library/library.json",
+      "workspaces/exam/b6a0b038-5759-4bab-ac59-3529bbc6f9f2/threads/threads.json",
+      "workspaces/exam/b6a0b038-5759-4bab-ac59-3529bbc6f9f2/workspace.json",
+      "workspaces/exam/b6a0b038-5759-4bab-ac59-3529bbc6f9f2/学习档案.md"
+    ],
+    "snapshotDefault": true,
+    "themeRevertedToDark": true,
+    "uiRefreshed": true
+  },
+  "credentialManager": {
+    "method": "cmdkey /list before/after reset",
+    "available": true,
+    "unchanged": true
+  },
+  "diagnostics": {
+    "errors": [],
+    "ignored": [],
+    "externalResources": []
+  },
+  "cleanup": {
+    "kept": false,
+    "tempRootRemoved": true,
+    "error": null
+  },
+  "electronExitCode": 0,
+  "ok": true,
+  "dataRoot": "<temp>/data",
+  "backupPath": "<temp>/ticket21-backup.zip",
+  "userContent": {
+    "userSourceRelative": "workspaces/exam/b4377f41-d86a-4792-874d-e29f5f396df7/library/sources/credentials.md",
+    "userArtifactRelative": "workspaces/exam/b4377f41-d86a-4792-874d-e29f5f396df7/artifacts/function.json"
+  }
+}

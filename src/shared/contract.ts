@@ -1,6 +1,7 @@
 import type { ConnectionTestResult, Mode, ModelCapability, Snapshot, Theme } from './domain';
 import type { ChatReference, ChatSnapshot, ChatStreamEvent } from './chat';
 import type { PresetDraft, PresetExportFile, PresetSnapshot } from './presets';
+import type { SkillDraft, SkillExportFile, SkillSnapshot } from './skills';
 import type {
   ArtifactContent,
   ArtifactSnapshot,
@@ -16,6 +17,7 @@ import type {
   LibrarySnapshot,
   LibrarySourceContent
 } from './library';
+import type { InspirationResponse } from './inspiration';
 import type { ProviderTemplateId } from './providers';
 import type { ActiveTimerSession, TimerMode, TimerRecord, TimerSnapshot } from './timer';
 import type { DateKey, TodoSnapshot } from './todo';
@@ -27,6 +29,12 @@ import type {
   WhiteNoiseImportResult,
   WhiteNoiseSnapshot
 } from './white-noise';
+import type {
+  CreateMarkdownFileRequest,
+  MarkdownEditorFile,
+  ReadMarkdownFileRequest,
+  SaveMarkdownFileRequest
+} from './markdown-editor';
 import type {
   ReadWorkspaceFileRequest,
   WorkspaceFileContent,
@@ -74,6 +82,8 @@ export const IPC_CHANNELS = {
   saveTimerSession: 'timer:save-session',
   commitTimerRecords: 'timer:commit-records',
   confirmAppClose: 'timer:confirm-close',
+  holdAppClose: 'timer:hold-close',
+  cancelAppClose: 'timer:cancel-close',
   getChatSnapshot: 'workbench:get-chat-snapshot',
   createChatThread: 'workbench:create-chat-thread',
   renameChatThread: 'workbench:rename-chat-thread',
@@ -102,10 +112,28 @@ export const IPC_CHANNELS = {
   setPinnedPresets: 'workbench:set-pinned-presets',
   importPreset: 'workbench:import-preset',
   exportPreset: 'workbench:export-preset',
+  getSkillSnapshot: 'workbench:get-skill-snapshot',
+  createSkill: 'workbench:create-skill',
+  updateSkill: 'workbench:update-skill',
+  deleteSkill: 'workbench:delete-skill',
+  restoreSkill: 'workbench:restore-skill',
+  importSkill: 'workbench:import-skill',
+  exportSkill: 'workbench:export-skill',
   getWorkspaceFiles: 'workbench:get-workspace-files',
   readWorkspaceFile: 'workbench:read-workspace-file',
   watchWorkspaceFiles: 'workbench:watch-workspace-files',
-  unwatchWorkspaceFiles: 'workbench:unwatch-workspace-files'
+  unwatchWorkspaceFiles: 'workbench:unwatch-workspace-files',
+  readMarkdownFile: 'workbench:read-markdown-file',
+  createMarkdownFile: 'workbench:create-markdown-file',
+  saveMarkdownFile: 'workbench:save-markdown-file',
+  getDailyInspiration: 'workbench:get-daily-inspiration',
+  refreshDailyInspiration: 'workbench:refresh-daily-inspiration',
+  cancelInspirationGeneration: 'workbench:cancel-inspiration-generation',
+  enterHomePreset: 'workbench:enter-home-preset',
+  getDataManagementInfo: 'workbench:get-data-management-info',
+  openDataFolder: 'workbench:open-data-folder',
+  exportDataBackup: 'workbench:export-data-backup',
+  resetData: 'workbench:reset-data'
 } as const;
 
 /** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；请求在关窗前暂停并落盘计时。 */
@@ -267,6 +295,8 @@ export interface RenameChatThreadRequest extends ChatThreadRequest {
 export interface SendChatMessageRequest extends ChatThreadRequest {
   content: string;
   references?: ChatReference[];
+  /** 本次发送手动调用的技巧标识；null/省略表示不调用技巧。 */
+  skillId?: string | null;
 }
 
 export interface RetryChatMessageRequest extends ChatThreadRequest {
@@ -300,6 +330,27 @@ export interface SelectChatPresetRequest extends ChatThreadRequest {
   presetId: string;
 }
 
+/** 主页进入预设：presetId 省略/null 表示「快速开始」（最近一次使用的备考预设）。 */
+export interface EnterHomePresetRequest {
+  presetId?: string | null;
+}
+
+export interface EnterHomePresetQuickStart {
+  kind: 'recent' | 'default';
+  skippedPresetIds: string[];
+}
+
+export interface EnterHomePresetResult {
+  snapshot: Snapshot;
+  chat: ChatSnapshot;
+  presetId: string;
+  workspaceId: string;
+  threadId: string;
+  createdWorkspace: boolean;
+  createdThread: boolean;
+  quickStart: EnterHomePresetQuickStart | null;
+}
+
 export interface CreatePresetRequest extends PresetDraft {}
 
 export interface UpdatePresetRequest extends PresetDraft {
@@ -331,6 +382,29 @@ export interface ExportPresetRequest {
   id: string;
 }
 
+export interface CreateSkillRequest extends SkillDraft {}
+
+export interface UpdateSkillRequest extends SkillDraft {
+  id: string;
+}
+
+export interface DeleteSkillRequest {
+  id: string;
+}
+
+export interface RestoreSkillRequest {
+  id: string;
+}
+
+export interface ImportSkillRequest {
+  /** 本地技巧 JSON 文件内容；由后端校验格式与字段。 */
+  content: string;
+}
+
+export interface ExportSkillRequest {
+  id: string;
+}
+
 export interface AddSubjectRequest {
   name: string;
 }
@@ -359,6 +433,23 @@ export interface SaveTimerSessionRequest {
 export interface CommitTimerRecordsRequest {
   records: TimerRecord[];
   session: ActiveTimerSession | null;
+}
+
+/** 数据管理只允许打开后端计算的固定目录，不接受渲染进程传入任意路径。 */
+export type DataFolderTarget = 'data' | 'workspaces';
+
+export interface DataManagementInfo {
+  dataRoot: string;
+  workspaceRoot: string;
+}
+
+export interface OpenDataFolderRequest {
+  target: DataFolderTarget;
+}
+
+export interface ExportDataBackupResult {
+  exported: boolean;
+  filePath?: string;
 }
 
 /**
@@ -422,8 +513,19 @@ export interface WorkbenchApi {
   setPinnedPresets(input: SetPinnedPresetsRequest): Promise<PresetSnapshot>;
   importPreset(input: ImportPresetRequest): Promise<PresetSnapshot>;
   exportPreset(input: ExportPresetRequest): Promise<PresetExportFile>;
+  getSkillSnapshot(): Promise<SkillSnapshot>;
+  createSkill(input: CreateSkillRequest): Promise<SkillSnapshot>;
+  updateSkill(input: UpdateSkillRequest): Promise<SkillSnapshot>;
+  deleteSkill(input: DeleteSkillRequest): Promise<SkillSnapshot>;
+  restoreSkill(input: RestoreSkillRequest): Promise<SkillSnapshot>;
+  importSkill(input: ImportSkillRequest): Promise<SkillSnapshot>;
+  exportSkill(input: ExportSkillRequest): Promise<SkillExportFile>;
   /** 主进程关窗握手：渲染层完成暂停落盘后调用，主进程才销毁窗口。 */
   confirmAppClose(): Promise<void>;
+  /** 渲染层需要用户确认未保存修改时暂停关窗兜底定时器，防止等待期间被强制关窗。 */
+  holdAppClose(): Promise<void>;
+  /** 用户取消关闭时由渲染层调用，主进程取消本次关窗握手并保留窗口。 */
+  cancelAppClose(): Promise<void>;
   getWhiteNoiseSnapshot(): Promise<WhiteNoiseSnapshot>;
   importWhiteNoiseFiles(input: ImportWhiteNoiseFilesRequest): Promise<WhiteNoiseImportResult>;
   deleteWhiteNoiseTrack(input: DeleteWhiteNoiseTrackRequest): Promise<WhiteNoiseSnapshot>;
@@ -437,6 +539,17 @@ export interface WorkbenchApi {
   readWorkspaceFile(input: ReadWorkspaceFileRequest): Promise<WorkspaceFileContent>;
   watchWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<WorkspaceFilesSnapshot>;
   unwatchWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<void>;
+  readMarkdownFile(input: ReadMarkdownFileRequest): Promise<MarkdownEditorFile>;
+  createMarkdownFile(input: CreateMarkdownFileRequest): Promise<MarkdownEditorFile>;
+  saveMarkdownFile(input: SaveMarkdownFileRequest): Promise<MarkdownEditorFile>;
+  getDailyInspiration(): Promise<InspirationResponse>;
+  refreshDailyInspiration(): Promise<InspirationResponse>;
+  cancelInspirationGeneration(): Promise<void>;
+  enterHomePreset(input: EnterHomePresetRequest): Promise<EnterHomePresetResult>;
+  getDataManagementInfo(): Promise<DataManagementInfo>;
+  openDataFolder(input: OpenDataFolderRequest): Promise<void>;
+  exportDataBackup(): Promise<ExportDataBackupResult>;
+  resetData(): Promise<Snapshot>;
   /**
    * 订阅主进程关窗请求事件（仅固定事件通道，不接受任意通道名）；返回取消订阅函数。
    * 非 Electron 环境（如测试 harness）下为空实现。

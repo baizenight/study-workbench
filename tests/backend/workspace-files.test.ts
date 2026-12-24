@@ -22,7 +22,10 @@ const FILE_CHANNELS = [
   IPC_CHANNELS.getWorkspaceFiles,
   IPC_CHANNELS.readWorkspaceFile,
   IPC_CHANNELS.watchWorkspaceFiles,
-  IPC_CHANNELS.unwatchWorkspaceFiles
+  IPC_CHANNELS.unwatchWorkspaceFiles,
+  IPC_CHANNELS.readMarkdownFile,
+  IPC_CHANNELS.createMarkdownFile,
+  IPC_CHANNELS.saveMarkdownFile
 ] as const;
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
 const scopeKey = (scope: WorkspaceFilesScopeRequest): string => `${scope.mode}:${scope.workspaceId}`;
@@ -774,7 +777,7 @@ describe('工作区文件监听', () => {
 });
 
 describe('工作区文件 IPC', () => {
-  it('只注册四个固定通道，拒绝不受信任来源，并转发读取请求', async () => {
+  it('只注册七个固定通道，拒绝不受信任来源，并转发读取请求', async () => {
     const { root, roots } = await makeWorkspaceScope();
     await writeWorkspaceFile(root, 'artifacts/note.md', '# note');
     const service = makeService(roots);
@@ -784,7 +787,7 @@ describe('工作区文件 IPC', () => {
       isTrustedSender: (event) => event === trustedEvent, sendEvent: () => undefined
     });
 
-    expect(channels).toHaveLength(4);
+    expect(channels).toHaveLength(7);
     expect([...channels].sort()).toEqual([...FILE_CHANNELS].sort());
     for (const channel of FILE_CHANNELS) {
       await expect(invoke(channel, EXAM, { untrusted: true })).rejects.toThrow('拒绝来自不受信任来源的请求');

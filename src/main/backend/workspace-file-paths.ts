@@ -1,6 +1,11 @@
 import path from 'node:path';
 import { isMode } from '../../shared/domain';
 import {
+  MARKDOWN_EDITOR_ERRORS,
+  MARKDOWN_EDITOR_EXTENSIONS,
+  MARKDOWN_EDITOR_TOO_LARGE_PREFIX
+} from '../../shared/markdown-editor';
+import {
   WORKSPACE_DOSSIER_FILE,
   type WorkspaceFilesScopeRequest
 } from '../../shared/workspace-files';
@@ -27,10 +32,18 @@ export const ERRORS = {
   missingFile: '文件不存在',
   accessFailed: '无法访问工作区文件',
   readFailed: '无法读取文件',
-  disposed: '工作区文件服务已关闭'
+  disposed: '工作区文件服务已关闭',
+  notMarkdown: MARKDOWN_EDITOR_ERRORS.notMarkdown,
+  markdownPathNotAllowed: MARKDOWN_EDITOR_ERRORS.pathNotAllowed,
+  invalidFileName: MARKDOWN_EDITOR_ERRORS.invalidFileName,
+  fileExists: MARKDOWN_EDITOR_ERRORS.fileExists,
+  editConflict: MARKDOWN_EDITOR_ERRORS.editConflict,
+  permissionDenied: MARKDOWN_EDITOR_ERRORS.permissionDenied,
+  writeFailed: MARKDOWN_EDITOR_ERRORS.writeFailed
 } as const;
 
 export const TOO_LARGE_ERROR_PREFIX = '文件超过预览上限';
+export { MARKDOWN_EDITOR_TOO_LARGE_PREFIX };
 
 const KNOWN_DOMAIN_MESSAGES: ReadonlySet<string> = new Set([
   ERRORS.invalidInput,
@@ -44,11 +57,22 @@ const KNOWN_DOMAIN_MESSAGES: ReadonlySet<string> = new Set([
   ERRORS.missingFile,
   ERRORS.accessFailed,
   ERRORS.readFailed,
-  ERRORS.disposed
+  ERRORS.disposed,
+  ERRORS.notMarkdown,
+  ERRORS.markdownPathNotAllowed,
+  ERRORS.invalidFileName,
+  ERRORS.fileExists,
+  ERRORS.editConflict,
+  ERRORS.permissionDenied,
+  ERRORS.writeFailed
 ]);
 
 function isKnownDomainMessage(message: string): boolean {
-  return KNOWN_DOMAIN_MESSAGES.has(message) || message.startsWith(TOO_LARGE_ERROR_PREFIX);
+  return (
+    KNOWN_DOMAIN_MESSAGES.has(message) ||
+    message.startsWith(TOO_LARGE_ERROR_PREFIX) ||
+    message.startsWith(MARKDOWN_EDITOR_TOO_LARGE_PREFIX)
+  );
 }
 
 /**
@@ -118,5 +142,43 @@ export function parseWorkspaceFilePath(value: unknown): string[] {
       segments.length >= 3) ||
     value === `${LIBRARY_DIR}/${LIBRARY_INDEX_FILE}`;
   if (!allowed) throw new Error(ERRORS.pathNotAllowed);
+  return segments;
+}
+
+const WINDOWS_RESERVED_NAME = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+const INVALID_FILENAME_CHARS = /[<>"|?*]/;
+const MAX_SEGMENT_LENGTH = 255;
+
+function assertSafeFileNameSegment(segment: string): void {
+  if (
+    segment.length === 0 ||
+    segment.length > MAX_SEGMENT_LENGTH ||
+    INVALID_FILENAME_CHARS.test(segment) ||
+    segment.endsWith('.') ||
+    segment.endsWith(' ') ||
+    WINDOWS_RESERVED_NAME.test(segment)
+  ) {
+    throw new Error(ERRORS.invalidFileName);
+  }
+}
+
+/**
+ * Markdown 编辑专用路径校验：在预览白名单基础上只允许 学习档案.md 与 artifacts/** 下的
+ * Markdown 文件（.md / .markdown），并拒绝 Windows 非法文件名与保留设备名。
+ */
+export function parseEditableMarkdownPath(value: unknown): string[] {
+  const segments = parseWorkspaceFilePath(value);
+  for (const segment of segments) assertSafeFileNameSegment(segment);
+  const relative = segments.join('/');
+  const isDossier = relative === WORKSPACE_DOSSIER_FILE;
+  const isArtifact = segments[0] === ARTIFACTS_DIR && segments.length >= 2;
+  if (!isDossier && !isArtifact) {
+    throw new Error(ERRORS.markdownPathNotAllowed);
+  }
+  const name = segments[segments.length - 1]!.toLowerCase();
+  const hasMarkdownExtension = MARKDOWN_EDITOR_EXTENSIONS.some(
+    (extension) => name.length > extension.length && name.endsWith(extension)
+  );
+  if (!hasMarkdownExtension) throw new Error(ERRORS.notMarkdown);
   return segments;
 }

@@ -29,6 +29,7 @@ import { InlineNameForm } from '../components/InlineNameForm';
 import { MarkdownErrorBoundary, SafeMarkdown } from '../markdown';
 import type { DrawingKind } from '../../shared/drawings';
 import { usePresets } from '../presets/PresetProvider';
+import { useSkills } from '../skills/SkillProvider';
 import { useChat } from './ChatProvider';
 import { LibraryReferenceSelector, PendingReferenceChips } from './LibraryReferenceSelector';
 
@@ -190,10 +191,17 @@ export function ChatPanel(): React.JSX.Element {
     modelConfigs,
     sending,
     runtimeError,
-    clearRuntimeError
+    clearRuntimeError,
+    manualSkillId,
+    setManualSkillId
   } = useChat();
   const [artifactPanelOpen, setArtifactPanelOpen] = useState(false);
   const { presets } = usePresets();
+  const { skills } = useSkills();
+  const manualSkills = useMemo(
+    () => skills.filter((skill) => skill.enabled),
+    [skills]
+  );
   const [stopping, setStopping] = useState(false);
   const [savingModel, setSavingModel] = useState(false);
   const [savingPreset, setSavingPreset] = useState(false);
@@ -222,8 +230,9 @@ export function ChatPanel(): React.JSX.Element {
   useEffect(() => {
     setRenamingThreadId(null);
     setActionError(null);
+    setManualSkillId(null);
     clearRuntimeError();
-  }, [activeThreadId, clearRuntimeError]);
+  }, [activeThreadId, clearRuntimeError, setManualSkillId]);
 
   useEffect(() => {
     if (!isStreaming || runtimeError !== null) {
@@ -338,6 +347,8 @@ export function ChatPanel(): React.JSX.Element {
     !hasModelConfigs || activeThread === null || textareaDisabled || savingModel;
   const presetSelectDisabled =
     activeThread === null || textareaDisabled || savingPreset || presets.length === 0;
+  const skillSelectDisabled =
+    activeThread === null || textareaDisabled || manualSkills.length === 0;
 
   return (
     <ChatMessageActionsContext.Provider value={messageActions}>
@@ -460,6 +471,26 @@ export function ChatPanel(): React.JSX.Element {
                 ) : (
                   <option value={DEFAULT_PRESET_ID}>暂无可用预设</option>
                 )}
+              </select>
+              <select
+                className="chat-model-select"
+                aria-label="技巧选择"
+                title="选择本次调用的技巧"
+                value={manualSkillId ?? ''}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setManualSkillId(value === '' ? null : value);
+                }}
+                disabled={skillSelectDisabled}
+              >
+                <option value="">
+                  {manualSkills.length > 0 ? '不使用技巧' : '暂无可用技巧'}
+                </option>
+                {manualSkills.map((skill) => (
+                  <option key={skill.id} value={skill.id}>
+                    {skill.name}
+                  </option>
+                ))}
               </select>
               <select
                 className="chat-model-select"

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec node scripts/lib/workflow/protection.mjs pre-commit

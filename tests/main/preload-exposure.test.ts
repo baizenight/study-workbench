@@ -99,6 +99,14 @@ describe('preload 暴露边界', () => {
     expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.createWorkspace, { mode: 'exam', name: '测试' });
     await workbench.confirmAppClose();
     expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.confirmAppClose, undefined);
+    await workbench.getDataManagementInfo();
+    expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.getDataManagementInfo, undefined);
+    await workbench.openDataFolder({ target: 'workspaces' });
+    expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.openDataFolder, { target: 'workspaces' });
+    await workbench.exportDataBackup();
+    expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.exportDataBackup, undefined);
+    await workbench.resetData();
+    expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.resetData, undefined);
   });
 
   it('关窗请求订阅只监听固定事件通道，并返回取消订阅函数', async () => {

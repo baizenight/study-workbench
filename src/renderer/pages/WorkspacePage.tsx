@@ -7,10 +7,14 @@ import {
   type PointerEvent
 } from 'react';
 import { MODE_LABELS, selectedWorkspaceForMode, type Snapshot } from '../../shared/domain';
+import type { MarkdownEditorFile } from '../../shared/markdown-editor';
 import { ChatPanel } from '../chat/ChatPanel';
 import { ComingSoonPanel } from '../components/ComingSoonPanel';
 import { Icon } from '../components/Icon';
 import { WorkspaceFilesSidebar } from '../components/WorkspaceFilesSidebar';
+import { CreateMarkdownDialog } from '../editor/CreateMarkdownDialog';
+import { MarkdownEditorPanel } from '../editor/MarkdownEditorPanel';
+import { useUnsavedGuard } from '../unsaved-guard';
 
 const RIGHT_PANEL_ID = 'chat-right-panel';
 const PANEL_WIDTH_STORAGE_KEY = 'study-workbench:right-panel-width';
@@ -45,13 +49,77 @@ function persistPanelWidth(width: number): void {
   }
 }
 
+interface EditorState {
+  scopeKey: string;
+  path: string;
+  token: number;
+}
+
 export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.Element {
   const [rightPanelOpen, setRightPanelOpen] = useState(true);
   const [panelWidth, setPanelWidth] = useState(readStoredPanelWidth);
+  const [editor, setEditor] = useState<EditorState | null>(null);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const editorTokenRef = useRef(0);
   const dragCleanupRef = useRef<(() => void) | null>(null);
+  const guard = useUnsavedGuard();
   const mode = snapshot.settings.activeMode;
   const isExploration = mode === 'exploration';
   const workspace = selectedWorkspaceForMode(snapshot, mode);
+  const scopeKey = workspace ? `${mode}:${workspace.id}` : null;
+  const activeEditor = editor && scopeKey && editor.scopeKey === scopeKey ? editor : null;
+  const scopeKeyRef = useRef(scopeKey);
+  scopeKeyRef.current = scopeKey;
+  const activeEditorRef = useRef<EditorState | null>(activeEditor);
+  activeEditorRef.current = activeEditor;
+
+  useEffect(() => {
+    setEditor(null);
+    setCreateDialogOpen(false);
+  }, [scopeKey]);
+
+  const openEditor = useCallback((path: string): void => {
+    const key = scopeKeyRef.current;
+    if (!key) return;
+    editorTokenRef.current += 1;
+    setEditor({ scopeKey: key, path, token: editorTokenRef.current });
+  }, []);
+
+  const requestOpenEditor = useCallback(
+    (path: string): void => {
+      const current = activeEditorRef.current;
+      if (current && current.path === path) return;
+      if (current && guard && guard.isActive()) {
+        void guard.confirmLeave().then((allowed) => {
+          if (allowed) openEditor(path);
+        });
+        return;
+      }
+      openEditor(path);
+    },
+    [guard, openEditor]
+  );
+
+  const requestCreateMarkdown = useCallback((): void => {
+    const current = activeEditorRef.current;
+    if (current && guard && guard.isActive()) {
+      void guard.confirmLeave().then((allowed) => {
+        if (!allowed) return;
+        setEditor(null);
+        setCreateDialogOpen(true);
+      });
+      return;
+    }
+    setCreateDialogOpen(true);
+  }, [guard]);
+
+  const handleCreated = useCallback(
+    (doc: MarkdownEditorFile): void => {
+      setCreateDialogOpen(false);
+      openEditor(doc.path);
+    },
+    [openEditor]
+  );
 
   useEffect(() => {
     persistPanelWidth(panelWidth);
@@ -161,11 +229,11 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
       </header>
       <div className="chat-workspace" style={workspaceStyle}>
         <div className="chat-column">
-          {workspace && !isExploration ? (
-            <ChatPanel />
-          ) : (
+          <div className="chat-column-view" hidden={activeEditor !== null}>
             <div className="chat-panel">
-              {workspace ? (
+              {workspace && !isExploration ? (
+                <ChatPanel />
+              ) : workspace ? (
                 <ComingSoonPanel
                   icon="sparkle"
                   badge="探索模式"
@@ -181,7 +249,16 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
                 />
               )}
             </div>
-          )}
+          </div>
+          {activeEditor && workspace ? (
+            <MarkdownEditorPanel
+              key={`${scopeKey}:${activeEditor.path}:${activeEditor.token}`}
+              mode={mode}
+              workspaceId={workspace.id}
+              path={activeEditor.path}
+              onClose={() => setEditor(null)}
+            />
+          ) : null}
         </div>
         {rightPanelOpen ? (
           <>
@@ -208,6 +285,8 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
                   key={`${mode}:${workspace.id}`}
                   mode={mode}
                   workspaceId={workspace.id}
+                  onEditMarkdown={requestOpenEditor}
+                  onCreateMarkdown={requestCreateMarkdown}
                 />
               ) : (
                 <p className="chat-right-panel-empty">新建工作区后可在这里预览工作区文件。</p>
@@ -216,6 +295,14 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
           </>
         ) : null}
       </div>
+      {createDialogOpen && workspace ? (
+        <CreateMarkdownDialog
+          mode={mode}
+          workspaceId={workspace.id}
+          onCancel={() => setCreateDialogOpen(false)}
+          onCreated={handleCreated}
+        />
+      ) : null}
     </section>
   );
 }

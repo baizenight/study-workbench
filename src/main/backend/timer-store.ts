@@ -64,6 +64,8 @@ export interface TimerStore {
   updateTimerSettings(input: UpdateTimerSettingsRequest): Promise<TimerSnapshot>;
   saveTimerSession(input: SaveTimerSessionRequest): Promise<TimerSnapshot>;
   commitTimerRecords(input: CommitTimerRecordsRequest): Promise<TimerSnapshot>;
+  /** 等待已排队的读写完成；数据重置/关停前调用，避免旧队列在清空后回写残留。 */
+  dispose(): Promise<void>;
 }
 
 interface PersistedTimerData {
@@ -533,6 +535,8 @@ function formatBackupTimestamp(date: Date): string {
 class FileTimerStore implements TimerStore {
   private state: TimerSnapshot = createEmptyTimerSnapshot();
   private readonly queue = new SerialQueue();
+  private disposed = false;
+  private disposePromise: Promise<void> | null = null;
 
   constructor(
     private readonly dataRoot: string,
@@ -753,7 +757,16 @@ class FileTimerStore implements TimerStore {
     });
   }
 
+  dispose(): Promise<void> {
+    this.disposed = true;
+    this.disposePromise ??= this.queue.drain();
+    return this.disposePromise;
+  }
+
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.disposed) {
+      return Promise.reject(new Error('计时存储已关闭'));
+    }
     return this.queue.enqueue(operation);
   }
 

@@ -19,6 +19,8 @@ interface WorkspaceFilePreviewProps {
   workspaceId: string;
   entry: WorkspaceFileEntry;
   refreshToken: number;
+  /** Markdown 文件可交给编辑器打开；未提供时保持只读预览。 */
+  onEdit?: () => void;
 }
 
 interface PreviewState {
@@ -57,7 +59,8 @@ export function WorkspaceFilePreview({
   mode,
   workspaceId,
   entry,
-  refreshToken
+  refreshToken,
+  onEdit
 }: WorkspaceFilePreviewProps): React.JSX.Element {
   const entryTooLarge = entry.size > WORKSPACE_FILE_MAX_PREVIEW_BYTES;
   const blobKind = isBlobPreviewKind(entry.kind);
@@ -199,7 +202,7 @@ export function WorkspaceFilePreview({
   }
 
   if (entry.kind === 'markdown') {
-    return (
+    const markdownPreview = (
       <div
         className="library-digest-rendered workspace-file-markdown"
         aria-label={`Markdown 预览：${entry.name}`}
@@ -207,6 +210,22 @@ export function WorkspaceFilePreview({
         <MarkdownErrorBoundary key={`${entry.path}:${entry.modifiedAt}:${refreshToken}`}>
           {parsedMarkdown ? <SafeMarkdown parsedDocument={parsedMarkdown} /> : null}
         </MarkdownErrorBoundary>
+      </div>
+    );
+    if (!onEdit) return markdownPreview;
+    return (
+      <div className="workspace-file-markdown-wrap">
+        <div className="workspace-file-preview-actions">
+          <button
+            type="button"
+            className="button button-ghost button-small workspace-file-edit-button"
+            aria-label={`编辑 ${entry.name}`}
+            onClick={onEdit}
+          >
+            编辑
+          </button>
+        </div>
+        {markdownPreview}
       </div>
     );
   }

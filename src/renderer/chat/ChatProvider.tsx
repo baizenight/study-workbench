@@ -35,7 +35,11 @@ export interface ChatActions {
   selectThread(threadId: string): Promise<ChatSnapshot>;
   selectModel(modelConfigId: string | null): Promise<ChatSnapshot>;
   selectPreset(presetId: string): Promise<ChatSnapshot>;
-  sendMessage(content: string, references?: ChatReference[]): Promise<ChatSnapshot>;
+  sendMessage(
+    content: string,
+    references?: ChatReference[],
+    skillId?: string | null
+  ): Promise<ChatSnapshot>;
   stopMessage(): Promise<ChatSnapshot>;
   retryMessage(messageId: string): Promise<ChatSnapshot>;
   reload(): Promise<void>;
@@ -58,6 +62,8 @@ export interface ChatContextValue {
   referenceLabels: Record<string, string>;
   addReference(reference: ChatReference, label?: string): void;
   removeReference(reference: ChatReference): void;
+  manualSkillId: string | null;
+  setManualSkillId(skillId: string | null): void;
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null);
@@ -202,6 +208,12 @@ export function ChatProvider({
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const [pendingReferences, setPendingReferences] = useState<ChatReference[]>([]);
   const [referenceLabels, setReferenceLabels] = useState<Record<string, string>>({});
+  const [manualSkillId, setManualSkillIdState] = useState<string | null>(null);
+  const manualSkillIdRef = useRef<string | null>(null);
+  const setManualSkillId = useCallback((skillId: string | null) => {
+    manualSkillIdRef.current = skillId;
+    setManualSkillIdState(skillId);
+  }, []);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const clearRuntimeError = useCallback(() => setRuntimeError(null), []);
   const scopeRef = useRef<ChatScope | null>(scope);
@@ -340,13 +352,16 @@ export function ChatProvider({
             presetId
           })
         ),
-      sendMessage: (content, references) =>
+      sendMessage: (content, references, skillId) =>
         run((active) =>
           window.workbench.sendChatMessage({
             ...active,
             threadId: activeThreadId(scopeRef.current, chatSnapshot),
             content,
-            ...(references && references.length > 0 ? { references } : {})
+            ...(references && references.length > 0 ? { references } : {}),
+            ...(skillId !== undefined && skillId !== null && skillId.length > 0
+              ? { skillId }
+              : {})
           })
         ),
       stopMessage: () =>
@@ -387,10 +402,12 @@ export function ChatProvider({
     setSending(true);
     const references = pendingReferencesRef.current;
     try {
-      await actionsRef.current?.sendMessage(content, references);
+      await actionsRef.current?.sendMessage(content, references, manualSkillIdRef.current);
       if (references.length > 0) {
         setPendingReferences((current) => (current === references ? [] : current));
       }
+      manualSkillIdRef.current = null;
+      setManualSkillIdState(null);
     } catch (sendError) {
       const messageText = getUserFacingErrorMessage(sendError, FALLBACK_ACTION_ERROR);
       setRuntimeError(messageText);
@@ -438,7 +455,9 @@ export function ChatProvider({
       pendingReferences,
       referenceLabels,
       addReference,
-      removeReference
+      removeReference,
+      manualSkillId,
+      setManualSkillId
     }),
     [
       scope,
@@ -454,7 +473,9 @@ export function ChatProvider({
       pendingReferences,
       referenceLabels,
       addReference,
-      removeReference
+      removeReference,
+      manualSkillId,
+      setManualSkillId
     ]
   );
 

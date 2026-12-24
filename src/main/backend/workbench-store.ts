@@ -565,6 +565,7 @@ class FileWorkbenchStore implements WorkbenchStore {
   private readonly libraries = new Map<string, FileLibrary>();
   private readonly effectiveDigestProcessors: DigestProcessorRegistry;
   private disposed = false;
+  private disposePromise: Promise<void> | null = null;
 
   constructor(
     private readonly dataRoot: string,
@@ -831,11 +832,14 @@ class FileWorkbenchStore implements WorkbenchStore {
 
   dispose(): Promise<void> {
     this.disposed = true;
-    return this.enqueue(async () => {
-      const libraries = [...this.libraries.values()];
-      this.libraries.clear();
-      await Promise.allSettled(libraries.map((library) => library.dispose()));
-    });
+    if (!this.disposePromise) {
+      this.disposePromise = this.queue.enqueue(async () => {
+        const libraries = [...this.libraries.values()];
+        this.libraries.clear();
+        await Promise.allSettled(libraries.map((library) => library.dispose()));
+      });
+    }
+    return this.disposePromise;
   }
 
   getProfileAvatar(): Promise<string | null> {
@@ -1518,6 +1522,9 @@ class FileWorkbenchStore implements WorkbenchStore {
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.disposed) {
+      return Promise.reject(new Error('工作区存储已关闭，无法访问资料库'));
+    }
     return this.queue.enqueue(operation);
   }
 

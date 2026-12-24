@@ -1,8 +1,13 @@
 import type {
   CreateModelConfigRequest,
   CreateWorkspaceRequest,
+  DataManagementInfo,
   DeleteModelConfigRequest,
   DeleteWorkspaceRequest,
+  EnterHomePresetRequest,
+  EnterHomePresetResult,
+  ExportDataBackupResult,
+  OpenDataFolderRequest,
   RenameWorkspaceRequest,
   SelectWorkspaceRequest,
   SetActiveModeRequest,
@@ -30,4 +35,9 @@ export interface WorkbenchActions {
   setDefaultModel(input: SetDefaultModelRequest): Promise<void>;
   getProfileAvatar(): Promise<string | null>;
   testModelConnection(input: TestModelConnectionRequest): Promise<ConnectionTestResult>;
+  enterHomePreset(input: EnterHomePresetRequest): Promise<EnterHomePresetResult>;
+  getDataManagementInfo(): Promise<DataManagementInfo>;
+  openDataFolder(input: OpenDataFolderRequest): Promise<void>;
+  exportDataBackup(): Promise<ExportDataBackupResult>;
+  resetData(): Promise<void>;
 }

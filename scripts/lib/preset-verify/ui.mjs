@@ -292,15 +292,20 @@ export async function setupDownloadBehavior(client, downloadDir, timeoutMs) {
   }
 }
 
-export async function setFileInputViaCdp(client, filePath, timeoutMs) {
+export async function setFileInputViaCdp(
+  client,
+  filePath,
+  timeoutMs,
+  selector = 'input[type="file"][aria-label="导入预设文件"]'
+) {
   await client.send('DOM.enable', {}, { timeoutMs });
   const { root } = await client.send('DOM.getDocument', { depth: 0 }, { timeoutMs });
   const { nodeId } = await client.send(
     'DOM.querySelector',
-    { nodeId: root.nodeId, selector: 'input[type="file"][aria-label="导入预设文件"]' },
+    { nodeId: root.nodeId, selector },
     { timeoutMs }
   );
-  if (!nodeId) throw new Error('DOM.querySelector 未找到导入预设文件输入框');
+  if (!nodeId) throw new Error(`DOM.querySelector 未找到导入文件输入框：${selector}`);
   await client.send('DOM.setFileInputFiles', { nodeId, files: [filePath] }, { timeoutMs });
   return { nodeId };
 }
