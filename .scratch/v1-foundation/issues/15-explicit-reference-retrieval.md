@@ -197,3 +197,56 @@
 - **测试自证**：`reference-trigger.test.ts` 与 `chat-references.test.ts` 的用例基本是审核例句与实现词表的一一对应；需补上述内容词否定、同句「注意」、方法咨询变体、自然请求变体、`别根据`、通用标题咨询等表驱动正反测试，同时保留真实 `ChatService` 路径对「触发出现规则+`library_search`、不触发不读正文」的断言。
 
 **补充 P2**：验证文档 `:49` 称读取消化产物失败「均抛可读 ReferenceRetrievalError 且不写入消息/不启动模型请求」，实际 `chat-reference-permissions.test.ts:255-282` 是先启动模型请求再在工具执行时抛错且未断言不写消息，建议改文案；`:72` PDF 正文标记不落「对话线程与快照 JSON」的断言由 `scenarios/name.mjs` 线程断言 + `scenarios/shared.mjs` 来源正文间接覆盖快照，措辞可对齐。上轮 P1-2 其余阻塞项经复核确认已修复，可关闭。
+
+### PM 2026-12-24 复审结论（第 4 轮）：仍需返工（needs-rework）；已超返工轮次上限，暂停继续补丁式返工
+
+审核对象：分支 `ticket/15-explicit-reference-retrieval`，HEAD `6e34052`（`fix: restructure explicit reference trigger intent and scope (ticket 15)`），上一轮 HEAD `0056fba`，merge-base `f43d76d`；本次提交 11 files +1019/-300（新增 `reference-trigger-lexicon.ts`、重写 `reference-trigger.ts`、补测试与证据文档）；工作树干净，未改票文件/`package.json`/锁文件。按 `docs/agents/review-standards.md` 完成 Spec 轴与 Standards 轴复审。结论：**Spec 轴仍需返工（P1-1 漏触发、P1-2 误触发与整句误杀），Standards 轴仍需返工（P1-1 核心判定仍为有限词表+相邻槽位匹配，整句 `adviceSentences` 残留）**，总体退回返工，暂不合并；6 项验收保持未勾选。
+
+**独立验证**
+
+- 在 ticket 15 工作树、Node 22.24.0 下运行 `pnpm verify`：**通过（EXITCODE=0）**；138 个测试文件 / 1812 个用例全部通过（63.97s），`pnpm typecheck` 通过，`pnpm build` 通过（仅既有 Vite chunk 体积提示）。
+- 证据核对：`docs/ui/explicit-retrieval-evidence.json` 合法，`ok:true`、8/8 项检查通过，`electronExitCode: 0`，mock 请求 11 次，`externalRequests: []`，`durationMs: 10599`，视口 1512×982；4 张 PNG 的字节数与 SHA-256 均与 JSON 及验证文档一致（citation dark 232475、citation light 236343、selector dark 200746、selector light 235291）。上轮已关闭的证据断言项仍成立。
+- 工作树外临时探针（esbuild 打包最新 `reference-trigger.ts`，未改工作树，4 个标题夹具：物理讲义/学习笔记/物理试卷/课堂笔记）实测 40 条自然句：第 1–3 轮明确要求的否定/方法咨询/礼貌问句/`不要紧`/`我不得不说`/`别根据`/`介绍一下资料库功能` 等回归多数通过；但下方 P1-1/P1-2 的高频自然请求与误触发仍大量出现。`pnpm verify` 全绿不能证明验收项 2。
+
+**Spec 轴：仍需返工（P1-1、P1-2）**
+
+**上轮问题已修复部分**：第 3 轮列出的 `请问查一下资料库里的内容`、`请问能不能帮我查一下资料库里的内容`、`查一下资料库，要注意引用页码`、内容词否定（`不可逆过程`/`能量不能凭空产生`/`禁止超速`）、方法咨询变体（`资料库检索怎么用`/`资料库搜索技巧`/`资料库里查资料的方法`）、`使用/通过/利用/借助资料库查一下动量`、`能不能使用资料库查一下动量`、`帮我把资料库里的动量找出来`、`看资料库里关于动量的内容`、`查一下资料`/`查一下数学资料`/`帮我查一下相关资料` 等回归均已通过；验证文档/JSON/截图一致性继续成立。代码结构较上轮明显改善（O(n) 分句、无模块级 `/g` 可变状态、词表去重）。
+
+**P1（阻塞，必须返工）**
+
+- **P1-1｜高频自然显式请求仍系统性漏触发（同一分句的「根据/按照/用…+ 资料库里的内容 + 动作」及口语动词/内容问句）**
+  - 位置：`src/main/backend/reference-trigger.ts:72-76,211-271,283-306`；词表 `src/main/backend/reference-trigger-lexicon.ts:21-46,52-64`。
+  - 根因一（同一分句目标带载体再接动作全部失败）：`hasRequestBeforeTarget` 只识别紧邻目标前的 `LIBRARY_ACTION_VERBS`（`根据/按照/结合/基于/用/参考` 不在其中）；`hasRequestAfterTarget` 要求目标后直接动作或 `把/将` 处置句；`isTargetCarrierClause` 的 `CARRIER_TAIL_PATTERN`（`:73-74`）要求 `资料库里的内容` 后不能有动作，跨逗号请求又只在另一分句出现时才成立。实测 `triggered:false`：`请根据资料库里的内容解释一下动量守恒`、`按照资料库里的内容回答`、`结合资料库里的内容回答这个问题`、`用资料库里的内容回答我`、`基于资料库的内容总结一下`、`对资料库里的内容进行总结`、`资料库里的内容帮我总结一下`；而加逗号的 `根据资料库里的内容，解释一下动量守恒` 实测 `triggered:true`。验证文档 `docs/evidence/ticket-15/explicit-reference-retrieval-verification.md:16` 却声称「支持同一分句请求」，与实测不符（见 P2）。
+  - 根因二（口语谓词/情态残留）：`LIBRARY_ACTION_VERBS`（`reference-trigger-lexicon.ts:36-46`）缺 `查下`/`翻一下`/`讲讲`/`讲一下`/`说说`/`整理`/`列` 等形式，`parseRequestPrefix` 遇到 `查下` 只认 `查` 留下 `下`、`hasRequestBeforeTarget` 因 gap 非空跳过（`:217-220`）；`REQUEST_PREFIX_TOKENS` 缺 `希望`，`知道`/`了解` 未被解析为情态并作为残留阻断 `hasRequestAfterTarget`（`:233-234`）与 `isTargetCarrierClause`（`:260`）；`给/跟 + 讲讲/说说` 的动词不在动作表内。实测 `triggered:false`：`帮我查下资料库`、`查下资料库里的内容`、`翻一下资料库里的内容`、`我想知道资料库里关于动量的内容`、`我想了解资料库里关于导数的内容`、`我希望能查一下资料库里的内容`、`给我讲讲资料库里关于动量的内容`、`讲讲资料库里的内容`、`说说资料库里的内容`、`帮我整理资料库里的内容`、`给我列一下资料库里的重点`。
+  - 根因三（内容问句被当载体疑问跳过）：`CARRIER_QUESTION_PATTERN`（`:76`）含 `哪些/什么/吗`，`isTargetCarrierClause:262` 直接跳过 `资料库里关于动量的内容有哪些`、`资料库里有关于动量的内容吗`、`资料库里关于动量的内容是什么`，三者实测均 `triggered:false`。
+  - 影响：以上均明确点名「资料库/资料库里的内容」并要求检索或基于资料内容回答，`triggered:false` 时 `ChatService` 不注册 `library_search`、不追加引用规则、不产出出处，直接违反验收项 2 与第 3 轮「按请求意图判定而非依赖有限前缀表」的返工要求；现有 141 条回归用例仍是按审核例句逐条堆叠（见 Standards P2），未覆盖这些常见组合。
+  - **返工要求**：不要继续追加单个动词/前缀词。按「目标槽（资料库 + 方位 + 载体/关于内容）」「关系/介词槽（根据/按照/用/参考/结合/基于/对…进行/把/将/给/跟…）」「动作谓语槽（词干+时态/结果/语气后缀）」「情态/礼貌槽（请问/想/希望/想知道/能不能…）」「语气（祈使/询问/陈述/咨询/否定）」重构触发判定，使同一分句的「依据资料库内容 + 动作」与口语请求组合天然成立；保留已通过的全部否定/咨询/泛化标题反例。
+- **P1-2｜假阳性与整句建议咨询误杀：陈述句/功能咨询开启 `allowAllEntries`，`查一下资料库，要注意什么` 被整句吞掉**
+  - 假阳性①：`介绍一下资料库` 实测 `triggered:true, explicitLibraryRequest:true, allowAllEntries:true`（`reference-trigger.ts:211-224` 将 `介绍`（`reference-trigger-lexicon.ts:44`）紧邻 `资料库` 视为查库请求，`:493` 直接 `allowAllEntries=true`）。用户只是要求介绍资料库功能/产品，不是检索资料内容，却暴露 `library_search` 并可读取全部条目及追加引用规则，违反验收项 1/6；`介绍一下资料库功能`、`资料库有什么功能` 实测为 false。
+  - 假阳性②：`我把资料库里的内容都看完了` 实测 `triggered:true, explicitLibraryRequest:true, allowAllEntries:true`。`hasRequestAfterTarget` 把字句分支（`:243-248`）在 `看完` 中命中动作 `看`，`REQUEST_NOT_AFTER_VERB`（`:90`）只排除 `了/过/啦/着/不/没/未/无`，不排除结果补语 `完/好/完事/清楚/遍`，陈述句被当请求触发检索并开启全库检索，违反验收项 1/6 及第 3 轮「拒绝时态/结果补语与陈述句」要求。
+  - 整句误杀：`reference-trigger.ts:466-471` 仍把 `ADVICE_QUESTION_PATTERN` 命中的分句所在**整个句子**编号放入 `adviceSentences`，`:290,295,476` 跳过同句所有分句。实测 `查一下资料库，应该注意什么`、`查一下资料库，要注意什么` 均 `triggered:false`（第一分句是明确查库祈使，第二分句才是注意事项问句），而 `查一下资料库，要注意引用页码` 为 true；第 3 轮已明确「不得仅因第二个分句是注意事项就吞掉第一分句的独立祈使请求」，本轮只收窄了 `ADVICE_QUESTION_PATTERN` 的尾缀，整句抑制结构仍在。
+  - **返工要求**：区分 `介绍资料库（功能）` 与 `介绍资料库里的X`，功能/产品介绍类不得触发 `allowAllEntries`；处置句/动作分支识别结果补语（看完/做好/读完/看一遍等）与完成体陈述，不得把陈述当请求；建议/注意事项问句仅作用于自身分句/请求谓语，不得整句投毒，同时保留独立祈使分句触发；补对应正反测试与真实 `ChatService` 路径测试。
+
+**Spec P2（非阻塞，记录 backlog）**
+
+1. 泛化标题的 `《》` 与裸标题边界仍有噪声：`《物理讲义》是谁写的`、`《物理讲义》多少钱`、`《物理讲义》有电子版吗` 实测 `focused:[物理讲义]`（`evaluateMention:426-433` 的通用评价后缀未覆盖作者/价格/电子版询问，`explicit` 即返回 `{}`）；`物理讲义看了吗`、`我想借物理讲义看看`、`我们上次讲的物理讲义` 实测 `focused:[物理讲义]`（裸标题仅凭上下文中出现 `看/讲/借` 等 `REFERENCE_INTENT` 动词即触发，陈述与询问均未区分，`:434-436`）。建议按「请求/指代意图 vs 泛化元信息/陈述」收窄，保留 `@`/`《》`+明确内容请求。
+2. 验证文档 `docs/evidence/ticket-15/explicit-reference-retrieval-verification.md:16` 声称「支持同一分句请求」，但 P1-1 的无逗号常见结构实测失败，属于超出实际能力的表述；`:52` 与 `README.md` 用「第 3 轮审计回归 141 条」按审核批次描述测试覆盖，建议改为行为/语法类别说明（同时补本轮新增测试）。
+3. 上轮 P2 仍未处理的项继续保留：验证文档 `:55` `chat-reference-permissions.test.ts` 读取消化产物失败「不写入消息/不启动模型请求」措辞与实际路径不一致；`ChatProvider` 同工作区切线 `pendingReferences` 清理、渲染端引用上限硬编码与单测缺失、无命中回退首段、`finalizeAnswer` 无条件补出处、`hh:mm:ss` 定位、>3 来源/单条目饥饿、真机场景覆盖（仅关 `library-search` 对照、否定/咨询、删除/消化中/跨工作区等）。
+
+**Standards 轴：仍需返工（P1-1）**
+
+- **P1-1｜触发判定核心仍是「有限词表 + 相邻锚定」，未解决上轮指出的词表驱动根因；整句 `adviceSentences` 与若干低层缺陷残留**
+  - 结构证据：`reference-trigger.ts` 虽拆出 `reference-trigger-lexicon.ts` 并改善分句器，但请求识别仍依赖三张有限表（`REQUEST_PREFIX_TOKENS`、`LIBRARY_ACTION_VERBS`、`EXTRA_REFERENCE_ACTIONS`）和几个「动作必须紧邻目标」的局部匹配器（`:211-271`）：`parseRequestPrefix` 只做词表前缀剥离（`:157-167`），残留任何未列词（`查下` 的 `下`、`知道`/`了解`、`希望`）就整体失败；目标后动作要求严格在开头（`:236`），目标带载体后接动作要求尾串完全等于名词表（`:73-74,268`）；因此同一类自然句式（依据资料库内容+动作、口语动词+一下/下、情态+知道/希望、内容疑问）成片漏判，而修法只能是不断往词表补词——正是 `review-standards.md` 禁止的「在坏结构上继续加条件分支/补丁」。本轮 P1-1 的 3 类根因与 P1-2 的陈述/功能误判都直接由该结构产生。
+  - 作用域残留：`detectReferenceTrigger:466-471` 计算 `adviceSentences`，`:290,295,476` 用它跳过整句所有分句，违反上轮 Standards P1 要求的「方法咨询限定作用域到分句/请求谓语而非整句」；`hasExplicitLibraryRequest` 对独立请求分句与咨询分句不做谓语级区分，`查一下资料库，要注意什么` 被吞。`REQUEST_NOT_AFTER_VERB`（`:90`）只列 6 个单字，遗漏 `完/好/清楚/遍` 等结果补语，与处置句分支组合直接造成假阳性。
+  - 运行效率/低层问题：`hasRequestBeforeTarget`（`:212,215`）、`hasRequestAfterTarget`（`:227-231`）、`isTargetCarrierClause`（`:258`）在按分句/按目标循环内反复 `new RegExp(...)` 重建同一批模式（`disposalPattern` 还在每次目标循环构造）；建议把静态模式提升为模块级常量（非 `/g` 或手动重置）或预编译复用；`stripPositiveReminders`（`:149-155`）对每条分句每个提醒词 `split/join` 可改为单词扫描。属 P2，但应与重构一并清理。
+  - 测试组织：`tests/backend/reference-trigger.test.ts` 新增大段 `describe('第 3 轮审计回归')`（541 行）与 `chat-references.test.ts` 继续按审核例句逐条堆叠，用例与实现词表一一对应、按审核批次命名，不能证明判定模型可扩展；应改为按语法槽位/意图类别参数化的表驱动测试（包含正反组合矩阵），保留既有回归例句作为回归集。
+  - **返工要求**：先完成 Spec P1 要求的槽位/意图模型重构（不是追加词表），再让测试与模型对齐：请求/否定/咨询的作用域限定到分句与谓语，`adviceSentences` 整句抑制删除或降为仅否定修饰语；结果补语/完成体纳入谓语识别；清理循环内正则与命名；补齐能暴露本轮 P1-1/P1-2 反例的边界测试。此项与 Spec P1-1/P1-2 属同一根因修复，必须一并完成。
+
+**Standards P2（非阻塞，记录 backlog）**
+
+1. 测试仍按「第 3 轮审计回归」等审核批次命名并堆叠（`reference-trigger.test.ts:374`、`chat-references.test.ts`），建议按行为类别组织并合并重复例句表；`chat-references.test.ts` 对正反请求的 `it.each` 覆盖虽增加，但仍以审核句为主，缺少组合矩阵。
+2. `hasRequestBeforeTarget`/`hasRequestAfterTarget`/`isTargetCarrierClause` 循环内重建正则（`:212,215,227-231,258`）；`stripPositiveReminders` 的 `split/join`；`CARRIER_TAIL_PATTERN`/`CARRIER_ABOUT_PATTERN` 与 `TARGET_CONTENT_REFERENCE_PATTERN` 的载体名词表（`reference-trigger-lexicon.ts:73-75,101-107`）重复维护，可合并为单一载体词表。
+3. `tests/backend/reference-trigger.test.ts`/`chat-references.test.ts` 引入的「第 3 轮审计回归 141 条」数字与验证文档/README 双向复制，易随测试调整失真；改为不写死条数或只写类别。
+4. 上轮 Standards P2 未处理项继续保留：`evidence.mjs`/`report.mjs` 的 `ok` 与 `electronExitCode` 组合语义、`explicit-retrieval-p1-2.test.ts` 审核批次命名与逐字复制来源常量、`explicit-retrieval-evidence.test.ts:3` 乱码注释、验证脚本 `library.mjs` 硬编码顺序等。
+
+**流程结论（重要）**：`docs/agents/ticket-lifecycle.md:37` 明确「仅阻塞项进返工，最多两轮阻塞修复，出现新 P1 范围缺口则停下重写规格/拆票」。本票此前已有 3 轮返工（第 1 轮 5 项 P1、第 2 轮 2 项 P1、第 3 轮 P1），本轮为第 4 次复审，已超过「最多两轮阻塞修复」上限；继续让施工会话按同样方式补词/补例句只会重复循环。**本轮起不进入第 5 轮补丁式返工**：票保持 `needs-rework` 且不合并，验收项保持未勾选；请 PM/用户先停下重写触发判定规格并决定是否把「显式触发判定」拆为独立预重构票（或在票内冻结槽位模型/意图分类/作用域规则与组合测试矩阵），明确后再派工。规格重写至少应包括：①分句与谓语级作用域规则（请求/咨询/否定/陈述各自作用域，禁止整句误杀）；②槽位语法（目标、载体/关于内容、介词/处置/给跟结构、动作谓语及结果/时态后缀、情态/礼貌前缀）；③疑问/内容请求与泛化元信息/功能咨询的边界；④按语法类别组合的正反测试矩阵与真实 `ChatService` 路径断言；⑤验收项 2 的代表性自然句清单可复核。规格/拆分方案确认前，本票继续 `needs-rework`，不合并。
