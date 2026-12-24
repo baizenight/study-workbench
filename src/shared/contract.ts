@@ -129,7 +129,11 @@ export const IPC_CHANNELS = {
   getDailyInspiration: 'workbench:get-daily-inspiration',
   refreshDailyInspiration: 'workbench:refresh-daily-inspiration',
   cancelInspirationGeneration: 'workbench:cancel-inspiration-generation',
-  enterHomePreset: 'workbench:enter-home-preset'
+  enterHomePreset: 'workbench:enter-home-preset',
+  getDataManagementInfo: 'workbench:get-data-management-info',
+  openDataFolder: 'workbench:open-data-folder',
+  exportDataBackup: 'workbench:export-data-backup',
+  resetData: 'workbench:reset-data'
 } as const;
 
 /** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；请求在关窗前暂停并落盘计时。 */
@@ -430,6 +434,23 @@ export interface CommitTimerRecordsRequest {
   session: ActiveTimerSession | null;
 }
 
+/** 数据管理只允许打开后端计算的固定目录，不接受渲染进程传入任意路径。 */
+export type DataFolderTarget = 'data' | 'workspaces';
+
+export interface DataManagementInfo {
+  dataRoot: string;
+  workspaceRoot: string;
+}
+
+export interface OpenDataFolderRequest {
+  target: DataFolderTarget;
+}
+
+export interface ExportDataBackupResult {
+  exported: boolean;
+  filePath?: string;
+}
+
 /**
  * 渲染进程可见的全部后端口径。与 preload 暴露的 `window.workbench` 一一对应，
  * 不包含任何任意文件系统路径或 Node 能力。
@@ -524,6 +545,10 @@ export interface WorkbenchApi {
   refreshDailyInspiration(): Promise<InspirationResponse>;
   cancelInspirationGeneration(): Promise<void>;
   enterHomePreset(input: EnterHomePresetRequest): Promise<EnterHomePresetResult>;
+  getDataManagementInfo(): Promise<DataManagementInfo>;
+  openDataFolder(input: OpenDataFolderRequest): Promise<void>;
+  exportDataBackup(): Promise<ExportDataBackupResult>;
+  resetData(): Promise<Snapshot>;
   /**
    * 订阅主进程关窗请求事件（仅固定事件通道，不接受任意通道名）；返回取消订阅函数。
    * 非 Electron 环境（如测试 harness）下为空实现。

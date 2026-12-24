@@ -26,15 +26,18 @@ import {
   type DeleteSkillRequest,
   type DeleteSubjectRequest,
   type DeleteTodoRequest,
+  type DataManagementInfo,
   type DeleteWorkspaceRequest,
   type EnterHomePresetRequest,
   type EnterHomePresetResult,
   type ExportArtifactRequest,
+  type ExportDataBackupResult,
   type ExportPresetRequest,
   type ExportSkillRequest,
   type ImportLibraryFilesRequest,
   type ImportPresetRequest,
   type ImportSkillRequest,
+  type OpenDataFolderRequest,
   type LibraryEntryRequest,
   type LibraryScopeRequest,
   type RenameChatThreadRequest,
@@ -323,6 +326,13 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.cancelInspirationGeneration) as Promise<void>,
     enterHomePreset: (input: EnterHomePresetRequest) =>
       invoke(IPC_CHANNELS.enterHomePreset, input) as Promise<EnterHomePresetResult>,
+    getDataManagementInfo: () =>
+      invoke(IPC_CHANNELS.getDataManagementInfo) as Promise<DataManagementInfo>,
+    openDataFolder: (input: OpenDataFolderRequest) =>
+      invoke(IPC_CHANNELS.openDataFolder, input) as Promise<void>,
+    exportDataBackup: () =>
+      invoke(IPC_CHANNELS.exportDataBackup) as Promise<ExportDataBackupResult>,
+    resetData: () => invoke(IPC_CHANNELS.resetData) as Promise<Snapshot>,
     onAppCloseRequest: (listener: () => void) => subscribeAppCloseRequest(listener),
     onChatStream: (listener: (event: ChatStreamEvent) => void) =>
       subscribeChatStream(listener),

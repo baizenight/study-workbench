@@ -72,6 +72,8 @@ class FileSkillStore implements SkillStore {
   private readonly now: () => string;
   private readonly writeHooks: AtomicWriteHooks;
   private readonly queue = new SerialQueue();
+  private disposed = false;
+  private disposePromise: Promise<void> | null = null;
   private state: SkillState;
 
   constructor(
@@ -87,11 +89,11 @@ class FileSkillStore implements SkillStore {
   }
 
   getSnapshot(): Promise<SkillSnapshot> {
-    return this.queue.enqueue(() => cloneSkillSnapshot(this.state));
+    return this.enqueue(() => cloneSkillSnapshot(this.state));
   }
 
   createSkill(input: unknown): Promise<SkillSnapshot> {
-    return this.queue.enqueue(async () => {
+    return this.enqueue(async () => {
       const draft = normalizeSkillDraft(input);
       const timestamp = this.now();
       const skill: Skill = {
@@ -106,7 +108,7 @@ class FileSkillStore implements SkillStore {
   }
 
   updateSkill(input: unknown): Promise<SkillSnapshot> {
-    return this.queue.enqueue(async () => {
+    return this.enqueue(async () => {
       const id = requireSkillIdInput(input);
       const draft = normalizeSkillDraft(input);
       const index = this.findSkillIndex(id);
@@ -126,7 +128,7 @@ class FileSkillStore implements SkillStore {
   }
 
   deleteSkill(input: unknown): Promise<SkillSnapshot> {
-    return this.queue.enqueue(async () => {
+    return this.enqueue(async () => {
       const id = requireSkillIdInput(input);
       const index = this.findSkillIndex(id);
       if (index === -1) throw new Error('技巧不存在');
@@ -138,7 +140,7 @@ class FileSkillStore implements SkillStore {
   }
 
   restoreSkill(input: unknown): Promise<SkillSnapshot> {
-    return this.queue.enqueue(async () => {
+    return this.enqueue(async () => {
       const id = requireSkillIdInput(input);
       const index = this.findSkillIndex(id);
       if (index === -1) throw new Error('技巧不存在');
@@ -160,7 +162,7 @@ class FileSkillStore implements SkillStore {
   }
 
   importSkill(input: unknown): Promise<SkillSnapshot> {
-    return this.queue.enqueue(async () => {
+    return this.enqueue(async () => {
       const { content } = parseImportSkillInput(input);
       const draft = parseSkillImport(content);
       const existingNames = this.state.skills.map((skill) => skill.name);
@@ -179,7 +181,7 @@ class FileSkillStore implements SkillStore {
   }
 
   exportSkill(input: unknown): Promise<SkillExportFile> {
-    return this.queue.enqueue(() => {
+    return this.enqueue(() => {
       const id = requireSkillIdInput(input);
       const skill = this.findSkill(id);
       if (!skill) throw new Error('技巧不存在');
@@ -188,14 +190,23 @@ class FileSkillStore implements SkillStore {
   }
 
   getSkill(id: string): Promise<Skill | null> {
-    return this.queue.enqueue(() => {
+    return this.enqueue(() => {
       const found = this.findSkill(id);
       return found ? cloneSkill(found) : null;
     });
   }
 
   dispose(): Promise<void> {
-    return this.queue.drain();
+    this.disposed = true;
+    this.disposePromise ??= this.queue.drain();
+    return this.disposePromise;
+  }
+
+  private enqueue<T>(operation: () => Promise<T> | T): Promise<T> {
+    if (this.disposed) {
+      return Promise.reject(new Error('技巧存储已关闭'));
+    }
+    return this.queue.enqueue(async () => operation());
   }
 
   private async commit(next: SkillState): Promise<SkillSnapshot> {

@@ -35,6 +35,7 @@ import {
   resumeTimerSession,
   type TimerAlert
 } from '../../shared/timer-engine';
+import type { DataResetGate } from '../data-reset-gate';
 import { getUserFacingErrorMessage } from '../error-message';
 import type { UnsavedCloseGuard } from '../unsaved-guard';
 import { createAppCloseCoordinator } from './app-close-coordinator';
@@ -54,6 +55,8 @@ export interface TimerProviderProps {
   tickMs?: number;
   /** 关窗前询问未保存修改保护（编辑器注册）；未提供或未激活时按原流程直接暂停确认。 */
   closeGuard?: UnsavedCloseGuard;
+  /** 数据重置门控：挂起期间拒绝新的计时读写（含 tick/心跳/阶段推进）以防旧状态写入重开后的 store。 */
+  resetGate?: DataResetGate;
 }
 
 const DEFAULT_TICK_MS = 250;
@@ -131,7 +134,8 @@ export function TimerProvider({
   createNoticeId = defaultCreateNoticeId,
   chime = playChime,
   tickMs = DEFAULT_TICK_MS,
-  closeGuard
+  closeGuard,
+  resetGate
 }: TimerProviderProps): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<TimerSnapshot | null>(null);
   const [ready, setReady] = useState(false);
@@ -158,6 +162,8 @@ export function TimerProvider({
   chimeRef.current = chime;
   const closeGuardRef = useRef<UnsavedCloseGuard | undefined>(closeGuard);
   closeGuardRef.current = closeGuard;
+  const resetGateRef = useRef<DataResetGate | undefined>(resetGate);
+  resetGateRef.current = resetGate;
 
   const applySnapshot = useCallback((next: TimerSnapshot): void => {
     snapshotRef.current = next;
@@ -166,9 +172,17 @@ export function TimerProvider({
     }
   }, []);
 
-  /** 串行队列：所有后端写操作按调用顺序依次执行；单个任务失败不会毒化队列。 */
+  /** 串行队列：所有后端写操作按调用顺序依次执行；单个任务失败不会毒化队列。重置门控挂起时拒绝新任务与尚未开始的任务。 */
   const enqueue = useCallback(function enqueue<T>(task: () => Promise<T>): Promise<T> {
-    const result = queueRef.current.then(() => task());
+    if (resetGateRef.current?.isSuspended()) {
+      return Promise.reject(new Error('正在重置数据'));
+    }
+    const result = queueRef.current.then(() => {
+      if (resetGateRef.current?.isSuspended()) {
+        throw new Error('正在重置数据');
+      }
+      return task();
+    });
     queueRef.current = result.then(
       () => undefined,
       () => undefined
@@ -206,7 +220,7 @@ export function TimerProvider({
         }
         return;
       }
-      if (!isCurrent()) {
+      if (!isCurrent() || resetGateRef.current?.isSuspended()) {
         return;
       }
 
@@ -220,6 +234,9 @@ export function TimerProvider({
       // 异常退出后残留的 running 会话：只按已持久化进度（lastActiveAtMs 兜底 runAnchorMs）
       // 折算为 paused，绝不按当前时间补齐关闭期间，也不补写记录/推进阶段/发出提示。
       const recoveredPaused = recoverInterruptedSession(session, nowRef.current());
+      if (resetGateRef.current?.isSuspended()) {
+        return;
+      }
       try {
         const saved = await api.saveTimerSession({ session: recoveredPaused });
         if (!isCurrent()) {
@@ -389,7 +406,7 @@ export function TimerProvider({
   // #endregion
 
   const runTick = useCallback(async (): Promise<void> => {
-    if (closingRef.current) {
+    if (closingRef.current || resetGateRef.current?.isSuspended()) {
       return;
     }
     try {
@@ -401,6 +418,9 @@ export function TimerProvider({
       const nowMs = nowRef.current();
       const advanced = advanceTimerSession(session, nowMs, createRecordIdRef.current);
       if (advanced.session !== session || advanced.records.length > 0) {
+        if (closingRef.current || resetGateRef.current?.isSuspended()) {
+          return;
+        }
         const next = await api.commitTimerRecords({
           records: advanced.records,
           session: advanced.session
@@ -409,7 +429,7 @@ export function TimerProvider({
         emitAlerts(advanced.alerts);
         return;
       }
-      if (closingRef.current) {
+      if (closingRef.current || resetGateRef.current?.isSuspended()) {
         return;
       }
       // 运行中心跳：定期持久化最后活跃时间，供异常退出后恢复时按最后保存时刻折算为暂停。
@@ -589,6 +609,9 @@ export function TimerProvider({
         const previousIds = new Set((current?.subjects ?? []).map((subject) => subject.id));
         const added = await api.addSubject({ name });
         applySnapshot(added);
+        if (resetGateRef.current?.isSuspended()) {
+          return;
+        }
         const newSubject = added.subjects.find((subject) => !previousIds.has(subject.id));
         if (wasNone && newSubject) {
           try {

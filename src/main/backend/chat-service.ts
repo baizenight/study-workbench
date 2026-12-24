@@ -99,6 +99,8 @@ export class ChatService {
   private readonly store: ChatStateStore;
   private readonly runs: ChatRunManager;
   private readonly scopeOps = new Map<string, Promise<void>>();
+  private disposed = false;
+  private disposePromise: Promise<void> | null = null;
 
   constructor(options: ChatServiceOptions) {
     this.resolveWorkspace = options.resolveWorkspace;
@@ -460,8 +462,17 @@ export class ChatService {
     this.scopeOps.delete(scopeKey);
   }
 
-  async dispose(): Promise<void> {
-    await this.runs.dispose();
+  dispose(): Promise<void> {
+    this.disposed = true;
+    this.disposePromise ??= (async () => {
+      await this.runs.dispose();
+      // 排空已进入串行作用域队列的线程读写（如重命名/删除/选择）；disposed 后不再接受新操作，
+      // 完成后再关闭 ChatStateStore，确保 dispose 返回后不会再有 threads.json 回写。
+      await Promise.allSettled([...this.scopeOps.values()]);
+      this.scopeOps.clear();
+      await this.store.drain();
+    })();
+    return this.disposePromise;
   }
 
   private assertNoActiveRun(scope: ChatScope, threadId: string): void {
@@ -571,6 +582,9 @@ export class ChatService {
   }
 
   private async withScopeOp<T>(scope: ChatScope, task: () => Promise<T>): Promise<T> {
+    if (this.disposed) {
+      throw new Error('对话服务已关闭');
+    }
     const key = formatScopeKey(scope);
     const previous = this.scopeOps.get(key) ?? Promise.resolve();
     let release!: () => void;

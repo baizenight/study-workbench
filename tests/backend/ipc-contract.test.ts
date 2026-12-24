@@ -29,6 +29,8 @@ import { openSkillStore } from '../../src/main/backend/skill-store';
 import { registerSkillIpc } from '../../src/main/backend/skill-ipc';
 import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
 import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
+import { DataManagementService } from '../../src/main/backend/data-management';
+import { registerDataManagementIpc } from '../../src/main/backend/data-management-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import {
   BOOT_THEME_CHANNEL,
@@ -103,6 +105,13 @@ function createTestArtifactService(dataRoot: string, store: Awaited<ReturnType<t
 const ARTIFACT_IPC_DEFAULTS = {
   shell: { openPath: async () => '' },
   exportDialog: { chooseExportPath: async () => null }
+};
+const DATA_MANAGEMENT_IPC_DEFAULTS = {
+  shell: { openPath: async () => '' },
+  backupDialog: { chooseBackupPath: async () => null },
+  onReset: async () => {
+    throw new Error('测试不应触发重置');
+  }
 };
 function makePausedPomodoroSession(subjectId: string, subjectName: string): ActiveTimerSession {
   const startedAt = '2020-01-01T01:00:00.000Z';
@@ -183,6 +192,10 @@ describe('typed IPC 约定与 preload API', () => {
     registerWorkspaceFilesIpc(ipcMain, workspaceFiles, TRUST_ALL);
     registerInspirationIpc(ipcMain, inspirationService, TRUST_ALL);
     registerHomePresetIpc(ipcMain, homePresetEntryService, TRUST_ALL);
+    registerDataManagementIpc(ipcMain, new DataManagementService({ dataRoot }), {
+      ...TRUST_ALL,
+      ...DATA_MANAGEMENT_IPC_DEFAULTS
+    });
 
     const expectedChannels = Object.values(IPC_CHANNELS);
     const expectedChannelCount = Object.keys(IPC_CHANNELS).length;
@@ -536,6 +549,10 @@ describe('typed IPC 约定与 preload API', () => {
     registerWorkspaceFilesIpc(ipcMain, workspaceFiles, { isTrustedSender });
     registerInspirationIpc(ipcMain, inspirationService, { isTrustedSender });
     registerHomePresetIpc(ipcMain, homePresetEntryService, { isTrustedSender });
+    registerDataManagementIpc(ipcMain, new DataManagementService({ dataRoot }), {
+      isTrustedSender,
+      ...DATA_MANAGEMENT_IPC_DEFAULTS
+    });
     const rejection = '拒绝来自不受信任来源的请求';
 
     const channels = Object.values(IPC_CHANNELS);

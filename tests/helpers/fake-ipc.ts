@@ -1,10 +1,10 @@
-import type { IpcMainLike } from '../../src/main/backend/ipc';
+import type { RemovableIpcMain } from '../../src/main/backend/runtime-ipc-registry';
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown;
 type RendererListener = (payload: unknown) => void;
 
 export interface FakeIpcMain {
-  ipcMain: IpcMainLike;
+  ipcMain: RemovableIpcMain;
   invoke(channel: string, payload?: unknown, event?: unknown): Promise<unknown>;
   /** 模拟主进程 → 渲染进程的单向事件发送（固定事件通道）。 */
   emit(channel: string, payload?: unknown): void;
@@ -30,6 +30,11 @@ export function createFakeIpcMain(): FakeIpcMain {
       handle(channel, listener) {
         channels.push(channel);
         handlers.set(channel, listener);
+      },
+      removeHandler(channel) {
+        handlers.delete(channel);
+        const index = channels.lastIndexOf(channel);
+        if (index >= 0) channels.splice(index, 1);
       }
     },
     invoke: async (channel, payload, event = {}) => {

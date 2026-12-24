@@ -88,6 +88,8 @@ class FilePresetStore implements PresetStore {
   private readonly now: () => string;
   private readonly writeHooks: AtomicWriteHooks;
   private readonly queue = new SerialQueue();
+  private disposed = false;
+  private disposePromise: Promise<void> | null = null;
   private state: PresetState;
 
   constructor(
@@ -103,11 +105,11 @@ class FilePresetStore implements PresetStore {
   }
 
   getSnapshot(): Promise<PresetSnapshot> {
-    return this.queue.enqueue(() => clonePresetSnapshot(this.state));
+    return this.enqueue(() => clonePresetSnapshot(this.state));
   }
 
   createPreset(input: unknown): Promise<PresetSnapshot> {
-    return this.queue.enqueue(async () => {
+    return this.enqueue(async () => {
       const draft = normalizePresetDraft(input);
       const timestamp = this.now();
       const preset: Preset = {
@@ -122,7 +124,7 @@ class FilePresetStore implements PresetStore {
   }
 
   updatePreset(input: unknown): Promise<PresetSnapshot> {
-    return this.queue.enqueue(async () => {
+    return this.enqueue(async () => {
       const id = requirePresetIdInput(input);
       const draft = normalizePresetDraft(input);
       const index = this.findPresetIndex(id);
@@ -142,7 +144,7 @@ class FilePresetStore implements PresetStore {
   }
 
   copyPreset(input: unknown): Promise<PresetSnapshot> {
-    return this.queue.enqueue(async () => {
+    return this.enqueue(async () => {
       const id = requirePresetIdInput(input);
       const source = this.findPreset(id);
       if (!source) throw new Error('预设不存在');
@@ -171,7 +173,7 @@ class FilePresetStore implements PresetStore {
   }
 
   deletePreset(input: unknown): Promise<PresetSnapshot> {
-    return this.queue.enqueue(async () => {
+    return this.enqueue(async () => {
       const id = requirePresetIdInput(input);
       const index = this.findPresetIndex(id);
       if (index === -1) throw new Error('预设不存在');
@@ -187,7 +189,7 @@ class FilePresetStore implements PresetStore {
   }
 
   restorePreset(input: unknown): Promise<PresetSnapshot> {
-    return this.queue.enqueue(async () => {
+    return this.enqueue(async () => {
       const id = requirePresetIdInput(input);
       const index = this.findPresetIndex(id);
       if (index === -1) throw new Error('预设不存在');
@@ -209,7 +211,7 @@ class FilePresetStore implements PresetStore {
   }
 
   setPinnedPresets(input: unknown): Promise<PresetSnapshot> {
-    return this.queue.enqueue(async () => {
+    return this.enqueue(async () => {
       const pinnedPresetIds = parsePinnedPresetsInput(input);
       const existingIds = new Set(this.state.presets.map((preset) => preset.id));
       for (const id of pinnedPresetIds) {
@@ -220,7 +222,7 @@ class FilePresetStore implements PresetStore {
   }
 
   importPreset(input: unknown): Promise<PresetSnapshot> {
-    return this.queue.enqueue(async () => {
+    return this.enqueue(async () => {
       const { content } = parseImportPresetInput(input);
       const draft = parsePresetImport(content);
       const existingNames = this.state.presets.map((preset) => preset.name);
@@ -239,7 +241,7 @@ class FilePresetStore implements PresetStore {
   }
 
   exportPreset(input: unknown): Promise<PresetExportFile> {
-    return this.queue.enqueue(() => {
+    return this.enqueue(() => {
       const id = requirePresetIdInput(input);
       const preset = this.findPreset(id);
       if (!preset) throw new Error('预设不存在');
@@ -248,14 +250,23 @@ class FilePresetStore implements PresetStore {
   }
 
   getPreset(id: string): Promise<Preset | null> {
-    return this.queue.enqueue(() => {
+    return this.enqueue(() => {
       const found = this.findPreset(id);
       return found ? clonePreset(found) : null;
     });
   }
 
   dispose(): Promise<void> {
-    return this.queue.drain();
+    this.disposed = true;
+    this.disposePromise ??= this.queue.drain();
+    return this.disposePromise;
+  }
+
+  private enqueue<T>(operation: () => Promise<T> | T): Promise<T> {
+    if (this.disposed) {
+      return Promise.reject(new Error('预设存储已关闭'));
+    }
+    return this.queue.enqueue(async () => operation());
   }
 
   private async commit(next: PresetState): Promise<PresetSnapshot> {
