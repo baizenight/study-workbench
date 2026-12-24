@@ -3,19 +3,11 @@
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {
-  assert,
-  createCheckRunner,
-  errorMessage,
-  sleep
-} from '../electron-harness.mjs';
-import {
-  cleanupRuntime,
-  createState,
-  waitForCondition
-} from '../digest-verify/runtime.mjs';
+import { assert, createCheckRunner, errorMessage, sleep } from '../electron-harness.mjs';
+import { createState, waitForCondition } from '../digest-verify/runtime.mjs';
 import { createMonitor, isExternalUrl, uniqueSorted } from '../chat-markdown-verify/helpers.mjs';
 import { ev, openAppSession } from '../preset-verify/ui.mjs';
+import { cleanupIsolatedTemp } from './cleanup.mjs';
 
 export const TEMP_PREFIX = 'study-workbench-11-home-console-';
 export const EVIDENCE_RELATIVE_PATH = path.join('docs', 'ui', 'home-console-evidence.json');
@@ -115,24 +107,27 @@ export async function startSession(ctx) {
   ctx.state.dataRoot = ctx.dataRoot;
   ctx.state.profileDir = ctx.profileDir;
   ctx.state.keepData = ctx.options.keepData;
-  ctx.state.tempRoot = null;
+  ctx.state.tempRoot = ctx.tempRoot;
   ctx.session = await openAppSession(ctx, ctx.state);
 }
 
 export async function fallbackCleanup(ctx) {
   try {
-    const cleanupErrors = await cleanupRuntime(ctx.state, { log: ctx.log });
-    for (const item of cleanupErrors) ctx.errors.push({ stage: `cleanup:${item.stage}`, message: item.message });
+    const result = await cleanupIsolatedTemp(ctx);
+    ctx.tempRemoved = result.tempRemoved;
+    ctx.evidence.cleanup = result;
+    for (const item of result.errors) {
+      ctx.errors.push({ stage: `cleanup:${item.stage}`, message: item.message });
+    }
   } catch (error) {
-    ctx.errors.push({ stage: 'cleanup', message: errorMessage(error) });
-  }
-  if (ctx.tempRoot && !ctx.options.keepData) {
-    try {
-      const { removeDirectory } = await import('../electron-harness.mjs');
-      await removeDirectory(ctx.tempRoot);
-      ctx.tempRemoved = true;
-    } catch (error) {
-      ctx.errors.push({ stage: 'remove-temp', message: errorMessage(error) });
+    const result = {
+      keptData: Boolean(ctx.options.keepData),
+      tempRemoved: false,
+      errors: [{ stage: 'cleanup', message: errorMessage(error) }]
+    };
+    ctx.evidence.cleanup = result;
+    for (const item of result.errors) {
+      ctx.errors.push({ stage: `cleanup:${item.stage}`, message: item.message });
     }
   }
 }

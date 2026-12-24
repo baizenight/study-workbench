@@ -30,9 +30,9 @@
 | 命令 | 结果 |
 | --- | --- |
 | `pnpm typecheck` | 通过 |
-| `pnpm test` | 150 个测试文件、1562 个测试全部通过 |
+| `pnpm test` | 151 个测试文件、1566 个测试全部通过 |
 | `pnpm verify` | 通过（typecheck + test + build；退出码 0，`dist-electron` 与 `dist/renderer` 正常生成） |
-| `node scripts/verify-home-console.mjs --out-dir docs/ui/screenshots` | 通过（10/10 检查，退出码 0，耗时 8.4s / `durationMs: 8373`，视口 1512×982 @1x） |
+| `node scripts/verify-home-console.mjs --out-dir docs/ui/screenshots` | 通过（10/10 检查，退出码 0，耗时 8.5s / `durationMs: 8502`，视口 1512×982 @1x） |
 | `node scripts/smoke.mjs --skip-build --screenshots-only --out <temp>` | 通过（25/25 检查，退出码 0；验证 `window.workbench` 89 个 API 键 = 86 IPC 通道 + 3 事件监听器） |
 
 新增/更新测试：
@@ -43,6 +43,7 @@
 - `tests/renderer/home-timer.test.tsx`：未选科目禁止开始并提示、选科目、切换番茄钟/倒计时/正计时、开始/暂停/继续/结束、与计时页表盘/状态/科目/模式一致、往返状态保持、结束后统计卡实时更新并落盘记录。
 - 更新 `tests/renderer/home-skeleton.test.tsx`、`tests/renderer/home-pinned-presets.test.tsx`：改为真实数据与可用置顶预设断言，断言页面不再出现 `home-preview-data` 的假值，并保留置顶修改/重启持久化覆盖。
 - `tests/backend/ipc-contract.test.ts`、`tests/main/preload-exposure.test.ts`：新通道注册顺序、preload 一一对应、不受信任来源在进入存储层前被拒绝、非法输入错误信息。
+- `tests/smoke/home-console-verify-cleanup.test.ts`（返工新增）：真实验证收尾检查递归删除隔离临时目录并以 `access` 确认 ENOENT 后才标记 `tempRemoved`；`--keep-data` 保留目录且不误报；清理前目录不存在时清理检查失败、`evidence.ok` 为 `false` 且 `diagnostics.errors` 记录原因；失败兜底路径同样真实清理并写入 `evidence.cleanup`。
 
 ## 3. 真机 Electron 验证（1512×982）
 
@@ -56,7 +57,7 @@ npm run build
 node scripts/verify-home-console.mjs --out-dir docs/ui/screenshots
 ```
 
-本次真实执行结果：**10/10 项通过，`ok: true`，退出码 0，耗时 8.4 秒（`durationMs: 8373`），视口 1512×982 @1x，外部网络请求 0 条，无页面异常/控制台错误/日志错误/弹窗**（证据生成时间 `2026-12-24T06:13:31.079Z`）：
+本次真实执行结果：**10/10 项通过，`ok: true`，退出码 0，耗时 8.5 秒（`durationMs: 8502`），视口 1512×982 @1x，外部网络请求 0 条，无页面异常/控制台错误/日志错误/弹窗**（证据生成时间 `2026-12-24T06:57:38.577Z`）：
 
 1. 校验 `dist/` 与 `dist-electron/` 构建产物存在且可加载。
 2. 启动隔离真实 Electron 窗口，默认路由 `#/home` 并渲染主页。
@@ -66,7 +67,7 @@ node scripts/verify-home-console.mjs --out-dir docs/ui/screenshots
 6. 计时器卡：在计时页新增科目「微积分」并自动选中；回主页科目下拉可用、开始可用；切番茄钟显示 `25:00`；开始后状态「番茄钟 · 专注中」，运行到 `24:59` 后暂停显示「已暂停」；通过标题进计时页核对表盘 `24:59`、状态「已暂停」、科目「微积分」、模式「番茄钟」；计时页继续 → 返回主页仍在运行 → 主页结束；落盘记录 `subjectName=微积分, mode=pomodoro, effectiveSeconds=1`，主页统计卡实时显示 `1 秒`；点击统计卡标题进学习统计页，「当日累计」为 `1 秒`，趋势点 `2026-12-24` 的 `data-seconds=1`。
 7. 灵感卡：无模型时显示「尚未配置默认模型…」引导且无假条目；点击标题进每日灵感页仍显示配置引导；返回主页待办完成状态与统计时长保持，灵感卡仍为真实引导。
 8. 暗/亮主题切换按钮真实点击：`data-theme`、快照 `settings.theme` 与 body 背景色均匹配，截取暗/亮主页截图。
-9. 优雅关闭 Electron（`window.close()` 退出码 0）并清理隔离临时目录。
+9. 优雅关闭 Electron（`window.close()` 退出码 0），真实递归删除隔离临时目录（删除前校验目录存在，删除后用 `access` 确认 ENOENT 才记录 `tempRemoved: true`），并已清理本机 `%TEMP%` 中 3 个旧残留目录（`...-PQSqTm`、`...-LFdBOo`、`...-cVj1Cd`）；本次重跑后确认 `%TEMP%` 无新增 `study-workbench-11-home-console-*` 残留。
 10. 无外部网络请求、无页面异常/控制台错误/日志错误/弹窗，`diagnostics.errors` 为空。
 
 截图证据（`docs/ui/screenshots/`，1512×982，PNG IHDR 校验与 SHA-256 见证据 JSON）：
@@ -115,6 +116,14 @@ Standards 子代理初审判定为 NEEDS REWORK（1 项 P1 + 8 项 P2 建议 + �
   - renderer 主页测试间的 harness/`goHome`/假时钟辅助函数存在重复、`home-timer.test.tsx` 场景较长、`tests/backend/home-preset-entry.test.ts` 恰为 500 行；后续可抽 `tests/helpers/` 并拆分测试文件；`tests/backend/ipc-contract.test.ts` 的 home 预设接线重复在 3 处夹具中。
   - 真机脚本通用 monitor/URL 辅助复用 `chat-markdown-verify/helpers.mjs` 的既有位置；主页统计卡错误样式复用 timer 组件样式类（全站 CSS 已加载）。
 - **通过项**：共享契约只增不改、信任守卫先于校验、输入校验无副作用；新增模块边界清晰、尺寸合理（`home-preset-entry` 243 行、`HomePage` 149 行、卡片 79-224 行、验证脚本各模块 <220 行）；真实数据接线彻底且 `home-preview-data.ts` 已删除；新样式仅消费设计令牌；测试以真实 harness/行为断言为主。
+
+### 返工修复记录（Spec P1-1：验证脚本清理假通过）
+
+- **根因**：`context.mjs` 的 `startSession` 创建 `ctx.tempRoot` 后把 `ctx.state.tempRoot` 置 `null`，导致 `cleanupRuntime` 从不删除；`finalize.mjs` 仅写 `.cleanup-marker` 并无条件写 `tempRemoved: true`；`pipeline.mjs` 仅当 `evidence.cleanup` 缺失才执行兜底，成功路径永不兜底。
+- **修复**：新增 `scripts/lib/home-console-verify/cleanup.mjs` 统一成功/失败清理；`startSession` 把 `ctx.state.tempRoot = ctx.tempRoot`；清理前用 `stat` 断言目录存在，调用 `cleanupRuntime` 实际递归删除，清理后用 `access` 断言不存在/ENOENT 才允许 `tempRemoved: true`；删除 `.cleanup-marker` 与硬编码 `tempRemoved` 逻辑。清理失败（含目录缺失、仍存在、清理错误）会进入 `errors`，收尾检查抛出失败、`evidence.ok=false`、`cleanup.tempRemoved=false`，错误写入 `diagnostics.errors`；`fallbackCleanup` 走同一实现并在失败路径写入 `evidence.cleanup`。`--keep-data` 保留目录且 `tempRemoved: false`。
+- **自检先行**：先写 `tests/smoke/home-console-verify-cleanup.test.ts` 4 项并用旧实现确认全部失败（红），修复后 4 项通过（绿），阻断“只靠总检查恒真”；完整 `pnpm verify` 151 文件 / 1566 测试全绿。
+- **真机复验**：重跑 `node scripts/verify-home-console.mjs --out-dir docs/ui/screenshots` 通过（10/10，`ok:true`，`durationMs:8502`，`cleanup:{keptData:false,tempRemoved:true,errors:[]}`，`diagnostics.errors:[]`）；截图字节/哈希未变化（dark 472122 / light 484504，沿用原 SHA-256）。
+- **复核结论**：Spec 轴 P1-1 已修复，无产品功能/7 项验收行为改动，无票外 P2 改动；Standards 轴保持通过（清理逻辑纯模块复用、无硬编码证据、无自证式检查）。
 
 ## 5. 遗留非阻塞项
 

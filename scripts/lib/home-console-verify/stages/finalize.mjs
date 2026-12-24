@@ -1,28 +1,23 @@
-// 收尾检查阶段：清理隔离 Electron 进程与临时目录；校验无外部网络请求与诊断干净。
-import { writeFile } from 'node:fs/promises';
-import path from 'node:path';
+// 收尾检查阶段：清理隔离 Electron 进程与临时目录（真实删除并校验）；校验无外部网络请求与诊断干净。
 import { assert } from '../../electron-harness.mjs';
-import { cleanupRuntime } from '../../digest-verify/runtime.mjs';
 import { isExternalUrl, uniqueSorted } from '../../chat-markdown-verify/helpers.mjs';
+import { cleanupIsolatedTemp } from '../cleanup.mjs';
 import { runStep } from '../context.mjs';
 
 export async function runFinalizeChecks(ctx) {
   await runStep(ctx, '清理隔离 Electron 进程与临时目录', async () => {
-    const cleanupErrors = await cleanupRuntime(ctx.state, { log: ctx.log });
-    if (ctx.tempRoot && !ctx.options.keepData) {
-      try {
-        await writeFile(path.join(ctx.tempRoot, '.cleanup-marker'), '');
-      } catch {
-        // 临时目录可能已被 cleanupRuntime 清理
-      }
+    const result = await cleanupIsolatedTemp(ctx);
+    ctx.tempRemoved = result.tempRemoved;
+    ctx.evidence.cleanup = result;
+    for (const item of result.errors) {
+      ctx.errors.push({ stage: `cleanup:${item.stage}`, message: item.message });
     }
-    ctx.tempRemoved = true;
-    ctx.evidence.cleanup = {
-      keptData: ctx.options.keepData,
-      tempRemoved: !ctx.options.keepData,
-      errors: cleanupErrors
-    };
-    assert(cleanupErrors.length === 0, `清理出现错误：${JSON.stringify(cleanupErrors)}`);
+    if (result.errors.length > 0) {
+      throw new Error(`清理出现错误：${JSON.stringify(result.errors)}`);
+    }
+    if (!ctx.options.keepData) {
+      assert(result.tempRemoved === true, `隔离临时目录未被实际删除：${ctx.tempRoot}`);
+    }
   });
 
   await runStep(ctx, '无外部网络请求、无页面异常/控制台错误/日志错误/弹窗，诊断干净', async () => {
