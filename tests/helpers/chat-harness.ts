@@ -11,6 +11,7 @@ import {
   CHAT_BASE_SYSTEM_PROMPT,
   type SystemPromptAssembler
 } from '../../src/main/backend/system-prompt';
+import type { ChatLibraryResolver } from '../../src/main/backend/reference-retrieval';
 import { ChatService, type ChatServiceOptions } from '../../src/main/backend/chat-service';
 import {
   FileThreadRepository,
@@ -474,6 +475,7 @@ export interface CoreHarnessOptions {
   resolveModel?: ChatModelResolver;
   hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
   resolvePreset?: (presetId: string) => Promise<Preset | null> | Preset | null;
+  resolveLibrary?: ChatLibraryResolver;
   systemPromptAssembler?: SystemPromptAssembler;
   artifactStore?: ChatServiceOptions['artifactStore'];
   makeId?: () => string;
@@ -504,6 +506,7 @@ interface HarnessContext {
   resolveModel?: ChatModelResolver;
   hasModelConfig?: (configId: string) => Promise<boolean> | boolean;
   resolvePreset?: (presetId: string) => Promise<Preset | null> | Preset | null;
+  resolveLibrary?: ChatLibraryResolver;
   systemPromptAssembler?: SystemPromptAssembler;
   artifactStore?: ChatServiceOptions['artifactStore'];
   onStreamEvent?: (event: ChatStreamEvent) => void;
@@ -546,6 +549,7 @@ function createContext(options: CoreHarnessOptions): HarnessContext {
     resolveModel: options.resolveModel,
     hasModelConfig: options.hasModelConfig,
     resolvePreset: options.resolvePreset,
+    resolveLibrary: options.resolveLibrary,
     systemPromptAssembler: options.systemPromptAssembler,
     artifactStore: options.artifactStore,
     onStreamEvent: options.onStreamEvent,
@@ -566,6 +570,7 @@ function createServiceFor(repository: ThreadRepository, context: HarnessContext)
     ...(context.resolveModel ? { resolveModel: context.resolveModel } : {}),
     ...(context.hasModelConfig ? { hasModelConfig: context.hasModelConfig } : {}),
     ...(context.resolvePreset ? { resolvePreset: context.resolvePreset } : {}),
+    ...(context.resolveLibrary ? { resolveLibrary: context.resolveLibrary } : {}),
     ...(context.systemPromptAssembler
       ? { systemPromptAssembler: context.systemPromptAssembler }
       : {}),

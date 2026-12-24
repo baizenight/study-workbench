@@ -3,6 +3,8 @@ import type { Mode } from './domain';
 export const MAX_THREAD_TITLE_LENGTH = 60;
 export const MAX_CHAT_MESSAGE_LENGTH = 20000;
 export const DEFAULT_THREAD_TITLE = '新对话';
+export const MAX_CHAT_REFERENCES = 10;
+export const MAX_REFERENCE_LOCATOR_LENGTH = 120;
 
 export type ChatMessageRole = 'user' | 'assistant';
 export type ChatMessageStatus = 'complete' | 'streaming' | 'stopped' | 'error';
@@ -12,6 +14,12 @@ export type ChatErrorCode =
   | 'model-not-found'
   | 'model-config'
   | 'unknown';
+
+/** 用户通过 @/选择器主动附加的资料引用（仅元数据，不含资料正文）。 */
+export interface ChatReference {
+  entryId: string;
+  locator?: string;
+}
 
 export interface ChatMessage {
   id: string;
@@ -23,6 +31,8 @@ export interface ChatMessage {
   replyToMessageId?: string;
   errorCode?: ChatErrorCode;
   errorMessage?: string;
+  /** 用户消息携带的显式资料引用，用于本轮检索与失败重试；助手消息不保存资料正文。 */
+  references?: ChatReference[];
 }
 
 export interface ChatThread {

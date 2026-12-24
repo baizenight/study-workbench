@@ -1,6 +1,11 @@
 import type { ChatScope, ChatStreamEvent, ChatMessage, ChatErrorCode } from '../../shared/chat';
 import type { Preset, ToolPermissions } from '../../shared/presets';
 import type { Skill } from '../../shared/skills';
+import { describeError } from './error-utils';
+import {
+  selectPermittedRuntimeTools,
+  type PermissionedRuntimeTool
+} from './tool-permissions';
 import { chatErrorMessage } from '../../shared/chat';
 import type {
   AgentRuntime,
@@ -44,6 +49,10 @@ export interface StartChatRunInput {
   toolPermissions?: ToolPermissions;
   /** 产物文件存储端口；提供时 save_artifact 工具可用（仍受 artifact-write 权限门控）。 */
   artifactStore?: ArtifactToolStore;
+  /** 本轮由用户显式触发启用的应用内工具（如资料检索）。 */
+  extraTools?: readonly PermissionedRuntimeTool[];
+  /** 回答完成前补齐缺失出处；返回要追加的后缀。 */
+  finalizeAnswer?: (answer: string) => string;
 }
 
 type RunOutcome =
@@ -187,13 +196,17 @@ export class ChatRunManager {
     }
 
     const toolPermissions = input.toolPermissions ?? [];
-    const tools = createRuntimeTools({
+    const builtinTools = createRuntimeTools({
       scope,
       permissions: toolPermissions,
       ...(input.artifactStore ? { artifactStore: input.artifactStore } : {}),
       ...(input.autoSkills ? { skills: input.autoSkills } : {}),
       ...(input.preset ? { preset: input.preset } : {})
     });
+    const tools = [
+      ...builtinTools,
+      ...selectPermittedRuntimeTools(toolPermissions, input.extraTools ?? [])
+    ];
     const appendDelta = async (delta: string): Promise<boolean> => {
       if (run.controller.signal.aborted || this.store.isDeleted(scope)) return false;
       const applied = await this.store.applyDelta(scope, threadId, messageId, delta);
@@ -219,6 +232,7 @@ export class ChatRunManager {
     };
 
     try {
+      let answer = '';
       for await (const delta of input.executor.stream({
         threadId,
         messages,
@@ -242,9 +256,17 @@ export class ChatRunManager {
           }
           break;
         }
+        answer += delta;
       }
       if (run.controller.signal.aborted) {
         return { status: 'stopped' };
+      }
+      const suffix = input.finalizeAnswer ? input.finalizeAnswer(answer) : '';
+      if (suffix.length > 0) {
+        const applied = await appendDelta(suffix);
+        if (!applied && (run.controller.signal.aborted || this.store.isDeleted(scope))) {
+          return { status: 'stopped' };
+        }
       }
       return { status: 'complete' };
     } catch (error) {
@@ -388,8 +410,4 @@ function waitForRunStart(signal: AbortSignal): Promise<boolean> {
     }, 0);
     timer.unref?.();
   });
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

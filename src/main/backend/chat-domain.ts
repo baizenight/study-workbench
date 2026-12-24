@@ -1,9 +1,12 @@
 import {
   DEFAULT_THREAD_TITLE,
   MAX_CHAT_MESSAGE_LENGTH,
+  MAX_CHAT_REFERENCES,
+  MAX_REFERENCE_LOCATOR_LENGTH,
   MAX_THREAD_TITLE_LENGTH,
   type ChatErrorCode,
   type ChatMessage,
+  type ChatReference,
   type ChatScope,
   type ChatSnapshot,
   type ChatThread,
@@ -112,8 +115,53 @@ export function normalizeContent(value: unknown): string {
   return value;
 }
 
+export function normalizeChatReferences(value: unknown): ChatReference[] {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new Error('资料引用无效');
+  if (value.length > MAX_CHAT_REFERENCES) {
+    throw new Error(`资料引用不能超过 ${MAX_CHAT_REFERENCES} 条`);
+  }
+  const seen = new Set<string>();
+  const references: ChatReference[] = [];
+  for (const raw of value) {
+    if (!isChatRecord(raw)) throw new Error('资料引用无效');
+    const entryId = raw.entryId;
+    if (typeof entryId !== 'string' || !SAFE_CHAT_ID.test(entryId)) {
+      throw new Error('资料引用无效');
+    }
+    let locator: string | undefined;
+    if (raw.locator !== undefined && raw.locator !== null) {
+      if (typeof raw.locator !== 'string') throw new Error('资料引用无效');
+      const trimmed = raw.locator.trim();
+      if (
+        trimmed.length === 0 ||
+        trimmed.length > MAX_REFERENCE_LOCATOR_LENGTH ||
+        /\p{Cc}/u.test(trimmed)
+      ) {
+        throw new Error('资料引用无效');
+      }
+      locator = trimmed;
+    }
+    const key = `${entryId}\u0000${locator ?? ''}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    references.push(locator === undefined ? { entryId } : { entryId, locator });
+  }
+  return references;
+}
+
+export function cloneReference(reference: ChatReference): ChatReference {
+  return reference.locator === undefined
+    ? { entryId: reference.entryId }
+    : { entryId: reference.entryId, locator: reference.locator };
+}
+
 export function cloneMessage(message: ChatMessage): ChatMessage {
-  return { ...message };
+  const cloned: ChatMessage = { ...message };
+  if (message.references !== undefined) {
+    cloned.references = message.references.map(cloneReference);
+  }
+  return cloned;
 }
 
 export function cloneThread(thread: ChatThread): ChatThread {
@@ -226,6 +274,14 @@ function parseMessage(raw: unknown, seenIds: Set<string>): ChatMessage | null {
   if (raw.errorMessage !== undefined) {
     if (typeof raw.errorMessage !== 'string') return null;
     message.errorMessage = raw.errorMessage;
+  }
+  if (raw.references !== undefined) {
+    try {
+      const references = normalizeChatReferences(raw.references);
+      if (references.length > 0) message.references = references;
+    } catch {
+      return null;
+    }
   }
   seenIds.add(id);
   return message;

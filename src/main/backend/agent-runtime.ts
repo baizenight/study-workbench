@@ -23,13 +23,18 @@ export interface AgentRuntimeModelConfig {
 
 export type ChatModelResolver = (modelConfigId: string | null) => Promise<AgentRuntimeModelConfig>;
 
+export interface AgentRuntimeToolExecutionContext {
+  /** 调用方中止信号（用于需要协作取消的应用内工具）。 */
+  signal?: AbortSignal;
+}
+
 /** 应用内工具返回值：output 回传给模型，displayMarkdown 追加到当前助手消息并随对话渲染。 */
 export interface AgentRuntimeToolResult {
   output: unknown;
   displayMarkdown?: string;
 }
 
-/** 由主进程按权限注入运行时的应用内工具（绘图、产物文件写入等），绝不由模型直接访问文件系统。 */
+/** 由主进程按权限注入运行时的应用内工具（绘图、产物写入、显式资料检索等），绝不由模型直接访问文件系统。 */
 export interface AgentRuntimeTool {
   name: string;
   description: string;
@@ -64,7 +69,7 @@ export interface AgentRuntimeRequest {
   scope?: ChatScope;
   /** 本次请求生效的预设工具权限；缺省视为全部关闭（fail-closed）。 */
   toolPermissions?: ToolPermissions;
-  /** 已按权限过滤、可供本次运行调用的应用内工具。 */
+  /** 已按权限过滤、可供本次运行调用的应用内工具；本轮未触发/未授权时为空数组。 */
   tools?: readonly AgentRuntimeTool[];
   /** 工具执行完成时回调（用于把绘图结果追加到消息）。 */
   onToolEvent?: (event: AgentRuntimeToolEvent) => void | Promise<void>;
