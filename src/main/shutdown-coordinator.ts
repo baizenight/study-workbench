@@ -19,10 +19,11 @@ export interface WindowCloseEventLike {
 
 export interface WindowCloseAttachmentOptions {
   sendCloseRequest(): void;
-  pauseStore(): Promise<void>;
+  pauseStore(signal?: AbortSignal): Promise<void>;
   destroyWindow(): void;
   timeoutMs?: number;
   pauseStoreTimeoutMs?: number;
+  leaseTimeoutMs?: number;
 }
 
 export interface AppShutdownCoordinatorOptions {
@@ -35,11 +36,15 @@ export interface AppShutdownCoordinatorOptions {
   timeoutMs?: number;
   /** 兜底暂停 store 的独立短超时默认值，可被 attachWindow 单独覆盖。 */
   pauseStoreTimeoutMs?: number;
+  /** hold 租约有效期默认值，可被 attachWindow 单独覆盖。 */
+  leaseTimeoutMs?: number;
 }
 
 export interface WindowCloseAttachment {
-  /** 窗口销毁后释放活动握手引用（仅释放本窗口对应的那个握手）。 */
+  /** 窗口销毁后释放活动握手引用与定时器（仅释放本窗口对应的那个握手）。 */
   release(): void;
+  /** 渲染进程丢失/无响应时按当前窗口握手立即恢复关闭。 */
+  recover(): void;
 }
 
 export interface AppShutdownCoordinator {
@@ -57,6 +62,8 @@ export interface AppShutdownCoordinator {
   holdActiveWindowClose(): void;
   /** 用户取消关闭时取消本次握手并保留窗口。 */
   cancelActiveWindowClose(): void;
+  /** 渲染进程丢失/无响应时恢复关闭：活动握手立即走有界兜底销毁。 */
+  recoverActiveWindowClose(): void;
 }
 
 /**
@@ -113,6 +120,11 @@ export function createAppShutdownCoordinator(
           ? { pauseStoreTimeoutMs: attachment.pauseStoreTimeoutMs }
           : options.pauseStoreTimeoutMs !== undefined
             ? { pauseStoreTimeoutMs: options.pauseStoreTimeoutMs }
+            : {}),
+        ...(attachment.leaseTimeoutMs !== undefined
+          ? { leaseTimeoutMs: attachment.leaseTimeoutMs }
+          : options.leaseTimeoutMs !== undefined
+            ? { leaseTimeoutMs: options.leaseTimeoutMs }
             : {})
       });
       activeHandshake = handshake;
@@ -121,6 +133,10 @@ export function createAppShutdownCoordinator(
           if (activeHandshake === handshake) {
             activeHandshake = null;
           }
+          handshake.dispose();
+        },
+        recover(): void {
+          handshake.recover();
         }
       };
     },
@@ -136,6 +152,9 @@ export function createAppShutdownCoordinator(
     },
     cancelActiveWindowClose(): void {
       activeHandshake?.cancel();
+    },
+    recoverActiveWindowClose(): void {
+      activeHandshake?.recover();
     }
   };
 }

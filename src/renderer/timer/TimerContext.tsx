@@ -37,6 +37,7 @@ import {
 } from '../../shared/timer-engine';
 import { getUserFacingErrorMessage } from '../error-message';
 import type { UnsavedCloseGuard } from '../unsaved-guard';
+import { createAppCloseCoordinator } from './app-close-coordinator';
 import { playChime } from './chime';
 import type { TimerControllerValue, TimerNotice, TimerNoticeKind } from './types';
 
@@ -314,11 +315,12 @@ export function TimerProvider({
    * - 未越过边界：仅保存暂停会话，不产生记录/提示。
    */
   const persistPausedSession = useCallback(
-    async (session: ActiveTimerSession): Promise<void> => {
+    async (session: ActiveTimerSession, isStillCurrent: () => boolean = () => true): Promise<void> => {
       const nowMs = nowRef.current();
       const advanced = advanceTimerSession(session, nowMs, createRecordIdRef.current);
       if (advanced.session === null) {
         const next = await api.commitTimerRecords({ records: advanced.records, session: null });
+        if (!isStillCurrent()) return;
         applySnapshot(next);
         emitAlerts(advanced.alerts);
         return;
@@ -326,10 +328,12 @@ export function TimerProvider({
       const paused = pauseTimerSession(advanced.session, nowMs);
       if (advanced.session !== session || advanced.records.length > 0) {
         const next = await api.commitTimerRecords({ records: advanced.records, session: paused });
+        if (!isStillCurrent()) return;
         applySnapshot(next);
         emitAlerts(advanced.alerts);
       } else {
         const next = await api.saveTimerSession({ session: paused });
+        if (!isStillCurrent()) return;
         applySnapshot(next);
       }
     },
@@ -423,100 +427,49 @@ export function TimerProvider({
   }, [api, applySnapshot, emitAlerts]);
 
   /**
-   * 主进程关窗握手：收到请求后立即发送 hold（不等待串行队列，避免被计时写盘拖延到
-   * 主进程 1500ms 兜底关窗），随后在串行队列中询问未保存修改守卫、暂停落盘并确认。
-   * hold 失败或 hold 后任一步失败都显式取消握手并恢复窗口，绝不把用户留在无兜底
-   * 也未关闭的半开状态。
+   * 关窗时计时暂停落盘（由关窗协调器在守卫放行后调用）：必须经过计时串行队列，
+   * 与运行中心跳/用户操作保持同一顺序。
    */
-  const handleAppCloseRequest = useCallback((): void => {
-    closingRef.current = true;
-    const guard = closeGuardRef.current;
-    const needsGuard = Boolean(guard && guard.isActive());
-    let holdFailed = false;
-    let holdPromise: Promise<void> | null = null;
-    if (needsGuard) {
-      if (typeof api.holdAppClose === 'function') {
-        try {
-          holdPromise = Promise.resolve(api.holdAppClose()).then(
-            () => undefined,
-            () => {
-              holdFailed = true;
-            }
-          );
-        } catch {
-          holdFailed = true;
-        }
-      } else {
-        holdFailed = true;
+  const pauseTimerForClose = useCallback(
+    async (isActive: () => boolean = () => true): Promise<void> => {
+      if (!isActive()) return;
+      const current = snapshotRef.current;
+      const session = current?.activeSession ?? null;
+      if (session && session.status === 'running') {
+        await persistPausedSession(session, isActive);
       }
-    }
+    },
+    [persistPausedSession]
+  );
 
-    void enqueue(async () => {
-      let held = false;
-      const cancelHeldHandshake = async (): Promise<void> => {
-        closingRef.current = false;
-        try {
-          if (typeof api.cancelAppClose === 'function') await api.cancelAppClose();
-        } catch {
-          // 取消失败时窗口保留（若 hold 成功则无兜底销毁风险）；下次关闭仍可重新握手。
-        }
-      };
-
-      if (needsGuard && guard) {
-        if (holdPromise) await holdPromise;
-        if (holdFailed) {
-          if (mountedRef.current) {
-            setActionError('无法保护未保存的修改，已取消关闭窗口');
-          }
-          await cancelHeldHandshake();
-          return;
-        }
-        held = true;
-        let allowed = false;
-        try {
-          allowed = await guard.confirmLeave('close-app');
-        } catch {
-          allowed = false;
-        }
-        if (!allowed) {
-          await cancelHeldHandshake();
-          return;
-        }
-      }
-
-      try {
-        const current = snapshotRef.current;
-        const session = current?.activeSession ?? null;
-        if (session && session.status === 'running') {
-          await persistPausedSession(session);
-        }
-      } catch (error) {
+  // 主进程关窗请求订阅：关窗协调独立于计时串行队列（hold/提示立即发起），卸载时释放定时器。
+  useEffect(() => {
+    const coordinator = createAppCloseCoordinator({
+      getGuard: () => closeGuardRef.current,
+      pauseTimer: (isActive) => enqueue(() => pauseTimerForClose(isActive)),
+      holdAppClose: () => api.holdAppClose(),
+      cancelAppClose: () => api.cancelAppClose(),
+      confirmAppClose: () => api.confirmAppClose(),
+      onClosingChange: (closing) => {
+        closingRef.current = closing;
+      },
+      onError: (message) => {
+        if (mountedRef.current) setActionError(message);
+      },
+      onPauseError: (error) => {
         if (mountedRef.current) {
           setActionError(getUserFacingErrorMessage(error, '保存计时状态失败'));
         }
-        if (held) {
-          await cancelHeldHandshake();
-        }
-        return;
       }
-
-      try {
-        await api.confirmAppClose();
-      } catch {
-        if (held) {
-          await cancelHeldHandshake();
-        }
-      }
-    }).catch(() => undefined);
-  }, [api, enqueue, persistPausedSession]);
-
-  // 主进程关窗请求订阅：卸载时取消订阅。
-  useEffect(() => {
-    const unsubscribe = api.onAppCloseRequest(handleAppCloseRequest);
+    });
+    const unsubscribe = api.onAppCloseRequest(() => {
+      coordinator.handleCloseRequest();
+    });
     return () => {
       unsubscribe();
+      coordinator.dispose();
     };
-  }, [api, handleAppCloseRequest]);
+  }, [api, enqueue, pauseTimerForClose]);
 
   // 运行中：按 tickMs 重绘表盘并推进会话；暂停/结束/卸载时自动清理。
   const isRunning = snapshot?.activeSession?.status === 'running';

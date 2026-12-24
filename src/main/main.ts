@@ -310,9 +310,9 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
         window.webContents.send(APP_CLOSE_REQUEST_EVENT);
       }
     },
-    pauseStore: async () => {
+    pauseStore: async (signal) => {
       if (activeTimerStore) {
-        await pauseRunningTimerForClose(activeTimerStore, Date.now());
+        await pauseRunningTimerForClose(activeTimerStore, Date.now(), signal);
       }
     },
     destroyWindow: () => {
@@ -327,10 +327,26 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
     shutdownCoordinator.handleWindowClose(event);
   });
 
+  // 渲染进程崩溃/无响应/销毁时若正处于关窗握手（尤其 hold 等待确认框），
+  // 立即触发主进程有界兜底关闭，避免活动握手失去活性后窗口永久无法关闭。
+  const recoverCloseHandshake = (): void => {
+    windowClose.recover();
+  };
+  window.webContents.on('render-process-gone', recoverCloseHandshake);
+  window.webContents.on('unresponsive', recoverCloseHandshake);
+  window.webContents.on('destroyed', recoverCloseHandshake);
+
   window.on('closed', () => {
     if (showFallbackTimer) {
       clearTimeout(showFallbackTimer);
       showFallbackTimer = null;
+    }
+    try {
+      window.webContents.removeListener('render-process-gone', recoverCloseHandshake);
+      window.webContents.removeListener('unresponsive', recoverCloseHandshake);
+      window.webContents.removeListener('destroyed', recoverCloseHandshake);
+    } catch {
+      // webContents 已随窗口销毁时监听器随之释放。
     }
     workspaceFileService?.releaseAll();
     if (mainWindow === window) {

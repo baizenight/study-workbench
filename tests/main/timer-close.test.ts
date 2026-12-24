@@ -181,6 +181,70 @@ describe('关窗暂停落盘与主进程关窗握手', () => {
     expect(destroyWindow).toHaveBeenCalledTimes(1);
   });
 
+  it('兜底暂停写盘期间被取消会恢复原 running 会话，避免主存储与渲染层状态脱节', async () => {
+    const store = await openTimerStore({ dataRoot, makeId: () => 'sub_1' });
+    await store.addSubject({ name: '数学' });
+    const startedMs = Date.parse('2026-12-22T01:00:00.000Z');
+    const session = createTimerSession({
+      mode: 'stopwatch',
+      subject: { id: 'sub_1', name: '数学' },
+      settings: createDefaultTimerSettings(),
+      nowMs: startedMs
+    });
+    await store.saveTimerSession({ session });
+
+    let releaseFirstSave!: () => void;
+    const firstSaveGate = new Promise<void>((resolve) => {
+      releaseFirstSave = resolve;
+    });
+    let firstSaveStarted = false;
+    let saveCalls = 0;
+    const originalSave = store.saveTimerSession.bind(store);
+    const wrapped = {
+      getTimerSnapshot: store.getTimerSnapshot.bind(store),
+      saveTimerSession: async (input: Parameters<typeof store.saveTimerSession>[0]) => {
+        saveCalls += 1;
+        if (saveCalls === 1) {
+          firstSaveStarted = true;
+          await firstSaveGate;
+        }
+        return originalSave(input);
+      }
+    };
+
+    const controller = new AbortController();
+    const pausePromise = pauseRunningTimerForClose(wrapped, startedMs + 7_500, controller.signal);
+    await vi.waitFor(() => expect(firstSaveStarted).toBe(true));
+    controller.abort();
+    releaseFirstSave();
+    expect(await pausePromise).toBe(false);
+    expect(saveCalls).toBe(2);
+
+    const restored = await store.getTimerSnapshot();
+    expect(restored.activeSession).toMatchObject({
+      status: 'running',
+      runAnchorMs: startedMs,
+      accumulatedMs: 0
+    });
+    expect(restored.records).toEqual([]);
+  });
+
+  it('取消信号在兜底暂停开始前已中止时不读写存储', async () => {
+    const getTimerSnapshot = vi.fn(async () => {
+      throw new Error('不应读取');
+    });
+    const saveTimerSession = vi.fn(async () => {
+      throw new Error('不应写入');
+    });
+    const controller = new AbortController();
+    controller.abort();
+    expect(
+      await pauseRunningTimerForClose({ getTimerSnapshot, saveTimerSession }, Date.now(), controller.signal)
+    ).toBe(false);
+    expect(getTimerSnapshot).not.toHaveBeenCalled();
+    expect(saveTimerSession).not.toHaveBeenCalled();
+  });
+
   it('关窗请求发送失败时仍走超时兜底', async () => {
     vi.useFakeTimers();
     const pauseStore = vi.fn(async () => undefined);

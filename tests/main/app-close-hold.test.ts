@@ -21,7 +21,8 @@ describe('关窗握手：hold / cancel 支持未保存保护', () => {
       sendCloseRequest,
       pauseStore,
       destroyWindow,
-      timeoutMs: 100
+      timeoutMs: 100,
+      leaseTimeoutMs: 10_000
     });
 
     handshake.begin();
@@ -86,7 +87,8 @@ describe('关窗握手：hold / cancel 支持未保存保护', () => {
       sendCloseRequest,
       pauseStore: async () => undefined,
       destroyWindow,
-      timeoutMs: 100
+      timeoutMs: 100,
+      leaseTimeoutMs: 10_000
     });
     coordinator.handleWindowClose({ preventDefault: vi.fn() });
     coordinator.holdActiveWindowClose();

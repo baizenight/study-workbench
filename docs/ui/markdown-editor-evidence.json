@@ -2,8 +2,8 @@
   "ok": true,
   "ticket": 18,
   "feature": "markdown-editor",
-  "generatedAt": "2026-12-23T14:04:12.082Z",
-  "durationMs": 14967,
+  "generatedAt": "2026-12-24T05:17:26.151Z",
+  "durationMs": 15041,
   "options": {
     "width": 1512,
     "height": 982,
@@ -60,7 +60,7 @@
       "path": "docs/ui/screenshots/markdown-editor-dark.png",
       "width": 1512,
       "height": 982,
-      "bytes": 220835
+      "bytes": 220837
     },
     {
       "path": "docs/ui/screenshots/markdown-editor-unsaved-dark.png",
