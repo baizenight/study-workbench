@@ -4,7 +4,7 @@
 
 **Blocked by:** 04：预设系统与管理页；06：待办；07：计时器与科目；09：学习统计；10：每日灵感
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ## Testing Decisions
 
