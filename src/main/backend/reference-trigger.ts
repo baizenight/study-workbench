@@ -19,28 +19,142 @@ export interface ReferenceTriggerResult {
 
 interface Clause {
   text: string;
+  sentence: number;
 }
 
-const CLAUSE_DELIMITER = /[，,。；;！!？?\n]/;
+interface MentionMatch {
+  start: number;
+  length: number;
+  /** `@资料名` 或 `《资料名》` 属于明确的包装引用，不受方法咨询语句抑制。 */
+  explicit: boolean;
+}
+
+const SENTENCE_DELIMITER = /[。；;！!？?\n]/;
+const CLAUSE_DELIMITER = /[，,]/;
+const CONTRAST_PREFIX = /^(?:但是|但(?!愿)|不过|可是|而是|却)/;
 
 const NEGATION_PATTERN =
-  /(?:不要|不用|无需|不需要|不必|不能|不可|不得|禁止|不想|避免|拒绝|勿|没有要|没让|没有让|没打算|不打算|别再|别去|别用|别查|别找|别翻|别检索|别搜索|别调取|别帮|别给|别动|别碰|别把|别拿|别读|别看|别问|别提|别引用|别使用|别管|别理|不被|并未|并非)/;
+  /(?:不要|不用|无需|不需要|不必|不能|不可|不得|禁止|不想|避免|拒绝|勿|没有要|没让|没有让|没打算|不打算|别再|别去|别用|别查|别找|别翻|别检索|别搜索|别调取|别帮|别给|别动|别碰|别把|别拿|别读|别看|别问|别提|别引用|别使用|别管|别理|别参考|不再|不(?:再)?(?:讲|提|说|聊|看|用|参考|引用|查|找|检索|搜索|翻阅|调取|读)(?:了|啦|过)?)/;
 
-const REQUEST_PREFIX_TOKEN =
-  /^(?:请您?|麻烦您?|劳驾|帮我|帮忙|替我|给我|你能|你能不能|能不能|能否|可不可以|可以|可否|能麻烦你|能请你|请麻烦你|能帮我|我想|我要|想要|需要你|你|我|在|从|到|去|对|往|里|中|内)/;
+const REQUEST_PREFIX_TOKENS = [
+  '可不可以麻烦你',
+  '可不可以帮我',
+  '能不能麻烦你',
+  '能不能帮我',
+  '你能不能帮我',
+  '请你帮我',
+  '请帮我',
+  '麻烦你帮我',
+  '麻烦帮我',
+  '能麻烦你',
+  '能请你',
+  '能帮我',
+  '可不可以',
+  '能不能',
+  '需不需要',
+  '要不要',
+  '能不能请',
+  '我能不能',
+  '我可不可以',
+  '麻烦你',
+  '麻烦您',
+  '麻烦',
+  '请你',
+  '请您',
+  '请',
+  '劳驾',
+  '帮我',
+  '帮忙',
+  '替我',
+  '给我',
+  '帮',
+  '能否',
+  '可以',
+  '可否',
+  '你能',
+  '你能否',
+  '能',
+  '需要你',
+  '需要',
+  '我需要',
+  '我想',
+  '我要',
+  '想要',
+  '想',
+  '记得',
+  '请记得',
+  '一定要',
+  '务必',
+  '不要忘了',
+  '不要忘记',
+  '别忘了',
+  '别忘记',
+  '不要遗漏',
+  '别遗漏',
+  '不要漏了',
+  '别漏了',
+  '打开',
+  '从',
+  '在',
+  '到',
+  '去',
+  '对',
+  '往',
+  '用'
+].sort((left, right) => right.length - left.length);
 
-const METHOD_WORD_BEFORE = /(?:如何|怎么|怎样|为什么|为何|什么是|什么叫|有哪些|哪几种)/;
+const REQUEST_PREFIX_PATTERN = new RegExp(`^(?:${REQUEST_PREFIX_TOKENS.join('|')})\\s*`);
 
-const METHOD_ADVICE_AFTER =
-  /^(?:的)?(?:时|的时候|方法|技巧|步骤|流程|注意事项|要点|规则|规范|策略|建议|原理|作用|用法|有哪些|有什么|有什么用|有何|怎么|如何)/;
+const REQUEST_VERBS = [
+  '查一下',
+  '查一查',
+  '查查',
+  '查询',
+  '查找',
+  '检索一下',
+  '检索',
+  '搜索一下',
+  '搜索',
+  '搜一下',
+  '翻阅一下',
+  '翻阅',
+  '翻翻',
+  '调取',
+  '调出',
+  '找一下',
+  '找一找',
+  '找找',
+  '找出',
+  '找到',
+  '看看',
+  '看一下',
+  '查',
+  '检索',
+  '搜',
+  '找',
+  '翻',
+  '看看'
+].filter((verb, index, list) => list.indexOf(verb) === index);
 
-const VERB_FIRST_REQUEST =
-  /(?:查一下|查一查|查查|查询|查找|查|检索一下|检索|搜索一下|搜索|搜一下|搜|翻阅一下|翻阅|翻翻|调取|找一下|找一找|找找|看看|看一下)[^，,。；;！!？?\n]{0,12}?(?:资料库|资料)(?:里|中|内|里面)?/g;
+const VERB_FIRST_REQUEST = new RegExp(
+  `(?:${[...REQUEST_VERBS].sort((left, right) => right.length - left.length).join('|')})[^，,。；;！!？?\\n]{0,12}?资料库(?:里|中|内|里面)?`,
+  'g'
+);
 
 const LIBRARY_TARGET = /资料库(?:里|中|内|里面)?/g;
+const REVERSE_REQUEST = new RegExp(
+  `^\\s*(?:${[...REQUEST_VERBS].sort((left, right) => right.length - left.length).join('|')})`
+);
 
-const REVERSE_REQUEST =
-  /^(?:帮我|请|来|去|给我)?\s*(?:找一下|找一找|找找|查一下|查一查|查查|查询|查找|查|检索一下|检索|搜索一下|搜索|搜一下|翻阅一下|翻阅|翻翻|调取|看看|看一下)/;
+const METHOD_CONSULTATION_PATTERNS: readonly RegExp[] = [
+  /(?:功能|用法)[^，,。；;！!？?\n]{0,6}(?:怎么|如何|怎样|咋)(?:用|使用|操作)/,
+  /(?:怎么|如何|怎样|咋)(?:使用|用)(?:资料库|检索|搜索|查询)/,
+  /(?:办法|方法|技巧|步骤|流程|注意事项|要点|攻略|窍门|用法|功能|工具)(?:有哪些|有什么|是什么|需要什么|有啥)/,
+  /(?:有|要|需要|应该|应当)(?:什么|哪些|啥)(?:技巧|方法|步骤|流程|注意事项|要点|攻略|窍门|建议|经验)/,
+  /(?:需要|要)(?:什么|哪些|啥)(?:工具|功能|权限|条件|准备|步骤|技巧|方法)/,
+  /(?:应该|应当|需要|要|该)注意(?:什么|哪些|点)?/,
+  /(?:检索|搜索|查|翻阅|调取|使用)(?:资料库|资料)?(?:时|的时候)[^，,。；;！!？?\n]{0,8}(?:应该|应当|要|需|需要|注意|该)/
+];
 
 const LOCATOR_PATTERNS: readonly RegExp[] = [
   /第\s*\d+\s*(?:页幻灯片|页|段|张|节)/,
@@ -51,56 +165,84 @@ const LOCATOR_PATTERNS: readonly RegExp[] = [
 
 function splitClauses(content: string): Clause[] {
   const clauses: Clause[] = [];
-  let start = 0;
+  let sentence = 0;
+  let buffer = '';
+  const flush = (): void => {
+    const text = buffer.trim();
+    if (text.length > 0) clauses.push({ text, sentence });
+    buffer = '';
+  };
+
   for (let index = 0; index < content.length; index += 1) {
-    if (CLAUSE_DELIMITER.test(content[index]!)) {
-      clauses.push({ text: content.slice(start, index) });
-      start = index + 1;
+    const char = content[index]!;
+    if (SENTENCE_DELIMITER.test(char)) {
+      flush();
+      sentence += 1;
+      continue;
     }
+    if (CLAUSE_DELIMITER.test(char)) {
+      flush();
+      continue;
+    }
+    const contrast = CONTRAST_PREFIX.exec(content.slice(index));
+    if (contrast) {
+      if (char === '但' && content[index - 1] === '不') {
+        buffer += char;
+        continue;
+      }
+      flush();
+      index += contrast[0].length - 1;
+      continue;
+    }
+    buffer += char;
   }
-  clauses.push({ text: content.slice(start) });
+  flush();
   return clauses;
 }
 
-function clauseHasNegation(clause: string): boolean {
-  return NEGATION_PATTERN.test(clause);
+function sanitizeForNegation(text: string): string {
+  return text
+    .replace(/(?:不要|别)(?:忘了|忘记|漏了|遗漏了?)/g, '')
+    .replace(/可不可以/g, '可以')
+    .replace(/能不能/g, '能')
+    .replace(/要不要/g, '要')
+    .replace(/需不需要/g, '需要');
+}
+
+function clauseHasNegation(text: string): boolean {
+  return NEGATION_PATTERN.test(sanitizeForNegation(text));
 }
 
 function stripRequestPrefix(prefix: string): string {
   let remaining = prefix.trim();
-  while (remaining.length > 0) {
-    const match = REQUEST_PREFIX_TOKEN.exec(remaining);
+  for (;;) {
+    const match = REQUEST_PREFIX_PATTERN.exec(remaining);
     if (!match || match[0].length === 0) break;
     remaining = remaining.slice(match[0].length).trimStart();
   }
   return remaining;
 }
 
-function isMethodConsultation(clause: string, matchStart: number, matchEnd: number): boolean {
-  const before = clause.slice(0, matchStart);
-  const after = clause.slice(matchEnd).trim();
-  if (METHOD_WORD_BEFORE.test(before)) return true;
-  if (METHOD_ADVICE_AFTER.test(after)) return true;
-  if (/(?:时|的时候)[^，,。；;！!？?\n]{0,10}(?:应该|应当|要|需|需要|注意|该|怎么|如何|怎样)/.test(after)) {
-    return true;
+function methodConsultationSentences(clauses: readonly Clause[]): Set<number> {
+  const sentences = new Set<number>();
+  for (const clause of clauses) {
+    if (METHOD_CONSULTATION_PATTERNS.some((pattern) => pattern.test(clause.text))) {
+      sentences.add(clause.sentence);
+    }
   }
-  if (/(?:应该|应当|需要|该|要)(?:注意|先|怎么|如何|怎样)/.test(after)) return true;
-  return false;
+  return sentences;
 }
 
-function hasExplicitLibraryRequest(clauses: readonly Clause[]): boolean {
+function hasExplicitLibraryRequest(clauses: readonly Clause[], methodSentences: ReadonlySet<number>): boolean {
   for (const clause of clauses) {
-    if (clauseHasNegation(clause.text)) continue;
+    if (methodSentences.has(clause.sentence) || clauseHasNegation(clause.text)) continue;
 
     VERB_FIRST_REQUEST.lastIndex = 0;
-    let match = VERB_FIRST_REQUEST.exec(clause.text);
-    while (match !== null) {
-      const prefix = clause.text.slice(0, match.index);
-      if (stripRequestPrefix(prefix).length === 0) {
-        const matchEnd = match.index + match[0].length;
-        if (!isMethodConsultation(clause.text, match.index, matchEnd)) return true;
-      }
-      match = VERB_FIRST_REQUEST.exec(clause.text);
+    let verbMatch = VERB_FIRST_REQUEST.exec(clause.text);
+    while (verbMatch !== null) {
+      const prefix = clause.text.slice(0, verbMatch.index);
+      if (stripRequestPrefix(prefix).length === 0) return true;
+      verbMatch = VERB_FIRST_REQUEST.exec(clause.text);
     }
 
     LIBRARY_TARGET.lastIndex = 0;
@@ -109,12 +251,7 @@ function hasExplicitLibraryRequest(clauses: readonly Clause[]): boolean {
       const prefix = clause.text.slice(0, target.index);
       if (stripRequestPrefix(prefix).length === 0) {
         const afterTarget = clause.text.slice(target.index + target[0].length);
-        const reverse = REVERSE_REQUEST.exec(afterTarget);
-        if (reverse) {
-          const matchStart = target.index + target[0].length;
-          const matchEnd = matchStart + reverse[0].length;
-          if (!isMethodConsultation(clause.text, matchStart, matchEnd)) return true;
-        }
+        if (REVERSE_REQUEST.test(afterTarget)) return true;
       }
       target = LIBRARY_TARGET.exec(clause.text);
     }
@@ -122,10 +259,7 @@ function hasExplicitLibraryRequest(clauses: readonly Clause[]): boolean {
   return false;
 }
 
-function containsMention(
-  content: string,
-  candidate: string
-): { start: number; length: number } | null {
+function containsMention(content: string, candidate: string): MentionMatch | null {
   const needle = candidate.trim();
   if (!needle) return null;
   const lowerContent = content.toLowerCase();
@@ -133,7 +267,7 @@ function containsMention(
   for (const wrapper of [`@${lowerNeedle}`, `《${lowerNeedle}》`]) {
     const index = lowerContent.indexOf(wrapper);
     if (index !== -1) {
-      return { start: index + 1, length: needle.length };
+      return { start: index + 1, length: needle.length, explicit: true };
     }
   }
   if (needle.length < 2) return null;
@@ -142,11 +276,11 @@ function containsMention(
   while (from < lowerContent.length) {
     const index = lowerContent.indexOf(lowerNeedle, from);
     if (index === -1) return null;
-    if (!isAsciiWord) return { start: index, length: needle.length };
+    if (!isAsciiWord) return { start: index, length: needle.length, explicit: false };
     const before = index === 0 ? '' : lowerContent[index - 1]!;
     const after = lowerContent[index + lowerNeedle.length] ?? '';
     if (!/[a-z0-9_]/.test(before) && !/[a-z0-9_]/.test(after)) {
-      return { start: index, length: needle.length };
+      return { start: index, length: needle.length, explicit: false };
     }
     from = index + lowerNeedle.length;
   }
@@ -176,19 +310,22 @@ function addLocator(map: Map<string, string[]>, entryId: string, locator: string
 
 function findNonNegatedMention(
   clauses: readonly Clause[],
-  candidate: string
+  candidate: string,
+  methodSentences: ReadonlySet<number>
 ): { clause: Clause; start: number; length: number } | null {
   for (const clause of clauses) {
     if (clauseHasNegation(clause.text)) continue;
     const mention = containsMention(clause.text, candidate);
-    if (mention) return { clause, ...mention };
+    if (!mention) continue;
+    if (!mention.explicit && methodSentences.has(clause.sentence)) continue;
+    return { clause, start: mention.start, length: mention.length };
   }
   return null;
 }
 
 /**
  * 判断用户本轮消息是否主动提及资料（点名资料名、@/选择器引用、明确要求查资料库）。
- * 否定句、方法咨询与未提及资料的普通提问不会触发。
+ * 否定指令、方法咨询与未提及资料的普通提问不会触发。
  */
 export function detectReferenceTrigger(
   content: string,
@@ -211,9 +348,10 @@ export function detectReferenceTrigger(
   }
 
   const clauses = splitClauses(content);
+  const methodSentences = methodConsultationSentences(clauses);
   for (const entry of entries) {
     for (const candidate of [entry.title, entry.fileName]) {
-      const mention = findNonNegatedMention(clauses, candidate);
+      const mention = findNonNegatedMention(clauses, candidate, methodSentences);
       if (!mention) continue;
       touch(entry.id);
       addLocator(
@@ -225,7 +363,7 @@ export function detectReferenceTrigger(
     }
   }
 
-  const explicitLibraryRequest = hasExplicitLibraryRequest(clauses);
+  const explicitLibraryRequest = hasExplicitLibraryRequest(clauses, methodSentences);
   const focused: ReferenceFocus[] = mentionOrder
     .filter((entryId) => byId.has(entryId))
     .map((entryId) => ({

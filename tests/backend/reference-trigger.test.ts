@@ -70,6 +70,74 @@ describe('显式资料触发判定', () => {
     });
   });
 
+  it.each([
+    '能不能帮我查一下资料库里的内容',
+    '可不可以查一下资料库里的物理试卷',
+    '我需要查一下资料库里的内容',
+    '能查一下资料库吗',
+    '帮我找资料库里的内容',
+    '找资料库里的内容',
+    '从资料库中找出关于动量的内容',
+    '打开资料库查一下动量',
+    '请用资料库查动量',
+    '查一下资料库，然后总结',
+    '不要忘了帮我查资料库'
+  ])('礼貌/复合/明确查库请求正向触发：%s', (content) => {
+    expect(trigger(content)).toMatchObject({
+      triggered: true,
+      explicitLibraryRequest: true,
+      allowAllEntries: true
+    });
+  });
+
+  it.each([
+    ['能不能帮我查一下《物理讲义》第 2 页', [{ entryId: 'lib-physics', locators: ['第 2 页'] }]],
+    ['可不可以帮我看看《物理讲义》第 2 页', [{ entryId: 'lib-physics', locators: ['第 2 页'] }]],
+    ['能不能告诉我《物理讲义》第 2 页讲什么', [{ entryId: 'lib-physics', locators: ['第 2 页'] }]],
+    ['可不可以总结一下《学习笔记》', [{ entryId: 'lib-notes', locators: [] }]]
+  ])('礼貌问句中的点名资料正常触发并抽取定位：%s', (content, focused) => {
+    expect(trigger(content)).toMatchObject({
+      triggered: true,
+      explicitLibraryRequest: false,
+      allowAllEntries: false,
+      focused
+    });
+  });
+
+  it('无标点对比分句分离否定作用域与后半点名', () => {
+    expect(trigger('不要查资料库但请根据《物理讲义》第 2 页解释')).toEqual({
+      triggered: true,
+      explicitLibraryRequest: false,
+      allowAllEntries: false,
+      focused: [{ entryId: 'lib-physics', locators: ['第 2 页'] }]
+    });
+  });
+
+  it.each([
+    '不再引用《物理讲义》',
+    '别参考物理讲义',
+    '物理讲义不讲了',
+    '资料库检索功能怎么用',
+    '资料库搜索功能怎么用？',
+    '资料库检索的办法有哪些',
+    '搜索资料功能怎么用',
+    '检索资料需要什么工具',
+    '搜索资料有啥技巧',
+    '查一下资料库里的内容，应该注意什么',
+    '写学习笔记有什么技巧',
+    '查一下数学资料',
+    '查一下资料',
+    '帮我查一下相关资料',
+    '帮我查资料'
+  ])('否定点名、方法咨询、泛化标题/宽泛查资料不误触发：%s', (content) => {
+    expect(trigger(content)).toEqual({
+      triggered: false,
+      explicitLibraryRequest: false,
+      focused: [],
+      allowAllEntries: false
+    });
+  });
+
   it('点名资料标题、《》和 @ 引用触发并抽取紧邻定位', () => {
     expect(trigger('请根据《物理讲义》第 2 页讲讲动量守恒')).toMatchObject({
       triggered: true,

@@ -657,18 +657,18 @@ node scripts/verify-chat-markdown-ui.mjs --skip-build
 
 ### 显式引用检索与出处真机验收（`scripts/verify-explicit-retrieval-ui.mjs`）
 
-- 入口为薄 CLI，实现拆分在 `scripts/lib/explicit-retrieval-verify/`（`support.mjs` 浏览器/等待工具、`seed.mjs` 种子与消化定位断言、`scenarios/*.mjs` 分组场景、`mock-openai-server.mjs` 记录完整 `messages` 的本地 mock OpenAI SSE 服务、`evidence.mjs` 证据落盘与失败语义、`pipeline.mjs` 约 240 行编排并显式传递上下文）。脚本启动隔离 Electron 与本地 `127.0.0.1` mock OpenAI 服务（支持流式 `tool_calls`；使用 `ollama` 模板且不提供 API Key），通过 IPC 创建隔离工作区与模型配置，导入 `sample-notes.txt`、`sample-notes.md`、`sample-text.pdf`、`sample-slides.pptx` 和注入测试资料，等待本地消化完成，并创建关闭 `library-search` 工具权限的预设。
-- 覆盖场景：种子检查实际断言 PDF 消化产物包含 `第 1/2/3 页`、PPTX 包含 `## 第 1/2/3 页幻灯片` 定位；未提及资料的普通提问不触发检索、不注入资料正文；点名资料名与定位触发检索并附带 `《资料名》· 定位` 出处，且断言工具返回的真实资料正文未写入线程/快照；在 Composer 的「引用资料」选择器中选择整份资料或指定段落，引用随消息发送并触发检索，同样断言真实段落正文不落盘；明确说「查一下资料库里……」时按需检索；注入资料正文只作为 `untrusted` 工具结果进入触发轮次的模型循环，不进入系统提示词、不执行其中指令、不写入线程历史，后续普通轮次请求的完整 `messages`（不止工具消息/系统提示词）也不携带资料正文；预设关闭「资料检索」工具权限后不暴露 `library_search` 工具且无引用出处。否定指令与普通方法咨询不触发检索由 `reference-trigger.test.ts` 覆盖；证据 JSON 写入失败的 `ok:false`/非零退出由 `explicit-retrieval-evidence.test.ts` 注入覆盖。
+- 入口为薄 CLI，实现拆分在 `scripts/lib/explicit-retrieval-verify/`（`support.mjs` 浏览器/等待工具、`seed.mjs` 种子与消化定位断言、`scenarios/*.mjs` 分组场景、`mock-openai-server.mjs` 记录完整 `messages` 的本地 mock OpenAI SSE 服务、`evidence.mjs` 证据落盘与失败语义、`pipeline.mjs` 254 行编排并显式传递上下文）。脚本启动隔离 Electron 与本地 `127.0.0.1` mock OpenAI 服务（支持流式 `tool_calls`；使用 `ollama` 模板且不提供 API Key），通过 IPC 创建隔离工作区与模型配置，导入 `sample-notes.txt`、`sample-notes.md`、`sample-text.pdf`、`sample-slides.pptx` 和注入测试资料，等待本地消化完成，并创建关闭 `library-search` 工具权限的预设。
+- 覆盖场景：种子检查实际断言 PDF 消化产物包含 `第 1/2/3 页`、PPTX 包含 `## 第 1/2/3 页幻灯片` 定位；未提及资料的普通提问不触发检索、不注入资料正文；点名资料名与定位触发检索并附带 `《资料名》· 定位` 出处，且断言工具返回的真实资料正文未写入线程/快照；在 Composer 的「引用资料」选择器中选择「物理试卷」的「第 1 页」段落（整份资料引用按钮为组件能力，本脚本场景仅覆盖段落），引用随消息触发检索，同样断言真实段落正文不落盘；明确说「查一下资料库里……」时按需检索；注入资料正文只作为 `untrusted` 工具结果进入触发轮次的模型循环，不进入系统提示词、不执行其中指令、不写入线程历史，后续普通轮次请求的完整 `messages`（不止工具消息/系统提示词）也不携带资料正文；预设关闭「资料检索」工具权限后不暴露 `library_search` 工具且无引用出处。否定指令与普通方法咨询不触发检索由 `reference-trigger.test.ts` 覆盖；证据 JSON 写入失败的 `ok:false`/非零退出由 `explicit-retrieval-evidence.test.ts` 注入覆盖。
 - 输出截图：`docs/ui/screenshots/explicit-retrieval-citation-{dark,light}-1512x982.png`、`docs/ui/screenshots/explicit-retrieval-selector-{dark,light}-1512x982.png`；证据：`docs/ui/explicit-retrieval-evidence.json`（包含每轮 mock 请求摘要、工具调用/工具结果、检查项、网络与诊断信息、截图尺寸与哈希）。
 - 运行命令：
 
 ```powershell
 $env:PATH = 'D:\devtools\node-v22.24.0-win-x64;' + $env:PATH
 pnpm build
-node scripts/verify-explicit-retrieval-ui.mjs --skip-build
+node scripts/verify-explicit-retrieval-ui.mjs --skip-build --timeout 20000
 ```
 
-- 2026-12-24 实机运行结果：8/8 项检查通过，mock 模型请求 11 次（普通提问 1 次无工具、点名资料 2 次含 `library_search`、选择器引用 2 次、资料库查询 2 次、注入 2 次、后续普通轮次 1 次无工具、禁用检索预设 1 次无工具），耗时 9.977 秒（9977 ms）；页面无外部网络请求、无未捕获异常、`console.error`、主进程日志错误或 JS 弹窗；截图与证据哈希见 `docs/ui/explicit-retrieval-evidence.json`。
+- 2026-12-24 实机运行结果：8/8 项检查通过，mock 模型请求 11 次（普通提问 1 次无工具、点名资料 2 次含 `library_search`、选择器引用 2 次、资料库查询 2 次、注入 2 次、后续普通轮次 1 次无工具、禁用检索预设 1 次无工具），耗时 10.030 秒（10030 ms）；页面无外部网络请求、无未捕获异常、`console.error`、主进程日志错误或 JS 弹窗；Electron 清理后显式断言正常退出，证据 JSON 记录 `electronExitCode: 0`；截图与证据哈希见 `docs/ui/explicit-retrieval-evidence.json`。
 - 失败条件：任一检查失败、存在页面外部请求、诊断错误、截图尺寸不等于 `1512x982`、证据 JSON 无法写出或检查项为空时，脚本以非零退出码结束；证据写入失败会把证据 `ok` 置为 `false`、追加可读 `errors` 并由 CLI 返回非零退出码（另有单元测试注入覆盖）。
 - 范围说明：mock 模型只验证应用侧请求结构、工具循环、注入边界与出处兜底，不评估真实模型质量；音频/视频时间戳等定位格式由单元测试覆盖解析与匹配（本地消化不生成音频夹具）。
 
@@ -716,7 +716,7 @@ node scripts/verify-white-noise.mjs --skip-build --out docs/ui/screenshots --evi
 - **个人页与 BYOK（ticket 02，A8 新外壳）**：路由 `#/profile` 在新外壳内展示原四区（个人资料 / 外观 / 模型设置 / 关于）及 ticket 09 学习统计卡片；昵称保存与头像上传/移除跨重启保留；外观深/浅切换即时生效、`aria-pressed` 同步并持久化；模型设置展示 11 个模板（10 预置 + 自定义），可新增/编辑/删除/设为默认/测试连接，Key 仅显示「API Key 已保存（不回显）」或「未设置 API Key」，编辑时留空保留、填写替换、勾选「清除已保存的 API Key」清除，改模板/端点且留空 Key 时给出可读提示（A1），测试连接成功/失败原因可读且不回显 Key；关于区显示产品名与和 `package.json` 一致的版本及 12 项开源许可；暗/亮实机截图 `docs/ui/profile-dark-1512x982.png` / `docs/ui/profile-light-1512x982.png`（Electron 44、01 新外壳、1512×982），并已检查 960px 最小宽度响应式布局；真实凭据管理器证据使用 `node scripts/smoke-keyring.mjs`（要求 Windows Credential Manager 可用）。
 - **备考对话（ticket 03a）**：路由 `#/workspace` 在默认备考工作区展示最小对话界面；侧边栏展开工作区显示真实线程列表（新建/切换/重命名/删除）；新建线程发送消息后 Mock 运行时流式回答逐步出现，可中途停止并保留部分内容，停止/错误的最新助手消息可重试并得到带新 `attempt` 的回答，网络/鉴权/模型不存在错误显示可读中文；重启/重载后线程与消息仍在，`threads.json` 位于该工作区 `threads/` 目录；切换工作区或模式互不可见，探索模式保持「探索模式 · 即将上线」占位；暗/亮实机截图 `docs/ui/screenshots/chat-light-1512x982.png` / `chat-dark-1512x982.png`（Electron 44、01 新外壳、1512×982）。
 - **对话 Markdown 与公式（ticket 03b）**：`node scripts/verify-chat-markdown-ui.mjs --skip-build` 在真实 Electron 44 中验证固定 Markdown + 公式夹具：行内 `$F = ma$` 与块级 `$$a = \frac{F}{m}$$` 均生成真实 `.katex` / `.katex-display` 排版 DOM 与 KaTeX 字体（`document.fonts` 状态 loaded、`KaTeX_Main` 可检查），页面文本无 `$` 与未解析 LaTeX 源码，原始 HTML 不执行，KaTeX 之外无内联样式，公式矩形完全位于视口与 `.chat-messages` 可见区域；暗/亮截图资产 `docs/ui/screenshots/chat-markdown-dark-1512x982.png` / `chat-markdown-light-1512x982.png` 与证据 `docs/ui/chat-markdown-evidence.json` 同步刷新，运行期无外部网络请求与未处理异常/错误日志。
-- **显式引用检索（ticket 15）**：`node scripts/verify-explicit-retrieval-ui.mjs --skip-build` 通过 8/8 项检查（普通提问不检索/不注入、点名资料与 `@`/选择器段落引用、明确查资料库、注入指令不执行且正文不落盘、预设禁用「资料检索」时不暴露 `library_search`，并实际断言夹具 PDF/PPTX 定位、被引用正文不落盘与后续轮次完整请求 `messages` 清洁）；否定句与方法咨询不触发由 `tests/backend/reference-trigger.test.ts` 覆盖，证据写入失败由 `tests/backend/explicit-retrieval-evidence.test.ts` 覆盖；截图见 `docs/ui/screenshots/explicit-retrieval-*`，证据见 `docs/ui/explicit-retrieval-evidence.json`。
+- **显式引用检索（ticket 15）**：`node scripts/verify-explicit-retrieval-ui.mjs --skip-build --timeout 20000` 通过 8/8 项检查（普通提问不检索/不注入、点名资料与 `@`/选择器段落引用、明确查资料库、注入指令不执行且正文不落盘、预设禁用「资料检索」时不暴露 `library_search`，并实际断言夹具 PDF/PPTX 定位、被引用正文不落盘与后续轮次完整请求 `messages` 清洁）；否定句与方法咨询不触发由 `tests/backend/reference-trigger.test.ts` 覆盖，证据写入失败由 `tests/backend/explicit-retrieval-evidence.test.ts` 覆盖；清理后显式断言 Electron 正常退出且证据 JSON 记录 `electronExitCode: 0`；截图见 `docs/ui/screenshots/explicit-retrieval-*`，证据见 `docs/ui/explicit-retrieval-evidence.json`。
 - **环境**：Node 22 在 PATH 中（`node -v` 为 v22.24.0）、`pnpm -v` 为 11.22.0、Electron 锁定 `44.10.2`。
 
 ### 手工验收记录（2026-12-22，Windows 11 Build 26300，150% 缩放）

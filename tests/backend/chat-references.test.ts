@@ -433,6 +433,73 @@ describe('显式引用检索与出处（ticket 15）', () => {
     expect(stored.threads[0]!.messages.at(-1)!.content).toContain('- 《学习笔记》· 第 2 段');
   });
 
+  it.each([
+    '能不能帮我查一下资料库里的内容',
+    '能不能帮我查一下《物理讲义》第 2 页',
+    '可不可以查一下资料库里的物理试卷',
+    '可不可以帮我看看《物理讲义》第 2 页',
+    '能不能告诉我《物理讲义》第 2 页讲什么',
+    '可不可以总结一下《学习笔记》',
+    '我需要查一下资料库里的内容',
+    '能查一下资料库吗',
+    '帮我找资料库里的内容',
+    '找资料库里的内容',
+    '从资料库中找出关于动量的内容',
+    '打开资料库查一下动量',
+    '请用资料库查动量',
+    '不要查资料库但请根据《物理讲义》第 2 页解释',
+    '不要忘了帮我查资料库',
+    '查一下资料库，然后总结'
+  ])('ChatService 对礼貌/明确请求触发引用规则与 library_search：%s', async (content) => {
+    const h = createHarness();
+    const created = await h.service.createThread({ ...EXAM_SCOPE, title: '礼貌请求触发' });
+    const threadId = created.activeThreadId!;
+
+    await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content });
+    const call = await h.runtime.waitForCall(0);
+    expect(call.request.tools?.some((tool) => tool.name === LIBRARY_SEARCH_TOOL_NAME)).toBe(true);
+    expect(call.request.systemPrompt).toContain('资料引用规则');
+    // 触发判定只读元数据，不预读消化产物正文。
+    expect(h.library.readCalls).toEqual([]);
+    call.push('已收到。');
+    call.finish();
+    await waitForAssistantComplete(h);
+  });
+
+  it.each([
+    '不再引用《物理讲义》',
+    '别参考物理讲义',
+    '物理讲义不讲了',
+    '资料库检索功能怎么用',
+    '资料库搜索功能怎么用？',
+    '资料库检索的办法有哪些',
+    '搜索资料功能怎么用',
+    '检索资料需要什么工具',
+    '搜索资料有啥技巧',
+    '查一下资料库里的内容，应该注意什么',
+    '写学习笔记有什么技巧',
+    '查一下数学资料',
+    '查一下资料',
+    '帮我查一下相关资料',
+    '帮我查资料',
+    '不要查资料库里的内容'
+  ])('ChatService 对否定点名/方法咨询/宽泛查资料不触发、不暴露工具且不读正文：%s', async (content) => {
+    const h = createHarness();
+    const created = await h.service.createThread({ ...EXAM_SCOPE, title: '不触发' });
+    const threadId = created.activeThreadId!;
+
+    await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content });
+    const call = await h.runtime.waitForCall(0);
+    expect(call.request.tools?.some((tool) => tool.name === LIBRARY_SEARCH_TOOL_NAME)).toBe(false);
+    expect(call.request.systemPrompt).not.toContain('资料引用规则');
+    expect(h.library.readCalls).toEqual([]);
+    call.push('直接回答。');
+    call.finish();
+    await waitForAssistantComplete(h);
+    const stored = await h.getSnapshot();
+    expect(stored.threads[0]!.messages[0]!.references).toBeUndefined();
+  });
+
   it('无效的结构化引用被拒绝且不写入消息', async () => {
     const h = createHarness();
     const created = await h.service.createThread({ ...EXAM_SCOPE, title: '无效引用' });

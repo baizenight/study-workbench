@@ -9,6 +9,37 @@ export function exitCodeForEvidence(evidence) {
   return evidence && evidence.ok === true ? 0 : 1;
 }
 
+export function evaluateElectronExit(launchState) {
+  if (launchState?.error) {
+    return {
+      ok: false,
+      code: launchState?.exitInfo?.code ?? null,
+      signal: launchState?.exitInfo?.signal ?? null,
+      error: `Electron 运行异常：${errorMessage(launchState.error)}`
+    };
+  }
+  if (!launchState?.exited) {
+    return {
+      ok: false,
+      code: null,
+      signal: null,
+      error: 'Electron 进程清理后仍存活'
+    };
+  }
+  const exitInfo = launchState.exitInfo;
+  const code = exitInfo?.code ?? null;
+  const signal = exitInfo?.signal ?? null;
+  if (signal !== null || code !== 0) {
+    return {
+      ok: false,
+      code,
+      signal,
+      error: `Electron 非正常退出（code=${code}，signal=${signal}）`
+    };
+  }
+  return { ok: true, code: 0, signal: null };
+}
+
 /**
  * 写入证据 JSON；写入/序列化失败时把证据本身标记为失败并追加可读 errors，
  * 同时让 CLI 以非零退出码结束，绝不静默忽略落盘失败。
@@ -59,7 +90,8 @@ export async function finalizeVerificationEvidence(input) {
     scenarios,
     workspace,
     checks,
-    errors
+    errors,
+    electronExitCode = null
   } = input;
   const diagnostics = {
     exceptions: monitor.exceptions,
@@ -109,7 +141,8 @@ export async function finalizeVerificationEvidence(input) {
     },
     diagnostics,
     screenshots,
-    checks
+    checks,
+    electronExitCode
   });
   await writeEvidenceDocument({ evidence, evidencePath, log });
   return evidence;

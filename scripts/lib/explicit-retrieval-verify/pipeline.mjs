@@ -38,7 +38,7 @@ import {
   assertDigestLocators
 } from './seed.mjs';
 import { captureEvidenceScreenshot, pollEval } from './support.mjs';
-import { finalizeVerificationEvidence } from './evidence.mjs';
+import { evaluateElectronExit, finalizeVerificationEvidence } from './evidence.mjs';
 import { formatSummary } from './report.mjs';
 import { checkName as plainCheckName, run as runPlain } from './scenarios/plain.mjs';
 import { checkName as nameCheckName, run as runName } from './scenarios/name.mjs';
@@ -78,6 +78,7 @@ export async function runVerification(options, { root, log }) {
   const scenarios = {};
   const workspace = { id: null, name: WORKSPACE_NAME };
   let mockServer = null;
+  let launchState = null;
 
   const capture = async (client, name, theme) => {
     const record = await captureEvidenceScreenshot(
@@ -112,6 +113,7 @@ export async function runVerification(options, { root, log }) {
       log,
       state
     });
+    launchState = launch.launchState;
     const assertAlive = createAliveChecker({
       launchState: launch.launchState,
       getClient: () => state.client
@@ -224,6 +226,14 @@ export async function runVerification(options, { root, log }) {
     }
   }
 
+  const electronExit = evaluateElectronExit(launchState);
+  if (!electronExit.ok) {
+    errors.push(electronExit.error);
+    log(`[FAIL] Electron 正常退出检查：${electronExit.error}`);
+  } else {
+    log(`[verify] Electron 正常退出（code=${electronExit.code}）`);
+  }
+
   const evidence = await finalizeVerificationEvidence({
     startedAt,
     options: effectiveOptions,
@@ -236,7 +246,8 @@ export async function runVerification(options, { root, log }) {
     scenarios,
     workspace,
     checks: runner.checks,
-    errors
+    errors,
+    electronExitCode: electronExit.code
   });
   log(formatSummary(evidence, { evidencePath }));
   return { evidence, evidencePath, outDir };

@@ -35,7 +35,8 @@ export function buildEvidence(parts) {
     network: parts.network ?? { requestCount: 0, requests: [], externalRequests: [] },
     diagnostics,
     screenshots: parts.screenshots ?? [],
-    checks
+    checks,
+    electronExitCode: parts.electronExitCode ?? null
   };
 }
 

@@ -10,6 +10,27 @@ import {
 
 export const checkName = '明确要求「查一下资料库里……」触发检索并附出处';
 
+export const EXPECTED_LIBRARY_SOURCES = Object.freeze([
+  { title: '物理课件', locator: '第 2 页幻灯片' },
+  { title: '物理课件', locator: '第 3 页幻灯片' },
+  { title: '课堂笔记', locator: '第 2 段' }
+]);
+
+export function assertExpectedLibrarySources(sources) {
+  assert(Array.isArray(sources), '工具结果 sources 应为数组');
+  assert(
+    sources.length === EXPECTED_LIBRARY_SOURCES.length,
+    `显式查库来源数量应为 ${EXPECTED_LIBRARY_SOURCES.length} 条，实际 ${sources.length}`
+  );
+  EXPECTED_LIBRARY_SOURCES.forEach((expected, index) => {
+    const actual = sources[index];
+    assert(
+      actual?.title === expected.title && actual?.locator === expected.locator,
+      `第 ${index + 1} 条来源应为《${expected.title}》· ${expected.locator}，实际为 ${JSON.stringify(actual)}`
+    );
+  });
+}
+
 export async function run(context) {
   const { client, mockServer, scope, timeoutMs } = context;
   const { threadId } = await createThread(client, scope, timeoutMs);
@@ -31,13 +52,7 @@ export async function run(context) {
   );
   const parsed = parseToolResult(requests);
   assert(parsed && parsed.untrusted === true, '工具结果应包含 untrusted 标记');
-  assert(Array.isArray(parsed.sources) && parsed.sources.length > 0, '工具结果应包含 sources');
-  assert(
-    parsed.sources.some(
-      (source) => typeof source?.title === 'string' && typeof source?.locator === 'string' && source.locator.length > 0
-    ),
-    '工具结果 source 应包含资料名与定位信息'
-  );
+  assertExpectedLibrarySources(parsed.sources);
   return {
     threadId,
     requestCount: requests.length,

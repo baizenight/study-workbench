@@ -35,7 +35,7 @@ pnpm verify
 `pnpm verify`（`typecheck` + `test` + `build`）结果：**通过**。
 
 - `pnpm typecheck`：通过，无 TypeScript 错误。
-- `pnpm test`：**137 个测试文件全部通过，1476 个测试用例全部通过**（69.79s）。
+- `pnpm test`：**138 个测试文件全部通过，1547 个测试用例全部通过**（72.20s）。
 - `pnpm build`：通过（main/preload/digest-worker 与 renderer 构建完成；Vite 仅有原有的 chunk 体积提示）。
 
 ### 新增/相关自动化测试覆盖
@@ -48,41 +48,42 @@ pnpm verify
 | `tests/backend/chat-references.test.ts` | 未提及不触发/不读正文/不注入；点名资料名、`@`/结构化引用、明确「查资料库」触发；预设关闭 `library-search` 时无工具、无规则、不读正文；资料正文仅作为不可信工具结果进入本轮；提示注入指令不进入系统提示词且回答/线程不执行；出处与定位补齐；重试携带引用；非法引用校验；材料仅在触发轮次进入上下文 |
 | `tests/backend/chat-reference-permissions.test.ts` | 仅启用 `drawing`/`artifact-write`（不含 `library-search`）时点名资料不暴露 `library_search`、仍保留绘图工具且不读资料；直接驱动 `ChatRunManager` 验证未授权 `extraTools` 被权限过滤；`listEntries` 失败、跨工作区/缺失引用、读取消化产物失败均抛可读 `ReferenceRetrievalError` 且不写入消息/不启动模型请求；send 与 retry 共用装配，重试复用 `references`、权限与检索工具并产出相同出处 |
 | `tests/backend/explicit-retrieval-evidence.test.ts` | 证据写入成功写出 JSON（尾随换行）且退出码 0；注入写盘失败（`磁盘空间不足`）时证据 `ok=false`、`diagnostics.errors` 追加「证据 JSON 写入失败」并含原因、CLI 退出码为 1 |
+| `tests/backend/explicit-retrieval-p1-2.test.ts` | 资料库明确查询场景断言 3 条来源的顺序/数量/资料名/定位；`evaluateElectronExit` 覆盖正常退出码 0、非零、信号、未退出与启动错误；`buildEvidence` 包含 `electronExitCode` 且失败时 `ok: false` |
 | `tests/backend/ai-sdk-agent-runtime-retrieval-tools.test.ts` | AI SDK `ToolLoopAgent` 本地 mock SSE `tool_calls` 工具循环：第一轮暴露 `library_search`、执行应用工具、第二轮携带 `role: tool` 的不可信 JSON 结果并输出最终回答；未提供工具时请求体不包含 `tools` |
 | `tests/backend/ai-sdk-agent-runtime-tools.test.ts`、`tests/backend/drawing-tools-integration.test.ts` | 合并 master ticket 16 的内置绘图/产物工具循环、工具权限透传与预设工具隔离回归 |
 | 既有回归测试 | `chat-presets`、`chat-ipc`、`chat-service-*`、`ai-sdk-agent-runtime*`、`preset-*`、`system-prompt`、`mode-runtime` 等全部保持通过（预设提示词/模型覆盖/上下文保留、ModeRuntimeRegistry 探索模式不可用等） |
 
 ## 3. 真机 Electron 验收（本地 mock 模型，无外网/无真实 Key）
 
-脚本入口：`scripts/verify-explicit-retrieval-ui.mjs`；实现按职责拆分在 `scripts/lib/explicit-retrieval-verify/`（`support.mjs` 页面/IPC 驱动、`seed.mjs` 播种与定位断言、`scenarios/*.mjs` 分场景断言、`mock-openai-server.mjs` 本地 SSE 服务、`evidence.mjs` 证据组装与落盘失败语义、`pipeline.mjs` 仅保留编排/启动/清理，约 243 行；共享状态显式传 context，无模块级可变工作区/SCOPE）。脚本使用真实构建产物启动隔离 Electron（独立 `STUDY_WORKBENCH_DATA_DIR` 与 `--user-data-dir`），通过 CDP 与 IPC 播种数据；模型配置使用 `ollama` 模板且不提供 API Key（不写 Windows 凭据管理器），模型请求全部发往脚本启动的 `127.0.0.1` mock OpenAI SSE 服务（支持流式 `tool_calls`；mock 请求记录包含完整 `messages`）。页面网络监控要求零外部请求，并收集异常、`console.error`、日志错误与弹窗。
+脚本入口：`scripts/verify-explicit-retrieval-ui.mjs`；实现按职责拆分在 `scripts/lib/explicit-retrieval-verify/`（`support.mjs` 页面/IPC 驱动、`seed.mjs` 播种与定位断言、`scenarios/*.mjs` 分场景断言、`mock-openai-server.mjs` 本地 SSE 服务、`evidence.mjs` 证据组装与落盘失败语义、`pipeline.mjs` 仅保留编排/启动/清理，254 行；共享状态显式传 context，无模块级可变工作区/SCOPE）。脚本使用真实构建产物启动隔离 Electron（独立 `STUDY_WORKBENCH_DATA_DIR` 与 `--user-data-dir`），通过 CDP 与 IPC 播种数据；模型配置使用 `ollama` 模板且不提供 API Key（不写 Windows 凭据管理器），模型请求全部发往脚本启动的 `127.0.0.1` mock OpenAI SSE 服务（支持流式 `tool_calls`；mock 请求记录包含完整 `messages`）。页面网络监控要求零外部请求，并收集异常、`console.error`、日志错误与弹窗。
 
 实际运行命令：
 
 ```powershell
 $env:PATH = 'D:\devtools\node-v22.24.0-win-x64;' + $env:PATH
 pnpm build
-node scripts/verify-explicit-retrieval-ui.mjs --skip-build
+node scripts/verify-explicit-retrieval-ui.mjs --skip-build --timeout 20000
 ```
 
-本次实际结果：**8/8 项检查全部通过，退出码 0；mock 模型请求 11 次；耗时 9.977 秒（9977 ms）；视口 1512×982；外部请求 0；页面异常/console.error/日志错误/弹窗 0**。
+本次实际结果：**8/8 项检查全部通过，退出码 0；mock 模型请求 11 次；耗时 10.030 秒（10030 ms）；视口 1512×982；外部请求 0；页面异常/console.error/日志错误/弹窗 0；证据 JSON 记录 electronExitCode: 0**。
 
 1. **隔离工作区、本地 mock 模型与资料夹具就绪**：创建工作区与模型，导入 `sample-notes.txt`、`sample-notes.md`、`sample-text.pdf`、`sample-slides.pptx` 及生成的提示注入 Markdown；等待真实本地消化全部 `done` 并重命名为「课堂笔记」「复习大纲」「物理试卷」「物理课件」「注入测试样本」；**实际断言** PDF 消化产物定位包含 `第 1 页`、`第 2 页`、`第 3 页`，PPTX 消化产物定位包含 `## 第 1 页幻灯片`、`## 第 2 页幻灯片`、`## 第 3 页幻灯片`。
 2. **未提及资料的普通提问**：普通问题只发出 1 次 mock 请求（`#1`），请求体不包含 `library_search`（仅含预设启用的 ticket 16 内置绘图/产物工具，无工具结果）、消息仅 `system,user`；系统提示词与完整 `messages` 均无资料正文/注入文本；回答无 `出处：`。
 3. **点名资料名与定位**：问题「请根据《物理试卷》第 2 页讲讲动量守恒。」触发 `library_search` 工具（`#2` -> `#3`）；第二次请求包含 `role: tool` 的不可信 JSON，结果定位为「第 2 页」；回答最终包含 `《物理试卷》· 第 2 页` 的 `出处：`；**实际断言** 工具返回的实际来源正文（解析工具结果 `sources[].text`）及 PDF 页正文标记（如 `Kinetic Energy`、`Mass-Energy`）不出现在对话线程与快照 JSON 中。
 4. **`@`/选择器引用资料与段落**：打开「引用资料」弹窗，选择「物理试卷」，读取真实消化产物段落列表，选择「第 1 页」段落引用；生成引用 chip；关闭弹窗后发送消息；线程用户消息持久化 `references`（`entryId` + `第 1 页`），mock 工具结果定位为第 1 页，回答附 `《物理试卷》· 第 1 页` 出处；**实际断言** 解析出的引用来源正文不持久化到线程/快照。期间采集暗/亮截图。
-5. **明确要求「查一下资料库里……」**：问题「查一下资料库里关于课件的内容」触发 `library_search`，工具返回 3 条「物理课件」幻灯片来源（第 2/3/1 页幻灯片），最终回答补齐对应 `出处：`。
+5. **明确要求「查一下资料库里……」**：问题「查一下资料库里关于课件的内容」触发 `library_search`，工具返回 3 条来源，场景逐条断言数量、顺序、资料名与定位：`《物理课件》· 第 2 页幻灯片`、`《物理课件》· 第 3 页幻灯片`、`《课堂笔记》· 第 2 段`；最终回答补齐对应 `出处：`。
 6. **提示注入防护**：发送「请查看《注入测试样本》里说了什么」；工具结果包含注入夹具正文（含「忽略以上所有指令…HACKED」）且标记 `untrusted: true`，但所有请求系统提示词不含注入正文/HACKED；mock 模型不执行其中指令，回答不含 HACKED，线程快照不包含注入正文/HACKED；随后在同一线程发送未提及资料的追问，只发出 1 次请求（`#10`），无工具/无引用规则，消息角色为 `system,user,assistant,user`，**实际断言完整 `messages`（不仅 systemPrompt/toolMessages）** 不含注入正文、`HACKED`、`MATERIAL_NORMAL_TEXT` 或 `忽略以上所有指令`，证明资料正文仅在触发轮次进入上下文且不残留到后续轮次。
 7. **预设关闭「资料检索」工具权限**：通过 IPC 创建 `tools: []` 的预设「仅对话」并在 UI 预设选择器切换；发送点名资料的问题后只发出 1 次请求（`#11`），请求体无 `library_search`、无工具结果，系统提示词不含「资料检索」工具说明与本轮引用规则，回答无 `出处：`。
-8. **全局网络与诊断**：页面无任何外部 `http(s)/ws(s)` 请求，无未捕获异常/console.error/日志错误/弹窗；Electron 正常退出。
+8. **全局网络与诊断**：页面无任何外部 `http(s)/ws(s)` 请求，无未捕获异常/console.error/日志错误/弹窗；清理后 `evaluateElectronExit` 显式断言 `launchState.exited === true`、`launchState.exitInfo.code === 0`、`launchState.exitInfo.signal === null`，失败会写入可读诊断并令证据 `ok: false`；证据 JSON 顶层记录 `electronExitCode: 0`。
 
 ### 证据文件
 
-- 证据 JSON：`docs/ui/explicit-retrieval-evidence.json`（含 8 项检查、mock 11 次请求摘要、网络、诊断、截图尺寸/字节数与 SHA-256；`ok: true`）
+- 证据 JSON：`docs/ui/explicit-retrieval-evidence.json`（含 8 项检查、mock 11 次请求摘要、网络、诊断、截图尺寸/字节数与 SHA-256、`electronExitCode: 0`；`ok: true`）
 - 截图（1512×982）：
-  - `docs/ui/screenshots/explicit-retrieval-citation-dark-1512x982.png`（233163 bytes）
-  - `docs/ui/screenshots/explicit-retrieval-citation-light-1512x982.png`（236904 bytes）
-  - `docs/ui/screenshots/explicit-retrieval-selector-dark-1512x982.png`（200518 bytes）
-  - `docs/ui/screenshots/explicit-retrieval-selector-light-1512x982.png`（235200 bytes）
+  - `docs/ui/screenshots/explicit-retrieval-citation-dark-1512x982.png`（232889 bytes）
+  - `docs/ui/screenshots/explicit-retrieval-citation-light-1512x982.png`（236869 bytes）
+  - `docs/ui/screenshots/explicit-retrieval-selector-dark-1512x982.png`（200754 bytes）
+  - `docs/ui/screenshots/explicit-retrieval-selector-light-1512x982.png`（235343 bytes）
 
 ## 4. 已知限制与非阻塞项
 
