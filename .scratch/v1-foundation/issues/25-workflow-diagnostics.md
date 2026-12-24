@@ -2,7 +2,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-to-merge
+**Status:** done
 
 ## Acceptance criteria
 
