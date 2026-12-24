@@ -54,7 +54,7 @@ export function AttachmentAddButton({
         type="button"
         className="chat-tool-button chat-attach-button"
         aria-label="添加附件"
-        title="添加附件（图片或文本，支持拖拽/粘贴截图）"
+        title="添加附件（图片、TXT、MD、PDF、PPTX）"
         disabled={disabled}
         onClick={() => inputRef.current?.click()}
       >

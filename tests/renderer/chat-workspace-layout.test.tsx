@@ -165,7 +165,7 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     expect(within(skill).getByRole('option', { name: '讲解与推导' })).toBeInTheDocument();
     expect(attach).toBeEnabled();
     expect(model).toBeDisabled();
-    expect(attach).toHaveAttribute('title', '添加附件（图片或文本，支持拖拽/粘贴截图）');
+    expect(attach).toHaveAttribute('title', '添加附件（图片、TXT、MD、PDF、PPTX）');
     expect(preset).toHaveAttribute('title', '选择预设');
     expect(preset).toHaveValue('builtin-general');
     expect(within(preset).getAllByRole('option').map((option) => option.textContent)).toEqual([

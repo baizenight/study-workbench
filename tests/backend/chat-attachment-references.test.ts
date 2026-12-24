@@ -293,6 +293,40 @@ describe('显式引用附件资料与出处（ticket 19）', () => {
     expect(assistant.content).toContain('出处：\n- 《pic.png》· 图片位置：附件图片');
   });
 
+  it.each([
+    ['不要参考《学习档案》回答', 'notes.txt', false],
+    ['别用 @notes.txt', 'notes.txt', false],
+    ['请根据 @学习档案.md 回答', '学习档案.md', true],
+    ['不要参考《学习档案.md》回答', '学习档案.md', false],
+    ['请比较 @notes.txt.bak 与其他内容', 'notes.txt', false]
+  ])('否定提及或完整文件名边界不会误触发学习档案：%s', async (content, name, attachmentMention) => {
+    const workspaceRoot = await makeTempDir();
+    const store = createStore(async () => workspaceRoot, createCounter('att'));
+    const resolveDossier = vi.fn(async () => '不应进入上下文的档案正文');
+    const h = trackHarness(createTicket19Harness({
+      attachmentStore: store,
+      resolveDossier,
+      resolvePreset: presetResolver(),
+      makeId: createCounter('msg')
+    }));
+    const threadId = await createThread(h);
+    await h.service.sendMessage({
+      ...EXAM_SCOPE,
+      threadId,
+      content,
+      attachments: [{
+        name,
+        mimeType: 'text/plain',
+        bytes: new TextEncoder().encode('附件正文')
+      }]
+    });
+    const call = await h.runtime.waitForCall(0);
+    expect(Boolean(findLibraryTool(call.request))).toBe(attachmentMention);
+    expect(resolveDossier).not.toHaveBeenCalled();
+    expect(call.request.systemPrompt?.includes('资料引用规则')).toBe(attachmentMention);
+    await finishCall(h, 0, '普通回答。');
+  });
+
   it('预设关闭 library-search 时：不列出资料库、不注册检索工具、不追加引用规则与出处', async () => {
     const workspaceRoot = await makeTempDir();
     const store = createStore(async () => workspaceRoot, createCounter('att'));

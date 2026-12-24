@@ -17,14 +17,7 @@ import {
   type MessageStatus,
   type ThreadMessageLike
 } from '@assistant-ui/react';
-import {
-  MAX_CHAT_ATTACHMENTS,
-  MAX_TOTAL_ATTACHMENT_BYTES,
-  validateChatAttachmentInput,
-  type ChatAttachment,
-  type ChatAttachmentInput,
-  type ChatAttachmentKind
-} from '../../shared/attachments';
+import { type ChatAttachment, type ChatAttachmentInput } from '../../shared/attachments';
 import type {
   ChatMessage,
   ChatReference,
@@ -35,6 +28,7 @@ import type {
 } from '../../shared/chat';
 import { selectedWorkspaceForMode, type ModelConfig, type Snapshot } from '../../shared/domain';
 import { getUserFacingErrorMessage } from '../error-message';
+import { usePendingAttachments, type PendingChatAttachment } from './usePendingAttachments';
 
 export interface ChatActions {
   createThread(title?: string): Promise<ChatSnapshot>;
@@ -80,15 +74,7 @@ export interface ChatContextValue {
   setManualSkillId(skillId: string | null): void;
 }
 
-export interface PendingChatAttachment {
-  localId: string;
-  name: string;
-  mimeType: string;
-  kind: ChatAttachmentKind;
-  size: number;
-  bytes: Uint8Array;
-  previewUrl?: string;
-}
+export type { PendingChatAttachment } from './usePendingAttachments';
 
 const ChatContext = createContext<ChatContextValue | null>(null);
 const EMPTY_MESSAGES: ChatMessage[] = [];
@@ -238,10 +224,13 @@ export function ChatProvider({
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const [pendingReferences, setPendingReferences] = useState<ChatReference[]>([]);
   const [referenceLabels, setReferenceLabels] = useState<Record<string, string>>({});
-  const [pendingAttachments, setPendingAttachments] = useState<PendingChatAttachment[]>([]);
-  const pendingAttachmentsRef = useRef<PendingChatAttachment[]>(pendingAttachments);
-  pendingAttachmentsRef.current = pendingAttachments;
-  const attachmentCounterRef = useRef(0);
+  const {
+    pendingAttachments,
+    getPendingAttachments,
+    addAttachmentFiles,
+    removeAttachment,
+    releaseSentAttachments
+  } = usePendingAttachments(currentScopeKey);
   const [manualSkillId, setManualSkillIdState] = useState<string | null>(null);
   const manualSkillIdRef = useRef<string | null>(null);
   const setManualSkillId = useCallback((skillId: string | null) => {
@@ -297,87 +286,9 @@ export function ChatProvider({
     );
   }, []);
 
-  const addAttachmentFiles = useCallback(async (files: readonly File[]): Promise<string[]> => {
-    const errors: string[] = [];
-    if (files.length === 0) return errors;
-    const current = pendingAttachmentsRef.current;
-    let totalBytes = current.reduce((sum, item) => sum + item.size, 0);
-    let count = current.length;
-    const accepted: PendingChatAttachment[] = [];
-    for (const file of files) {
-      if (count >= MAX_CHAT_ATTACHMENTS) {
-        errors.push(`最多添加 ${MAX_CHAT_ATTACHMENTS} 个附件`);
-        break;
-      }
-      let bytes: Uint8Array;
-      try {
-        bytes = new Uint8Array(await file.arrayBuffer());
-      } catch {
-        errors.push(`读取附件失败：${file.name || '未命名文件'}`);
-        continue;
-      }
-      const checked = validateChatAttachmentInput({
-        name: file.name,
-        mimeType: file.type,
-        bytes
-      });
-      if (!checked.ok) {
-        errors.push(checked.error);
-        continue;
-      }
-      if (totalBytes + bytes.byteLength > MAX_TOTAL_ATTACHMENT_BYTES) {
-        errors.push(`附件总大小超过上限，无法添加「${checked.name}」`);
-        continue;
-      }
-      totalBytes += bytes.byteLength;
-      count += 1;
-      attachmentCounterRef.current += 1;
-      const localId = `pending-${attachmentCounterRef.current}`;
-      let previewUrl: string | undefined;
-      if (checked.kind === 'image' && typeof URL.createObjectURL === 'function') {
-        try {
-          const copy = new Uint8Array(bytes.byteLength);
-          copy.set(bytes);
-          previewUrl = URL.createObjectURL(new Blob([copy.buffer], { type: checked.mimeType }));
-        } catch {
-          previewUrl = undefined;
-        }
-      }
-      accepted.push({
-        localId,
-        name: checked.name,
-        mimeType: checked.mimeType,
-        kind: checked.kind,
-        size: bytes.byteLength,
-        bytes,
-        ...(previewUrl ? { previewUrl } : {})
-      });
-    }
-    if (accepted.length > 0) {
-      const next = [...pendingAttachmentsRef.current, ...accepted];
-      pendingAttachmentsRef.current = next;
-      setPendingAttachments(next);
-    }
-    return errors;
-  }, []);
-
-  const removeAttachment = useCallback((localId: string) => {
-    setPendingAttachments((previous) => {
-      const target = previous.find((item) => item.localId === localId);
-      if (target?.previewUrl && typeof URL.revokeObjectURL === 'function') {
-        URL.revokeObjectURL(target.previewUrl);
-      }
-      const next = previous.filter((item) => item.localId !== localId);
-      pendingAttachmentsRef.current = next;
-      return next;
-    });
-  }, []);
-
   useEffect(() => {
     setPendingReferences([]);
     setReferenceLabels({});
-    setPendingAttachments([]);
-    pendingAttachmentsRef.current = [];
     setRuntimeError(null);
   }, [currentScopeKey]);
 
@@ -520,7 +431,7 @@ export function ChatProvider({
 
   const handleRuntimeNew = useCallback(async (message: AppendMessage): Promise<void> => {
     const content = appendMessageText(message).trim();
-    const pending = pendingAttachmentsRef.current;
+    const pending = getPendingAttachments();
     if (content.length === 0 && pending.length === 0) return;
     setRuntimeError(null);
     setSending(true);
@@ -541,13 +452,7 @@ export function ChatProvider({
         setPendingReferences((current) => (current === references ? [] : current));
       }
       if (pending.length > 0) {
-        for (const item of pending) {
-          if (item.previewUrl && typeof URL.revokeObjectURL === 'function') {
-            URL.revokeObjectURL(item.previewUrl);
-          }
-        }
-        pendingAttachmentsRef.current = [];
-        setPendingAttachments((current) => (current === pending ? [] : current));
+        releaseSentAttachments(pending);
       }
       manualSkillIdRef.current = null;
       setManualSkillIdState(null);
@@ -558,7 +463,7 @@ export function ChatProvider({
     } finally {
       setSending(false);
     }
-  }, []);
+  }, [releaseSentAttachments, getPendingAttachments]);
 
   const handleRuntimeCancel = useCallback(async (): Promise<void> => {
     setRuntimeError(null);

@@ -22,7 +22,7 @@ type User = ReturnType<typeof userEvent.setup>;
 const OPENAI_BASE_URL = 'https://api.openai.com/v1';
 const NO_MODEL_GUIDANCE = '尚未配置模型，请先在「个人 → 模型设置」中配置模型。';
 const ATTACH_PLACEHOLDER_HINT =
-  '支持图片/文本附件，可拖拽文件或粘贴截图；引用资料、段落或学习档案请点右侧引用按钮。';
+  '可拖入图片、TXT、MD、PDF、PPTX 或粘贴截图。点击“引用资料”选择资料、段落或学习档案。';
 const BUILTIN_PRESET_NAMES = ['通用', '数学', '语言', '计算机', '水课'];
 
 interface CapturingRuntime {

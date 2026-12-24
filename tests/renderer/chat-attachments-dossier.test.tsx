@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentRuntime, AgentRuntimeRequest } from '../../src/main/backend/agent-runtime';
 import { App } from '../../src/renderer/App';
+import { usePendingAttachments } from '../../src/renderer/chat/usePendingAttachments';
 import type { ChatScope } from '../../src/shared/chat';
 import {
   createWorkbenchHarness,
@@ -114,8 +115,12 @@ async function addVisionModel(harness: WorkbenchHarness): Promise<void> {
 
 describe('附件、学习档案与统一引用选择器（ticket 19 验收项）', () => {
   let harness: WorkbenchHarness | undefined;
+  let originalCreateObjectURL: PropertyDescriptor | undefined;
+  let originalRevokeObjectURL: PropertyDescriptor | undefined;
 
   beforeEach(() => {
+    originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+    originalRevokeObjectURL = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
     window.windowControls = createWindowControlsStub().api;
     window.location.hash = '';
     document.documentElement.dataset.theme = 'dark';
@@ -127,6 +132,10 @@ describe('附件、学习档案与统一引用选择器（ticket 19 验收项）
     Reflect.deleteProperty(window, 'workbench');
     Reflect.deleteProperty(window, 'windowControls');
     delete document.documentElement.dataset.windowMaximized;
+    if (originalCreateObjectURL) Object.defineProperty(URL, 'createObjectURL', originalCreateObjectURL);
+    else Reflect.deleteProperty(URL, 'createObjectURL');
+    if (originalRevokeObjectURL) Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectURL);
+    else Reflect.deleteProperty(URL, 'revokeObjectURL');
     if (harness !== undefined) {
       await harness.dispose();
       harness = undefined;
@@ -140,7 +149,7 @@ describe('附件、学习档案与统一引用选择器（ticket 19 验收项）
     return created;
   }
 
-  it('+ 入口选择文本/图片附件并发送：请求携带附件内容，消息元数据持久化并展示', async () => {
+  it('同时选择图片和文本时仅图片直传模型，两个附件的元数据均持久化并展示', async () => {
     const captured = createCapturingRuntime();
     const currentHarness = await startHarness({ runtime: captured.runtime });
     const user = userEvent.setup();
@@ -150,7 +159,7 @@ describe('附件、学习档案与统一引用选择器（ticket 19 验收项）
 
     const composer = getComposer();
     const fileInput = within(composer).getByLabelText('选择附件文件') as HTMLInputElement;
-    expect(fileInput).toHaveAttribute('accept');
+    expect(fileInput.accept.split(',')).toEqual(expect.arrayContaining(['.txt', '.md', '.pdf', '.pptx']));
     const image = makeFile('shot.png', 'image/png', PNG_BYTES);
     const text = makeFile('notes.txt', 'text/plain', new TextEncoder().encode('极限定义'));
     await user.upload(fileInput, [image, text]);
@@ -164,7 +173,7 @@ describe('附件、学习档案与统一引用选择器（ticket 19 验收项）
     const request = captured.requests[0]!;
     const userMessage = request.messages.at(-1)!;
     expect(userMessage.content).toBe('请看附件');
-    expect(userMessage.attachments?.map((item) => item.name)).toEqual(['shot.png', 'notes.txt']);
+    expect(userMessage.attachments?.map((item) => item.name)).toEqual(['shot.png']);
     expect(Array.from(userMessage.attachments![0]!.bytes)).toEqual(Array.from(PNG_BYTES));
 
     const scope = await examScope(currentHarness);
@@ -180,6 +189,109 @@ describe('附件、学习档案与统一引用选择器（ticket 19 验收项）
       expect(within(message).getByText('notes.txt')).toBeInTheDocument();
     });
     expect(within(composer).queryByLabelText('待发送附件')).not.toBeInTheDocument();
+  });
+
+  function stubPreviewUrls() {
+    const createUrl = vi.fn(() => 'blob:ticket19-preview');
+    const revokeUrl = vi.fn(() => undefined);
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createUrl });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeUrl });
+    return { createUrl, revokeUrl };
+  }
+
+  it.each(['切换工作区', '卸载'])('%s 时回收已显示的预览，尚未读取完的文件不能再生成预览', async (operation) => {
+    const { createUrl, revokeUrl } = stubPreviewUrls();
+    const view = renderHook((key) => usePendingAttachments(key), { initialProps: 'exam:first' });
+    await act(async () => {
+      await view.result.current.addAttachmentFiles([makeFile('ready.png', 'image/png', PNG_BYTES)]);
+    });
+    expect(view.result.current.pendingAttachments).toHaveLength(1);
+    let finish!: (buffer: ArrayBuffer) => void;
+    const reading = new Promise<ArrayBuffer>((resolve) => { finish = resolve; });
+    const slow = new File([], 'slow.png', { type: 'image/png' });
+    Object.defineProperty(slow, 'arrayBuffer', { value: () => reading });
+    const pending = view.result.current.addAttachmentFiles([slow]);
+    if (operation === '卸载') view.unmount();
+    else view.rerender('exam:second');
+    expect(revokeUrl.mock.calls).toEqual([['blob:ticket19-preview']]);
+    await act(async () => {
+      finish(PNG_BYTES.buffer);
+      await pending;
+    });
+    expect(createUrl).toHaveBeenCalledTimes(1);
+    if (operation === '切换工作区') {
+      expect(view.result.current.pendingAttachments).toHaveLength(0);
+      view.unmount();
+    }
+    expect(revokeUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('没有活动线程和流式生成时均禁用按钮、拖入与粘贴附件', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    await startHarness({ runtime: { async *stream() { yield '生成中'; await gate; } } });
+    const user = userEvent.setup();
+    await renderHome();
+    await openDefaultWorkspace(user);
+    const assertDisabled = () => {
+      const composer = getComposer();
+      const file = new File([], 'ignored.png', { type: 'image/png' });
+      const read = vi.fn(async () => PNG_BYTES.buffer);
+      Object.defineProperty(file, 'arrayBuffer', { value: read });
+      expect(within(composer).getByRole('button', { name: '添加附件' })).toBeDisabled();
+      expect(within(composer).getByLabelText('选择附件文件')).toBeDisabled();
+      fireEvent.dragOver(composer, { dataTransfer: { files: [file] } });
+      expect(composer).not.toHaveClass('is-dragging');
+      fireEvent.drop(composer, { dataTransfer: { files: [file] } });
+      fireEvent.paste(within(composer).getByLabelText('输入消息'), {
+        clipboardData: { files: [file] }
+      });
+      expect(read).not.toHaveBeenCalled();
+    };
+    await within(getMain()).findByRole('form', { name: '发送消息' });
+    assertDisabled();
+    await createThread(user);
+    try {
+      await typeMessage(user, '请回答');
+      await within(getComposer()).findByRole('button', { name: '停止生成' });
+      assertDisabled();
+    } finally {
+      release();
+    }
+    await waitFor(() => expect(within(getComposer()).getByLabelText('选择附件文件')).toBeEnabled());
+  });
+
+  it('待发送图片在移除、发送及组件卸载时恰好回收预览 URL', async () => {
+    const captured = createCapturingRuntime();
+    await startHarness({ runtime: captured.runtime });
+    const { createUrl, revokeUrl } = stubPreviewUrls();
+    const user = userEvent.setup();
+    const view = await renderHome();
+    await openDefaultWorkspace(user);
+    await createThread(user);
+
+    const composer = getComposer();
+    const fileInput = within(composer).getByLabelText('选择附件文件') as HTMLInputElement;
+    await user.upload(fileInput, makeFile('remove.png', 'image/png', PNG_BYTES));
+    await user.click(await within(composer).findByRole('button', { name: '移除附件 remove.png' }));
+    expect(revokeUrl).toHaveBeenCalledTimes(1);
+    expect(revokeUrl).toHaveBeenLastCalledWith('blob:ticket19-preview');
+
+    createUrl.mockReturnValue('blob:ticket19-send');
+    await user.upload(fileInput, makeFile('send.png', 'image/png', PNG_BYTES));
+    await typeMessage(user, '发送图片');
+    await waitFor(() => expect(captured.requests).toHaveLength(1));
+    await waitFor(() => expect(revokeUrl).toHaveBeenCalledTimes(2));
+    expect(revokeUrl).toHaveBeenLastCalledWith('blob:ticket19-send');
+
+    createUrl.mockReturnValue('blob:ticket19-unmount');
+    const nextFileInput = within(getComposer()).getByLabelText('选择附件文件') as HTMLInputElement;
+    await waitFor(() => expect(nextFileInput).toBeEnabled());
+    await user.upload(nextFileInput, makeFile('unmount.png', 'image/png', PNG_BYTES));
+    await within(getComposer()).findByText('unmount.png');
+    view.unmount();
+    expect(revokeUrl).toHaveBeenCalledTimes(3);
+    expect(revokeUrl).toHaveBeenLastCalledWith('blob:ticket19-unmount');
   });
 
   it('拖拽文件与粘贴截图加入待发送附件；不支持的附件与超限给出可读错误且可移除', async () => {

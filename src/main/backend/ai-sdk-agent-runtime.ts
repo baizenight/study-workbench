@@ -269,7 +269,7 @@ function normalizeFailure(error: unknown): Error {
  * 把主进程运行时消息转为 AI SDK 消息：
  * - 无附件的消息保持纯字符串 content，既有请求体不变；
  * - 带图片附件的用户消息使用多模态 content parts（image 为二进制，由服务商编码为 base64）；
- * - 文本附件以内联不可信文本片段随消息送入本轮请求。
+ * - 文本附件正文只通过本轮显式触发的 library_search 工具提供，不内联到消息。
  */
 function toModelMessages(messages: readonly AgentRuntimeMessage[]): ModelMessage[] {
   return messages.map((message) => {
@@ -294,14 +294,9 @@ function toModelMessages(messages: readonly AgentRuntimeMessage[]): ModelMessage
           image: attachment.bytes,
           mediaType: attachment.mimeType
         });
-      } else {
-        const text = new TextDecoder('utf-8').decode(attachment.bytes);
-        parts.push({
-          type: 'text',
-          text: `[附件「${attachment.name}」内容]\n${text}`
-        });
       }
     }
+    if (parts.length === 0) return { role: 'user', content: message.content };
     return { role: 'user', content: parts };
   });
 }
@@ -377,6 +372,14 @@ export function createAiSdkAgentRuntime(
           instructions: request.systemPrompt ?? CHAT_BASE_SYSTEM_PROMPT,
           maxRetries: 0,
           ...(tools ? { tools, stopWhen: stepCountIs(8) } : {}),
+          ...(request.tools?.some((tool) => tool.name === 'library_search')
+            ? {
+                prepareStep: ({ stepNumber }: { stepNumber: number }) =>
+                  stepNumber === 0
+                    ? { toolChoice: { type: 'tool' as const, toolName: 'library_search' } }
+                    : { toolChoice: 'auto' as const }
+              }
+            : {}),
           onError: (event) => {
             if (!hasStreamError) {
               hasStreamError = true;

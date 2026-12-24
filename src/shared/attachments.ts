@@ -1,6 +1,6 @@
 /**
  * 对话附件共享边界：渲染进程选文件/粘贴前与主进程落盘前使用同一套校验。
- * 仅接受图片（多模态理解）与纯文本/Markdown（可被显式引用为资料）。
+ * 接受图片、多文本以及票 13 支持的 PDF/PPTX 文件（可被显式引用为资料）。
  */
 import { formatFileSize } from './library-limits';
 
@@ -11,7 +11,7 @@ export const MAX_TEXT_ATTACHMENT_BYTES = 1024 * 1024;
 export const MAX_TOTAL_ATTACHMENT_BYTES = 8 * 1024 * 1024;
 
 export const CHAT_ATTACHMENT_ACCEPT =
-  'image/png,image/jpeg,image/webp,image/gif,text/plain,text/markdown,.txt,.md,.markdown';
+  'image/png,image/jpeg,image/webp,image/gif,text/plain,text/markdown,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation,.txt,.md,.markdown,.pdf,.pptx';
 
 export const CHAT_ATTACHMENT_KINDS = ['image', 'text'] as const;
 export type ChatAttachmentKind = (typeof CHAT_ATTACHMENT_KINDS)[number];
@@ -49,11 +49,23 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   '.gif': 'image/gif',
   '.txt': 'text/plain',
   '.md': 'text/markdown',
-  '.markdown': 'text/markdown'
+  '.markdown': 'text/markdown',
+  '.pdf': 'application/pdf',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 };
 
 const IMAGE_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
-const TEXT_MIME_TYPES = new Set(['text/plain', 'text/markdown']);
+const TEXT_MIME_TYPES = new Set([
+  'text/plain',
+  'text/markdown',
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+]);
+
+export function isUtf8TextAttachmentMimeType(mimeType: string): boolean {
+  const normalized = mimeType.trim().toLowerCase().split(';')[0]?.trim() ?? '';
+  return normalized === 'text/plain' || normalized === 'text/markdown';
+}
 
 export function attachmentKindForMimeType(mimeType: string): ChatAttachmentKind | null {
   const normalized = mimeType.trim().toLowerCase().split(';')[0]?.trim() ?? '';
@@ -97,7 +109,7 @@ export function validateChatAttachment(
   if (!kind) {
     return {
       ok: false,
-      error: `不支持的附件类型：${name}（仅支持 PNG/JPEG/WebP/GIF 图片与 TXT/Markdown 文本）`
+      error: `不支持的附件类型：${name}（支持 PNG/JPEG/WebP/GIF、TXT/Markdown、PDF 与 PPTX）`
     };
   }
   if (!Number.isFinite(size) || size <= 0) {

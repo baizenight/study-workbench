@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import {
   MAX_CHAT_ATTACHMENTS,
   MAX_TOTAL_ATTACHMENT_BYTES,
+  isUtf8TextAttachmentMimeType,
   maxBytesForAttachmentKind,
   validateChatAttachmentInput,
   type ChatAttachment,
@@ -67,7 +68,7 @@ export class FileChatAttachmentStore implements ChatAttachmentStore {
     let totalBytes = 0;
     for (const item of validated) {
       totalBytes += item.bytes.byteLength;
-      if (item.kind === 'text' && decodeUtf8Strict(item.bytes) === null) {
+      if (isUtf8TextAttachmentMimeType(item.mimeType) && decodeUtf8Strict(item.bytes) === null) {
         throw new Error(`文本附件「${item.name}」不是有效的 UTF-8 文本`);
       }
     }
@@ -140,14 +141,20 @@ export class FileChatAttachmentStore implements ChatAttachmentStore {
     let root: string;
     try {
       root = await this.resolveWorkspaceRoot(scope);
-    } catch {
-      return;
+    } catch (error) {
+      throw toDomainError(error, '清理附件失败');
     }
+    const failures: unknown[] = [];
     await Promise.all(
       attachments.map(async (attachment) => {
         if (!SAFE_ATTACHMENT_ID.test(attachment.id)) return;
-        await fs.rm(path.join(root, ATTACHMENTS_DIR, attachment.id), { force: true }).catch(() => undefined);
+        try {
+          await fs.rm(path.join(root, ATTACHMENTS_DIR, attachment.id), { force: true });
+        } catch (error) {
+          failures.push(error);
+        }
       })
     );
+    if (failures.length > 0) throw toDomainError(failures[0], '清理附件失败');
   }
 }

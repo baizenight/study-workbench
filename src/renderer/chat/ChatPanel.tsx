@@ -235,6 +235,8 @@ export function ChatPanel(): React.JSX.Element {
   const activeThreadId = activeThread?.id ?? null;
   const messages = activeThread?.messages ?? [];
   const isStreaming = messages.some((message) => message.status === 'streaming');
+  const textareaDisabled = sending || isStreaming;
+  const attachmentsDisabled = textareaDisabled || activeThread === null;
   const hasModelConfigs = modelConfigs.length > 0;
   const selectedModelValue =
     activeThread?.modelConfigId !== undefined &&
@@ -260,6 +262,7 @@ export function ChatPanel(): React.JSX.Element {
 
   const handleAttachmentFiles = useCallback(
     async (files: File[]): Promise<void> => {
+      if (attachmentsDisabled) return;
       if (files.length === 0) return;
       setAttachmentError(null);
       const errors = await addAttachmentFiles(files);
@@ -267,21 +270,23 @@ export function ChatPanel(): React.JSX.Element {
         setAttachmentError(errors.join('；'));
       }
     },
-    [addAttachmentFiles]
+    [addAttachmentFiles, attachmentsDisabled]
   );
 
   const handleComposerPaste = useCallback(
     (event: ClipboardEvent<HTMLTextAreaElement>): void => {
+      if (attachmentsDisabled) return;
       const files = collectPastedFiles(event.clipboardData);
       if (files.length === 0) return;
       event.preventDefault();
       void handleAttachmentFiles(files);
     },
-    [handleAttachmentFiles]
+    [attachmentsDisabled, handleAttachmentFiles]
   );
 
   const handleComposerDrop = useCallback(
     (event: DragEvent<HTMLFormElement>): void => {
+      if (attachmentsDisabled) return;
       const files = collectDroppedAttachmentFiles(event.dataTransfer);
       setDragActive(false);
       if (files.length === 0) return;
@@ -289,7 +294,7 @@ export function ChatPanel(): React.JSX.Element {
       event.stopPropagation();
       void handleAttachmentFiles(files);
     },
-    [handleAttachmentFiles]
+    [attachmentsDisabled, handleAttachmentFiles]
   );
 
   useEffect(() => {
@@ -400,7 +405,6 @@ export function ChatPanel(): React.JSX.Element {
     );
   }
 
-  const textareaDisabled = sending || isStreaming;
   const modelSelectDisabled =
     !hasModelConfigs || activeThread === null || textareaDisabled || savingModel;
   const presetSelectDisabled =
@@ -502,7 +506,7 @@ export function ChatPanel(): React.JSX.Element {
           className={`chat-composer${dragActive ? ' is-dragging' : ''}`}
           aria-label="发送消息"
           onDragOver={(event) => {
-            if (textareaDisabled) return;
+            if (attachmentsDisabled) return;
             event.preventDefault();
             setDragActive(true);
           }}
@@ -515,7 +519,7 @@ export function ChatPanel(): React.JSX.Element {
           <div className="chat-composer-toolbar" role="group" aria-label="输入工具">
             <div className="chat-composer-tools">
               <AttachmentAddButton
-                disabled={textareaDisabled || activeThread === null}
+                disabled={attachmentsDisabled}
                 onFiles={(files) => {
                   void handleAttachmentFiles(files);
                 }}
@@ -583,11 +587,11 @@ export function ChatPanel(): React.JSX.Element {
                   <option value="">未配置模型</option>
                 )}
               </select>
-              <LibraryReferenceSelector disabled={textareaDisabled || activeThread === null} />
+              <LibraryReferenceSelector disabled={attachmentsDisabled} />
             </div>
             {hasModelConfigs ? (
               <span className="chat-composer-placeholder-hint">
-                支持图片/文本附件，可拖拽文件或粘贴截图；引用资料、段落或学习档案请点右侧引用按钮。
+                可拖入图片、TXT、MD、PDF、PPTX 或粘贴截图。点击“引用资料”选择资料、段落或学习档案。
               </span>
             ) : (
               <p className="chat-model-guidance" role="note">
