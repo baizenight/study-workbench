@@ -500,7 +500,43 @@ describe('显式引用检索与出处（ticket 15）', () => {
     '请问能查一下《物理讲义》第 2 页吗',
     '请问可以查一下《学习笔记》吗',
     '需不需要查一下《物理讲义》第 2 页',
-    '要不要查一下《物理讲义》'
+    '要不要查一下《物理讲义》',
+    '请根据资料库里的内容解释一下动量守恒',
+    '根据资料库里的内容解释一下动量守恒',
+    '请根据资料库里的内容回答这个问题',
+    '按照资料库里的内容回答',
+    '结合资料库里的内容回答这个问题',
+    '用资料库里的内容回答我',
+    '参考资料库中的内容回答',
+    '参考一下资料库里的内容回答',
+    '结合资料库里的资料解释',
+    '基于资料库的内容总结一下',
+    '对资料库里的内容进行总结',
+    '依据资料库内容解释',
+    '资料库里的内容帮我总结一下',
+    '帮我查下资料库',
+    '查下资料库里的内容',
+    '能帮我查下资料库吗',
+    '翻一下资料库里的内容',
+    '我想知道资料库里关于动量的内容',
+    '我想了解资料库里关于导数的内容',
+    '我希望能查一下资料库里的内容',
+    '给我讲讲资料库里关于动量的内容',
+    '讲讲资料库里的内容',
+    '说说资料库里的内容',
+    '帮我整理资料库里的内容',
+    '给我列一下资料库里的重点',
+    '资料库里关于动量的内容有哪些',
+    '资料库里有关于动量的内容吗',
+    '资料库中有没有关于动量的内容',
+    '资料库里关于动量的内容是什么',
+    '资料库里有什么内容',
+    '资料库里的内容是什么',
+    '查一下资料库，应该注意什么',
+    '查一下资料库，要注意什么',
+    '介绍资料库里的内容',
+    '介绍资料库里的动量守恒',
+    '介绍一下资料库里的内容'
   ])('ChatService 对礼貌/明确请求触发引用规则与 library_search：%s', async (content) => {
     const h = createHarness();
     const created = await h.service.createThread({ ...EXAM_SCOPE, title: '礼貌请求触发' });
@@ -550,7 +586,35 @@ describe('显式引用检索与出处（ticket 15）', () => {
     '别按物理讲义解释',
     '别依照物理讲义解释',
     '《物理讲义》的检索方法有哪些',
-    '不要查资料库里的《物理讲义》'
+    '不要查资料库里的《物理讲义》',
+    '介绍一下资料库',
+    '功能不能查资料库',
+    '资料库能不能查',
+    '资料库可以查吗',
+    '查一下资料库里的内容，要注意什么',
+    '资料库里的内容都看完了',
+    '资料库里的内容看完了',
+    '我把资料库里的内容看完了',
+    '我把资料库里的内容都看完了',
+    '我看完了资料库里的内容',
+    '看完了资料库里的内容',
+    '资料库里查完了',
+    '资料库里查清楚了',
+    '资料库里读遍了',
+    '资料库里查出了错误',
+    '资料库里找到了答案',
+    '资料库里的内容，我看完了',
+    '资料库里免费阅读',
+    '资料库里观看指南',
+    '资料库里明天查一下',
+    '资料库我待会查一下',
+    '资料库明天查一下',
+    '《物理讲义》是谁写的',
+    '《物理讲义》多少钱',
+    '《物理讲义》有电子版吗',
+    '物理讲义看了吗',
+    '我想借物理讲义看看',
+    '我们上次讲的物理讲义'
   ])('ChatService 对否定点名/方法咨询/宽泛查资料不触发、不暴露工具且不读正文：%s', async (content) => {
     const h = createHarness();
     const created = await h.service.createThread({ ...EXAM_SCOPE, title: '不触发' });
@@ -611,9 +675,9 @@ describe('显式引用检索与出处（ticket 15）', () => {
     '根据资料库里的内容，总结动量守恒',
     '用不用查一下资料库里的内容',
     '另外帮我查一下资料库里的内容'
-  ])('ChatService 对方言连接词/复合请求/独立点名仍触发并暴露 library_search：%s', async (content) => {
+  ])('ChatService 对复合祈使/连接词/独立点名触发并暴露 library_search：%s', async (content) => {
     const h = createHarness();
-    const created = await h.service.createThread({ ...EXAM_SCOPE, title: '审计正例' });
+    const created = await h.service.createThread({ ...EXAM_SCOPE, title: '复合请求触发' });
     const threadId = created.activeThreadId!;
 
     await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content });
@@ -641,7 +705,7 @@ describe('显式引用检索与出处（ticket 15）', () => {
     '分析一下物理讲义的质量'
   ])('ChatService 对目标后置否定/功能咨询/通用标题讨论不触发、不读正文：%s', async (content) => {
     const h = createHarness();
-    const created = await h.service.createThread({ ...EXAM_SCOPE, title: '审计反例' });
+    const created = await h.service.createThread({ ...EXAM_SCOPE, title: '边界反例' });
     const threadId = created.activeThreadId!;
 
     await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content });
@@ -653,6 +717,82 @@ describe('显式引用检索与出处（ticket 15）', () => {
     call.finish();
     await waitForAssistantComplete(h);
     const stored = await h.getSnapshot();
+    expect(stored.threads[0]!.messages[0]!.references).toBeUndefined();
+  });
+
+  it.each([
+    ['查一下资料库，应该注意什么', true],
+    ['查一下资料库，要注意什么', true],
+    ['查一下资料库里的内容，应该注意什么', false],
+    ['查一下资料库里的内容，要注意什么', false],
+    ['根据资料库里的内容解释一下动量守恒', true],
+    ['资料库里关于动量的内容有哪些', true],
+    ['查一下资料库里的内容，要注意哪些格式要求', true],
+    ['资料库里关于动量的内容', false],
+    ['查一下资料库里的内容，然后告诉我这道题怎么做', true],
+    ['介绍资料库里的内容', true],
+    ['介绍一下资料库', false],
+    ['功能不能查资料库', false],
+    ['资料库里的内容都看完了', false],
+    ['资料库里查不到内容', false],
+    ['《物理讲义》是谁写的', false],
+    ['物理讲义看了吗', false]
+  ] as const)(
+    'ChatService 触发/不触发组合矩阵：%s',
+    async (content, expectedTriggered) => {
+      const h = createHarness();
+      const created = await h.service.createThread({ ...EXAM_SCOPE, title: '组合矩阵' });
+      const threadId = created.activeThreadId!;
+
+      await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content });
+      const call = await h.runtime.waitForCall(0);
+      expect(call.request.tools?.some((tool) => tool.name === LIBRARY_SEARCH_TOOL_NAME)).toBe(
+        expectedTriggered
+      );
+      if (expectedTriggered) {
+        expect(call.request.systemPrompt).toContain('资料引用规则');
+      } else {
+        expect(call.request.systemPrompt).not.toContain('资料引用规则');
+      }
+      expect(h.library.readCalls).toEqual([]);
+      call.push('已收到。');
+      call.finish();
+      await waitForAssistantComplete(h);
+      const stored = await h.getSnapshot();
+      if (!expectedTriggered) {
+        expect(stored.threads[0]!.messages[0]!.references).toBeUndefined();
+      }
+    }
+  );
+
+  it('预设关闭资料检索时明确查库请求也不启用工具、不读取资料库且没有引用', async () => {
+    const h = createHarness();
+    const created = await h.service.createThread({ ...EXAM_SCOPE, title: '权限关闭显式查库' });
+    const threadId = created.activeThreadId!;
+    await h.service.selectPreset({
+      ...EXAM_SCOPE,
+      threadId,
+      presetId: 'preset-no-search'
+    });
+
+    await h.service.sendMessage({
+      ...EXAM_SCOPE,
+      threadId,
+      content: '查一下资料库里的内容'
+    });
+    const call = await h.runtime.waitForCall(0);
+    expect(call.request.preset?.tools).not.toContain('library-search');
+    expect(call.request.tools?.some((tool) => tool.name === LIBRARY_SEARCH_TOOL_NAME)).toBe(false);
+    expect(call.request.systemPrompt).not.toContain('资料引用规则');
+    expect(call.request.systemPrompt).not.toContain('资料检索');
+    expect(h.library.listCalls).toBe(0);
+    expect(h.library.readCalls).toEqual([]);
+
+    call.push('直接回答。');
+    call.finish();
+    await waitForAssistantComplete(h);
+    const stored = await h.getSnapshot();
+    expect(stored.threads[0]!.messages[1]!.content).not.toContain('出处：');
     expect(stored.threads[0]!.messages[0]!.references).toBeUndefined();
   });
 });

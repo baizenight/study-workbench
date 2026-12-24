@@ -33,7 +33,14 @@ function trigger(content: string, references: Parameters<typeof detectReferenceT
   return detectReferenceTrigger(content, references, entries);
 }
 
-describe('显式资料触发判定', () => {
+const falseResult: ReferenceTriggerResult = {
+  triggered: false,
+  explicitLibraryRequest: false,
+  focused: [],
+  allowAllEntries: false
+};
+
+describe('触发判定：目标槽、显式请求与结构化引用', () => {
   it.each([
     '不要查资料库里的内容',
     '不要再检索资料',
@@ -205,7 +212,7 @@ describe('显式资料触发判定', () => {
   });
 });
 
-describe('显式引用触发判定：分句意图与作用域回归', () => {
+describe('触发判定：礼貌请求、内容词否定与方法咨询边界', () => {
   it.each([
     '请问查一下资料库里的内容',
     '请问帮我查一下资料库里的内容',
@@ -371,14 +378,7 @@ describe('显式引用触发判定：分句意图与作用域回归', () => {
   });
 });
 
-describe('第 3 轮审计回归：触发判定作用域与意图边界', () => {
-  const falseResult: ReferenceTriggerResult = {
-    triggered: false,
-    explicitLibraryRequest: false,
-    focused: [],
-    allowAllEntries: false
-  };
-
+describe('触发判定：复合祈使与连接词作用域', () => {
   it.each([
     '另外帮我查一下资料库里的内容',
     '顺便帮我查一下资料库里的内容',
@@ -416,14 +416,16 @@ describe('第 3 轮审计回归：触发判定作用域与意图边界', () => {
     '查一下资料库里的内容，然后告诉我这道题怎么做',
     '查一下资料库，怎么用动量定理',
     '查一下资料库里的动量守恒定律怎么用'
-  ])('连接词/复合结构/总结解释类动作/跨逗号请求仍触发显式查库：%s', (content) => {
+  ])('连接词/复合祈使/总结解释类动作/跨逗号请求触发显式查库：%s', (content) => {
     expect(trigger(content)).toMatchObject({
       triggered: true,
       explicitLibraryRequest: true,
       allowAllEntries: true
     });
   });
+});
 
+describe('触发判定：点名资料与内容词隔离', () => {
   it.each([
     ['根据《物理讲义》第 2 页，这道题怎么做', 'lib-physics', '第 2 页'],
     ['帮我查一下《物理讲义》第 2 页的例题怎么做', 'lib-physics', '第 2 页'],
@@ -449,6 +451,18 @@ describe('第 3 轮审计回归：触发判定作用域与意图边界', () => {
   });
 
   it.each([
+    '不要《物理讲义》里的内容',
+    '不要给我《物理讲义》里的内容',
+    '别碰《物理讲义》',
+    '别想《物理讲义》',
+    '不要参考一下《物理讲义》'
+  ])('否定的点名资料不触发：%s', (content) => {
+    expect(trigger(content)).toEqual(falseResult);
+  });
+});
+
+describe('触发判定：目标后置否定与陈述作用域', () => {
+  it.each([
     '资料库不用查',
     '资料库里不用查',
     '资料库不要查',
@@ -466,17 +480,18 @@ describe('第 3 轮审计回归：触发判定作用域与意图边界', () => {
     '资料库待会看',
     '资料库我待会查一下',
     '资料库明天查一下',
-    '资料库观看指南',
     '资料库免费阅读',
     '我在资料库里没查到',
     '我看了资料库',
     '我也查了资料库',
-    '你看了资料库吗',
-    '不要《物理讲义》里的内容',
-    '不要给我《物理讲义》里的内容',
-    '别碰《物理讲义》',
-    '别想《物理讲义》',
-    '不要参考一下《物理讲义》',
+    '你看了资料库吗'
+  ])('目标后置否定、完成体、将来陈述不误触发：%s', (content) => {
+    expect(trigger(content)).toEqual(falseResult);
+  });
+});
+
+describe('触发判定：方法咨询、能力与检索失败边界', () => {
+  it.each([
     '资料库怎么看',
     '资料库里怎么看内容',
     '资料库怎么搜',
@@ -490,6 +505,14 @@ describe('第 3 轮审计回归：触发判定作用域与意图边界', () => {
     '资料库里找不到动量怎么办',
     '资料库查资料操作',
     '查资料库操作',
+    '资料库观看指南'
+  ])('功能/操作/能力/检索失败咨询不触发：%s', (content) => {
+    expect(trigger(content)).toEqual(falseResult);
+  });
+});
+
+describe('触发判定：通用标题评价、使用咨询与讨论', () => {
+  it.each([
     '物理讲义怎么复习',
     '物理讲义怎么分析',
     '物理讲义怎么总结',
@@ -514,7 +537,7 @@ describe('第 3 轮审计回归：触发判定作用域与意图边界', () => {
     '@物理讲义 这本书怎么样',
     '物理讲义如何使用',
     '物理讲义怎么使用'
-  ])('目标后置否定/陈述/功能咨询/通用标题讨论不误触发：%s', (content) => {
+  ])('通用标题评价/使用咨询/讨论不误触发：%s', (content) => {
     expect(trigger(content)).toEqual(falseResult);
   });
 
