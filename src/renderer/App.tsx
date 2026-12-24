@@ -23,6 +23,11 @@ import { ROUTES, isKnownRoute } from './router';
 import { TimerProvider } from './timer/TimerContext';
 import { TodoProvider } from './todo/TodoProvider';
 import { useHashRoute } from './useHashRoute';
+import {
+  UnsavedGuardProvider,
+  createUnsavedGuardRegistry,
+  useUnsavedGuard
+} from './unsaved-guard';
 import { WhiteNoiseProvider } from './white-noise/WhiteNoiseContext';
 
 function renderRoute(
@@ -59,7 +64,8 @@ function renderRoute(
 }
 
 function WorkbenchShell(): React.JSX.Element {
-  const route = useHashRoute();
+  const unsavedGuard = useUnsavedGuard();
+  const route = useHashRoute(unsavedGuard);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -192,11 +198,14 @@ function WorkbenchShell(): React.JSX.Element {
 }
 
 export function App(): React.JSX.Element {
+  const guardRegistry = useMemo(() => createUnsavedGuardRegistry(), []);
   return (
-    <TimerProvider api={window.workbench}>
-      <WhiteNoiseProvider api={window.workbench}>
-        <WorkbenchShell />
-      </WhiteNoiseProvider>
-    </TimerProvider>
+    <UnsavedGuardProvider registry={guardRegistry}>
+      <TimerProvider api={window.workbench} closeGuard={guardRegistry}>
+        <WhiteNoiseProvider api={window.workbench}>
+          <WorkbenchShell />
+        </WhiteNoiseProvider>
+      </TimerProvider>
+    </UnsavedGuardProvider>
   );
 }

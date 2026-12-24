@@ -1,5 +1,6 @@
 import { watch as fsWatch, type FSWatcher } from 'node:fs';
 import type { Mode } from '../../shared/domain';
+import type { MarkdownEditorFile } from '../../shared/markdown-editor';
 import {
   WORKSPACE_FILE_MAX_PREVIEW_BYTES,
   workspaceFileKindForPath,
@@ -20,6 +21,12 @@ import {
   sameScope,
   toPublicError
 } from './workspace-file-paths';
+import {
+  createMarkdownDocument,
+  readMarkdownDocument,
+  saveMarkdownDocument,
+  toMarkdownEditorError
+} from './workspace-markdown';
 import {
   assertWorkspaceRoot,
   fingerprintWorkspaceFiles,
@@ -128,6 +135,49 @@ export class WorkspaceFileService {
       };
     } catch (error) {
       throw toPublicError(error, ERRORS.readFailed);
+    }
+  }
+
+  async readMarkdownFile(input: unknown): Promise<MarkdownEditorFile> {
+    this.assertNotDisposed();
+    try {
+      if (!isRecord(input)) throw new Error(ERRORS.invalidInput);
+      const scope = parseScope(input);
+      const root = await this.resolveRoot(scope, ERRORS.readFailed);
+      const safeFs = this.createSafeFs(root);
+      return await readMarkdownDocument(scope, input, safeFs);
+    } catch (error) {
+      throw toMarkdownEditorError(error, ERRORS.readFailed);
+    }
+  }
+
+  async createMarkdownFile(input: unknown): Promise<MarkdownEditorFile> {
+    this.assertNotDisposed();
+    try {
+      if (!isRecord(input)) throw new Error(ERRORS.invalidInput);
+      const scope = parseScope(input);
+      const root = await this.resolveRoot(scope, ERRORS.accessFailed);
+      const safeFs = this.createSafeFs(root);
+      const created = await createMarkdownDocument(scope, input, safeFs);
+      this.requestRescanForScope(scope);
+      return created;
+    } catch (error) {
+      throw toMarkdownEditorError(error, ERRORS.writeFailed);
+    }
+  }
+
+  async saveMarkdownFile(input: unknown): Promise<MarkdownEditorFile> {
+    this.assertNotDisposed();
+    try {
+      if (!isRecord(input)) throw new Error(ERRORS.invalidInput);
+      const scope = parseScope(input);
+      const root = await this.resolveRoot(scope, ERRORS.writeFailed);
+      const safeFs = this.createSafeFs(root);
+      const saved = await saveMarkdownDocument(scope, input, safeFs);
+      this.requestRescanForScope(scope);
+      return saved;
+    } catch (error) {
+      throw toMarkdownEditorError(error, ERRORS.writeFailed);
     }
   }
 
@@ -354,6 +404,11 @@ export class WorkspaceFileService {
         if (!this.isStale(active)) this.scheduleRescan(active);
       }
     }
+  }
+
+  private requestRescanForScope(scope: WorkspaceFilesScopeRequest): void {
+    const active = this.active;
+    if (active && sameScope(active.scope, scope)) this.scheduleRescan(active);
   }
 
   private isStale(active: ActiveWatch): boolean {

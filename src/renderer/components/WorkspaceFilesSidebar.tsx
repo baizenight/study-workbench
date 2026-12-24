@@ -13,6 +13,8 @@ import { WorkspaceFilePreview } from './WorkspaceFilePreview';
 interface WorkspaceFilesSidebarProps {
   mode: Mode;
   workspaceId: string;
+  onEditMarkdown?: (path: string) => void;
+  onCreateMarkdown?: () => void;
 }
 
 const GROUP_LABELS: Record<WorkspaceFileGroup, string> = {
@@ -40,7 +42,9 @@ const KIND_ICONS: Record<WorkspaceFileKind, IconName> = {
 
 export function WorkspaceFilesSidebar({
   mode,
-  workspaceId
+  workspaceId,
+  onEditMarkdown,
+  onCreateMarkdown
 }: WorkspaceFilesSidebarProps): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<WorkspaceFilesSnapshot | null>(null);
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
@@ -221,16 +225,30 @@ export function WorkspaceFilesSidebar({
             实时刷新
           </span>
         </div>
-        <button
-          type="button"
-          className="icon-button workspace-files-refresh"
-          aria-label="刷新工作区文件"
-          title="刷新工作区文件"
-          onClick={handleRefresh}
-          disabled={loading || refreshing || scopeSwitching}
-        >
-          <Icon name="refresh" size={16} />
-        </button>
+        <div className="workspace-files-header-actions">
+          {onCreateMarkdown ? (
+            <button
+              type="button"
+              className="icon-button workspace-files-new"
+              aria-label="新建 Markdown 文件"
+              title="新建 Markdown 文件"
+              onClick={onCreateMarkdown}
+              disabled={scopeSwitching}
+            >
+              <Icon name="plus" size={16} />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="icon-button workspace-files-refresh"
+            aria-label="刷新工作区文件"
+            title="刷新工作区文件"
+            onClick={handleRefresh}
+            disabled={loading || refreshing || scopeSwitching}
+          >
+            <Icon name="refresh" size={16} />
+          </button>
+        </div>
       </header>
 
       {showInitialLoading ? (
@@ -307,6 +325,13 @@ export function WorkspaceFilesSidebar({
                 workspaceId={workspaceId}
                 entry={selected}
                 refreshToken={refreshToken}
+                onEdit={
+                  onEditMarkdown &&
+                  selected.kind === 'markdown' &&
+                  (selected.group === 'dossier' || selected.group === 'artifact')
+                    ? () => onEditMarkdown(selected.path)
+                    : undefined
+                }
               />
             ) : (
               <p className="workspace-files-hint">选择一个文件查看预览</p>

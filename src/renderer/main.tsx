@@ -6,6 +6,7 @@ import './styles/tokens.css';
 import './styles/app.css';
 import './styles/chat.css';
 import './styles/workspace-files.css';
+import './styles/markdown-editor.css';
 import './styles/todo.css';
 
 const container = document.getElementById('root');

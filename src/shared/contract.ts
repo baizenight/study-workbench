@@ -30,6 +30,12 @@ import type {
   WhiteNoiseSnapshot
 } from './white-noise';
 import type {
+  CreateMarkdownFileRequest,
+  MarkdownEditorFile,
+  ReadMarkdownFileRequest,
+  SaveMarkdownFileRequest
+} from './markdown-editor';
+import type {
   ReadWorkspaceFileRequest,
   WorkspaceFileContent,
   WorkspaceFilesChangedEvent,
@@ -76,6 +82,8 @@ export const IPC_CHANNELS = {
   saveTimerSession: 'timer:save-session',
   commitTimerRecords: 'timer:commit-records',
   confirmAppClose: 'timer:confirm-close',
+  holdAppClose: 'timer:hold-close',
+  cancelAppClose: 'timer:cancel-close',
   getChatSnapshot: 'workbench:get-chat-snapshot',
   createChatThread: 'workbench:create-chat-thread',
   renameChatThread: 'workbench:rename-chat-thread',
@@ -115,6 +123,9 @@ export const IPC_CHANNELS = {
   readWorkspaceFile: 'workbench:read-workspace-file',
   watchWorkspaceFiles: 'workbench:watch-workspace-files',
   unwatchWorkspaceFiles: 'workbench:unwatch-workspace-files',
+  readMarkdownFile: 'workbench:read-markdown-file',
+  createMarkdownFile: 'workbench:create-markdown-file',
+  saveMarkdownFile: 'workbench:save-markdown-file',
   getDailyInspiration: 'workbench:get-daily-inspiration',
   refreshDailyInspiration: 'workbench:refresh-daily-inspiration',
   cancelInspirationGeneration: 'workbench:cancel-inspiration-generation'
@@ -467,6 +478,10 @@ export interface WorkbenchApi {
   exportSkill(input: ExportSkillRequest): Promise<SkillExportFile>;
   /** 主进程关窗握手：渲染层完成暂停落盘后调用，主进程才销毁窗口。 */
   confirmAppClose(): Promise<void>;
+  /** 渲染层需要用户确认未保存修改时暂停关窗兜底定时器，防止等待期间被强制关窗。 */
+  holdAppClose(): Promise<void>;
+  /** 用户取消关闭时由渲染层调用，主进程取消本次关窗握手并保留窗口。 */
+  cancelAppClose(): Promise<void>;
   getWhiteNoiseSnapshot(): Promise<WhiteNoiseSnapshot>;
   importWhiteNoiseFiles(input: ImportWhiteNoiseFilesRequest): Promise<WhiteNoiseImportResult>;
   deleteWhiteNoiseTrack(input: DeleteWhiteNoiseTrackRequest): Promise<WhiteNoiseSnapshot>;
@@ -480,6 +495,9 @@ export interface WorkbenchApi {
   readWorkspaceFile(input: ReadWorkspaceFileRequest): Promise<WorkspaceFileContent>;
   watchWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<WorkspaceFilesSnapshot>;
   unwatchWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<void>;
+  readMarkdownFile(input: ReadMarkdownFileRequest): Promise<MarkdownEditorFile>;
+  createMarkdownFile(input: CreateMarkdownFileRequest): Promise<MarkdownEditorFile>;
+  saveMarkdownFile(input: SaveMarkdownFileRequest): Promise<MarkdownEditorFile>;
   getDailyInspiration(): Promise<InspirationResponse>;
   refreshDailyInspiration(): Promise<InspirationResponse>;
   cancelInspirationGeneration(): Promise<void>;

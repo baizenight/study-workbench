@@ -36,6 +36,8 @@ import {
   type TimerAlert
 } from '../../shared/timer-engine';
 import { getUserFacingErrorMessage } from '../error-message';
+import type { UnsavedCloseGuard } from '../unsaved-guard';
+import { createAppCloseCoordinator } from './app-close-coordinator';
 import { playChime } from './chime';
 import type { TimerControllerValue, TimerNotice, TimerNoticeKind } from './types';
 
@@ -50,6 +52,8 @@ export interface TimerProviderProps {
   chime?: () => void;
   /** 运行中表盘刷新与推进会话的间隔（毫秒），默认 250。 */
   tickMs?: number;
+  /** 关窗前询问未保存修改保护（编辑器注册）；未提供或未激活时按原流程直接暂停确认。 */
+  closeGuard?: UnsavedCloseGuard;
 }
 
 const DEFAULT_TICK_MS = 250;
@@ -126,7 +130,8 @@ export function TimerProvider({
   createRecordId = defaultCreateRecordId,
   createNoticeId = defaultCreateNoticeId,
   chime = playChime,
-  tickMs = DEFAULT_TICK_MS
+  tickMs = DEFAULT_TICK_MS,
+  closeGuard
 }: TimerProviderProps): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<TimerSnapshot | null>(null);
   const [ready, setReady] = useState(false);
@@ -151,6 +156,8 @@ export function TimerProvider({
   createNoticeIdRef.current = createNoticeId;
   const chimeRef = useRef(chime);
   chimeRef.current = chime;
+  const closeGuardRef = useRef<UnsavedCloseGuard | undefined>(closeGuard);
+  closeGuardRef.current = closeGuard;
 
   const applySnapshot = useCallback((next: TimerSnapshot): void => {
     snapshotRef.current = next;
@@ -308,11 +315,12 @@ export function TimerProvider({
    * - 未越过边界：仅保存暂停会话，不产生记录/提示。
    */
   const persistPausedSession = useCallback(
-    async (session: ActiveTimerSession): Promise<void> => {
+    async (session: ActiveTimerSession, isStillCurrent: () => boolean = () => true): Promise<void> => {
       const nowMs = nowRef.current();
       const advanced = advanceTimerSession(session, nowMs, createRecordIdRef.current);
       if (advanced.session === null) {
         const next = await api.commitTimerRecords({ records: advanced.records, session: null });
+        if (!isStillCurrent()) return;
         applySnapshot(next);
         emitAlerts(advanced.alerts);
         return;
@@ -320,10 +328,12 @@ export function TimerProvider({
       const paused = pauseTimerSession(advanced.session, nowMs);
       if (advanced.session !== session || advanced.records.length > 0) {
         const next = await api.commitTimerRecords({ records: advanced.records, session: paused });
+        if (!isStillCurrent()) return;
         applySnapshot(next);
         emitAlerts(advanced.alerts);
       } else {
         const next = await api.saveTimerSession({ session: paused });
+        if (!isStillCurrent()) return;
         applySnapshot(next);
       }
     },
@@ -417,40 +427,49 @@ export function TimerProvider({
   }, [api, applySnapshot, emitAlerts]);
 
   /**
-   * 主进程关窗握手：收到请求后停止周期 tick，在串行队列中把运行中会话按此刻暂停落盘
-   * （倒计时/番茄钟先 advance，按完成或阶段边界处理）。只有落盘成功才确认关闭；
-   * 落盘失败不确认，让主进程超时兜底 `pauseRunningTimerForClose` 后销毁窗口。
+   * 关窗时计时暂停落盘（由关窗协调器在守卫放行后调用）：必须经过计时串行队列，
+   * 与运行中心跳/用户操作保持同一顺序。
    */
-  const handleAppCloseRequest = useCallback((): void => {
-    closingRef.current = true;
-    void enqueue(async () => {
-      try {
-        const current = snapshotRef.current;
-        const session = current?.activeSession ?? null;
-        if (session && session.status === 'running') {
-          await persistPausedSession(session);
-        }
-      } catch (error) {
+  const pauseTimerForClose = useCallback(
+    async (isActive: () => boolean = () => true): Promise<void> => {
+      if (!isActive()) return;
+      const current = snapshotRef.current;
+      const session = current?.activeSession ?? null;
+      if (session && session.status === 'running') {
+        await persistPausedSession(session, isActive);
+      }
+    },
+    [persistPausedSession]
+  );
+
+  // 主进程关窗请求订阅：关窗协调独立于计时串行队列（hold/提示立即发起），卸载时释放定时器。
+  useEffect(() => {
+    const coordinator = createAppCloseCoordinator({
+      getGuard: () => closeGuardRef.current,
+      pauseTimer: (isActive) => enqueue(() => pauseTimerForClose(isActive)),
+      holdAppClose: () => api.holdAppClose(),
+      cancelAppClose: () => api.cancelAppClose(),
+      confirmAppClose: () => api.confirmAppClose(),
+      onClosingChange: (closing) => {
+        closingRef.current = closing;
+      },
+      onError: (message) => {
+        if (mountedRef.current) setActionError(message);
+      },
+      onPauseError: (error) => {
         if (mountedRef.current) {
           setActionError(getUserFacingErrorMessage(error, '保存计时状态失败'));
         }
-        return;
       }
-      try {
-        await api.confirmAppClose();
-      } catch {
-        // 确认关闭失败不应阻塞渲染层；主进程有超时兜底。
-      }
-    }).catch(() => undefined);
-  }, [api, enqueue, persistPausedSession]);
-
-  // 主进程关窗请求订阅：卸载时取消订阅。
-  useEffect(() => {
-    const unsubscribe = api.onAppCloseRequest(handleAppCloseRequest);
+    });
+    const unsubscribe = api.onAppCloseRequest(() => {
+      coordinator.handleCloseRequest();
+    });
     return () => {
       unsubscribe();
+      coordinator.dispose();
     };
-  }, [api, handleAppCloseRequest]);
+  }, [api, enqueue, pauseTimerForClose]);
 
   // 运行中：按 tickMs 重绘表盘并推进会话；暂停/结束/卸载时自动清理。
   const isRunning = snapshot?.activeSession?.status === 'running';

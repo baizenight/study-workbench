@@ -87,6 +87,12 @@ import type {
   WhiteNoiseSnapshot
 } from '../shared/white-noise';
 import type {
+  CreateMarkdownFileRequest,
+  MarkdownEditorFile,
+  ReadMarkdownFileRequest,
+  SaveMarkdownFileRequest
+} from '../shared/markdown-editor';
+import type {
   ReadWorkspaceFileRequest,
   WorkspaceFileContent,
   WorkspaceFilesChangedEvent,
@@ -221,6 +227,8 @@ export function createWorkbenchApi(
     commitTimerRecords: (input: CommitTimerRecordsRequest) =>
       invoke(IPC_CHANNELS.commitTimerRecords, input) as Promise<TimerSnapshot>,
     confirmAppClose: () => invoke(IPC_CHANNELS.confirmAppClose) as Promise<void>,
+    holdAppClose: () => invoke(IPC_CHANNELS.holdAppClose) as Promise<void>,
+    cancelAppClose: () => invoke(IPC_CHANNELS.cancelAppClose) as Promise<void>,
     getChatSnapshot: (input: ChatScopeRequest) =>
       invoke(IPC_CHANNELS.getChatSnapshot, input) as Promise<ChatSnapshot>,
     createChatThread: (input: CreateChatThreadRequest) =>
@@ -299,6 +307,12 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.watchWorkspaceFiles, input) as Promise<WorkspaceFilesSnapshot>,
     unwatchWorkspaceFiles: (input: WorkspaceFilesScopeRequest) =>
       invoke(IPC_CHANNELS.unwatchWorkspaceFiles, input) as Promise<void>,
+    readMarkdownFile: (input: ReadMarkdownFileRequest) =>
+      invoke(IPC_CHANNELS.readMarkdownFile, input) as Promise<MarkdownEditorFile>,
+    createMarkdownFile: (input: CreateMarkdownFileRequest) =>
+      invoke(IPC_CHANNELS.createMarkdownFile, input) as Promise<MarkdownEditorFile>,
+    saveMarkdownFile: (input: SaveMarkdownFileRequest) =>
+      invoke(IPC_CHANNELS.saveMarkdownFile, input) as Promise<MarkdownEditorFile>,
     getDailyInspiration: () =>
       invoke(IPC_CHANNELS.getDailyInspiration) as Promise<InspirationResponse>,
     refreshDailyInspiration: () =>

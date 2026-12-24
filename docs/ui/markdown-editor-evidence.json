@@ -1,0 +1,174 @@
+{
+  "ok": true,
+  "ticket": 18,
+  "feature": "markdown-editor",
+  "generatedAt": "2026-12-24T05:17:26.151Z",
+  "durationMs": 15041,
+  "options": {
+    "width": 1512,
+    "height": 982,
+    "skipBuild": true,
+    "timeoutMs": 60000,
+    "keepData": false,
+    "outDir": "docs/ui/screenshots"
+  },
+  "dataRetained": false,
+  "checks": [
+    {
+      "name": "打开学习档案进入 CodeMirror 编辑器，布局可见且载入磁盘内容",
+      "ok": true
+    },
+    {
+      "name": "真实输入编辑并实时渲染标题/表格/KaTeX 公式，保存写盘且右侧栏自动刷新",
+      "ok": true
+    },
+    {
+      "name": "通过新建对话框创建 artifacts Markdown，Ctrl+S 保存并出现在右侧栏",
+      "ok": true
+    },
+    {
+      "name": "关闭编辑器未保存提示：取消保留，放弃后不写盘",
+      "ok": true
+    },
+    {
+      "name": "切换工作区未保存提示：取消停留当前工作区，放弃后切换且不写盘",
+      "ok": true
+    },
+    {
+      "name": "应用关闭未保存提示：hold 超过兜底超时仍保留窗口，取消不关闭，保存并继续才关闭",
+      "ok": true
+    },
+    {
+      "name": "重启后学习档案与新建笔记内容持久化，预览与公式可再次渲染",
+      "ok": true
+    },
+    {
+      "name": "越界路径不可创建/保存，符号链接与只读资料库被拒绝且不产生外部文件",
+      "ok": true
+    },
+    {
+      "name": "亮色/暗色主题编辑器可读、无横向溢出并完成截图",
+      "ok": true
+    },
+    {
+      "name": "运行期无未捕获异常、控制台/日志错误、外网请求或额外对话框",
+      "ok": true
+    }
+  ],
+  "screenshots": [
+    {
+      "path": "docs/ui/screenshots/markdown-editor-dark.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 220837
+    },
+    {
+      "path": "docs/ui/screenshots/markdown-editor-unsaved-dark.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 166801
+    },
+    {
+      "path": "docs/ui/screenshots/markdown-editor-light.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 230555
+    }
+  ],
+  "facts": {
+    "tableRendered": true,
+    "formulaRendered": true,
+    "sidebarRefreshedAfterSave": true,
+    "darkReadable": true,
+    "createdFileSaved": true,
+    "ctrlSSaved": true,
+    "closeEditorGuard": true,
+    "workspaceSwitchGuard": true,
+    "appCloseHoldBeyondFallbackMs": true,
+    "appCloseCancelStayedOpen": true,
+    "appCloseSaveAndContinueClosed": true,
+    "appCloseGuard": true,
+    "restartedWithSameData": true,
+    "persistenceAfterRestart": true,
+    "restartRenderingVerified": true,
+    "symlinkCaseSkipped": false,
+    "lightReadable": true
+  },
+  "securityCases": {
+    "symlinkRejected": true,
+    "uiOutsidePathMessage": "文件路径无效",
+    "outsideRejected": true,
+    "outsideFileNotCreated": true,
+    "backslashRejected": true,
+    "absoluteRejected": true,
+    "traversalRejected": true,
+    "libraryReadOnlyRejected": true,
+    "rejectedPaths": [
+      {
+        "api": "createMarkdownFile",
+        "path": "../escape.md",
+        "rejected": true,
+        "message": "文件路径无效"
+      },
+      {
+        "api": "createMarkdownFile",
+        "path": "artifacts/../../escape.md",
+        "rejected": true,
+        "message": "文件路径无效"
+      },
+      {
+        "api": "createMarkdownFile",
+        "path": "/abs-escape.md",
+        "rejected": true,
+        "message": "文件路径无效"
+      },
+      {
+        "api": "createMarkdownFile",
+        "path": "C:/abs-escape.md",
+        "rejected": true,
+        "message": "文件路径无效"
+      },
+      {
+        "api": "createMarkdownFile",
+        "path": "artifacts\\backslash-escape.md",
+        "rejected": true,
+        "message": "文件路径无效"
+      },
+      {
+        "api": "createMarkdownFile",
+        "path": "library/digested/escape.md",
+        "rejected": true,
+        "message": "仅支持编辑当前工作区内的学习档案.md 与 artifacts 目录下的 Markdown 文件"
+      },
+      {
+        "api": "createMarkdownFile",
+        "path": "artifacts/not-markdown.txt",
+        "rejected": true,
+        "message": "仅支持编辑 Markdown 文件（.md）"
+      },
+      {
+        "api": "saveMarkdownFile",
+        "path": "../escape.md",
+        "rejected": true,
+        "message": "文件路径无效"
+      },
+      {
+        "api": "createMarkdownFile",
+        "path": "artifacts/linked-outside/escape.md",
+        "rejected": true,
+        "message": "工作区文件路径不能经过符号链接或重解析点"
+      }
+    ]
+  },
+  "diagnostics": {
+    "externalRequests": [],
+    "requestsObserved": 12,
+    "exceptions": [],
+    "consoleErrors": [],
+    "logErrors": [],
+    "dialogs": []
+  },
+  "errors": [],
+  "evidencePath": "docs/ui/markdown-editor-evidence.json",
+  "evidenceWritten": true
+}
