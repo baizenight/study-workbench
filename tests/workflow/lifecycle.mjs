@@ -1,3 +1,5 @@
+﻿import {spawn} from 'node:child_process'
+import {setTimeout as delay} from 'node:timers/promises'
 import {fixture,git} from './fixture.mjs'
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {join} from 'node:path'
@@ -56,3 +58,20 @@ for(const pending of [false,true]){
   assert.equal(g('rev-list','--count','--merges','master'),'1')
   console.log('PASS',pending?'exception and reverify':'post-merge close failure and recovery')
 }
+
+const f=setup(false,'node -e "setTimeout(()=>{},8500)"')
+const start=f.g('rev-parse','master')
+const proc=spawn('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File','scripts/ticket-worktree.ps1','finish','03a'],{cwd:f.repo,windowsHide:true})
+const finished=new Promise(resolve=>proc.on('close',resolve))
+let stderr=''
+proc.stderr.on('data',part=>{stderr+=part})
+for(let i=0;i<160&&!existsSync(join(f.repo,'.git/workflow-recovery/03a.json'));i++) await delay(200)
+assert.ok(existsSync(join(f.repo,'.git/workflow-recovery/03a.json')),stderr)
+f.wf('finish','03a',false)
+writeFileSync(join(f.dir,'late.txt'),'new work')
+git(f.dir,'add','.')
+git(f.dir,'commit','-m','fix: subsequent work (ticket 03a)')
+assert.notEqual(await finished,0)
+assert.match(stderr,/Refs changed|Reviewed-HEAD/)
+assert.equal(f.g('rev-parse','master'),start)
+console.log('PASS concurrent finish and head drift')

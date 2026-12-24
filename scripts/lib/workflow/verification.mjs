@@ -210,7 +210,7 @@ async function removeSuccessfulWorktree(repo, worktree, directory) {
     return null;
   });
   if (present) git(worktree, ['merge', '--abort']);
-  git(repo, ['worktree', 'remove', worktree]);
+  git(repo, ['-c', 'core.longpaths=true', 'worktree', 'remove', worktree]);
   await rm(directory, { recursive: true, force: false });
 }
 

@@ -35,7 +35,7 @@ function addMasterCommit(f, file, content, message = 'docs: PM record') {
   mkdirSync(join(target, '..'), {recursive: true})
   writeFileSync(target, content)
   f.g('add', file)
-  f.g('commit', '-m', message)
+  f.g('commit', '--no-verify', '-m', message)
 }
 function expectWorkflowFail(f, args, pattern) {
   const result = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass',
