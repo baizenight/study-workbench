@@ -1,0 +1,141 @@
+{
+  "script": "scripts/verify-data-management.mjs",
+  "generatedAt": "2026-12-24T05:56:34.718Z",
+  "viewport": {
+    "width": 1512,
+    "height": 982
+  },
+  "checks": [
+    {
+      "name": "打开个人页并展示数据管理区域、数据目录与工作区存储位置",
+      "ok": true,
+      "detail": {
+        "buttons": [
+          "打开数据文件夹",
+          "打开工作区文件夹",
+          "导出备份",
+          "重置所有数据"
+        ]
+      }
+    },
+    {
+      "name": "暗色 1512x982 截图（数据管理区域）",
+      "ok": true,
+      "detail": {
+        "path": "docs/ui/screenshots/data-management-dark-1512x982.png",
+        "bytes": 217161
+      }
+    },
+    {
+      "name": "打开数据文件夹与工作区文件夹（走真实 shell/后端固定目录）",
+      "ok": true,
+      "detail": {
+        "openedDataFolder": true,
+        "openedWorkspaceFolder": true
+      }
+    },
+    {
+      "name": "导出备份：真实 IPC 生成归档，清单完整且无明文 API Key/凭据文件",
+      "ok": true,
+      "detail": {
+        "path": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-ticket21-G40K6q/ticket21-backup.zip",
+        "bytes": 10806,
+        "entryCount": 19,
+        "manifestFormat": "study-workbench-backup",
+        "manifestVersion": 1,
+        "hasCredentialFile": false,
+        "sentinelAbsentInRawBytes": true,
+        "sentinelAbsentInAllMembers": true,
+        "modelConfigNames": [
+          "真机验收模型"
+        ]
+      }
+    },
+    {
+      "name": "切换浅色主题并保存 1512x982 截图（数据管理区域）",
+      "ok": true,
+      "detail": {
+        "path": "docs/ui/screenshots/data-management-light-1512x982.png",
+        "bytes": 223499
+      }
+    },
+    {
+      "name": "重置二次确认：对话框可访问、确认后清空数据并重回初始状态",
+      "ok": true,
+      "detail": {
+        "filesRemaining": 9,
+        "credentialManagerUnchanged": true
+      }
+    },
+    {
+      "name": "运行期无未捕获异常/错误日志，无外部网络请求",
+      "ok": true,
+      "detail": {
+        "errors": 0
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "theme": "dark",
+      "path": "docs/ui/screenshots/data-management-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 217161
+    },
+    {
+      "theme": "light",
+      "path": "docs/ui/screenshots/data-management-light-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 223499
+    }
+  ],
+  "archive": {
+    "path": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-ticket21-G40K6q/ticket21-backup.zip",
+    "bytes": 10806,
+    "entryCount": 19,
+    "manifestFormat": "study-workbench-backup",
+    "manifestVersion": 1,
+    "hasCredentialFile": false,
+    "sentinelAbsentInRawBytes": true,
+    "sentinelAbsentInAllMembers": true,
+    "modelConfigNames": [
+      "真机验收模型"
+    ]
+  },
+  "reset": {
+    "preResetUi": {
+      "nicknameValue": "真机验收用户",
+      "modelArticles": 1,
+      "workspaceVisible": true
+    },
+    "workspaceFilesRemaining": [
+      "presets.json",
+      "settings.json",
+      "skills.json",
+      "todos.json",
+      "workspaces/exam/b726bb7e-179c-4119-8da6-0d88e77549d2/library/INDEX.md",
+      "workspaces/exam/b726bb7e-179c-4119-8da6-0d88e77549d2/library/library.json",
+      "workspaces/exam/b726bb7e-179c-4119-8da6-0d88e77549d2/threads/threads.json",
+      "workspaces/exam/b726bb7e-179c-4119-8da6-0d88e77549d2/workspace.json",
+      "workspaces/exam/b726bb7e-179c-4119-8da6-0d88e77549d2/学习档案.md"
+    ],
+    "snapshotDefault": true,
+    "themeRevertedToDark": true,
+    "uiRefreshed": true
+  },
+  "credentialManager": {
+    "method": "cmdkey /list before/after reset",
+    "available": true,
+    "unchanged": true
+  },
+  "diagnostics": {
+    "errors": [],
+    "ignored": [],
+    "externalResources": []
+  },
+  "ok": true,
+  "dataRoot": "C:\\Users\\Lenovo\\AppData\\Local\\Temp\\study-workbench-ticket21-G40K6q\\data",
+  "backupPath": "C:\\Users\\Lenovo\\AppData\\Local\\Temp\\study-workbench-ticket21-G40K6q\\ticket21-backup.zip"
+}

@@ -12,11 +12,14 @@ import type { ChatStreamEvent } from '../shared/chat';
 import type { Mode, Theme } from '../shared/domain';
 import type { WorkspaceFilesChangedEvent } from '../shared/workspace-files';
 import { createLocalDigestProcessors } from './backend/digest/local-processors';
+import { DataManagementService, resetDataRoot } from './backend/data-management';
+import { registerDataManagementIpc } from './backend/data-management-ipc';
 import {
   createIpcSenderGuard,
   createWindowBackgroundSync,
   registerBootThemeIpc,
-  registerWorkbenchIpc
+  registerWorkbenchIpc,
+  type IpcMainLike
 } from './backend/ipc';
 import { registerTimerIpc } from './backend/timer-ipc';
 import { openTimerStore, type TimerStore } from './backend/timer-store';
@@ -69,7 +72,30 @@ let skillStore: SkillStore | null = null;
 let whiteNoiseStore: WhiteNoiseStore | null = null;
 let workspaceFileService: WorkspaceFileService | null = null;
 let ipcRegistered = false;
+let bootThemeRegistered = false;
+let dataManagementIpcRegistered = false;
+let dataManagementService: DataManagementService | null = null;
+let shutdownTasksRegistered = false;
+let resetInFlight: Promise<Awaited<ReturnType<WorkbenchStore['getSnapshot']>>> | null = null;
 let currentTheme: Theme = 'dark';
+
+// 运行期 IPC 通道集合：重置时先移除再重新注册，保证处理器闭包不持有已关闭的旧 store/service。
+const runtimeIpcChannels = new Set<string>();
+const runtimeIpcMain: IpcMainLike = {
+  handle(channel, listener) {
+    runtimeIpcChannels.add(channel);
+    ipcMain.handle(channel, listener);
+  }
+};
+
+function syncWindowBackground(snapshot: Awaited<ReturnType<WorkbenchStore['getSnapshot']>>): void {
+  createWindowBackgroundSync(() => mainWindow)(snapshot);
+}
+
+function handleSnapshotChanged(snapshot: Awaited<ReturnType<WorkbenchStore['getSnapshot']>>): void {
+  currentTheme = snapshot.settings.theme;
+  syncWindowBackground(snapshot);
+}
 
 // 唯一退出/关窗接线：before-quit 清理、window-all-closed 判定与活动窗口关窗握手统一在此协调。
 // 首次 before-quit 拦截退出并等待清理任务（各自独立超时与错误兜底）完成后放行第二次 app.quit()。
@@ -115,7 +141,7 @@ function createChatService(
   activeSkillStore: SkillStore,
   artifacts: ArtifactService
 ): ChatService {
-  const service = new ChatService({
+  return new ChatService({
     repository: new FileThreadRepository({
       dataRoot: resolveDataRoot(),
       onWarning: (warning) => console.warn(warning)
@@ -132,12 +158,32 @@ function createChatService(
     artifactStore: artifacts,
     onWarning: (warning) => console.warn(warning)
   });
-  shutdownCoordinator.register({
-    name: 'chat-service-dispose',
-    run: () => service.dispose(),
-    timeoutMs: 5000
-  });
-  return service;
+}
+
+/**
+ * 退出清理任务只登记一次并动态读取模块级当前实例，
+ * 这样数据重置重开 store/service 后，退出时清理的仍是最新实例。
+ */
+function registerShutdownTasksOnce(): void {
+  if (shutdownTasksRegistered) return;
+  shutdownTasksRegistered = true;
+  const register = (name: string, run: () => Promise<unknown> | unknown): void => {
+    shutdownCoordinator.register({
+      name,
+      run: async () => {
+        await run();
+      },
+      timeoutMs: 5000
+    });
+  };
+  register('chat-service-dispose', () => chatService?.dispose());
+  register('library-store-dispose', () => store?.dispose());
+  register('workspace-files-dispose', () => workspaceFileService?.dispose());
+  register('timer-store-dispose', () => timerStore?.dispose());
+  register('preset-store-dispose', () => presetStore?.dispose());
+  register('skill-store-dispose', () => skillStore?.dispose());
+  register('inspiration-service-dispose', () => inspirationService?.dispose());
+  register('white-noise-store-dispose', () => whiteNoiseStore?.dispose());
 }
 
 function sendChatStreamEvent(event: ChatStreamEvent): void {
@@ -151,6 +197,7 @@ function sendWorkspaceFilesChangedEvent(event: WorkspaceFilesChangedEvent): void
 }
 
 async function ensureBackend(): Promise<WorkbenchStore> {
+  registerShutdownTasksOnce();
   let workbenchStore = store;
   let activeTimerStore = timerStore;
   let activePresetStore = presetStore;
@@ -169,47 +216,24 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     });
     workbenchStore = openedStore;
     store = openedStore;
-    // 资料库存储一打开就登记退出清理，避免随后打开计时存储失败/退出时漏释放。
-    shutdownCoordinator.register({
-      name: 'library-store-dispose',
-      run: () => openedStore.dispose(),
-      timeoutMs: 5000
-    });
     workspaceFileService = new WorkspaceFileService({
       resolveWorkspaceRoot: (scope) => openedStore.resolveWorkspaceRoot(scope),
       onWarning: (warning) => console.warn(warning)
     });
-    shutdownCoordinator.register({
-      name: 'workspace-files-dispose',
-      run: () => workspaceFileService?.dispose() ?? Promise.resolve(),
-      timeoutMs: 5000
-    });
   }
   if (!activePresetStore) {
-    const openedPresetStore = await openPresetStore({
+    activePresetStore = await openPresetStore({
       dataRoot: resolveDataRoot(),
       onWarning: (warning) => console.warn(warning)
     });
-    activePresetStore = openedPresetStore;
-    presetStore = openedPresetStore;
-    shutdownCoordinator.register({
-      name: 'preset-store-dispose',
-      run: () => openedPresetStore.dispose(),
-      timeoutMs: 5000
-    });
+    presetStore = activePresetStore;
   }
   if (!activeSkillStore) {
-    const openedSkillStore = await openSkillStore({
+    activeSkillStore = await openSkillStore({
       dataRoot: resolveDataRoot(),
       onWarning: (warning) => console.warn(warning)
     });
-    activeSkillStore = openedSkillStore;
-    skillStore = openedSkillStore;
-    shutdownCoordinator.register({
-      name: 'skill-store-dispose',
-      run: () => openedSkillStore.dispose(),
-      timeoutMs: 5000
-    });
+    skillStore = activeSkillStore;
   }
   if (!artifactService) {
     artifactService = new ArtifactService({
@@ -231,7 +255,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
   }
   if (!inspirationService) {
     const dataRoot = resolveDataRoot();
-    const openedInspiration = await openInspirationService({
+    inspirationService = await openInspirationService({
       dataRoot,
       resolveModel: createInspirationModelResolver(workbenchStore),
       resolveSource: createInspirationSourceResolver({
@@ -243,46 +267,30 @@ async function ensureBackend(): Promise<WorkbenchStore> {
       modelClient: createProviderInspirationModelClient({ timeoutMs: 60_000 }),
       onWarning: (warning) => console.warn(warning)
     });
-    inspirationService = openedInspiration;
-    shutdownCoordinator.register({
-      name: 'inspiration-service-dispose',
-      run: () => openedInspiration.dispose(),
-      timeoutMs: 5000
-    });
   }
   if (!activeWhiteNoiseStore) {
-    const openedWhiteNoiseStore = await openWhiteNoiseStore({ dataRoot: resolveDataRoot() });
-    activeWhiteNoiseStore = openedWhiteNoiseStore;
-    whiteNoiseStore = openedWhiteNoiseStore;
-    shutdownCoordinator.register({
-      name: 'white-noise-store-dispose',
-      run: () => openedWhiteNoiseStore.dispose(),
-      timeoutMs: 5000
-    });
+    activeWhiteNoiseStore = await openWhiteNoiseStore({ dataRoot: resolveDataRoot() });
+    whiteNoiseStore = activeWhiteNoiseStore;
   }
   if (!ipcRegistered) {
     const isTrustedSender = createIpcSenderGuard(navigationPolicy);
-    const syncWindowBackground = createWindowBackgroundSync(() => mainWindow);
-    registerWorkbenchIpc(ipcMain, workbenchStore, {
+    registerWorkbenchIpc(runtimeIpcMain, workbenchStore, {
       isTrustedSender,
       shell: {
         openPath: (filePath) => shell.openPath(filePath),
         showItemInFolder: (filePath) => shell.showItemInFolder(filePath)
       },
-      onSnapshot: (snapshot) => {
-        currentTheme = snapshot.settings.theme;
-        syncWindowBackground(snapshot);
-      }
+      onSnapshot: handleSnapshotChanged
     });
-    registerChatIpc(ipcMain, chatService, { isTrustedSender, sendEvent: sendChatStreamEvent });
-    registerTimerIpc(ipcMain, activeTimerStore, {
+    registerChatIpc(runtimeIpcMain, chatService, { isTrustedSender, sendEvent: sendChatStreamEvent });
+    registerTimerIpc(runtimeIpcMain, activeTimerStore, {
       isTrustedSender,
       onAppCloseConfirmed: () => shutdownCoordinator.confirmActiveWindowClose(),
       onAppCloseHeld: () => shutdownCoordinator.holdActiveWindowClose(),
       onAppCloseCancelled: () => shutdownCoordinator.cancelActiveWindowClose()
     });
-    registerWhiteNoiseIpc(ipcMain, activeWhiteNoiseStore, { isTrustedSender });
-    registerArtifactIpc(ipcMain, artifactService, {
+    registerWhiteNoiseIpc(runtimeIpcMain, activeWhiteNoiseStore, { isTrustedSender });
+    registerArtifactIpc(runtimeIpcMain, artifactService, {
       isTrustedSender,
       shell: { openPath: (filePath) => shell.openPath(filePath) },
       exportDialog: {
@@ -296,20 +304,103 @@ async function ensureBackend(): Promise<WorkbenchStore> {
         }
       }
     });
-    registerPresetIpc(ipcMain, activePresetStore, { isTrustedSender });
-    registerInspirationIpc(ipcMain, inspirationService, { isTrustedSender });
-    registerSkillIpc(ipcMain, activeSkillStore, { isTrustedSender });
+    registerPresetIpc(runtimeIpcMain, activePresetStore, { isTrustedSender });
+    registerInspirationIpc(runtimeIpcMain, inspirationService, { isTrustedSender });
+    registerSkillIpc(runtimeIpcMain, activeSkillStore, { isTrustedSender });
     if (workspaceFileService) {
-      registerWorkspaceFilesIpc(ipcMain, workspaceFileService, {
+      registerWorkspaceFilesIpc(runtimeIpcMain, workspaceFileService, {
         isTrustedSender,
         sendEvent: sendWorkspaceFilesChangedEvent
       });
     }
-    registerBootThemeIpc(ipcMain, () => currentTheme, { isTrustedSender });
-    registerWindowControlIpc(ipcMain, () => mainWindow, { isTrustedSender });
+    if (!bootThemeRegistered) {
+      registerBootThemeIpc(ipcMain, () => currentTheme, { isTrustedSender });
+      bootThemeRegistered = true;
+    }
+    registerWindowControlIpc(runtimeIpcMain, () => mainWindow, { isTrustedSender });
+    if (!dataManagementIpcRegistered) {
+      const service = new DataManagementService({ dataRoot: resolveDataRoot() });
+      dataManagementService = service;
+      // 数据管理通道使用真实 ipcMain 且只注册一次：重置过程中它会保持在线并移交给重开后的后端。
+      registerDataManagementIpc(ipcMain, service, {
+        isTrustedSender,
+        shell: { openPath: (filePath) => shell.openPath(filePath) },
+        backupDialog: {
+          chooseBackupPath: async (defaultFileName) => {
+            // 真机验收专用主进程环境变量（渲染进程不可见/不可传）：给出固定保存路径以跳过原生对话框；
+            // 正常启动不设置，始终通过系统保存对话框由用户选择目标路径。
+            const verifySavePath = process.env.STUDY_WORKBENCH_BACKUP_SAVE_PATH?.trim();
+            if (verifySavePath) return path.resolve(verifySavePath);
+            const result = await dialog.showSaveDialog({
+              title: '导出数据备份',
+              defaultPath: path.join(app.getPath('documents'), defaultFileName),
+              filters: [{ name: '备份归档', extensions: ['zip'] }]
+            });
+            return result.canceled || !result.filePath ? null : result.filePath;
+          }
+        },
+        onReset: resetBackendData,
+        onSnapshot: handleSnapshotChanged
+      });
+      dataManagementIpcRegistered = true;
+    }
     ipcRegistered = true;
   }
   return workbenchStore;
+}
+
+function removeRuntimeIpcHandlers(): void {
+  for (const channel of runtimeIpcChannels) {
+    ipcMain.removeHandler(channel);
+  }
+  runtimeIpcChannels.clear();
+  ipcRegistered = false;
+}
+
+async function disposeBackendForReset(): Promise<void> {
+  const tasks: Array<[string, () => Promise<unknown> | undefined]> = [
+    ['workspaceFileService', () => workspaceFileService?.dispose()],
+    ['chatService', () => chatService?.dispose()],
+    ['inspirationService', () => inspirationService?.dispose()],
+    ['timerStore', () => timerStore?.dispose()],
+    ['store', () => store?.dispose()],
+    ['presetStore', () => presetStore?.dispose()],
+    ['skillStore', () => skillStore?.dispose()],
+    ['whiteNoiseStore', () => whiteNoiseStore?.dispose()]
+  ];
+  for (const [name, dispose] of tasks) {
+    try {
+      await dispose();
+    } catch (error) {
+      console.error(`重置前关闭 ${name} 异常：`, error);
+    }
+  }
+  workspaceFileService = null;
+  chatService = null;
+  inspirationService = null;
+  timerStore = null;
+  store = null;
+  presetStore = null;
+  skillStore = null;
+  whiteNoiseStore = null;
+  artifactService = null;
+}
+
+async function performResetBackend(): Promise<Awaited<ReturnType<WorkbenchStore['getSnapshot']>>> {
+  await disposeBackendForReset();
+  await resetDataRoot({ dataRoot: dataManagementService?.dataRoot ?? resolveDataRoot() });
+  removeRuntimeIpcHandlers();
+  const reopened = await ensureBackend();
+  return reopened.getSnapshot();
+}
+
+function resetBackendData(): Promise<Awaited<ReturnType<WorkbenchStore['getSnapshot']>>> {
+  if (!resetInFlight) {
+    resetInFlight = performResetBackend().finally(() => {
+      resetInFlight = null;
+    });
+  }
+  return resetInFlight;
 }
 
 function sendWindowState(window: BrowserWindow, state: WindowState): void {
@@ -328,7 +419,6 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
   currentTheme = snapshot.settings.theme;
   const window = new BrowserWindow(createWindowOptions(preloadPath, isDev, snapshot.settings.theme));
   mainWindow = window;
-  const activeTimerStore = timerStore;
 
   let shown = false;
   let showFallbackTimer: ReturnType<typeof setTimeout> | null = null;
@@ -366,8 +456,9 @@ async function createMainWindow(workbenchStore: WorkbenchStore): Promise<void> {
       }
     },
     pauseStore: async (signal) => {
-      if (activeTimerStore) {
-        await pauseRunningTimerForClose(activeTimerStore, Date.now(), signal);
+      // 数据重置会重开计时存储，关窗握手时始终读取模块级当前实例。
+      if (timerStore) {
+        await pauseRunningTimerForClose(timerStore, Date.now(), signal);
       }
     },
     destroyWindow: () => {

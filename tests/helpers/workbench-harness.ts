@@ -37,6 +37,11 @@ import { openSkillStore, type SkillStore } from '../../src/main/backend/skill-st
 import { registerSkillIpc } from '../../src/main/backend/skill-ipc';
 import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
 import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
+import {
+  DataManagementService,
+  resetDataRoot
+} from '../../src/main/backend/data-management';
+import { registerDataManagementIpc } from '../../src/main/backend/data-management-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import {
   CHAT_STREAM_EVENT,
@@ -64,6 +69,11 @@ export interface WorkbenchShellCall {
 }
 
 export interface ArtifactExportCall {
+  defaultFileName: string;
+  destinationPath: string | null;
+}
+
+export interface BackupExportCall {
   defaultFileName: string;
   destinationPath: string | null;
 }
@@ -100,6 +110,11 @@ export interface WorkbenchHarnessOptions<TCredentialStore extends CredentialStor
     | string
     | null
     | ((defaultFileName: string) => string | null | Promise<string | null>);
+  /** 数据备份保存对话框返回的目标路径；省略/null 表示用户取消。 */
+  backupExportPath?:
+    | string
+    | null
+    | ((defaultFileName: string) => string | null | Promise<string | null>);
 }
 
 export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InMemoryCredentialStore> {
@@ -110,6 +125,7 @@ export interface WorkbenchHarness<TCredentialStore extends CredentialStore = InM
   runtime: AgentRuntime;
   shellCalls: WorkbenchShellCall[];
   artifactExportCalls: ArtifactExportCall[];
+  backupExportCalls: BackupExportCall[];
   restart(): Promise<void>;
   dispose(): Promise<void>;
 }
@@ -131,6 +147,8 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   const runtime = options.runtime ?? createMockAgentRuntime();
   const shellCalls: WorkbenchShellCall[] = [];
   const artifactExportCalls: ArtifactExportCall[] = [];
+  const backupExportCalls: BackupExportCall[] = [];
+  const dataManagementService = new DataManagementService({ dataRoot });
   const shell: WorkbenchShellLike = options.shell ?? {
     openPath: async () => '',
     showItemInFolder: () => undefined
@@ -260,6 +278,25 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     });
   };
 
+  const closeStores = async (): Promise<void> => {
+    await timerStore.dispose();
+    await inspirationService.dispose();
+    await workspaceFileService.dispose();
+    await chatService.dispose();
+    await store.dispose();
+    await presetStore.dispose();
+    await skillStore.dispose();
+    await whiteNoiseStore.dispose();
+  };
+
+  const resetAll = async (): Promise<Awaited<ReturnType<WorkbenchStore['getSnapshot']>>> => {
+    await closeStores();
+    await resetDataRoot({ dataRoot });
+    await openStores();
+    register();
+    return store.getSnapshot();
+  };
+
   const register = (): void => {
     ipc.clear();
     registerWorkbenchIpc(ipc.ipcMain, store, {
@@ -300,6 +337,22 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
         ipc.emit(WORKSPACE_FILES_CHANGED_EVENT, event);
       }
     });
+    registerDataManagementIpc(ipc.ipcMain, dataManagementService, {
+      isTrustedSender: () => true,
+      shell: recordingShell,
+      backupDialog: {
+        chooseBackupPath: async (defaultFileName) => {
+          const configured = options.backupExportPath;
+          const destination =
+            typeof configured === 'function'
+              ? await configured(defaultFileName)
+              : configured ?? null;
+          backupExportCalls.push({ defaultFileName, destinationPath: destination });
+          return destination;
+        }
+      },
+      onReset: resetAll
+    });
   };
 
   await openStores();
@@ -323,25 +376,14 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     runtime,
     shellCalls,
     artifactExportCalls,
+    backupExportCalls,
     restart: async () => {
-      await inspirationService.dispose();
-      await workspaceFileService.dispose();
-      await chatService.dispose();
-      await store.dispose();
-      await presetStore.dispose();
-      await skillStore.dispose();
-      await whiteNoiseStore.dispose();
+      await closeStores();
       await openStores();
       register();
     },
     dispose: async () => {
-      await inspirationService.dispose();
-      await workspaceFileService.dispose();
-      await chatService.dispose();
-      await store.dispose();
-      await presetStore.dispose();
-      await skillStore.dispose();
-      await whiteNoiseStore.dispose();
+      await closeStores();
       await removeTempDir(dataRoot);
     }
   };

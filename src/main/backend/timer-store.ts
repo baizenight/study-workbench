@@ -64,6 +64,8 @@ export interface TimerStore {
   updateTimerSettings(input: UpdateTimerSettingsRequest): Promise<TimerSnapshot>;
   saveTimerSession(input: SaveTimerSessionRequest): Promise<TimerSnapshot>;
   commitTimerRecords(input: CommitTimerRecordsRequest): Promise<TimerSnapshot>;
+  /** 等待已排队的读写完成；数据重置/关停前调用，避免旧队列在清空后回写残留。 */
+  dispose(): Promise<void>;
 }
 
 interface PersistedTimerData {
@@ -751,6 +753,10 @@ class FileTimerStore implements TimerStore {
       this.state = next;
       return cloneSnapshot(next);
     });
+  }
+
+  dispose(): Promise<void> {
+    return this.queue.drain();
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
