@@ -1,0 +1,342 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-24T06:13:31.079Z",
+  "durationMs": 8373,
+  "script": "scripts/verify-home-console.mjs",
+  "command": "node scripts/verify-home-console.mjs --out-dir docs/ui/screenshots",
+  "viewport": {
+    "width": 1512,
+    "height": 982,
+    "devicePixelRatio": 1
+  },
+  "home": {
+    "initial": {
+      "hash": "#/home",
+      "h1": "主页",
+      "heroTitle": "你好，今天想学什么？",
+      "eyebrow": "12月24日 · 备考模式",
+      "presets": [
+        {
+          "name": "数学",
+          "disabled": false
+        },
+        {
+          "name": "语言",
+          "disabled": false
+        },
+        {
+          "name": "计算机",
+          "disabled": false
+        }
+      ],
+      "quickDisabled": false,
+      "fakePreviewHits": [],
+      "hasWeiji": false,
+      "todoEmpty": true,
+      "timerStatus": "准备开始",
+      "timerClock": "00:00",
+      "timerStartDisabled": true,
+      "timerGuidance": "请先在计时页添加学习科目后再开始计时",
+      "statsValue": "0 秒",
+      "trendLabel": "最近 7 天每日学习时长趋势",
+      "cardHeadings": [
+        "待办",
+        "计时器",
+        "统计",
+        "灵感"
+      ],
+      "inspirationPill": "每日 3–5 条",
+      "inspirationGuidance": "尚未配置默认模型，请先在「个人 → 模型设置」中添加并配置默认模型去配置模型"
+    }
+  },
+  "todo": {
+    "done": true,
+    "open": true,
+    "progress": "1/2 完成"
+  },
+  "presets": {
+    "math": {
+      "activeMode": "exam",
+      "workspaceId": "c8c0ab0f-0eb3-44e8-8ff0-e2e992336716",
+      "workspaceName": "默认工作区",
+      "threadTitle": "新对话",
+      "presetValue": "builtin-math",
+      "chat": {
+        "threads": [
+          {
+            "id": "3279047f-b556-4165-9937-ff5d55ce7114",
+            "title": "新对话",
+            "createdAt": "2026-12-24T06:13:24.676Z",
+            "updatedAt": "2026-12-24T06:13:24.676Z",
+            "messages": [],
+            "presetId": "builtin-math"
+          }
+        ],
+        "activeThreadId": "3279047f-b556-4165-9937-ff5d55ce7114",
+        "mode": "exam",
+        "workspaceId": "c8c0ab0f-0eb3-44e8-8ff0-e2e992336716"
+      }
+    },
+    "language": {
+      "workspaceId": "c8c0ab0f-0eb3-44e8-8ff0-e2e992336716",
+      "chat": {
+        "threads": [
+          {
+            "id": "3279047f-b556-4165-9937-ff5d55ce7114",
+            "title": "新对话",
+            "createdAt": "2026-12-24T06:13:24.676Z",
+            "updatedAt": "2026-12-24T06:13:24.676Z",
+            "messages": [],
+            "presetId": "builtin-math"
+          },
+          {
+            "id": "344c95f8-c469-4619-a588-78e69d4f1c97",
+            "title": "新对话",
+            "createdAt": "2026-12-24T06:13:25.114Z",
+            "updatedAt": "2026-12-24T06:13:25.114Z",
+            "messages": [],
+            "presetId": "builtin-language"
+          }
+        ],
+        "activeThreadId": "344c95f8-c469-4619-a588-78e69d4f1c97",
+        "mode": "exam",
+        "workspaceId": "c8c0ab0f-0eb3-44e8-8ff0-e2e992336716"
+      }
+    },
+    "quickStart": {
+      "workspaceId": "c8c0ab0f-0eb3-44e8-8ff0-e2e992336716",
+      "chat": {
+        "threads": [
+          {
+            "id": "3279047f-b556-4165-9937-ff5d55ce7114",
+            "title": "新对话",
+            "createdAt": "2026-12-24T06:13:24.676Z",
+            "updatedAt": "2026-12-24T06:13:24.676Z",
+            "messages": [],
+            "presetId": "builtin-math"
+          },
+          {
+            "id": "344c95f8-c469-4619-a588-78e69d4f1c97",
+            "title": "新对话",
+            "createdAt": "2026-12-24T06:13:25.114Z",
+            "updatedAt": "2026-12-24T06:13:25.114Z",
+            "messages": [],
+            "presetId": "builtin-language"
+          }
+        ],
+        "activeThreadId": "344c95f8-c469-4619-a588-78e69d4f1c97",
+        "mode": "exam",
+        "workspaceId": "c8c0ab0f-0eb3-44e8-8ff0-e2e992336716"
+      }
+    }
+  },
+  "timer": {
+    "initial": {
+      "selectValue": "sub_5216129f-d831-4839-ad89-378299c50808",
+      "options": [
+        "请选择学习科目",
+        "微积分"
+      ],
+      "startDisabled": false,
+      "guidance": ""
+    },
+    "paused": {
+      "clock": "24:59",
+      "status": "已暂停",
+      "subject": "本次科目微积分",
+      "selectedMode": "番茄钟"
+    },
+    "ended": {
+      "record": {
+        "id": "rec_f55d084d-cfd9-4e99-adff-2388cb3358b3",
+        "subjectId": "sub_5216129f-d831-4839-ad89-378299c50808",
+        "subjectName": "微积分",
+        "mode": "pomodoro",
+        "startedAt": "2026-12-24T06:13:26.023Z",
+        "endedAt": "2026-12-24T06:13:27.830Z",
+        "effectiveSeconds": 1,
+        "date": "2026-12-24"
+      },
+      "statsValue": "1 秒"
+    }
+  },
+  "stats": {
+    "page": {
+      "todayTotal": "1 秒",
+      "pointDate": "2026-12-24",
+      "pointSeconds": "1"
+    }
+  },
+  "inspiration": {
+    "cardGuidance": "尚未配置默认模型，请先在「个人 → 模型设置」中添加并配置默认模型去配置模型",
+    "pageHasGuidance": true,
+    "cachedFileCreated": false,
+    "backCard": {
+      "guidance": "尚未配置默认模型，请先在「个人 → 模型设置」中添加并配置默认模型去配置模型",
+      "todoDone": true,
+      "statsValue": "1 秒"
+    }
+  },
+  "themes": {
+    "samples": [
+      {
+        "view": "主页暗色",
+        "expectedTheme": "dark",
+        "toggled": false,
+        "hash": "#/home",
+        "dataTheme": "dark",
+        "snapshotTheme": "dark",
+        "bodyBackground": "rgb(23, 21, 31)",
+        "colorScheme": "dark",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(37, 40, 53)",
+        "toggleAriaLabel": "切换到浅色主题",
+        "expectedBodyBackground": "rgb(23, 21, 31)",
+        "ok": true
+      },
+      {
+        "view": "主页亮色",
+        "expectedTheme": "light",
+        "toggled": true,
+        "hash": "#/home",
+        "dataTheme": "light",
+        "snapshotTheme": "light",
+        "bodyBackground": "rgb(243, 240, 232)",
+        "colorScheme": "light",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(242, 238, 230)",
+        "toggleAriaLabel": "切换到深色主题",
+        "expectedBodyBackground": "rgb(243, 240, 232)",
+        "ok": true
+      },
+      {
+        "view": "主页暗色恢复",
+        "expectedTheme": "dark",
+        "toggled": true,
+        "hash": "#/home",
+        "dataTheme": "dark",
+        "snapshotTheme": "dark",
+        "bodyBackground": "rgb(23, 21, 31)",
+        "colorScheme": "dark",
+        "mainBackground": "rgba(0, 0, 0, 0)",
+        "sidebarBackground": "rgb(37, 40, 53)",
+        "toggleAriaLabel": "切换到浅色主题",
+        "expectedBodyBackground": "rgb(23, 21, 31)",
+        "ok": true
+      }
+    ],
+    "dark": {
+      "view": "主页暗色恢复",
+      "expectedTheme": "dark",
+      "toggled": true,
+      "hash": "#/home",
+      "dataTheme": "dark",
+      "snapshotTheme": "dark",
+      "bodyBackground": "rgb(23, 21, 31)",
+      "colorScheme": "dark",
+      "mainBackground": "rgba(0, 0, 0, 0)",
+      "sidebarBackground": "rgb(37, 40, 53)",
+      "toggleAriaLabel": "切换到浅色主题",
+      "expectedBodyBackground": "rgb(23, 21, 31)",
+      "ok": true
+    },
+    "light": {
+      "view": "主页亮色",
+      "expectedTheme": "light",
+      "toggled": true,
+      "hash": "#/home",
+      "dataTheme": "light",
+      "snapshotTheme": "light",
+      "bodyBackground": "rgb(243, 240, 232)",
+      "colorScheme": "light",
+      "mainBackground": "rgba(0, 0, 0, 0)",
+      "sidebarBackground": "rgb(242, 238, 230)",
+      "toggleAriaLabel": "切换到深色主题",
+      "expectedBodyBackground": "rgb(243, 240, 232)",
+      "ok": true
+    }
+  },
+  "screenshots": [
+    {
+      "name": "home-console-dark",
+      "view": "主页暗色",
+      "theme": "dark",
+      "path": "docs/ui/screenshots/home-console-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 472122,
+      "sha256": "b85390c6d4916efd8a62d72a45f95973e2025d9fc70718744755e6d249c07598"
+    },
+    {
+      "name": "home-console-light",
+      "view": "主页亮色",
+      "theme": "light",
+      "path": "docs/ui/screenshots/home-console-light-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 484504,
+      "sha256": "df72e5b4d1d286d1897e331ead57dcdf3abec471e4c13d37d8fb4237d10779d7"
+    }
+  ],
+  "network": {
+    "requestCount": 1,
+    "requests": [
+      "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIxNSIgdmlld0JveD0iMCAwIDI0IDI0Ij48cGF0aCBmaWxsPSIjZmZmZmZmIiBkPSJNMjAgM2gtMVYxaC0ydjJIN1YxSDV2Mkg0Yy0xLjEgMC0yIC45LTIgMnYxNmMwIDEuMS45IDIgMiAyaDE2YzEuMSAwIDItLjkgMi0yVjVjMC0xLjEtLjktMi0yLTJ6bTAgMThINFY4aDE2djEzeiIvPjxwYXRoIGZpbGw9Im5vbmUiIGQ9Ik0wIDBoMjR2MjRIMHoiLz48L3N2Zz4="
+    ],
+    "externalRequests": []
+  },
+  "diagnostics": {
+    "exceptions": [],
+    "consoleErrors": [],
+    "logErrors": [],
+    "dialogs": [],
+    "errors": []
+  },
+  "cleanup": {
+    "keptData": false,
+    "tempRemoved": true,
+    "errors": []
+  },
+  "checks": [
+    {
+      "name": "校验构建产物存在且可加载（dist/dist-electron；默认不重建源码，--rebuild 可显式重建）",
+      "ok": true
+    },
+    {
+      "name": "启动隔离的真实 Electron 窗口并进入主页",
+      "ok": true
+    },
+    {
+      "name": "主页使用真实数据：问候语、3 个置顶预设可用、快速开始可用、四卡真实空态且无预览假数据",
+      "ok": true
+    },
+    {
+      "name": "待办卡快速添加/勾选与待办页一致，标题可跳转，往返后状态保持",
+      "ok": true
+    },
+    {
+      "name": "点击置顶预设按规则进入备考工作区并选中预设（新建/复用），快速开始沿用最近使用的预设",
+      "ok": true
+    },
+    {
+      "name": "计时器卡未选科目禁止开始；选科目/切模式/开始/暂停/继续/结束与计时页一致并可进入统计",
+      "ok": true
+    },
+    {
+      "name": "灵感卡真实展示（无模型配置引导）与每日灵感页一致，标题可跳转，返回后不丢状态",
+      "ok": true
+    },
+    {
+      "name": "在亮/暗主题下截取 1512×982 主页真机截图",
+      "ok": true
+    },
+    {
+      "name": "清理隔离 Electron 进程与临时目录",
+      "ok": true
+    },
+    {
+      "name": "无外部网络请求、无页面异常/控制台错误/日志错误/弹窗，诊断干净",
+      "ok": true
+    }
+  ]
+}

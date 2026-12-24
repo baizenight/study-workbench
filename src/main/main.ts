@@ -40,6 +40,8 @@ import { openSkillStore, type SkillStore } from './backend/skill-store';
 import { registerSkillIpc } from './backend/skill-ipc';
 import { ChatService } from './backend/chat-service';
 import { registerChatIpc } from './backend/chat-ipc';
+import { HomePresetEntryService } from './backend/home-preset-entry';
+import { registerHomePresetIpc } from './backend/home-preset-ipc';
 import { createAiSdkAgentRuntime } from './backend/ai-sdk-agent-runtime';
 import { createDefaultModeRegistry } from './backend/mode-runtime';
 import { FileThreadRepository } from './backend/thread-repository';
@@ -62,6 +64,7 @@ let mainWindow: BrowserWindow | null = null;
 let store: WorkbenchStore | null = null;
 let timerStore: TimerStore | null = null;
 let chatService: ChatService | null = null;
+let homePresetEntryService: HomePresetEntryService | null = null;
 let artifactService: ArtifactService | null = null;
 let presetStore: PresetStore | null = null;
 let inspirationService: InspirationService | null = null;
@@ -225,6 +228,13 @@ async function ensureBackend(): Promise<WorkbenchStore> {
       artifactService
     );
   }
+  if (!homePresetEntryService) {
+    homePresetEntryService = new HomePresetEntryService({
+      store: workbenchStore,
+      presets: activePresetStore,
+      chat: chatService
+    });
+  }
   if (!activeTimerStore) {
     activeTimerStore = await openTimerStore({ dataRoot: resolveDataRoot() });
     timerStore = activeTimerStore;
@@ -305,6 +315,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
         sendEvent: sendWorkspaceFilesChangedEvent
       });
     }
+    registerHomePresetIpc(ipcMain, homePresetEntryService, { isTrustedSender });
     registerBootThemeIpc(ipcMain, () => currentTheme, { isTrustedSender });
     registerWindowControlIpc(ipcMain, () => mainWindow, { isTrustedSender });
     ipcRegistered = true;

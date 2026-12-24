@@ -3,6 +3,8 @@ import type {
   CreateWorkspaceRequest,
   DeleteModelConfigRequest,
   DeleteWorkspaceRequest,
+  EnterHomePresetRequest,
+  EnterHomePresetResult,
   RenameWorkspaceRequest,
   SelectWorkspaceRequest,
   SetActiveModeRequest,
@@ -30,4 +32,5 @@ export interface WorkbenchActions {
   setDefaultModel(input: SetDefaultModelRequest): Promise<void>;
   getProfileAvatar(): Promise<string | null>;
   testModelConnection(input: TestModelConnectionRequest): Promise<ConnectionTestResult>;
+  enterHomePreset(input: EnterHomePresetRequest): Promise<EnterHomePresetResult>;
 }

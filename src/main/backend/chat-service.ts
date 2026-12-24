@@ -137,17 +137,32 @@ export class ChatService {
   }
 
   async createThread(input: unknown): Promise<ChatSnapshot> {
+    return this.createThreadRecord(input);
+  }
+
+  /** 主页进入预设时使用：新建对话线程并在创建时即绑定指定预设（原子写入，避免短暂落回默认预设）。 */
+  async createThreadWithPreset(input: unknown, presetId: string): Promise<ChatSnapshot> {
+    const normalizedPresetId = requirePresetSelectionId(presetId);
+    if (this.resolvePreset) {
+      const preset = await this.resolvePreset(normalizedPresetId);
+      if (!preset) throw new Error('预设不存在');
+    }
+    return this.createThreadRecord(input, normalizedPresetId);
+  }
+
+  private async createThreadRecord(input: unknown, presetId?: string): Promise<ChatSnapshot> {
     const record = requireRecord(input);
     const title = normalizeCreateTitle(record.title);
     const scope = await this.resolveScope(parseScope(record));
     return this.withScopeOp(scope, async () => {
       const now = this.now();
-      const thread = {
+      const thread: ChatThread = {
         id: this.makeId(),
         title,
         createdAt: now,
         updatedAt: now,
-        messages: []
+        messages: [],
+        ...(presetId ? { presetId } : {})
       };
       const state = await this.store.mutate(scope, (current) => ({
         threads: [...current.threads, cloneThread(thread)],
