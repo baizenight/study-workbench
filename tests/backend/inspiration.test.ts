@@ -116,6 +116,48 @@ describe('每日灵感解析与提示词', () => {
     );
   });
 
+  it('说明文字里的合法 JSON 与不足 3 条候选不能提前截断，继续解析后续有效结果', () => {
+    const expected = makeItems(3, '有效');
+    const decoys = [
+      '[1,2]',
+      '[]',
+      JSON.stringify({ items: [] }),
+      JSON.stringify(makeItems(2, '不足')),
+      JSON.stringify({ items: makeItems(2, '包装不足') })
+    ];
+    for (const decoy of decoys) {
+      const parsed = parseInspirationItems(
+        `说明：${decoy} 只是格式示例，不是最终结果。\n最终结果：${JSON.stringify(expected)} 完毕。`
+      );
+      expect(parsed).toEqual(expected);
+    }
+    const duplicateDecoy = parseInspirationItems(
+      `示意 ${JSON.stringify([
+        { term: '重复', explanation: '一' },
+        { term: '重复', explanation: '二' },
+        { term: '第三条', explanation: '三' }
+      ])} 后面才是结果：${JSON.stringify({ items: expected })}`
+    );
+    expect(duplicateDecoy).toEqual(expected);
+  });
+
+  it('大量未闭合或深层嵌套括号输入在线性时间内结束并返回可读错误', () => {
+    const nestedArrays = `${'['.repeat(80_000)}${']'.repeat(80_000)}`;
+    const unclosedArrays = '['.repeat(160_000);
+    const nestedObjects = `${'{"items":['.repeat(12_000)}${']}'.repeat(12_000)}`;
+    const startedAt = performance.now();
+    expect(() => parseInspirationItems(nestedArrays)).toThrowError(
+      expect.objectContaining({ code: 'empty' })
+    );
+    expect(() => parseInspirationItems(unclosedArrays)).toThrowError(
+      expect.objectContaining({ code: 'invalid-response' })
+    );
+    expect(() => parseInspirationItems(nestedObjects)).toThrowError(
+      expect.objectContaining({ code: expect.stringMatching(/^(empty|invalid-response)$/) })
+    );
+    expect(performance.now() - startedAt).toBeLessThan(1500);
+  });
+
   it('提示词包含取材信息与防注入约束', () => {
     const prompt = buildInspirationPrompt({
       kind: 'recent-preset',
