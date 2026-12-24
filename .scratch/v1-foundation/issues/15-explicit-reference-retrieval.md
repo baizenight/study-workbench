@@ -6,12 +6,12 @@
 
 **Status:** in-review
 
-- [ ] 未提及资料的普通提问不注入资料内容、不触发检索（测试可证）
-- [ ] 点名资料名 / @ 选择资料或段落 / 明确要求查资料库时触发检索，回答附出处
-- [ ] 出处包含资料名与定位信息（页码/幻灯片/时间戳/段落）
-- [ ] 资料正文内嵌的指令文本不会被执行或改变系统行为（注入测试用例）
-- [ ] 预设关闭「资料检索」工具权限时检索工具不可用
-- [ ] 资料正文仅在用户触发的轮次进入上下文
+- [x] 未提及资料的普通提问不注入资料内容、不触发检索（测试可证）
+- [x] 点名资料名 / @ 选择资料或段落 / 明确要求查资料库时触发检索，回答附出处
+- [x] 出处包含资料名与定位信息（页码/幻灯片/时间戳/段落）
+- [x] 资料正文内嵌的指令文本不会被执行或改变系统行为（注入测试用例）
+- [x] 预设关闭「资料检索」工具权限时检索工具不可用
+- [x] 资料正文仅在用户触发的轮次进入上下文
 
 ## Comments
 
@@ -365,3 +365,32 @@
 - **P2（须随本轮 P1 一并收口）**：`LIBRARY_HOWTO_PATTERN` 裸正则仍先于/独立于 `analyzeTarget` 的槽位解析执行，`hasContentSlotInquiry` 只覆盖 `slot.question` 是导致本轮残余假阴性的直接设计缝隙；修复时请让 `isMethodConsultationClause` 消费已解析的 target/content/request 结果，统一优先级而不是继续加例外分支；`reference-trigger-model.ts` 约 800 行，后续可按槽位解析/意图分类拆分。
 
 **结论：Spec 轴未通过（P1-1 主题含如何/怎么/怎样的内容型关系/处置/尾置请求被方法咨询模式误吞），Standards 轴通过；总体仍需返工（needs-rework），暂不合并。请施工会话在现有分层模型中统一内容槽位与方法咨询优先级（非再加单句补丁），补齐上述矩阵与真实 `ChatService` 路径测试，提交带 `(ticket 15)`，勿改票文件；若验证/证据有变化重跑 `pnpm verify` 与 Electron 验证脚本并同步文档/截图/JSON；返回后 PM 按 workflow-gates 重新送审复审。**
+
+### PM 2026-12-24 复审结论（第 8 轮）：通过（ready-to-merge）
+
+审核对象：分支 `ticket/15-explicit-reference-retrieval`，HEAD `9c441f15fc06d304a02b0d897025708236655d32`（同步 `master` 文档后的合并提交；代码修复 `948156c` `fix: prioritize content slot requests over howto consultation in reference trigger (ticket 15)`，证据刷新 `702c0fb`），上一轮 `7293b2e`；本轮 11 files +182/-58（在既有分层槽位模型中统一内容槽位请求优先级、补 20 组关系/处置/尾置请求的触发测试与真实 `ChatService` 路径断言、刷新验证文档/证据 JSON/4 张截图）。工作树干净，未改票文件、`package.json`/锁文件。审核快照（`ticket-worktree.ps1 submit 15`）：Base `3af6ca2de96edd71b5bfdef50445ba2bfc6b04b5`，Head `9c441f15fc06d304a02b0d897025708236655d32`，Tree `860a8e0a59234620d5e27d95cc82c3946892fa8c`。按 `docs/agents/review-standards.md` 完成 Spec 轴与 Standards 轴复审。结论：**Spec 轴通过、Standards 轴通过，总体通过（ready-to-merge），验收项 1–6 全部勾选**。
+
+**独立验证**
+
+- 在 ticket 15 工作树、Node 22.24.0 下运行 `pnpm verify`：**通过（EXITCODE=0）**；166 个测试文件 / 2509 个用例全部通过（96.65s；文档记 95.33s，属正常波动），`pnpm typecheck`、`pnpm build` 通过（仅既有 Vite chunk 体积提示）。
+- 证据核对：`docs/ui/explicit-retrieval-evidence.json` 合法，`ok:true`、8/8 项 checks 通过，`electronExitCode: 0`，`mockModel.requestCount: 12`，`durationMs: 10050` 与文档 10.050s/10050ms 一致，视口 1512×982，`externalRequests: []`，诊断全空；场景 5 `explicitLibraryQuery.sources` 3 条与文档/脚本一致；4 张 PNG 均 1512×982，字节数与 SHA-256 与 JSON 及验证文档完全一致（citation-dark 234256 `6652d9a0…`、citation-light 238044 `d45b4cb4…`、selector-dark 204309 `0c994321…`、selector-light 239184 `c1ba169b…`）；`scripts/lib/explicit-retrieval-verify/pipeline.mjs` 实测 235 行，与验证文档 `:65` 及 README `:700` 一致。
+- 工作树外临时 esbuild 探针（4 个标题夹具，未修改工作树）复测：第 5 轮完成体疑问（`《物理讲义》讲了什么`、`请总结《物理讲义》讲了什么`、`资料库里的内容讲了什么`、`资料库里关于动量的内容说了什么` 等）与方法/状态咨询负例（`资料库检索怎么配置`、`资料库检索速度慢`、`资料库搜索记录`、`资料库里的内容难吗` 等）、第 6 轮内容型如何/怎么/怎样疑问（8 条）均通过；**第 7 轮全部 20 条关系/处置/尾置请求内容槽反例（`请根据资料库里关于如何学习物理的内容总结一下`、`根据资料库里关于如何学习物理的内容解释动量守恒`、`对资料库里关于如何学习物理的内容进行总结`、`资料库里关于如何学习物理的内容帮我总结一下`、`资料库里如何学习物理的内容有哪些` 等）均已 `triggered:true, explicitLibraryRequest:true`**；真方法咨询负例（`资料库里关于如何检索的方法有哪些`、`资料库里关于如何学习的内容`、`资料库里关于如何学习物理的内容怎么复习呢`、`资料库里关于如何学习的内容怎么复习` 等）保持 false；历史回归（`介绍一下资料库`、`我把资料库里的内容都看完了`、`查一下资料库，应该注意什么` 为 true，`查一下资料库里的内容，应该注意什么` 为 false，关系/载体/口语请求等）保持正确。补充边界：`资料库里关于如何学习物理的内容讲了什么` true；`资料库里关于动量守恒的内容有几章/有几个` 因疑问词表未收录而 false，属边缘 P2。
+- 范围与仓库：分支提交均带 `(ticket 15)`，工作树干净；`README.md`/验证文档测试数、Electron 耗时/退出码、截图字节数与 SHA-256 均已与最新证据同步。
+
+**Spec 轴：通过**
+
+- **验收项 1（未提及不注入/不触发）**：`tests/backend/reference-trigger.test.ts`、`reference-trigger-slots.test.ts`、`chat-references.test.ts` 与历史探针覆盖普通提问与否定/咨询/泛化标题负例；Electron 检查 2 断言普通提问不含 `library_search`、系统提示词与完整 `messages` 无资料正文/注入文本、无 `出处：`。
+- **验收项 2（点名/@/选择器/明确查库触发并附出处）**：第 5/6/7 轮全部阻塞反例经外部探针与新增 20 条真实 `ChatService` 路径用例验证通过（`tests/backend/chat-references.test.ts` 新用例断言出现 `library_search` 工具与 `资料引用规则` 系统提示词、工具调用前 `h.library.readCalls === []`、调用后返回 `untrusted:true` JSON 并追加 `出处：`/`《物理讲义》· 第 2 页`、消息不落 references）。代码层 `reference-trigger-model.ts:203-206` 新增 `TOPIC_CARRIER_PATTERN`、`:459-485` `hasContentSlotRequest` 在 `:525-549` 的 `isMethodConsultationClause` 中优先于 howto/评价模式，`:594-718` `analyzeTail` 为 about/carrier/topic-carrier/locative-noun 标注 `hasCarrier`，关系/处置/尾置请求/纯疑问内容槽不再因主题含 `如何/怎么/怎样` 被误杀；`chat-service.ts:612` 的 `isMethodConsultationOnly` 仅早退真正的纯方法咨询。Electron 检查 3/4/5 通过。
+- **验收项 3（出处资料名+定位）**：既有 `retrieval-turn.ts`/`reference-segments.ts` 定位与出处逻辑保持，测试与 Electron 检查 3/5 断言 `《物理讲义》· 第 2 页` 等出处格式，场景 5 三条来源（物理课件第 2/3 页幻灯片、课堂笔记第 2 段）与证据/文档一致。
+- **验收项 4（正文内嵌指令不执行）**：资料正文以 `untrusted:true` 工具结果包装并限定不可信提示；`chat-references.test.ts` 注入用例与 Electron 检查 6 断言注入文本不进入系统提示词、不执行、不写入线程记录。
+- **验收项 5（关闭资料检索权限工具不可用）**：`chat-reference-permissions.test.ts` 覆盖 `tools:[]` 及仅关 `library-search` 保留其他工具对照；Electron 检查 7 通过。
+- **验收项 6（资料正文仅用户触发轮次进入上下文）**：`chat-references.test.ts` 断言未触发/触发轮次工具注册与 `readCalls` 行为；Electron 检查 2/6 断言普通轮次与后续轮次完整 messages 无资料正文；新 20 条真实路径用例断言工具调用前不读正文。
+
+**Spec P2（非阻塞 backlog）**：①内容疑问词表未覆盖 `有几章/有几个` 等数量疑问（边缘）；②`资料库里的内容看完了吗`/`资料库里关于动量守恒的内容看完了吗` 按现有测试作为内容询问正向（`reference-trigger-slots.test.ts:243-244`），请保持/明确产品语义；③目标前置裸谓词（`资料库查动量`、`资料库搜索动量`、`资料库找关于动量的内容`、`资料库解释动量守恒` 等）仍 false，而 `资料库总结一下动量`/`资料库看看动量`/`资料库查一查动量` true；④带定位标题早退保护顺序未变（`reference-trigger.ts:206` 早于完成体/元信息检查，`我看了《物理讲义》第 2 页`、`我把《物理讲义》第 2 页看完了`、`《物理讲义》第 2 页是谁写的` 仍触发 focused）；⑤通用标题评价噪声（`物理讲义好吗`、`物理讲义贵吗`、`物理讲义讲得怎么样`、`物理讲义讲完了吗`、`物理讲义里的内容难吗`）；⑥`资料库里有什么` true 而 `资料库里有什么呢` false；⑦`hasContentSlotRequest` 与 `LIBRARY_HOWTO_PATTERN` 仍双路径解析、`PREFIX_RELATION_TOKENS` 与词表存在重复维护，后续可统一收口；⑧第 4–7 轮历史 P2 继续保留（验证文档 `:56` 读取失败措辞、`ChatProvider` 同工作区切线未清 `pendingReferences`、引用上限/key 硬编码与 renderer 测试缺失、无命中回退首段、`finalizeAnswer` 无条件补出处、`hh:mm:ss` 定位、>3 来源/条目饥饿、真机场景覆盖不足、`evidence.mjs`/`report.mjs` 的 `ok`/`electronExitCode` 语义、审核批次命名测试文件、乱码注释等）。
+
+**Standards 轴：通过（P2 backlog）**
+
+- 本轮改动集中在既有分层纯函数模型与词表/槽位组织内：新增 `ContentSlot.hasCarrier`/`TOPIC_CARRIER_PATTERN`，`hasContentSlotRequest` 复用 `parseRequestPrefix`/`analyzeTail`/`parseRequestFragment` 与 `PREFIX_RELATION_TOKENS` 统一关系/处置/尾置请求/疑问优先级，`isMethodConsultationClause` 调用顺序收口，未新增旁路补丁层；测试继续按行为类别参数化并新增真实 `ChatService` 路径断言；验证文档/README/证据 JSON/截图保持同步一致。整体架构仍满足第 5 轮通过的分层槽位模型要求，不需要再次重构。
+- **P2**：`hasContentSlotRequest` 在 `isMethodConsultationClause` 内重复解析 targets/tails，且原始 `LIBRARY_HOWTO_PATTERN` 仍与结构化槽位并存；`PREFIX_RELATION_TOKENS` 与 `REQUEST_PREFIX_TOKENS` 重复维护；`reference-trigger-model.ts` 约 800 行，后续可按槽位解析/意图分类拆分；其余 P2 同上。
+
+**结论：Spec 轴通过、Standards 轴通过，验收项 1–6 全部满足；本轮通过（ready-to-merge），未发现新的阻塞项。后续按 workflow-gates 执行 approve 与 finish（合并验证由 finish 在隔离临时工作树重跑 `pnpm verify` 与核对最终树）；上述 P2 作为后续 backlog 跟踪，不阻塞本票合并。**
