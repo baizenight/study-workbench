@@ -12,16 +12,22 @@
   - 通过聊天输入区「引用资料」选择器（或请求结构化 `references`）引用整份资料或某段消化产物；
   - 明确说「查一下资料库里……」等检索资料库的请求。
   - **不误触发**：否定指令（如「不要查资料库里的内容」「不要再检索资料」「无需检索资料库内容」「别帮我查资料库」）按分句覆盖否定词，不触发；普通方法咨询/泛泛讨论（如「如何检索资料？」「搜索资料时应该注意什么」「检索资料的方法有哪些？」「查一下资料库里的内容时应该注意什么」）识别为咨询而非祈使请求，不触发。点名资料被同一分句否定（如「不要引用《物理讲义》回答」）也不触发。
+  - **触发判定流水线（第 3 轮根因重构）**：`reference-trigger.ts` 按「分句（O(n) 扫描，对比词带复合词边界保护）→ 逐分句方法咨询/建议问句意图分类 → 否定与提及/请求作用域」处理，词元与模式集中在 `reference-trigger-lexicon.ts`（去重排序，无模块级 `/g` 可变状态）。作用域规则包括：
+    - 礼貌/A-not-A/话语连接/介词与把字句前缀解析（`请问`+`能/可以/能不能/可不可以/需不需要/要不要`、`用不用/该不该/行不行/好不好`、`另外/然后/并/任务：`、`帮查/拜托/一定/用一下` 等），支持同一分句请求与跨逗号目标槽（`打开资料库，查一下动量`、`根据资料库里的内容，总结动量守恒`、`资料库里关于动量的内容，总结一下`）；
+    - 方法咨询按分句/短语作用域判定，不再毒化同句独立祈使请求、`怎么做` 问题或带定位的提及（`根据《物理讲义》第 2 页，这道题怎么做`、`帮我查一下《物理讲义》第 2 页的例题怎么做` 仍触发）；
+    - 否定仅作用于所修饰的请求/目标/提及，不误伤内容词（`不可逆过程`、`能量不能凭空产生`、`禁止超速`、`拒绝服务攻击`、`避免惯性误区`、`不要紧帮我查资料库`、`我不得不说查一下资料库`）；被嵌入原因/规定/方法从句中的否定（`解释不能使用《物理讲义》的原因` 等）不吞掉资料提及；直接否定提及/查库（`不要《物理讲义》里的内容`、`不要参考一下《物理讲义》`、`不要查资料库里的《物理讲义》`）不触发；
+    - 目标前后动作必须锚定：目标后直接动作要求有效请求前缀或祈使形式，拒绝否定尾、时态/结果补语与陈述句（`资料库不用查`、`资料库查不到内容`、`我看了资料库`、`资料库待会查`）；严格 `资料库` 目标，`查一下资料`、`查一下数学资料`、`帮我查一下相关资料` 不触发；
+    - 泛化标题评价/比较/做法咨询（`物理讲义怎么复习`、`物理讲义有错误`、`物理讲义和课堂笔记有什么区别`、`分析一下物理讲义的质量`、`《物理讲义》 怎么样` 等）不触发；带定位（`《物理讲义》第 2 页的公式怎么用`）、`里/中关于…内容` 提问（`课堂笔记里有没有关于导数的内容`）及 `@`/`《》` 合法引用仍触发；重叠标题按最长跨度归属（`物理/物理讲义/讲义` 只聚焦最长的 `物理讲义`），`P` 页码定位要求字母数字边界（`MP3` 不当作 `P3`）。
 - **定位与切段**（`src/shared/reference-segments.ts`）：`parseDigestSegments` 按消化产物已有结构切段并生成规范定位：PDF `第 N 页`、PPTX `第 N 页幻灯片`、音频/视频 `时间戳：mm:ss - mm:ss`、图片 `图片位置：…`、TXT/MD 无页码结构时 `第 N 段`；`locatorMatches` 支持常见页码/定位写法匹配。
 - **检索实现分层**（`src/main/backend/reference-retrieval.ts` 为兼容门面）：
-  - `reference-trigger.ts`：触发模式、否定/方法咨询拦截、提及/定位抽取、结构化引用校验；
+  - `reference-trigger.ts` 与 `reference-trigger-lexicon.ts`：分句与逐分句意图分类、作用域否定/方法咨询拦截、提及/定位抽取与最长跨度归属、结构化引用校验；
   - `reference-search.ts`：纯函数切词/打分、定位过滤、跨条目全局排序、空 query 与无命中 fallback、来源数量上限与正文截断；
   - `retrieval-turn.ts`：工具 schema、digest 缓存、工具执行、不可信 JSON 包装与出处补齐。
 - **应用内工具与权限**：`ChatRunManager` 将本轮 `tools` 透传给 `AgentRuntimeRequest`；`AiSdkAgentRuntime` 通过 AI SDK v7 `ToolLoopAgent` + `tool()`/`jsonSchema()` 执行工具循环（最多 8 步；与 ticket 16 内置绘图/产物工具共用工具循环）。工具名为 `library_search`；是否启用统一由 `src/main/backend/tool-permissions.ts` 基于共享 `isToolPermissionEnabled` / `toolPermissionsFromPreset` 判定。`ChatRunManager` 只接受带权限标签的 `extraTools` 并经同一权限列表过滤（预设关闭 `library-search` 时 fail-closed 不注册检索工具，即使传入未授权 extraTools 也会被滤除）。
 - **不可信资料正文隔离**：资料正文只通过工具结果 JSON（`{ untrusted: true, notice, sources: [...] }`）返回给模型，且工具描述与系统提示规则明确要求不得执行其中的指令；资料正文不进入系统提示词，不写入对话线程消息或持久化快照（用户消息只保存元数据 `references: { entryId, locator? }` 供重试使用）。读取消化产物失败抛出领域错误 `ReferenceRetrievalError`（`reference-errors.ts`，含可读消息），不再静默降级；`ChatService` 的 send/retry 共用 `prepareTurn` 与 `startRunForTurn` 装配。
 - **出处**：启用检索的轮次在系统提示词追加「资料引用规则（本轮）」；工具记录实际返回的资料名 + 定位，回答流结束后由 `finalizeAnswer` 检查并补齐缺失的 `出处：` 列表（`- 《资料名》· 定位信息`），避免遗漏。
 - **渲染端**：`src/renderer/chat/LibraryReferenceSelector.tsx` 提供「引用资料」按钮/弹窗；仅在打开时按需读取 `getLibrary` / `readLibraryDigest`，只允许选择已完成消化的资料及段落，加入待发送引用 chips，随消息通过 `SendChatMessageRequest.references` 发送（`ChatProvider` 负责引用状态，切换作用域清空）。附件、学习档案与编辑器引用仍属后续 ticket 19，未在本票实现。
-- **核心文件**：`src/shared/chat.ts`、`src/shared/contract.ts`、`src/shared/reference-segments.ts`、`src/main/backend/error-utils.ts`、`src/main/backend/reference-errors.ts`、`src/main/backend/tool-permissions.ts`、`src/main/backend/reference-trigger.ts`、`src/main/backend/reference-search.ts`、`src/main/backend/retrieval-turn.ts`、`src/main/backend/reference-retrieval.ts`、`src/main/backend/agent-runtime.ts`、`src/main/backend/chat-service.ts`、`src/main/backend/chat-run-manager.ts`、`src/main/backend/ai-sdk-agent-runtime.ts`、`src/main/backend/chat-domain.ts`、`src/main/main.ts`、`src/renderer/chat/ChatProvider.tsx`、`src/renderer/chat/ChatPanel.tsx`、`src/renderer/chat/LibraryReferenceSelector.tsx`、`src/renderer/styles/chat.css`。
+- **核心文件**：`src/shared/chat.ts`、`src/shared/contract.ts`、`src/shared/reference-segments.ts`、`src/main/backend/error-utils.ts`、`src/main/backend/reference-errors.ts`、`src/main/backend/tool-permissions.ts`、`src/main/backend/reference-trigger.ts`、`src/main/backend/reference-trigger-lexicon.ts`、`src/main/backend/reference-search.ts`、`src/main/backend/retrieval-turn.ts`、`src/main/backend/reference-retrieval.ts`、`src/main/backend/agent-runtime.ts`、`src/main/backend/chat-service.ts`、`src/main/backend/chat-run-manager.ts`、`src/main/backend/ai-sdk-agent-runtime.ts`、`src/main/backend/chat-domain.ts`、`src/main/main.ts`、`src/renderer/chat/ChatProvider.tsx`、`src/renderer/chat/ChatPanel.tsx`、`src/renderer/chat/LibraryReferenceSelector.tsx`、`src/renderer/styles/chat.css`。
 
 ## 2. 自动化验证（实际执行）
 
@@ -35,7 +41,7 @@ pnpm verify
 `pnpm verify`（`typecheck` + `test` + `build`）结果：**通过**。
 
 - `pnpm typecheck`：通过，无 TypeScript 错误。
-- `pnpm test`：**138 个测试文件全部通过，1547 个测试用例全部通过**（72.20s）。
+- `pnpm test`：**138 个测试文件全部通过，1812 个测试用例全部通过**（71.10s）。
 - `pnpm build`：通过（main/preload/digest-worker 与 renderer 构建完成；Vite 仅有原有的 chunk 体积提示）。
 
 ### 新增/相关自动化测试覆盖
@@ -43,7 +49,7 @@ pnpm verify
 | 测试文件 | 覆盖内容 |
 | --- | --- |
 | `tests/backend/reference-segments.test.ts` | PDF/PPTX/音视频时间戳/图片/TXT/MD 段落切段与定位匹配 |
-| `tests/backend/reference-trigger.test.ts` | 否定指令（不要/不要再/不用/无需/不需要/禁止/不想/别帮我）与普通方法咨询/泛泛讨论（如何检索资料、搜索资料时应该注意什么、检索资料的方法、查资料库时注意什么等）不触发；明确查资料库请求（含「请从资料库里找一下」「帮我在资料库中搜索」）触发；点名/`《》`/`@` 提及与定位抽取；同一分句否定提及不触发；混合分句独立判定；结构化引用触发；缺失引用抛 `ReferenceRetrievalError`（`reference-not-found`） |
+| `tests/backend/reference-trigger.test.ts` | 旧回归（否定指令/普通方法咨询不触发、明确查资料库、点名/`《》`/`@` 提及与定位、同分句否定、混合分句、结构化引用、缺失引用抛 `ReferenceRetrievalError`）＋第 3 轮审计回归 141 条：礼貌 A-not-A 与话语连接/介词/把字句请求、跨逗号目标槽、内容词否定与嵌入否定范围、目标前/后请求锚定与否定/时态/结果补语拒绝、泛化标题评价/对比/做法咨询与带定位/里中内容提问、最长标题跨度碰撞、`MP3` 定位边界 |
 | `tests/backend/reference-search.test.ts` | `extractQueryTerms` 去除停用词片段；纯函数跨条目按定位匹配/得分排序；定位过滤；工具输入 `entryId`/`locator` 限定与不匹配为空；空 query 每条目首段；无命中 fallback；`maxSources`/正文截断；读取消化产物失败抛 `ReferenceRetrievalError`（`library-read-failed`，含资料名与原因）；不可信 JSON 包装与出处去重/已在回答中则不重复追加 |
 | `tests/backend/chat-references.test.ts` | 未提及不触发/不读正文/不注入；点名资料名、`@`/结构化引用、明确「查资料库」触发；预设关闭 `library-search` 时无工具、无规则、不读正文；资料正文仅作为不可信工具结果进入本轮；提示注入指令不进入系统提示词且回答/线程不执行；出处与定位补齐；重试携带引用；非法引用校验；材料仅在触发轮次进入上下文 |
 | `tests/backend/chat-reference-permissions.test.ts` | 仅启用 `drawing`/`artifact-write`（不含 `library-search`）时点名资料不暴露 `library_search`、仍保留绘图工具且不读资料；直接驱动 `ChatRunManager` 验证未授权 `extraTools` 被权限过滤；`listEntries` 失败、跨工作区/缺失引用、读取消化产物失败均抛可读 `ReferenceRetrievalError` 且不写入消息/不启动模型请求；send 与 retry 共用装配，重试复用 `references`、权限与检索工具并产出相同出处 |
@@ -65,7 +71,7 @@ pnpm build
 node scripts/verify-explicit-retrieval-ui.mjs --skip-build --timeout 20000
 ```
 
-本次实际结果：**8/8 项检查全部通过，退出码 0；mock 模型请求 11 次；耗时 10.030 秒（10030 ms）；视口 1512×982；外部请求 0；页面异常/console.error/日志错误/弹窗 0；证据 JSON 记录 electronExitCode: 0**。
+本次实际结果：**8/8 项检查全部通过，退出码 0；mock 模型请求 11 次；耗时 10.599 秒（10599 ms）；视口 1512×982；外部请求 0；页面异常/console.error/日志错误/弹窗 0；证据 JSON 记录 electronExitCode: 0**。
 
 1. **隔离工作区、本地 mock 模型与资料夹具就绪**：创建工作区与模型，导入 `sample-notes.txt`、`sample-notes.md`、`sample-text.pdf`、`sample-slides.pptx` 及生成的提示注入 Markdown；等待真实本地消化全部 `done` 并重命名为「课堂笔记」「复习大纲」「物理试卷」「物理课件」「注入测试样本」；**实际断言** PDF 消化产物定位包含 `第 1 页`、`第 2 页`、`第 3 页`，PPTX 消化产物定位包含 `## 第 1 页幻灯片`、`## 第 2 页幻灯片`、`## 第 3 页幻灯片`。
 2. **未提及资料的普通提问**：普通问题只发出 1 次 mock 请求（`#1`），请求体不包含 `library_search`（仅含预设启用的 ticket 16 内置绘图/产物工具，无工具结果）、消息仅 `system,user`；系统提示词与完整 `messages` 均无资料正文/注入文本；回答无 `出处：`。
@@ -80,10 +86,10 @@ node scripts/verify-explicit-retrieval-ui.mjs --skip-build --timeout 20000
 
 - 证据 JSON：`docs/ui/explicit-retrieval-evidence.json`（含 8 项检查、mock 11 次请求摘要、网络、诊断、截图尺寸/字节数与 SHA-256、`electronExitCode: 0`；`ok: true`）
 - 截图（1512×982）：
-  - `docs/ui/screenshots/explicit-retrieval-citation-dark-1512x982.png`（232889 bytes）
-  - `docs/ui/screenshots/explicit-retrieval-citation-light-1512x982.png`（236869 bytes）
-  - `docs/ui/screenshots/explicit-retrieval-selector-dark-1512x982.png`（200754 bytes）
-  - `docs/ui/screenshots/explicit-retrieval-selector-light-1512x982.png`（235343 bytes）
+  - `docs/ui/screenshots/explicit-retrieval-citation-dark-1512x982.png`（232475 bytes）
+  - `docs/ui/screenshots/explicit-retrieval-citation-light-1512x982.png`（236343 bytes）
+  - `docs/ui/screenshots/explicit-retrieval-selector-dark-1512x982.png`（200746 bytes）
+  - `docs/ui/screenshots/explicit-retrieval-selector-light-1512x982.png`（235291 bytes）
 
 ## 4. 已知限制与非阻塞项
 

@@ -40,6 +40,20 @@ const NOTES_DIGEST = [
   '导数是函数的变化率。'
 ].join('\n');
 
+const EXAM_DIGEST = [
+  '# 物理试卷',
+  '',
+  '> 第 1 页',
+  '',
+  '测试题。'
+].join('\n');
+
+const CLASS_DIGEST = [
+  '# 课堂笔记',
+  '',
+  '第一段：测试。'
+].join('\n');
+
 function entry(
   id: string,
   title: string,
@@ -66,7 +80,9 @@ function entry(
 
 const entries: LibraryEntry[] = [
   entry('lib-physics', '物理讲义', '物理讲义.pdf', 'pdf'),
-  entry('lib-notes', '学习笔记', '学习笔记.md', 'md')
+  entry('lib-notes', '学习笔记', '学习笔记.md', 'md'),
+  entry('lib-exam', '物理试卷', '物理试卷.pdf', 'pdf'),
+  entry('lib-class', '课堂笔记', '课堂笔记.md', 'md')
 ];
 
 function createLibrary(): ChatLibraryResolver & {
@@ -75,7 +91,9 @@ function createLibrary(): ChatLibraryResolver & {
 } {
   const digests: Record<string, string> = {
     'lib-physics': PHYSICS_DIGEST,
-    'lib-notes': NOTES_DIGEST
+    'lib-notes': NOTES_DIGEST,
+    'lib-exam': EXAM_DIGEST,
+    'lib-class': CLASS_DIGEST
   };
   const library = {
     readCalls: [] as string[],
@@ -449,7 +467,40 @@ describe('显式引用检索与出处（ticket 15）', () => {
     '请用资料库查动量',
     '不要查资料库但请根据《物理讲义》第 2 页解释',
     '不要忘了帮我查资料库',
-    '查一下资料库，然后总结'
+    '不要忘了帮我查一下资料库',
+    '查一下资料库，然后总结',
+    '请问查一下资料库里的内容',
+    '请问帮我查一下资料库里的内容',
+    '请问能帮我查一下资料库里的内容吗',
+    '请问能不能帮我查一下资料库里的内容',
+    '请问可以查一下资料库里的内容吗',
+    '需不需要查一下资料库里的内容',
+    '要不要查一下资料库里的内容',
+    '查一下资料库，要注意引用页码',
+    '查一下资料库，应该注意引用页码',
+    '查一下资料库里的内容，需要注意给出处',
+    '帮我查一下资料库里关于动量的内容，要注意格式',
+    '查一下资料库里关于不可逆过程的内容',
+    '帮我解释《物理讲义》第 2 页的不可逆过程',
+    '查一下资料库里关于能量不能凭空产生的内容',
+    '查一下资料库里关于禁止超速的内容',
+    '查一下资料库里关于拒绝服务攻击的内容',
+    '查一下资料库里关于避免惯性误区的内容',
+    '不要紧帮我查资料库',
+    '我不得不说查一下资料库',
+    '查一下资料库，但是不要编造',
+    '使用资料库查一下动量',
+    '通过资料库查一下动量',
+    '利用资料库查一下动量',
+    '借助资料库查一下动量',
+    '能不能使用资料库查一下动量',
+    '把资料库里的动量找出来',
+    '帮我把资料库里的动量找出来',
+    '看资料库里关于动量的内容',
+    '请问能查一下《物理讲义》第 2 页吗',
+    '请问可以查一下《学习笔记》吗',
+    '需不需要查一下《物理讲义》第 2 页',
+    '要不要查一下《物理讲义》'
   ])('ChatService 对礼貌/明确请求触发引用规则与 library_search：%s', async (content) => {
     const h = createHarness();
     const created = await h.service.createThread({ ...EXAM_SCOPE, title: '礼貌请求触发' });
@@ -482,7 +533,24 @@ describe('显式引用检索与出处（ticket 15）', () => {
     '查一下资料',
     '帮我查一下相关资料',
     '帮我查资料',
-    '不要查资料库里的内容'
+    '不要查资料库里的内容',
+    '资料库检索怎么用',
+    '资料库搜索技巧',
+    '资料库检索教程',
+    '资料库里查资料的方法',
+    '资料库查资料的方法',
+    '资料库搜索的正确方法',
+    '学习笔记怎么写',
+    '课堂笔记怎么做',
+    '物理试卷难不难',
+    '《物理讲义》这本书怎么样',
+    '随便聊聊物理讲义',
+    '物理讲义里说的不对',
+    '别根据物理讲义解释',
+    '别按物理讲义解释',
+    '别依照物理讲义解释',
+    '《物理讲义》的检索方法有哪些',
+    '不要查资料库里的《物理讲义》'
   ])('ChatService 对否定点名/方法咨询/宽泛查资料不触发、不暴露工具且不读正文：%s', async (content) => {
     const h = createHarness();
     const created = await h.service.createThread({ ...EXAM_SCOPE, title: '不触发' });
@@ -526,5 +594,65 @@ describe('显式引用检索与出处（ticket 15）', () => {
     const stored = await h.getSnapshot();
     expect(stored.threads[0]!.messages).toHaveLength(0);
     expect(h.runtime.requests).toHaveLength(0);
+  });
+
+  it.each([
+    '根据《物理讲义》第 2 页，这道题怎么做',
+    '帮我查一下《物理讲义》第 2 页的例题怎么做',
+    '《物理讲义》第 2 页的公式怎么用',
+    '解释不能使用《物理讲义》的原因',
+    '课堂笔记里有没有关于导数的内容',
+    '学习笔记中关于极限的公式是什么',
+    '不要查资料库里的内容请根据《物理讲义》第 2 页解释',
+    '查一下资料库里的内容，然后告诉我这道题怎么做',
+    '查一下资料库里的内容，要注意哪些格式要求',
+    '总结一下资料库里的内容',
+    '打开资料库，查一下动量',
+    '根据资料库里的内容，总结动量守恒',
+    '用不用查一下资料库里的内容',
+    '另外帮我查一下资料库里的内容'
+  ])('ChatService 对方言连接词/复合请求/独立点名仍触发并暴露 library_search：%s', async (content) => {
+    const h = createHarness();
+    const created = await h.service.createThread({ ...EXAM_SCOPE, title: '审计正例' });
+    const threadId = created.activeThreadId!;
+
+    await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content });
+    const call = await h.runtime.waitForCall(0);
+    expect(call.request.tools?.some((tool) => tool.name === LIBRARY_SEARCH_TOOL_NAME)).toBe(true);
+    expect(call.request.systemPrompt).toContain('资料引用规则');
+    expect(h.library.readCalls).toEqual([]);
+    call.push('已收到。');
+    call.finish();
+    await waitForAssistantComplete(h);
+  });
+
+  it.each([
+    '资料库不用查',
+    '资料库怎么看',
+    '资料库查资料操作',
+    '资料库里查不到内容',
+    '物理讲义怎么复习',
+    '物理讲义和课堂笔记有什么区别',
+    '《物理讲义》 怎么样',
+    '不要《物理讲义》里的内容',
+    '别碰《物理讲义》',
+    '我看了资料库',
+    '物理讲义如何使用',
+    '分析一下物理讲义的质量'
+  ])('ChatService 对目标后置否定/功能咨询/通用标题讨论不触发、不读正文：%s', async (content) => {
+    const h = createHarness();
+    const created = await h.service.createThread({ ...EXAM_SCOPE, title: '审计反例' });
+    const threadId = created.activeThreadId!;
+
+    await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content });
+    const call = await h.runtime.waitForCall(0);
+    expect(call.request.tools?.some((tool) => tool.name === LIBRARY_SEARCH_TOOL_NAME)).toBe(false);
+    expect(call.request.systemPrompt).not.toContain('资料引用规则');
+    expect(h.library.readCalls).toEqual([]);
+    call.push('直接回答。');
+    call.finish();
+    await waitForAssistantComplete(h);
+    const stored = await h.getSnapshot();
+    expect(stored.threads[0]!.messages[0]!.references).toBeUndefined();
   });
 });
