@@ -22,13 +22,13 @@ export class RuntimeIpcRegistry {
     this.target = target;
     this.ipcMain = {
       handle: (channel, listener) => {
-        this.channels.add(channel);
         this.target.handle(channel, (event, ...args) => {
           if (this.isolated) {
             throw new Error(RESETTING_IPC_ERROR);
           }
           return listener(event, ...args);
         });
+        this.channels.add(channel);
       }
     };
   }

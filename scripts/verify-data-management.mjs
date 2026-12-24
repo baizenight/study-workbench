@@ -745,7 +745,7 @@ async function main() {
       await waitForChildExit(state.child, 4000);
     }
     evidence.electronExitCode = state.child?.exitCode ?? null;
-    if (evidence.electronExitCode !== null && evidence.electronExitCode !== 0 && evidence.ok) {
+    if (evidence.ok && evidence.electronExitCode !== 0) {
       evidence.ok = false;
       if (exitCode === 0) exitCode = 1;
       process.stderr.write(`[verify] Electron 退出码异常：${evidence.electronExitCode}\n`);
@@ -777,11 +777,19 @@ async function main() {
           process.stderr.write(`[verify] 临时目录清理失败：${cleanupError}\n`);
         }
       }
+    } else {
+      evidence.cleanup = { kept: false, tempRootRemoved: null, error: null, note: '未创建临时目录' };
     }
     try {
+      let serialized = JSON.stringify(evidence, null, 2);
+      if (tempRoot) {
+        const escapedTempRoot = JSON.stringify(tempRoot).slice(1, -1);
+        serialized = serialized.split(escapedTempRoot).join('<temp>').split(tempRoot).join('<temp>');
+      }
       await fs.mkdir(path.dirname(options.evidencePath), { recursive: true });
-      await fs.writeFile(options.evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, 'utf8');
+      await fs.writeFile(options.evidencePath, `${serialized}\n`, 'utf8');
     } catch (error) {
+      evidence.ok = false;
       if (exitCode === 0) exitCode = 1;
       process.stderr.write(`[verify] 写入证据失败：${errorMessage(error)}\n`);
     }

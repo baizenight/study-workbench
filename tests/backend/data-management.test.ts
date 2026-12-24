@@ -307,6 +307,12 @@ describe('数据管理：备份与重置后端', () => {
       service.exportBackup(path.join(dataRoot, 'nested', '..', 'leak.zip'))
     ).rejects.toThrow('备份文件不能保存到数据目录内');
     expect(await pathExists(path.join(dataRoot, 'leak.zip'))).toBe(false);
+    // 名称以 `..` 开头但仍在数据目录内的路径（如 `<root>/..outside/x.zip`）也必须拒绝。
+    const dotDotPrefixDestination = path.join(dataRoot, '..outside', 'backup.zip');
+    await expect(service.exportBackup(dotDotPrefixDestination)).rejects.toThrow(
+      '备份文件不能保存到数据目录内'
+    );
+    expect(await pathExists(path.dirname(dotDotPrefixDestination))).toBe(false);
 
     const linkPath = path.join(dataRoot, 'linked-outside');
     const created = await createJunction(outside, linkPath);
@@ -602,6 +608,12 @@ describe('数据管理：备份与重置后端', () => {
         relative: `workspaces/exam/${examWorkspace.id}/library/sources/credentials.json`,
         absolute: path.join(sourcesDir, 'credentials.json'),
         bytes: Buffer.from('{"token":"library-keep","secret":"library-secret"}\n', 'utf8')
+      },
+      {
+        // 用户资料文件名以 .tmp 结尾但不是应用原子写临时文件，必须保留。
+        relative: `workspaces/exam/${examWorkspace.id}/library/sources/草稿.tmp`,
+        absolute: path.join(sourcesDir, '草稿.tmp'),
+        bytes: Buffer.from('用户临时命名资料也必须完整备份\n', 'utf8')
       },
       {
         relative: `workspaces/exam/${examWorkspace.id}/artifacts/function.json`,

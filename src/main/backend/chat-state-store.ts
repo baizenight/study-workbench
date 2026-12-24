@@ -62,6 +62,8 @@ export class ChatStateStore {
   private readonly entries = new Map<string, ScopeEntry>();
   private readonly queues = new Map<string, Promise<void>>();
   private readonly deleted = new Set<string>();
+  private disposed = false;
+  private disposePromise: Promise<void> | null = null;
 
   constructor(options: ChatStateStoreOptions) {
     this.repository = options.repository;
@@ -83,6 +85,21 @@ export class ChatStateStore {
     if (pending) {
       await pending.catch(() => undefined);
     }
+  }
+
+  /** 排空所有作用域队列中已入队的读写（不关闭存储，便于既有只读快照继续读取终态）。 */
+  async drain(): Promise<void> {
+    await Promise.allSettled([...this.queues.values()]);
+  }
+
+  /** 数据重置/关停前关闭存储：拒绝新请求并排空所有作用域队列中已入队的读写。 */
+  dispose(): Promise<void> {
+    this.disposed = true;
+    this.disposePromise ??= (async () => {
+      await this.drain();
+      this.queues.clear();
+    })();
+    return this.disposePromise;
   }
 
   async get(scope: ChatScope): Promise<ChatThreadState> {
@@ -208,6 +225,9 @@ export class ChatStateStore {
   }
 
   private enqueue<T>(key: string, task: () => Promise<T>): Promise<T> {
+    if (this.disposed) {
+      return Promise.reject(new Error('对话状态存储已关闭'));
+    }
     const previous = this.queues.get(key) ?? Promise.resolve();
     const result = previous.then(task, task);
     this.queues.set(

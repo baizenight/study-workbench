@@ -220,7 +220,7 @@ export function TimerProvider({
         }
         return;
       }
-      if (!isCurrent()) {
+      if (!isCurrent() || resetGateRef.current?.isSuspended()) {
         return;
       }
 
@@ -234,6 +234,9 @@ export function TimerProvider({
       // 异常退出后残留的 running 会话：只按已持久化进度（lastActiveAtMs 兜底 runAnchorMs）
       // 折算为 paused，绝不按当前时间补齐关闭期间，也不补写记录/推进阶段/发出提示。
       const recoveredPaused = recoverInterruptedSession(session, nowRef.current());
+      if (resetGateRef.current?.isSuspended()) {
+        return;
+      }
       try {
         const saved = await api.saveTimerSession({ session: recoveredPaused });
         if (!isCurrent()) {
@@ -606,6 +609,9 @@ export function TimerProvider({
         const previousIds = new Set((current?.subjects ?? []).map((subject) => subject.id));
         const added = await api.addSubject({ name });
         applySnapshot(added);
+        if (resetGateRef.current?.isSuspended()) {
+          return;
+        }
         const newSubject = added.subjects.find((subject) => !previousIds.has(subject.id));
         if (wasNone && newSubject) {
           try {

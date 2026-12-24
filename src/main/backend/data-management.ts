@@ -3,7 +3,7 @@ import { promises as fs, type Stats } from 'node:fs';
 import path from 'node:path';
 import { zipSync } from 'fflate';
 import type { DataManagementInfo } from '../../shared/contract';
-import { createTempFilePath, isTempFileName } from './fs-store';
+import { createTempFilePath } from './fs-store';
 
 export const DATA_BACKUP_FORMAT = 'study-workbench-backup';
 export const DATA_BACKUP_VERSION = 1;
@@ -41,8 +41,17 @@ const SECRET_FIELD_NAMES = new Set([
 ]);
 
 const SENSITIVE_FILE_EXTENSIONS = new Set(['.key', '.pem', '.p12', '.pfx']);
-// 仅顶层应用级配置做密钥字段脱敏；其余文件（尤其 workspaces/library/artifacts 用户内容）按原始字节备份。
-const APP_SANITIZED_CONFIG_FILES = new Set(['models.json']);
+// 应用原子写的临时文件形如 `<file>.<pid>.<timestamp>.<8位hex>.tmp`；只跳过该模式，避免误跳用户 *.tmp 内容。
+const APP_ATOMIC_TEMP_NAME = /\.\d+\.\d+\.[0-9a-f]{8}\.tmp$/i;
+
+function isAppAtomicTempName(fileName: string): boolean {
+  return APP_ATOMIC_TEMP_NAME.test(fileName);
+}
+
+/** 仅顶层应用级配置做密钥字段脱敏（大小写不敏感匹配 Windows 文件系统）；其余文件按原始字节备份。 */
+function isSanitizedAppConfigPath(archivePath: string): boolean {
+  return archivePath.toLowerCase() === 'models.json';
+}
 
 export interface DataBackupFileEntry {
   path: string;
@@ -126,7 +135,11 @@ function resolveDataRoot(input: string): string {
 
 function isInsideRoot(root: string, target: string): boolean {
   const relative = path.relative(root, target);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  if (relative === '') return true;
+  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    return false;
+  }
+  return true;
 }
 
 async function lstatIfExists(target: string): Promise<Stats | undefined> {
@@ -152,7 +165,7 @@ async function collectBackupFiles(
   const entries = await fs.readdir(currentDir, { withFileTypes: true });
   entries.sort((left, right) => left.name.localeCompare(right.name));
   for (const entry of entries) {
-    if (isTempFileName(entry.name)) continue;
+    if (isAppAtomicTempName(entry.name)) continue;
     const fullPath = path.join(currentDir, entry.name);
     const stat = await fs.lstat(fullPath);
     if (stat.isSymbolicLink()) {
@@ -171,15 +184,15 @@ async function collectBackupFiles(
 
 async function readBackupFileBytes(file: WalkedFile): Promise<Uint8Array> {
   const raw = await fs.readFile(file.filePath);
-  if (APP_SANITIZED_CONFIG_FILES.has(file.archivePath)) {
+  if (isSanitizedAppConfigPath(file.archivePath)) {
     const text = raw.toString('utf8');
     try {
       const parsed = JSON.parse(text) as unknown;
       const sanitized = sanitizeJsonValue(parsed);
       return new Uint8Array(Buffer.from(`${JSON.stringify(sanitized, null, 2)}\n`, 'utf8'));
     } catch {
-      // 损坏的应用配置保持原始字节，交由现有恢复/备份逻辑处理。
-      return new Uint8Array(raw);
+      // 无法解析的顶层模型配置无法保证不含密钥字段：fail-closed 中止备份，不原样带出。
+      throw new Error('模型配置无法解析，已中止备份以避免泄露密钥');
     }
   }
   return new Uint8Array(raw);

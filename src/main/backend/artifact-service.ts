@@ -236,6 +236,7 @@ export class ArtifactService implements ArtifactStore {
     const context = await this.createContext(scope);
     this.assertOpen();
     const artifactsDir = await this.prepareArtifactsDir(context);
+    this.assertOpen();
     return this.listFromDir(context, artifactsDir);
   }
 
