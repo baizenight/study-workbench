@@ -4,14 +4,14 @@
 
 **Blocked by:** 02：个人设置与模型配置（BYOK）；04：预设系统与管理页；07：计时器与科目
 
-**Status:** needs-rework
+**Status:** done
 
-- [ ] 每天首次打开（或主页需要展示）时生成 3–5 条并缓存；同日再次打开不重复调用模型
-- [ ] 「换一批」重新生成并更新缓存
-- [ ] 取材规则正确：先取近 7 天计时科目，无记录取最近使用过的备考预设（mock 请求可验证）
-- [ ] 未配置模型显示配置引导；生成失败显示原因并可重试
-- [ ] 不在后台生成、不通知
-- [ ] mock 模型下验证解析、条数边界（3–5）与异常处理
+- [x] 每天首次打开（或主页需要展示）时生成 3–5 条并缓存；同日再次打开不重复调用模型
+- [x] 「换一批」重新生成并更新缓存
+- [x] 取材规则正确：先取近 7 天计时科目，无记录取最近使用过的备考预设（mock 请求可验证）
+- [x] 未配置模型显示配置引导；生成失败显示原因并可重试
+- [x] 不在后台生成、不通知
+- [x] mock 模型下验证解析、条数边界（3–5）与异常处理
 
 ## Comments
 
@@ -113,3 +113,40 @@
 - 证据 JSON 含本机绝对路径；卡片/页面重复状态块、live region 内放交互控件、测试 act 警告；缓存校验未限制 `source.labels`/`generatedAt`/魔法数；跨午夜、取消写盘窗口、7 天边界缺测试。
 
 **结论：Spec 轴通过，6 项验收均满足；但 Standards 轴存在 1 项新 P1（解析器 O(n²) 扫描与候选误判），总体仍需返工（needs-rework），暂不合并。请施工会话只修复 P1-1（可在返工中顺带处理 P2，不作阻塞），在分支提交（带 `(ticket 10)`，勿改票据文件），返回后 PM 按两轴复审。**
+
+### PM 2026-12-24 第三轮复审及合并同步验收：通过（ready-to-merge）
+
+审核对象：分支 `ticket/10-daily-inspiration`，HEAD `5119fed`（返工提交 `574c73a` + merge `master` `84fdaa1` 解决冲突 + 证据文档更新 `5119fed`）；当前 `master` `95d3a9d`。按 `docs/agents/review-standards.md` 完成 Spec 轴与 Standards 轴复审。结论：**Spec 轴通过（无 P1），Standards 轴通过（无 P1）**，此前各轮 P1 阻塞项均已解决，6 项验收全部通过，准予合并。
+
+**独立验证与合并同步**
+
+- 在 ticket 10 工作树、Node 22.24.0 下运行 `pnpm verify`：**通过（EXITCODE=0）**；vitest **137 个测试文件 / 1473 个用例全部通过**，tsc 与 build 通过（仅 Vite chunk 体积提示），日志 `t10-merge-verify.log`。
+- 合并最新 `master`（ticket 05 合入后的 `95d3a9d`）时手工解决 4 个冲突：`src/main/main.ts`、`src/renderer/App.tsx`、`tests/helpers/workbench-harness.ts`、`tests/backend/ipc-contract.test.ts`，同时保留 ticket 16 产物、ticket 05 技巧存储/工具/IPC 与 ticket 10 灵感存储/IPC/Provider 接线；合并提交 `84fdaa1`。
+- 合并后重跑 Electron 验收 `node scripts/verify-inspiration-ui.mjs --out-dir docs/ui/screenshots`：**通过（EXITCODE=0）**，耗时 13.5 秒（`durationMs: 13479`），`docs/ui/inspiration-evidence.json` `ok:true`、11/11 checks、6 次 mock 请求、外部请求 0、诊断空；9 张 1440×900 PNG 的字节数与 SHA-256 已逐张与 JSON 核对一致（生成时间 `2026-12-24T05:17:19.526Z`）。
+- 验证文档与 README 已更新合并基线 `95d3a9d`/`84fdaa1`、测试数 137/1473、ticket 16+05+10 接线与证据时间/耗时；分支未改票文件、`docs/agents`、`package.json`/锁文件；commit 带 `(ticket 10)` 标识。
+
+**Spec 轴：通过（6 项验收全部满足，无 P1）**
+
+上一轮解析器 P1（O(n²) 重扫、首个候选命中即停误报）已由真正的单遍线性扫描与候选规范化确认 3–5 条后继续尝试解决，未引入 Spec 回归：
+
+1. 每日首次打开生成 3–5 条并缓存、同日不重复调用模型：通过；真机首次生成写盘、重载请求 1、重启总请求 6。
+2. 「换一批」重新生成并更新缓存：通过；真机请求 2 且缓存 `generatedAt` 更新。
+3. 取材规则（近 7 天计时科目优先，无记录取最近有效备考预设）：通过；mock 请求提示词与缓存来源一致，坏线程/无效预设回退已覆盖。
+4. 未配置模型引导、失败可读原因与重试：通过；真机无模型 0 请求、503 保留旧缓存后重试成功。
+5. 不在后台生成、不通知：通过；停留在个人页 0 请求无缓存，无定时器/轮询/Notification。
+6. mock 下解析、条数边界（3–5）与异常处理：通过；新增诱饵 `[1,2]`/`[]`/`{"items":[]}`/2 条/重复项及 80k 嵌套、160k 未闭合、12k 嵌套对象回归测试，本机约 28ms，旧实现会远超 1500ms 上界；证据 mock 6 次请求解析 4 条并缓存。
+
+**Standards 轴：通过（无 P1）**
+
+- 解析器 `src/main/backend/inspiration-parser.ts:107-224` 单遍扫描、字符串/转义感知、深度栈、候选区间不重叠加有界回退，旧 `parseModelJson`/`hasInspirationShape`/`extractBalancedJson` 已删除无死代码；`normalizeInspirationValue` 返回结果联合类型，`parseCandidateSpans` 失败继续下一候选。
+- 新测试 `tests/backend/inspiration.test.ts:119-159` 覆盖诱饵与极端输入，墙钟上界 1500ms 有约 50 倍余量；证据文档/README/JSON 与实现一致（仅措辞精度见 P2）。
+- 无新依赖、无硬编码颜色、无票外改动；工作树干净；上一轮脚本/测试拆分与来源仓库化等 P2 仍作为非阻塞 backlog。
+
+**P2（非阻塞 backlog，不要求本轮返工）**
+
+1. 解析器说明文字边界：`inspiration-parser.ts:115-133` 在说明文字出现未闭合括号且后含 ASCII 引号时可能进入字符串态吞掉后续合法 JSON（本机复现，属于模型不遵循“只输出 JSON”时的罕见容错回归）；说明性平衡方括号内含对象字面量并包住有效数组时外层候选替换内层后解析失败；整段合法 JSON 形状不符时直接按 `empty` 短路不尝试内部候选。建议后续在扫描器区分说明文字引号状态，或外层候选 JSON.parse 失败时回退已截断子候选，并补对应回归测试。
+2. 解析器内存/可读性：`starts`/`spanFloors`/`flags` 每次按全文长度分配（2 MB 约 18 MB 临时内存，最坏 2 MB 输入约 150–200ms），可改为按深度增长；`SMALL_ARRAY_PEEK_LIMIT`/`SMALL_FALLBACK_LIMIT` 缺取值说明，`number[]` span 配对与 `trySpans` 闭包改写 `lastError`、`if (!lastError)` 优先级规则建议注释/整理，并补 `{}` decoy、字符串转义、`smallFallbackSpans` 上限覆盖。
+3. 文档/测试措辞精度：验证文档 `:9`“深层嵌套数组只保留最外层可解析候选”应为“最外层含直接对象元素的数组候选”，“未闭合括号不会阻断后续候选”需限定引号配对场景并补有效结果用例；`:18` 未写最终 HEAD `574c73a`/`5119fed`；`:29`/`README.md:622` 仍将无 Key 请求端点、不回显响应体/Key、按码点截断、写盘失败保留旧内存快照列为单测覆盖，但对应断言不充分（实现正确，真机 `authorizationPresent:false` 已覆盖）；`:79` 称素材解析阶段可立即取消，而 `inspiration-service.ts:247,258` 的 `resolveModel`/`resolveSource` 仍为裸 `await`，请对齐文档或纳入 `raceWithCancellation`。
+4. 既有结构 backlog：`scripts/lib/inspiration-verify/pipeline.mjs` 842 行、`tests/backend/inspiration.test.ts` 945 行，证据 JSON 含本机绝对路径，卡片/页面重复状态块、live region 内放交互控件、测试 act 警告；缓存校验未限制 `labels`/`generatedAt`/魔法数；跨午夜、取消写盘窗口、7 天窗口边界缺测试。
+
+**结论：Spec 轴通过，6 项验收全部满足；Standards 轴通过，无 P1。已同步最新 master 解决冲突并重跑验证与证据，准予合并（ready-to-merge）。请 PM 执行 finish 10 将票置为 done；上述 P2 作为后续 backlog。**

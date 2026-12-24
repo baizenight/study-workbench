@@ -1,6 +1,7 @@
 import type { ConnectionTestResult, Mode, ModelCapability, Snapshot, Theme } from './domain';
 import type { ChatSnapshot, ChatStreamEvent } from './chat';
 import type { PresetDraft, PresetExportFile, PresetSnapshot } from './presets';
+import type { SkillDraft, SkillExportFile, SkillSnapshot } from './skills';
 import type {
   ArtifactContent,
   ArtifactSnapshot,
@@ -16,6 +17,7 @@ import type {
   LibrarySnapshot,
   LibrarySourceContent
 } from './library';
+import type { InspirationResponse } from './inspiration';
 import type { ProviderTemplateId } from './providers';
 import type { ActiveTimerSession, TimerMode, TimerRecord, TimerSnapshot } from './timer';
 import type { DateKey, TodoSnapshot } from './todo';
@@ -110,13 +112,23 @@ export const IPC_CHANNELS = {
   setPinnedPresets: 'workbench:set-pinned-presets',
   importPreset: 'workbench:import-preset',
   exportPreset: 'workbench:export-preset',
+  getSkillSnapshot: 'workbench:get-skill-snapshot',
+  createSkill: 'workbench:create-skill',
+  updateSkill: 'workbench:update-skill',
+  deleteSkill: 'workbench:delete-skill',
+  restoreSkill: 'workbench:restore-skill',
+  importSkill: 'workbench:import-skill',
+  exportSkill: 'workbench:export-skill',
   getWorkspaceFiles: 'workbench:get-workspace-files',
   readWorkspaceFile: 'workbench:read-workspace-file',
   watchWorkspaceFiles: 'workbench:watch-workspace-files',
   unwatchWorkspaceFiles: 'workbench:unwatch-workspace-files',
   readMarkdownFile: 'workbench:read-markdown-file',
   createMarkdownFile: 'workbench:create-markdown-file',
-  saveMarkdownFile: 'workbench:save-markdown-file'
+  saveMarkdownFile: 'workbench:save-markdown-file',
+  getDailyInspiration: 'workbench:get-daily-inspiration',
+  refreshDailyInspiration: 'workbench:refresh-daily-inspiration',
+  cancelInspirationGeneration: 'workbench:cancel-inspiration-generation'
 } as const;
 
 /** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；请求在关窗前暂停并落盘计时。 */
@@ -277,6 +289,8 @@ export interface RenameChatThreadRequest extends ChatThreadRequest {
 
 export interface SendChatMessageRequest extends ChatThreadRequest {
   content: string;
+  /** 本次发送手动调用的技巧标识；null/省略表示不调用技巧。 */
+  skillId?: string | null;
 }
 
 export interface RetryChatMessageRequest extends ChatThreadRequest {
@@ -338,6 +352,29 @@ export interface ImportPresetRequest {
 }
 
 export interface ExportPresetRequest {
+  id: string;
+}
+
+export interface CreateSkillRequest extends SkillDraft {}
+
+export interface UpdateSkillRequest extends SkillDraft {
+  id: string;
+}
+
+export interface DeleteSkillRequest {
+  id: string;
+}
+
+export interface RestoreSkillRequest {
+  id: string;
+}
+
+export interface ImportSkillRequest {
+  /** 本地技巧 JSON 文件内容；由后端校验格式与字段。 */
+  content: string;
+}
+
+export interface ExportSkillRequest {
   id: string;
 }
 
@@ -432,6 +469,13 @@ export interface WorkbenchApi {
   setPinnedPresets(input: SetPinnedPresetsRequest): Promise<PresetSnapshot>;
   importPreset(input: ImportPresetRequest): Promise<PresetSnapshot>;
   exportPreset(input: ExportPresetRequest): Promise<PresetExportFile>;
+  getSkillSnapshot(): Promise<SkillSnapshot>;
+  createSkill(input: CreateSkillRequest): Promise<SkillSnapshot>;
+  updateSkill(input: UpdateSkillRequest): Promise<SkillSnapshot>;
+  deleteSkill(input: DeleteSkillRequest): Promise<SkillSnapshot>;
+  restoreSkill(input: RestoreSkillRequest): Promise<SkillSnapshot>;
+  importSkill(input: ImportSkillRequest): Promise<SkillSnapshot>;
+  exportSkill(input: ExportSkillRequest): Promise<SkillExportFile>;
   /** 主进程关窗握手：渲染层完成暂停落盘后调用，主进程才销毁窗口。 */
   confirmAppClose(): Promise<void>;
   /** 渲染层需要用户确认未保存修改时暂停关窗兜底定时器，防止等待期间被强制关窗。 */
@@ -454,6 +498,9 @@ export interface WorkbenchApi {
   readMarkdownFile(input: ReadMarkdownFileRequest): Promise<MarkdownEditorFile>;
   createMarkdownFile(input: CreateMarkdownFileRequest): Promise<MarkdownEditorFile>;
   saveMarkdownFile(input: SaveMarkdownFileRequest): Promise<MarkdownEditorFile>;
+  getDailyInspiration(): Promise<InspirationResponse>;
+  refreshDailyInspiration(): Promise<InspirationResponse>;
+  cancelInspirationGeneration(): Promise<void>;
   /**
    * 订阅主进程关窗请求事件（仅固定事件通道，不接受任意通道名）；返回取消订阅函数。
    * 非 Electron 环境（如测试 harness）下为空实现。

@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-23T12:43:52.710Z",
-  "durationMs": 17967,
+  "generatedAt": "2026-12-24T04:46:41.764Z",
+  "durationMs": 17265,
   "script": "scripts/verify-presets-ui.mjs",
-  "command": "node scripts/verify-presets-ui.mjs --out-dir docs/ui/screenshots",
+  "command": "node scripts/verify-presets-ui.mjs",
   "viewport": {
     "width": 1440,
     "height": 900,
@@ -157,7 +157,7 @@
       "presetsJson": {
         "relativePath": "presets.json",
         "bytes": 7982,
-        "sha256": "b141144d1c1d6f3eb65462cae8a0980ab2192e2b8998623cb1bdb1e5631781b0",
+        "sha256": "f2566563c53dfe47833113d48c1cd76d67b1924d2edb7dcdc6f8e999e62de728",
         "version": 1,
         "pinnedPresetIds": [
           "builtin-math",
@@ -449,8 +449,8 @@
           "path": "docs/ui/screenshots/presets-home-updated-light-1440x900.png",
           "width": 1440,
           "height": 900,
-          "bytes": 470993,
-          "sha256": "681ad5e90a2a04e8c0eccc2351a1dca11c278425e574c3cb3274b9a150e2d368"
+          "bytes": 470989,
+          "sha256": "ff8328f11a08362e59e4e5dec81b8f2ace994e54bba1703c3df0b456ea9d7fa2"
         },
         "dark": {
           "name": "home-updated-dark",
@@ -459,8 +459,8 @@
           "path": "docs/ui/screenshots/presets-home-updated-dark-1440x900.png",
           "width": 1440,
           "height": 900,
-          "bytes": 447365,
-          "sha256": "c56fd5876571d97af59daec0e173c90821e2a0babe38f41808c541584d85881d"
+          "bytes": 447363,
+          "sha256": "a1cec2980356ec2753bc9677604778262f79738c9939de015d2a79c07c7697da"
         }
       }
     },
@@ -483,8 +483,8 @@
         "path": "docs/ui/screenshots/presets-home-light-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 471403,
-        "sha256": "a8a314c74f86e77a493f21af02f5c22b097a4995f0b5dda54edc7bd10febbaa2"
+        "bytes": 471398,
+        "sha256": "162cace3601341fe1f9dabb2928d1d07a5357853a422d6049311011451719e81"
       }
     }
   },
@@ -519,9 +519,22 @@
         "技巧"
       ],
       "initialSelected": "预设",
-      "skillsPlaceholder": "技巧管理将在后续版本开放。",
-      "skillsCards": 0,
-      "skillsHasImportInput": false,
+      "skillsPlaceholder": null,
+      "skillsCards": 10,
+      "skillNames": [
+        "讲解与推导",
+        "苏格拉底提问",
+        "费曼复述",
+        "出题机（出题+批改）",
+        "错题归因",
+        "对比表",
+        "思维导图",
+        "一页纸速记",
+        "双语精读",
+        "作文批改"
+      ],
+      "skillsHasImportInput": true,
+      "skillsSummary": "共 10 个技巧 · 已启用 10 个",
       "restoredPresetCards": 5
     },
     "builtinCards": {
@@ -634,7 +647,7 @@
       }
     },
     "customPreset": {
-      "id": "preset-93babd2a-1fae-4a3b-b57e-141dc3018f84",
+      "id": "preset-02e57108-b22f-49ca-84d0-5687e84dcac2",
       "builtin": false,
       "fields": {
         "name": "物理专项",
@@ -732,7 +745,7 @@
             "label": "跟随全局/对话选择（留空）"
           },
           {
-            "value": "988eb593-a427-477c-b23a-c73d8a8460d1",
+            "value": "d60ac920-6082-498f-83d5-c71313e385b5",
             "label": "本地预设验收模型"
           }
         ],
@@ -913,7 +926,7 @@
       ]
     },
     "copyDelete": {
-      "copyId": "preset-4ec9aff2-68f3-493c-aadc-6f1fe9e53602",
+      "copyId": "preset-3dc7233b-c850-4fc2-a10d-48651abe30ab",
       "copyName": "物理专项（副本）",
       "copyBadge": "自定义",
       "copiedFieldsMatch": true,
@@ -923,7 +936,7 @@
       "remainingPresetCount": 6
     },
     "editCustom": {
-      "presetId": "preset-93babd2a-1fae-4a3b-b57e-141dc3018f84",
+      "presetId": "preset-02e57108-b22f-49ca-84d0-5687e84dcac2",
       "before": {
         "name": "物理专项",
         "description": "物理专项预设：公式推导与错题复盘",
@@ -1049,7 +1062,7 @@
       "sourceFile": "物理专项.preset.json",
       "sourceBytes": 871,
       "sourceSha256": "46d119a66ce4e8978299018f04ce465e363598ccedf23256717fe82766f4b1af",
-      "importedPresetId": "preset-be782161-c28c-4e4b-8329-f63c91f4f629",
+      "importedPresetId": "preset-521875f0-9bc0-4ab3-a5ef-92930e12208c",
       "importedPresetName": "物理专项（导入）",
       "duplicateNameSuffixApplied": true,
       "fieldsMatchExportedPreset": true,
@@ -1074,8 +1087,8 @@
         "path": "docs/ui/screenshots/presets-management-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 277288,
-        "sha256": "4e53f96a7f81b81df0e176a8e74597bd857c80f40f1e00288ae8faae96e47c95"
+        "bytes": 277238,
+        "sha256": "166c3f8a96a331269bb5796c0485d6d6013d6bc2602b6e9e672f737cf206742c"
       },
       "light": {
         "name": "management-light",
@@ -1084,8 +1097,8 @@
         "path": "docs/ui/screenshots/presets-management-light-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 282814,
-        "sha256": "5faf6ff98313c8f1d54bf88ce45677973105de5382840c8db28d0140537203b6"
+        "bytes": 282659,
+        "sha256": "88e0e749c3feeb816d7ee2a74d55e8f93a19f4766cb68ff8c00a2b64bab8897d"
       }
     },
     "lightPage": {
@@ -1107,24 +1120,24 @@
   },
   "chat": {
     "modelConfig": {
-      "id": "988eb593-a427-477c-b23a-c73d8a8460d1",
+      "id": "d60ac920-6082-498f-83d5-c71313e385b5",
       "name": "本地预设验收模型",
       "model": "mock-preset-model",
       "providerTemplateId": "ollama",
-      "baseUrl": "http://127.0.0.1:55658/v1",
+      "baseUrl": "http://127.0.0.1:51703/v1",
       "hasApiKey": true,
-      "defaultModelConfigId": "988eb593-a427-477c-b23a-c73d8a8460d1",
+      "defaultModelConfigId": "d60ac920-6082-498f-83d5-c71313e385b5",
       "apiKeyProvided": true,
       "apiKeyHiddenInSnapshot": true
     },
     "threads": {
-      "workspaceId": "a7c2a90a-bb1d-41e2-9705-e448e21fb3ac",
+      "workspaceId": "aefcf509-a8da-4b1f-8704-7e59b5bdc72e",
       "createdFromSidebarButton": true,
       "threadsBeforeCreate": 0,
-      "threadB": "7dd4d7ce-353f-4fac-8b6e-4095329c07fe",
+      "threadB": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
       "threadsAfterCreate": [
         {
-          "id": "7dd4d7ce-353f-4fac-8b6e-4095329c07fe",
+          "id": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
           "title": "新对话",
           "presetId": null,
           "messageCount": 0
@@ -1152,11 +1165,11 @@
           "label": "水课"
         },
         {
-          "value": "preset-93babd2a-1fae-4a3b-b57e-141dc3018f84",
+          "value": "preset-02e57108-b22f-49ca-84d0-5687e84dcac2",
           "label": "物理专项"
         },
         {
-          "value": "preset-be782161-c28c-4e4b-8329-f63c91f4f629",
+          "value": "preset-521875f0-9bc0-4ab3-a5ef-92930e12208c",
           "label": "物理专项（导入）"
         }
       ],
@@ -1166,7 +1179,7 @@
           "label": "默认模型"
         },
         {
-          "value": "988eb593-a427-477c-b23a-c73d8a8460d1",
+          "value": "d60ac920-6082-498f-83d5-c71313e385b5",
           "label": "本地预设验收模型"
         }
       ]
@@ -1237,7 +1250,7 @@
       ],
       "snapshotMessageCount": 4,
       "snapshotPresetId": "builtin-math",
-      "activeThreadId": "7dd4d7ce-353f-4fac-8b6e-4095329c07fe",
+      "activeThreadId": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
       "request": {
         "index": 2,
         "path": "/v1/chat/completions",
@@ -1270,13 +1283,13 @@
     },
     "persistence": {
       "threadsJson": {
-        "relativePath": "workspaces/exam/a7c2a90a-bb1d-41e2-9705-e448e21fb3ac/threads/threads.json",
+        "relativePath": "workspaces/exam/aefcf509-a8da-4b1f-8704-7e59b5bdc72e/threads/threads.json",
         "bytes": 1679,
-        "sha256": "f3d503b7b527c5c11d5e8c71f16d2f83015b173e310cc85c9ba863ea7f6775a0",
-        "activeThreadId": "7dd4d7ce-353f-4fac-8b6e-4095329c07fe",
+        "sha256": "1c3d5a7cb6874048e5f926a83352a712b9067f6758d1372e87c5e5ec3cde135f",
+        "activeThreadId": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
         "threadCount": 1,
         "threadB": {
-          "id": "7dd4d7ce-353f-4fac-8b6e-4095329c07fe",
+          "id": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
           "presetId": "builtin-math",
           "messageCount": 4,
           "messageRoles": [
@@ -1334,8 +1347,8 @@
         "path": "docs/ui/screenshots/presets-chat-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 212459,
-        "sha256": "c3c7e70eeb1d9eafbb4b3cd64bed82e588a46b6dd7bd4a8ffd448a19aaad3cf1"
+        "bytes": 214397,
+        "sha256": "4b85070451fe8fa07ad4b687af3372ce856053b9a325518580d9d8b97ada138f"
       },
       "light": {
         "name": "chat-preset-light",
@@ -1344,8 +1357,8 @@
         "path": "docs/ui/screenshots/presets-chat-light-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 216335,
-        "sha256": "7cb7148ad0dee334140196eed5db17d7f85a33642e0de6ad16c4ae6170f19b2e"
+        "bytes": 218148,
+        "sha256": "abc371d594dc9debacfac9a4519ce21433ca2b4d501d2e23e1c1b9102f024760"
       }
     }
   },
@@ -1404,8 +1417,8 @@
       ]
     },
     "workspace": {
-      "activeThreadId": "7dd4d7ce-353f-4fac-8b6e-4095329c07fe",
-      "threadId": "7dd4d7ce-353f-4fac-8b6e-4095329c07fe",
+      "activeThreadId": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
+      "threadId": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
       "presetId": "builtin-math",
       "messageCount": 4,
       "domCounts": {
@@ -1422,7 +1435,7 @@
             "label": "默认模型"
           },
           {
-            "value": "988eb593-a427-477c-b23a-c73d8a8460d1",
+            "value": "d60ac920-6082-498f-83d5-c71313e385b5",
             "label": "本地预设验收模型"
           }
         ]
@@ -1474,12 +1487,12 @@
         }
       },
       "threadsJson": {
-        "relativePath": "workspaces/exam/a7c2a90a-bb1d-41e2-9705-e448e21fb3ac/threads/threads.json",
-        "activeThreadId": "7dd4d7ce-353f-4fac-8b6e-4095329c07fe",
+        "relativePath": "workspaces/exam/aefcf509-a8da-4b1f-8704-7e59b5bdc72e/threads/threads.json",
+        "activeThreadId": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
         "threadBPresetId": "builtin-math",
         "threadBMessageCount": 6,
         "bytes": 2352,
-        "sha256": "ef96b6344194c1df04b11cdd5b2a0088426169675b3b480ac3a895759551eec0"
+        "sha256": "793a7a4a2cc86d64a023ac355eef561c09cf9ff602c4bb98395cc8cbd77019a6"
       }
     }
   },
@@ -1730,8 +1743,8 @@
       "path": "docs/ui/screenshots/presets-home-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 471403,
-      "sha256": "a8a314c74f86e77a493f21af02f5c22b097a4995f0b5dda54edc7bd10febbaa2"
+      "bytes": 471398,
+      "sha256": "162cace3601341fe1f9dabb2928d1d07a5357853a422d6049311011451719e81"
     },
     {
       "name": "management-edit-dark",
@@ -1750,8 +1763,8 @@
       "path": "docs/ui/screenshots/presets-management-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 277288,
-      "sha256": "4e53f96a7f81b81df0e176a8e74597bd857c80f40f1e00288ae8faae96e47c95"
+      "bytes": 277238,
+      "sha256": "166c3f8a96a331269bb5796c0485d6d6013d6bc2602b6e9e672f737cf206742c"
     },
     {
       "name": "management-light",
@@ -1760,8 +1773,8 @@
       "path": "docs/ui/screenshots/presets-management-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 282814,
-      "sha256": "5faf6ff98313c8f1d54bf88ce45677973105de5382840c8db28d0140537203b6"
+      "bytes": 282659,
+      "sha256": "88e0e749c3feeb816d7ee2a74d55e8f93a19f4766cb68ff8c00a2b64bab8897d"
     },
     {
       "name": "home-updated-light",
@@ -1770,8 +1783,8 @@
       "path": "docs/ui/screenshots/presets-home-updated-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 470993,
-      "sha256": "681ad5e90a2a04e8c0eccc2351a1dca11c278425e574c3cb3274b9a150e2d368"
+      "bytes": 470989,
+      "sha256": "ff8328f11a08362e59e4e5dec81b8f2ace994e54bba1703c3df0b456ea9d7fa2"
     },
     {
       "name": "home-updated-dark",
@@ -1780,8 +1793,8 @@
       "path": "docs/ui/screenshots/presets-home-updated-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 447365,
-      "sha256": "c56fd5876571d97af59daec0e173c90821e2a0babe38f41808c541584d85881d"
+      "bytes": 447363,
+      "sha256": "a1cec2980356ec2753bc9677604778262f79738c9939de015d2a79c07c7697da"
     },
     {
       "name": "chat-preset-dark",
@@ -1790,8 +1803,8 @@
       "path": "docs/ui/screenshots/presets-chat-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 212459,
-      "sha256": "c3c7e70eeb1d9eafbb4b3cd64bed82e588a46b6dd7bd4a8ffd448a19aaad3cf1"
+      "bytes": 214397,
+      "sha256": "4b85070451fe8fa07ad4b687af3372ce856053b9a325518580d9d8b97ada138f"
     },
     {
       "name": "chat-preset-light",
@@ -1800,16 +1813,16 @@
       "path": "docs/ui/screenshots/presets-chat-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 216335,
-      "sha256": "7cb7148ad0dee334140196eed5db17d7f85a33642e0de6ad16c4ae6170f19b2e"
+      "bytes": 218148,
+      "sha256": "abc371d594dc9debacfac9a4519ce21433ca2b4d501d2e23e1c1b9102f024760"
     }
   ],
   "network": {
     "requestCount": 3,
     "requests": [
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/04-preset-system-and-management/dist/renderer/assets/index-B02EoYbR.js",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/04-preset-system-and-management/dist/renderer/assets/index-l22CCQUO.css",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/04-preset-system-and-management/dist/renderer/index.html"
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-Dc2XNG5S.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-R2F_exJg.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/index.html"
     ],
     "externalRequests": [],
     "mockModelRequestCount": 3,
@@ -1901,7 +1914,7 @@
       "ok": true
     },
     {
-      "name": "预设管理页：标题「预设与技巧管理」、预设/技巧页签与技巧占位",
+      "name": "预设管理页：标题「预设与技巧管理」、预设/技巧页签与技巧页签",
       "ok": true
     },
     {

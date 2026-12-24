@@ -1,4 +1,5 @@
 import type { Preset } from '../../shared/presets';
+import type { Skill } from '../../shared/skills';
 
 /**
  * 对话系统提示词拼装：基础提示词 + 可组合的预设/技能扩展点。
@@ -16,6 +17,8 @@ export interface SystemPromptContext {
   readonly threadId: string;
   /** 当前线程生效的预设；省略表示本次没有可用预设扩展。 */
   readonly preset?: Preset;
+  /** 本次用户手动调用的已启用技巧；省略表示未手动调用技巧。 */
+  readonly invokedSkill?: Skill | null;
 }
 
 export interface SystemPromptSection {

@@ -1,5 +1,6 @@
 // Ticket 03c 真机验收用本地 OpenAI 兼容流式服务：只监听 127.0.0.1，不访问外网、不需要真实 API Key。
 import http from 'node:http';
+import { writeSseEvent } from '../openai-mock/sse.mjs';
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -76,12 +77,10 @@ export async function startMockOpenAiServer({ onRequest } = {}) {
     });
     const send = (delta, finishReason = null) => {
       if (cancelled || res.destroyed) return;
-      res.write(
-        `data: ${JSON.stringify({
-          ...base,
-          choices: [{ index: 0, delta, finish_reason: finishReason }]
-        })}\n\n`
-      );
+      writeSseEvent(res, {
+        ...base,
+        choices: [{ index: 0, delta, finish_reason: finishReason }]
+      });
     };
     send({ role: 'assistant', content: '' });
     chunkTexts.forEach((chunk, chunkIndex) => {

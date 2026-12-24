@@ -7,12 +7,14 @@ import { TitleBar } from './components/TitleBar';
 import { TimerNoticeBanner } from './components/timer/TimerNoticeBanner';
 import { getUserFacingErrorMessage } from './error-message';
 import { PresetProvider } from './presets/PresetProvider';
+import { InspirationProvider } from './inspiration/InspirationProvider';
 import { HomePage } from './pages/HomePage';
+import { InspirationPage } from './pages/InspirationPage';
 import { LibraryPage } from './pages/LibraryPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { PresetManagementPage } from './presets/PresetManagementPage';
-import { InspirationPage } from './pages/SimplePlaceholderPage';
+import { SkillProvider } from './skills/SkillProvider';
 import { StatsPage } from './pages/StatsPage';
 import { TimerPage } from './pages/TimerPage';
 import { TodoPage } from './pages/TodoPage';
@@ -157,36 +159,40 @@ function WorkbenchShell(): React.JSX.Element {
 
   return (
     <PresetProvider>
-      <TodoProvider>
-        <ChatProvider snapshot={snapshot}>
-          <div className="app-backdrop">
-            <div className="window-frame">
-              <TitleBar />
-              <div className="app-body">
-                <Sidebar snapshot={snapshot} route={route} actions={actions} />
-                <main className="app-main">{renderRoute(route, snapshot, actions)}</main>
-              </div>
-              {/* 提示层位于标题栏下方的内容区：transform 建立 fixed 包含块，避免全局计时提示遮挡标题栏窗口按钮。 */}
-              <div
-                style={{
-                  position: 'fixed',
-                  top: 'var(--titlebar-height)',
-                  right: 0,
-                  bottom: 0,
-                  left: 0,
-                  zIndex: 70,
-                  pointerEvents: 'none',
-                  transform: 'translateZ(0)'
-                }}
-              >
-                <div style={{ pointerEvents: 'auto' }}>
-                  <TimerNoticeBanner />
+      <SkillProvider>
+        <TodoProvider>
+          <ChatProvider snapshot={snapshot}>
+            <InspirationProvider>
+              <div className="app-backdrop">
+                <div className="window-frame">
+                  <TitleBar />
+                  <div className="app-body">
+                    <Sidebar snapshot={snapshot} route={route} actions={actions} />
+                    <main className="app-main">{renderRoute(route, snapshot, actions)}</main>
+                  </div>
+                  {/* 提示层位于标题栏下方的内容区：transform 建立 fixed 包含块，避免全局计时提示遮挡标题栏窗口按钮。 */}
+                  <div
+                    style={{
+                      position: 'fixed',
+                      top: 'var(--titlebar-height)',
+                      right: 0,
+                      bottom: 0,
+                      left: 0,
+                      zIndex: 70,
+                      pointerEvents: 'none',
+                      transform: 'translateZ(0)'
+                    }}
+                  >
+                    <div style={{ pointerEvents: 'auto' }}>
+                      <TimerNoticeBanner />
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
-        </ChatProvider>
-      </TodoProvider>
+            </InspirationProvider>
+          </ChatProvider>
+        </TodoProvider>
+      </SkillProvider>
     </PresetProvider>
   );
 }
