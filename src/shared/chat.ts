@@ -1,4 +1,7 @@
 import type { Mode } from './domain';
+import type { ChatAttachment, ChatAttachmentInput } from './attachments';
+
+export { MAX_CHAT_ATTACHMENTS } from './attachments';
 
 export const MAX_THREAD_TITLE_LENGTH = 60;
 export const MAX_CHAT_MESSAGE_LENGTH = 20000;
@@ -15,8 +18,15 @@ export type ChatErrorCode =
   | 'model-config'
   | 'unknown';
 
-/** 用户通过 @/选择器主动附加的资料引用（仅元数据，不含资料正文）。 */
+export type ChatReferenceKind = 'library' | 'attachment' | 'dossier';
+
+/** 学习档案引用固定使用该条目 ID（由当前工作区的学习档案.md 提供内容）。 */
+export const DOSSIER_REFERENCE_ID = 'dossier';
+export const DOSSIER_REFERENCE_TITLE = '学习档案';
+
+/** 用户通过 @/选择器主动附加的引用（仅元数据，不含正文）。省略 kind 视为资料库资料。 */
 export interface ChatReference {
+  kind?: ChatReferenceKind;
   entryId: string;
   locator?: string;
 }
@@ -33,6 +43,8 @@ export interface ChatMessage {
   errorMessage?: string;
   /** 用户消息携带的显式资料引用，用于本轮检索与失败重试；助手消息不保存资料正文。 */
   references?: ChatReference[];
+  /** 用户消息携带并已落盘到当前工作区的附件元数据（二进制不进入线程快照）。 */
+  attachments?: ChatAttachment[];
 }
 
 export interface ChatThread {

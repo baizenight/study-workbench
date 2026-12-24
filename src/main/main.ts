@@ -47,6 +47,7 @@ import { registerChatIpc } from './backend/chat-ipc';
 import { HomePresetEntryService } from './backend/home-preset-entry';
 import { registerHomePresetIpc } from './backend/home-preset-ipc';
 import { createAiSdkAgentRuntime } from './backend/ai-sdk-agent-runtime';
+import { FileChatAttachmentStore } from './backend/attachment-store';
 import { createDefaultModeRegistry } from './backend/mode-runtime';
 import { FileThreadRepository } from './backend/thread-repository';
 import { appShutdownCoordinator } from './shutdown';
@@ -138,7 +139,8 @@ function createChatService(
   workbenchStore: WorkbenchStore,
   activePresetStore: PresetStore,
   activeSkillStore: SkillStore,
-  artifacts: ArtifactService
+  artifacts: ArtifactService,
+  workspaceFiles: WorkspaceFileService
 ): ChatService {
   return new ChatService({
     repository: new FileThreadRepository({
@@ -157,6 +159,13 @@ function createChatService(
         const digest = await workbenchStore.readLibraryDigest({ ...scope, entryId });
         return digest.markdown;
       }
+    },
+    attachmentStore: new FileChatAttachmentStore({
+      resolveWorkspaceRoot: (scope) => workbenchStore.resolveWorkspaceRoot(scope)
+    }),
+    resolveDossier: async (scope) => {
+      const file = await workspaceFiles.readMarkdownFile({ ...scope, path: '学习档案.md' });
+      return file.content;
     },
     resolveSkills: async () => (await activeSkillStore.getSnapshot()).skills,
     hasModelConfig: async (configId) => {
@@ -257,7 +266,8 @@ async function openBackendResources(): Promise<WorkbenchStore> {
       workbenchStore,
       activePresetStore,
       activeSkillStore,
-      artifactService
+      artifactService,
+      workspaceFileService!
     );
   }
   if (!homePresetEntryService) {

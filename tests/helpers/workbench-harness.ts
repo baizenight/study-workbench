@@ -36,6 +36,7 @@ import {
 import { openSkillStore, type SkillStore } from '../../src/main/backend/skill-store';
 import { registerSkillIpc } from '../../src/main/backend/skill-ipc';
 import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
+import { FileChatAttachmentStore } from '../../src/main/backend/attachment-store';
 import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
 import { DataManagementService } from '../../src/main/backend/data-management';
 import { registerDataManagementIpc } from '../../src/main/backend/data-management-ipc';
@@ -251,6 +252,12 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
         readDigest: async (scope, entryId) =>
           (await store.readLibraryDigest({ ...scope, entryId })).markdown
       },
+      attachmentStore: new FileChatAttachmentStore({
+        resolveWorkspaceRoot: (scope) => store.resolveWorkspaceRoot(scope),
+        ...(options.chatMakeId ? { makeId: options.chatMakeId } : {})
+      }),
+      resolveDossier: async (scope) =>
+        (await workspaceFileService.readMarkdownFile({ ...scope, path: '学习档案.md' })).content,
       resolveSkills: async () => (await skillStore.getSnapshot()).skills,
       ...(options.resolveModelFromStore
         ? {

@@ -21,7 +21,8 @@ type User = ReturnType<typeof userEvent.setup>;
 
 const OPENAI_BASE_URL = 'https://api.openai.com/v1';
 const NO_MODEL_GUIDANCE = '尚未配置模型，请先在「个人 → 模型设置」中配置模型。';
-const ATTACH_PLACEHOLDER_HINT = '附件将在后续版本接入。';
+const ATTACH_PLACEHOLDER_HINT =
+  '支持图片/文本附件，可拖拽文件或粘贴截图；引用资料、段落或学习档案请点右侧引用按钮。';
 const BUILTIN_PRESET_NAMES = ['通用', '数学', '语言', '计算机', '水课'];
 
 interface CapturingRuntime {
@@ -172,7 +173,7 @@ describe('Composer 预设与模型选择器及切换', () => {
     const select = getModelSelect();
     expect(select).toBeDisabled();
     expect(within(select).getAllByRole('option')).toHaveLength(1);
-    expect(within(getMain()).getByRole('button', { name: '添加附件（即将上线）' })).toBeDisabled();
+    expect(within(getMain()).getByRole('button', { name: '添加附件' })).toBeEnabled();
     const presetSelect = getPresetSelect();
     await waitFor(() => expect(presetSelect).toBeEnabled());
     expect(presetSelect).toHaveValue(DEFAULT_PRESET_ID);
@@ -248,7 +249,8 @@ describe('Composer 预设与模型选择器及切换', () => {
       providerTemplateId: 'openai',
       baseUrl: OPENAI_BASE_URL,
       model: 'gpt-4o',
-      apiKey: 'sk-test-SECRET-B'
+      apiKey: 'sk-test-SECRET-B',
+      capabilities: []
     });
     expect(request.systemPrompt).toContain(CHAT_BASE_SYSTEM_PROMPT);
     expect(request.messages).toEqual([{ role: 'user', content: '第一条消息' }]);

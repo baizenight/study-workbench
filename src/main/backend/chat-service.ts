@@ -8,6 +8,7 @@ import type {
   ChatThread
 } from '../../shared/chat';
 import { DEFAULT_THREAD_TITLE } from '../../shared/chat';
+import type { ChatAttachment } from '../../shared/attachments';
 import { isMode, type Mode } from '../../shared/domain';
 import {
   DEFAULT_PRESET_ID,
@@ -18,13 +19,16 @@ import {
 import type { Skill } from '../../shared/skills';
 import type { AgentRuntimeMessage, ChatModelResolver } from './agent-runtime';
 import type { ArtifactToolStore } from './builtin-tools';
+import type { ChatAttachmentStore } from './attachment-store';
 import {
   buildRuntimeMessages,
   cloneMessage,
   cloneState,
   cloneThread,
+  collectMessageAttachments,
   findThread,
   formatScopeKey,
+  normalizeAttachmentInputs,
   normalizeChatReferences,
   normalizeContent,
   normalizeCreateTitle,
@@ -40,6 +44,12 @@ import {
 } from './chat-domain';
 import { ChatRunManager } from './chat-run-manager';
 import { ChatStateStore } from './chat-state-store';
+import {
+  buildAttachmentMaterial,
+  buildDossierMaterial,
+  detectExtraReferenceFocus,
+  type FocusedMaterial
+} from './material-references';
 import { buildPresetPromptSections } from './preset-prompt';
 import {
   createRetrievalTurn,
@@ -48,7 +58,12 @@ import {
   type ChatLibraryResolver,
   type RetrievalTurn
 } from './reference-retrieval';
-import { libraryListFailedError, referenceNotFoundError } from './reference-errors';
+import { describeError } from './error-utils';
+import {
+  libraryListFailedError,
+  ReferenceRetrievalError,
+  referenceNotFoundError
+} from './reference-errors';
 import {
   buildManualSkillPromptSections,
   MANUAL_SKILL_SELECTION_ERROR,
@@ -106,6 +121,10 @@ export interface ChatServiceOptions {
   systemPromptAssembler?: SystemPromptAssembler;
   /** 当前工作区资料库解析器（文件名/标题触发判断与按需检索）；省略时资料检索工具不可用。 */
   resolveLibrary?: ChatLibraryResolver;
+  /** 当前工作区附件存储（落盘/读取/失败清理）；省略时无法发送或重放附件。 */
+  attachmentStore?: ChatAttachmentStore;
+  /** 读取当前工作区《学习档案.md》正文；仅在用户显式引用学习档案时调用。 */
+  resolveDossier?: (scope: ChatScope) => Promise<string>;
   /** 工作区产物文件写入端口；提供时 save_artifact 工具可用（仍受 artifact-write 权限控制）。 */
   artifactStore?: ArtifactToolStore;
   makeId?: () => string;
@@ -125,9 +144,12 @@ export class ChatService {
   private readonly resolveSkills?: ChatSkillResolver;
   private readonly systemPromptAssembler?: SystemPromptAssembler;
   private readonly resolveLibrary?: ChatLibraryResolver;
+  private readonly attachmentStore?: ChatAttachmentStore;
+  private readonly resolveDossier?: ChatServiceOptions['resolveDossier'];
   private readonly artifactStore?: ArtifactToolStore;
   private readonly makeId: () => string;
   private readonly now: () => string;
+  private readonly onWarning?: (warning: string) => void;
   private readonly store: ChatStateStore;
   private readonly runs: ChatRunManager;
   private readonly scopeOps = new Map<string, Promise<void>>();
@@ -143,9 +165,12 @@ export class ChatService {
     this.resolveSkills = options.resolveSkills;
     this.systemPromptAssembler = options.systemPromptAssembler;
     this.resolveLibrary = options.resolveLibrary;
+    this.attachmentStore = options.attachmentStore;
+    this.resolveDossier = options.resolveDossier;
     this.artifactStore = options.artifactStore;
     this.makeId = options.makeId ?? randomUUID;
     this.now = options.now ?? (() => new Date().toISOString());
+    this.onWarning = options.onWarning;
     this.store =
       options.store ??
       new ChatStateStore({
@@ -320,7 +345,10 @@ export class ChatService {
   async sendMessage(input: unknown): Promise<ChatSnapshot> {
     const record = requireRecord(input);
     const { scope: rawScope, threadId } = parseThreadRequest(record);
-    const content = normalizeContent(record.content);
+    const attachmentInputs = normalizeAttachmentInputs(record.attachments);
+    const content = normalizeContent(record.content, {
+      allowEmpty: attachmentInputs.length > 0
+    });
     const references = normalizeChatReferences(record.references);
     const manualSkillId = parseManualSkillId(record.skillId);
     const scope = await this.resolveScope(rawScope);
@@ -331,68 +359,109 @@ export class ChatService {
       const threadBefore = findThread(currentThreadState, threadId);
       const preset = await this.resolvePresetForThread(threadBefore);
       const { autoSkills, invokedSkill } = await this.resolveRequestSkills(preset, manualSkillId);
-      const prepared = await this.prepareTurn({
-        scope,
-        modeChat,
-        threadId,
-        preset,
-        content,
-        references,
-        autoSkills,
-        invokedSkill
-      });
-      const now = this.now();
-      const userMessage: ChatMessage = {
-        id: this.makeId(),
-        role: 'user',
-        content,
-        status: 'complete',
-        createdAt: now,
-        ...(references.length > 0 ? { references } : {})
-      };
-      const assistantMessage: ChatMessage = {
-        id: this.makeId(),
-        role: 'assistant',
-        content: '',
-        status: 'streaming',
-        createdAt: now,
-        attempt: 1,
-        replyToMessageId: userMessage.id
-      };
-      let runtimeMessages: AgentRuntimeMessage[] = [];
-      let modelConfigId: string | null = null;
-      const state = await this.store.mutate(scope, (current) => {
-        this.assertNoActiveRun(scope, threadId);
-        const thread = findThread(current, threadId);
-        modelConfigId = thread.modelConfigId ?? prepared.presetModelConfigId;
-        runtimeMessages = buildRuntimeMessages([...thread.messages, userMessage]);
-        const nextMessages = [
-          ...thread.messages.map((message) => cloneMessage(message)),
-          cloneMessage(userMessage),
-          cloneMessage(assistantMessage)
-        ];
-        const nextThread = {
-          ...cloneThread(thread),
-          messages: nextMessages,
-          updatedAt: now
+      let savedAttachments: ChatAttachment[] = [];
+      if (attachmentInputs.length > 0) {
+        if (!this.attachmentStore) throw new Error('附件功能不可用');
+        try {
+          savedAttachments = await this.attachmentStore.save(scope, attachmentInputs);
+        } catch (error) {
+          throw error instanceof Error ? error : new Error('保存附件失败');
+        }
+      }
+      let savedCleaned = false;
+      try {
+        let prepared: PreparedChatTurn;
+        try {
+          prepared = await this.prepareTurn({
+            scope,
+            modeChat,
+            threadId,
+            preset,
+            content,
+            references,
+            attachments: savedAttachments,
+            autoSkills,
+            invokedSkill
+          });
+        } catch (error) {
+          await this.removeAttachmentsQuietly(scope, savedAttachments);
+          throw error;
+        }
+        const now = this.now();
+        const userMessage: ChatMessage = {
+          id: this.makeId(),
+          role: 'user',
+          content,
+          status: 'complete',
+          createdAt: now,
+          ...(references.length > 0 ? { references } : {}),
+          ...(savedAttachments.length > 0 ? { attachments: savedAttachments } : {})
         };
-        return {
-          threads: current.threads.map((item) => (item.id === threadId ? nextThread : item)),
-          activeThreadId: current.activeThreadId ?? threadId
+        const assistantMessage: ChatMessage = {
+          id: this.makeId(),
+          role: 'assistant',
+          content: '',
+          status: 'streaming',
+          createdAt: now,
+          attempt: 1,
+          replyToMessageId: userMessage.id
         };
-      });
-      this.startRunForTurn({
-        scope,
-        threadId,
-        messageId: assistantMessage.id,
-        attempt: 1,
-        messages: runtimeMessages,
-        executor: modeChat.executor,
-        modelConfigId,
-        preset,
-        prepared
-      });
-      return toChatSnapshot(scope, state);
+        let bytesByAttachmentId: Map<string, Uint8Array>;
+        try {
+          bytesByAttachmentId = await this.loadAttachmentBytes(scope, [
+            ...collectMessageAttachments(threadBefore.messages),
+            ...savedAttachments
+          ]);
+        } catch (error) {
+          await this.removeAttachmentsQuietly(scope, savedAttachments);
+          savedCleaned = true;
+          throw error;
+        }
+        let runtimeMessages: AgentRuntimeMessage[] = [];
+        let modelConfigId: string | null = null;
+        const state = await this.store.mutate(scope, (current) => {
+          this.assertNoActiveRun(scope, threadId);
+          const thread = findThread(current, threadId);
+          modelConfigId = thread.modelConfigId ?? prepared.presetModelConfigId;
+          runtimeMessages = buildRuntimeMessages(
+            [...thread.messages, userMessage],
+            bytesByAttachmentId
+          );
+          const nextMessages = [
+            ...thread.messages.map((message) => cloneMessage(message)),
+            cloneMessage(userMessage),
+            cloneMessage(assistantMessage)
+          ];
+          const nextThread = {
+            ...cloneThread(thread),
+            messages: nextMessages,
+            updatedAt: now
+          };
+          return {
+            threads: current.threads.map((item) => (item.id === threadId ? nextThread : item)),
+            activeThreadId: current.activeThreadId ?? threadId
+          };
+        });
+        this.startRunForTurn({
+          scope,
+          threadId,
+          messageId: assistantMessage.id,
+          attempt: 1,
+          messages: runtimeMessages,
+          executor: modeChat.executor,
+          modelConfigId,
+          preset,
+          prepared
+        });
+        return toChatSnapshot(scope, state);
+      } catch (error) {
+        if (savedAttachments.length > 0 && !savedCleaned) {
+          // prepareTurn 或消息落盘前失败时清理已保存的附件，避免孤儿文件。
+          const persisted = await this.hasUserMessageWithAttachments(scope, threadId, savedAttachments);
+          if (!persisted) await this.removeAttachmentsQuietly(scope, savedAttachments);
+        }
+        throw error;
+      }
     });
   }
 
@@ -409,6 +478,7 @@ export class ChatService {
       const preset = await this.resolvePresetForThread(threadBefore);
       const retryPreview = resolveRetryTarget(threadBefore, targetMessageId);
       const retryReferences = normalizeChatReferences(retryPreview.userMessage.references);
+      const retryAttachments = retryPreview.userMessage.attachments ?? [];
       const { autoSkills, invokedSkill } = await this.resolveRequestSkills(preset, null);
       const prepared = await this.prepareTurn({
         scope,
@@ -417,9 +487,14 @@ export class ChatService {
         preset,
         content: retryPreview.userMessage.content,
         references: retryReferences,
+        attachments: retryAttachments,
         autoSkills,
         invokedSkill
       });
+      const retryBytes = await this.loadAttachmentBytes(
+        scope,
+        collectMessageAttachments(retryPreview.contextMessages)
+      );
       const now = this.now();
       const newMessageId = this.makeId();
       let attempt = 1;
@@ -431,7 +506,7 @@ export class ChatService {
         const resolved = resolveRetryTarget(thread, targetMessageId);
         modelConfigId = thread.modelConfigId ?? prepared.presetModelConfigId;
         attempt = (resolved.target.attempt ?? 1) + 1;
-        runtimeMessages = buildRuntimeMessages(resolved.contextMessages);
+        runtimeMessages = buildRuntimeMessages(resolved.contextMessages, retryBytes);
         const assistantMessage: ChatMessage = {
           id: newMessageId,
           role: 'assistant',
@@ -532,6 +607,7 @@ export class ChatService {
     preset: Preset | null;
     content: string;
     references: readonly ChatReference[];
+    attachments: readonly ChatAttachment[];
     autoSkills: Skill[];
     invokedSkill: Skill | null;
   }): Promise<PreparedChatTurn> {
@@ -544,6 +620,7 @@ export class ChatService {
       input.scope,
       input.content,
       input.references,
+      input.attachments,
       input.preset
     );
     return {
@@ -602,27 +679,132 @@ export class ChatService {
     scope: ChatScope,
     content: string,
     references: readonly ChatReference[],
+    attachments: readonly ChatAttachment[],
     preset: Preset | null
   ): Promise<RetrievalTurn | null> {
     if (!isLibrarySearchEnabled(preset)) return null;
-    if (!this.resolveLibrary) {
-      if (references.length > 0) throw referenceNotFoundError();
-      return null;
-    }
+    const libraryReferences = references.filter(
+      (reference) => reference.kind === undefined || reference.kind === 'library'
+    );
+    if (!this.resolveLibrary && libraryReferences.length > 0) throw referenceNotFoundError();
     if (references.length === 0 && isMethodConsultationOnly(content)) return null;
-    let entries;
-    try {
-      entries = await this.resolveLibrary.listEntries(scope);
-    } catch (error) {
-      throw libraryListFailedError(error);
+
+    let libraryEntries: Awaited<ReturnType<ChatLibraryResolver['listEntries']>> = [];
+    if (this.resolveLibrary) {
+      try {
+        libraryEntries = await this.resolveLibrary.listEntries(scope);
+      } catch (error) {
+        throw libraryListFailedError(error);
+      }
     }
-    const trigger = detectReferenceTrigger(content, references, entries);
-    if (!trigger.triggered) return null;
+    const libraryTrigger = detectReferenceTrigger(content, libraryReferences, libraryEntries);
+    const extra = detectExtraReferenceFocus(content, references, attachments);
+    const triggered = libraryTrigger.triggered || extra.attachmentFocus.length > 0 || extra.dossierFocus !== null;
+    if (!triggered) return null;
+
+    const now = this.now();
+    const synthetic: FocusedMaterial[] = [];
+    if (extra.dossierFocus) {
+      let markdown: string;
+      try {
+        if (!this.resolveDossier) throw new Error('学习档案读取端口不可用');
+        markdown = await this.resolveDossier(scope);
+      } catch (error) {
+        throw new ReferenceRetrievalError(
+          'library-read-failed',
+          `读取学习档案失败：${describeError(error)}`
+        );
+      }
+      synthetic.push(buildDossierMaterial(markdown, now));
+    }
+    if (extra.attachmentFocus.length > 0) {
+      const byId = new Map(attachments.map((attachment) => [attachment.id, attachment]));
+      for (const focus of extra.attachmentFocus) {
+        const attachment = byId.get(focus.entryId);
+        if (!attachment) throw referenceNotFoundError();
+        let text: string | null = null;
+        if (attachment.kind === 'text') {
+          if (!this.attachmentStore) throw new ReferenceRetrievalError('library-read-failed', '读取附件失败：附件功能不可用');
+          const bytes = await this.attachmentStore.read(scope, attachment);
+          text = new TextDecoder('utf-8').decode(bytes);
+        }
+        synthetic.push(buildAttachmentMaterial(attachment, text, now));
+      }
+    }
+
+    const entries = [...libraryEntries, ...synthetic.map((item) => item.entry)];
+    const trigger = {
+      ...libraryTrigger,
+      triggered: true,
+      focused: [
+        ...libraryTrigger.focused,
+        ...extra.attachmentFocus,
+        ...(extra.dossierFocus ? [extra.dossierFocus] : [])
+      ]
+    };
+    const syntheticMarkdown = new Map(synthetic.map((item) => [item.entry.id, item.markdown]));
+    const allowedEntryIds = [
+      ...(libraryTrigger.allowAllEntries ? libraryEntries.map((entry) => entry.id) : []),
+      ...trigger.focused.map((focus) => focus.entryId)
+    ];
     return createRetrievalTurn({
       entries,
       trigger,
-      readDigest: (entryId) => this.resolveLibrary!.readDigest(scope, entryId)
+      allowedEntryIds,
+      readDigest: async (entryId) => {
+        const material = syntheticMarkdown.get(entryId);
+        if (material !== undefined) return material;
+        if (!this.resolveLibrary) throw referenceNotFoundError();
+        return this.resolveLibrary.readDigest(scope, entryId);
+      }
     });
+  }
+
+  private async removeAttachmentsQuietly(
+    scope: ChatScope,
+    attachments: readonly ChatAttachment[]
+  ): Promise<void> {
+    if (attachments.length === 0 || !this.attachmentStore) return;
+    try {
+      await this.attachmentStore.remove(scope, attachments);
+    } catch (error) {
+      this.onWarning?.(`清理附件失败：${describeError(error)}`);
+    }
+  }
+
+  private async loadAttachmentBytes(
+    scope: ChatScope,
+    attachments: readonly ChatAttachment[]
+  ): Promise<Map<string, Uint8Array>> {
+    const bytes = new Map<string, Uint8Array>();
+    if (attachments.length === 0) return bytes;
+    if (!this.attachmentStore) throw new Error('附件功能不可用');
+    for (const attachment of attachments) {
+      if (bytes.has(attachment.id)) continue;
+      bytes.set(attachment.id, await this.attachmentStore.read(scope, attachment));
+    }
+    return bytes;
+  }
+
+  private async hasUserMessageWithAttachments(
+    scope: ChatScope,
+    threadId: string,
+    attachments: readonly ChatAttachment[]
+  ): Promise<boolean> {
+    if (attachments.length === 0) return false;
+    try {
+      const state = await this.store.get(scope);
+      const thread = state.threads.find((item) => item.id === threadId);
+      if (!thread) return false;
+      const ids = new Set(attachments.map((attachment) => attachment.id));
+      return thread.messages.some(
+        (message) =>
+          message.role === 'user' &&
+          (message.attachments ?? []).some((attachment) => ids.has(attachment.id))
+      );
+    } catch {
+      return false;
+    }
   }
 
   private async resolveScope(rawScope: ChatScope): Promise<ChatScope> {

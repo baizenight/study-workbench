@@ -1,0 +1,133 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-24T11:59:02.393Z",
+  "durationMs": 6007,
+  "script": "scripts/verify-ticket19-ui.mjs",
+  "command": "node scripts/verify-ticket19-ui.mjs --skip-build",
+  "viewport": {
+    "width": 1512,
+    "height": 982,
+    "devicePixelRatio": 1
+  },
+  "screenshots": [
+    {
+      "theme": "dark",
+      "path": "docs/ui/screenshots/ticket19-dossier-editor-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 189544,
+      "sha256": "469e5857034cdb93bcf23ae6385c737251dbebafb236b1a0a23ce5de04e020e0"
+    },
+    {
+      "theme": "dark",
+      "path": "docs/ui/screenshots/ticket19-attachments-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 214471,
+      "sha256": "60a5872ac6541c7cb69c216a9b6d85a4828c595a6bb32fb30cb4a6e7bf2d3802"
+    },
+    {
+      "theme": "light",
+      "path": "docs/ui/screenshots/ticket19-reference-light-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 232436,
+      "sha256": "e8e31bce5a882bb2cac09e6da3760a2259e77d33b8c18dd3ba8e5ca0ad45d147"
+    }
+  ],
+  "checks": [
+    {
+      "name": "构建并校验产物",
+      "ok": true
+    },
+    {
+      "name": "配置视觉模型并进入工作区，学习档案模板已存在（复用编辑器）",
+      "ok": true
+    },
+    {
+      "name": "经附件入口添加截图并发送：待发送展示、消息持久化、模拟服务请求体包含 image_url/base64",
+      "ok": true
+    },
+    {
+      "name": "未引用学习档案时请求体不含档案私有内容；引用段落后进入本轮请求并带出处",
+      "ok": true
+    },
+    {
+      "name": "页面无外部请求、异常、控制台错误或日志错误",
+      "ok": true
+    }
+  ],
+  "dossierEditorDark": {
+    "theme": "dark",
+    "path": "docs/ui/screenshots/ticket19-dossier-editor-dark-1512x982.png",
+    "width": 1512,
+    "height": 982,
+    "bytes": 189544,
+    "sha256": "469e5857034cdb93bcf23ae6385c737251dbebafb236b1a0a23ce5de04e020e0"
+  },
+  "dossierTemplate": {
+    "path": "学习档案.md",
+    "initialTemplate": true,
+    "editorReused": true
+  },
+  "attachmentsDark": {
+    "theme": "dark",
+    "path": "docs/ui/screenshots/ticket19-attachments-dark-1512x982.png",
+    "width": 1512,
+    "height": 982,
+    "bytes": 214471,
+    "sha256": "60a5872ac6541c7cb69c216a9b6d85a4828c595a6bb32fb30cb4a6e7bf2d3802"
+  },
+  "imageAttachment": {
+    "requestIndex": 2,
+    "hasImageContentPart": true,
+    "bodyContainsImageUrlOrBase64": true,
+    "persistedAttachment": {
+      "id": "88a485c8-a0b3-4944-bad0-a49b0a15d124",
+      "name": "screenshot.png",
+      "mimeType": "image/png",
+      "size": 68,
+      "kind": "image"
+    }
+  },
+  "referenceLight": {
+    "theme": "light",
+    "path": "docs/ui/screenshots/ticket19-reference-light-1512x982.png",
+    "width": 1512,
+    "height": 982,
+    "bytes": 232436,
+    "sha256": "e8e31bce5a882bb2cac09e6da3760a2259e77d33b8c18dd3ba8e5ca0ad45d147"
+  },
+  "dossierInjectionBoundary": {
+    "unreferencedRequestContainsSecret": false,
+    "unreferencedRequestHasLibrarySearchTool": false,
+    "referencedRequestInjectsRules": true,
+    "referencedRequestHasLibrarySearchTool": true,
+    "toolResultContainsUntrustedNotice": true,
+    "assistantCitation": "《学习档案》· 第 2 段",
+    "persistedReferences": [
+      {
+        "entryId": "dossier",
+        "kind": "dossier",
+        "locator": "第 2 段"
+      }
+    ]
+  },
+  "network": {
+    "requests": [
+      "blob:file:///be456d15-d5cd-40be-91ed-b56922df96be",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/19-attachments-mentions-and-dossier/dist/renderer/assets/index-BC4rTri9.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/19-attachments-mentions-and-dossier/dist/renderer/assets/index-gtn4S99U.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/19-attachments-mentions-and-dossier/dist/renderer/index.html"
+    ],
+    "externalRequests": [],
+    "mockModelRequests": 5
+  },
+  "diagnostics": {
+    "exceptions": [],
+    "consoleErrors": [],
+    "logErrors": [],
+    "dialogs": [],
+    "errors": []
+  }
+}

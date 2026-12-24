@@ -126,7 +126,8 @@ describe('对话模型解析 resolveChatModel', () => {
       providerTemplateId: 'deepseek',
       baseUrl: 'https://api.deepseek.com/v1',
       model: 'deepseek-chat',
-      apiKey: 'sk-deepseek-key'
+      apiKey: 'sk-deepseek-key',
+      capabilities: []
     } satisfies AgentRuntimeModelConfig);
     await expect(store.resolveChatModel(null)).resolves.toMatchObject({
       configId: deepseek.id,
@@ -140,7 +141,8 @@ describe('对话模型解析 resolveChatModel', () => {
       providerTemplateId: 'openai',
       baseUrl: 'https://api.openai.com/v1',
       model: 'gpt-4o-mini',
-      apiKey: 'sk-openai-key'
+      apiKey: 'sk-openai-key',
+      capabilities: []
     } satisfies AgentRuntimeModelConfig);
     await expect(store.resolveChatModel(deepseek.id)).resolves.toMatchObject({
       configId: deepseek.id,
@@ -279,7 +281,8 @@ describe('对话模型解析 resolveChatModel', () => {
       providerTemplateId: 'ollama',
       baseUrl: 'http://localhost:11434/v1',
       model: 'qwen2.5:7b',
-      apiKey: null
+      apiKey: null,
+      capabilities: []
     } satisfies AgentRuntimeModelConfig);
     await expect(store.resolveChatModel(null)).resolves.toMatchObject({
       configId: ollama.id,

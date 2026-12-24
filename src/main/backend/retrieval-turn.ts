@@ -65,6 +65,8 @@ export function createRetrievalTurn(input: {
   entries: readonly LibraryEntry[];
   trigger: ReferenceTriggerResult;
   readDigest: (entryId: string) => Promise<string>;
+  /** 本轮允许检索的条目白名单；省略时按 allowAllEntries/focused 推导。用于确保未显式引用的学习档案/附件不被 all 模式带入。 */
+  allowedEntryIds?: readonly string[];
 }): RetrievalTurn {
   const { entries, trigger, readDigest } = input;
   const entryById = new Map(entries.map((entry) => [entry.id, entry]));
@@ -102,6 +104,7 @@ export function createRetrievalTurn(input: {
   };
 
   const allowedEntryIds = (): string[] => {
+    if (input.allowedEntryIds !== undefined) return [...input.allowedEntryIds];
     if (trigger.allowAllEntries) {
       return entries.map((entry) => entry.id);
     }

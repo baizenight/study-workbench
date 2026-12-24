@@ -20,7 +20,10 @@ import {
 import {
   AgentRuntimeError,
   isAbortError,
+  messagesContainImageAttachment,
+  visionCapabilityMissingMessage,
   type AgentRuntime,
+  type AgentRuntimeMessage,
   type AgentRuntimeModelConfig,
   type AgentRuntimeRequest
 } from './agent-runtime';
@@ -262,6 +265,47 @@ function normalizeFailure(error: unknown): Error {
   return new AgentRuntimeError('unknown');
 }
 
+/**
+ * 把主进程运行时消息转为 AI SDK 消息：
+ * - 无附件的消息保持纯字符串 content，既有请求体不变；
+ * - 带图片附件的用户消息使用多模态 content parts（image 为二进制，由服务商编码为 base64）；
+ * - 文本附件以内联不可信文本片段随消息送入本轮请求。
+ */
+function toModelMessages(messages: readonly AgentRuntimeMessage[]): ModelMessage[] {
+  return messages.map((message) => {
+    if (message.role === 'assistant') {
+      return { role: 'assistant', content: message.content };
+    }
+    const attachments = message.attachments ?? [];
+    if (attachments.length === 0) {
+      return { role: 'user', content: message.content };
+    }
+    const parts: Array<
+      | { type: 'text'; text: string }
+      | { type: 'image'; image: Uint8Array; mediaType: string }
+    > = [];
+    if (message.content.trim().length > 0) {
+      parts.push({ type: 'text', text: message.content });
+    }
+    for (const attachment of attachments) {
+      if (attachment.kind === 'image') {
+        parts.push({
+          type: 'image',
+          image: attachment.bytes,
+          mediaType: attachment.mimeType
+        });
+      } else {
+        const text = new TextDecoder('utf-8').decode(attachment.bytes);
+        parts.push({
+          type: 'text',
+          text: `[附件「${attachment.name}」内容]\n${text}`
+        });
+      }
+    }
+    return { role: 'user', content: parts };
+  });
+}
+
 /** 仅当本次请求提供了应用内工具时才注入 AI SDK tools，保持无工具请求体不变。 */
 function createAiSdkTools(request: AgentRuntimeRequest): ToolSet | undefined {
   const definitions = request.tools ?? [];
@@ -305,6 +349,15 @@ export function createAiSdkAgentRuntime(
         throw new AgentRuntimeError('model-config');
       }
       const resolved = resolveModelConfig(modelConfig);
+      if (
+        messagesContainImageAttachment(request.messages) &&
+        !(modelConfig.capabilities ?? []).includes('vision')
+      ) {
+        throw new AgentRuntimeError(
+          'model-config',
+          visionCapabilityMissingMessage(modelConfig.name)
+        );
+      }
       const controller = new AbortController();
       const onAbort = (): void => controller.abort();
       request.signal.addEventListener('abort', onAbort, { once: true });
@@ -332,11 +385,7 @@ export function createAiSdkAgentRuntime(
           }
         });
 
-        const messages: ModelMessage[] = request.messages.map((message) =>
-          message.role === 'assistant'
-            ? { role: 'assistant', content: message.content }
-            : { role: 'user', content: message.content }
-        );
+        const messages: ModelMessage[] = toModelMessages(request.messages);
 
         const result = await agent.stream({
           messages,

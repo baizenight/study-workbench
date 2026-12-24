@@ -1,11 +1,19 @@
+import type { ChatAttachment } from '../../shared/attachments';
 import { chatErrorMessage, type ChatErrorCode, type ChatScope } from '../../shared/chat';
+import type { ModelCapability } from '../../shared/domain';
 import type { Preset, ToolPermissions } from '../../shared/presets';
 import type { Skill } from '../../shared/skills';
 import type { ProviderTemplateId } from '../../shared/providers';
 
+/** 运行时消息携带的附件（含从当前工作区读取的二进制，仅主进程内使用，绝不透传渲染层）。 */
+export interface AgentRuntimeAttachment extends ChatAttachment {
+  bytes: Uint8Array;
+}
+
 export interface AgentRuntimeMessage {
   role: 'user' | 'assistant';
   content: string;
+  attachments?: AgentRuntimeAttachment[];
 }
 
 /**
@@ -19,6 +27,8 @@ export interface AgentRuntimeModelConfig {
   readonly baseUrl: string;
   readonly model: string;
   readonly apiKey: string | null;
+  /** 用户声明的模型能力（vision/audio）；省略视为未启用任何能力。 */
+  readonly capabilities?: ModelCapability[];
 }
 
 export type ChatModelResolver = (modelConfigId: string | null) => Promise<AgentRuntimeModelConfig>;
@@ -91,6 +101,20 @@ export class AgentRuntimeError extends Error {
     this.name = 'AgentRuntimeError';
     this.code = code;
   }
+}
+
+/** 图片附件缺少视觉能力时的统一可诊断错误文案。 */
+export function visionCapabilityMissingMessage(modelName: string): string {
+  const name = modelName.trim().length > 0 ? modelName.trim() : '当前模型';
+  return `模型「${name}」未启用视觉理解能力，无法理解图片附件，请在「个人 → 模型设置」中启用视觉理解或更换支持图片的模型`;
+}
+
+export function messagesContainImageAttachment(messages: readonly AgentRuntimeMessage[]): boolean {
+  return messages.some(
+    (message) =>
+      message.role === 'user' &&
+      (message.attachments ?? []).some((attachment) => attachment.kind === 'image')
+  );
 }
 
 export function isAbortError(error: unknown): boolean {

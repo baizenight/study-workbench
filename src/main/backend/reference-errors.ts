@@ -4,7 +4,8 @@ export type ReferenceRetrievalErrorCode =
   | 'reference-not-found'
   | 'library-list-failed'
   | 'reference-trigger-failed'
-  | 'library-read-failed';
+  | 'library-read-failed'
+  | 'attachment-not-found';
 
 export class ReferenceRetrievalError extends Error {
   readonly code: ReferenceRetrievalErrorCode;
