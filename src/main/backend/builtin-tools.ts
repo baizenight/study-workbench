@@ -17,8 +17,19 @@ import {
   validateDrawingSource,
   type DrawingKind
 } from '../../shared/drawings';
-import { isToolPermissionEnabled, normalizeTools, type ToolPermissions } from '../../shared/presets';
+import {
+  isToolPermissionEnabled,
+  normalizeTools,
+  type Preset,
+  type ToolPermissions
+} from '../../shared/presets';
+import type { Skill } from '../../shared/skills';
 import { validateSvgForStorage } from './svg-safety';
+import {
+  buildSkillToolDescription,
+  buildSkillToolResult,
+  skillToolName
+} from './skill-prompt';
 
 export const BUILTIN_TOOL_NAMES = Object.freeze({
   drawMermaid: 'draw_mermaid',
@@ -409,4 +420,38 @@ export function createBuiltinTools(options: CreateBuiltinToolsOptions): AgentRun
   }
 
   return tools;
+}
+
+export interface CreateSkillToolsOptions {
+  skills?: readonly Skill[];
+  preset?: Preset | null;
+  permissions?: ToolPermissions | unknown;
+}
+
+/** 仅当存在预设且预设启用至少一项工具时提供已启用自动技巧工具（fail-closed）。 */
+export function createSkillTools(options: CreateSkillToolsOptions): AgentRuntimeTool[] {
+  if (!options.preset) return [];
+  if (normalizeTools(options.permissions).length === 0) return [];
+  const builtinNames: ReadonlySet<string> = new Set(Object.values(BUILTIN_TOOL_NAMES));
+  const used = new Set<string>();
+  const tools: AgentRuntimeTool[] = [];
+  for (const skill of options.skills ?? []) {
+    if (!skill.enabled || skill.trigger !== 'auto') continue;
+    const name = skillToolName(skill);
+    if (used.has(name) || builtinNames.has(name)) continue;
+    used.add(name);
+    tools.push({
+      name,
+      description: buildSkillToolDescription(skill),
+      inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+      execute: async () => ({ output: buildSkillToolResult(skill, options.preset) })
+    });
+  }
+  return tools;
+}
+
+export function createRuntimeTools(
+  options: CreateBuiltinToolsOptions & CreateSkillToolsOptions
+): AgentRuntimeTool[] {
+  return [...createBuiltinTools(options), ...createSkillTools(options)];
 }

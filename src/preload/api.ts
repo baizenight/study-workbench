@@ -2,6 +2,7 @@ import type { ConnectionTestResult, Snapshot } from '../shared/domain';
 import type { ChatSnapshot, ChatStreamEvent } from '../shared/chat';
 import type { InspirationResponse } from '../shared/inspiration';
 import type { PresetExportFile, PresetSnapshot } from '../shared/presets';
+import type { SkillExportFile, SkillSnapshot } from '../shared/skills';
 import type { TimerSnapshot } from '../shared/timer';
 import type { TodoSnapshot } from '../shared/todo';
 import {
@@ -17,17 +18,21 @@ import {
   type CreateChatThreadRequest,
   type CreateModelConfigRequest,
   type CreatePresetRequest,
+  type CreateSkillRequest,
   type CreateTodoRequest,
   type CreateWorkspaceRequest,
   type DeleteModelConfigRequest,
   type DeletePresetRequest,
+  type DeleteSkillRequest,
   type DeleteSubjectRequest,
   type DeleteTodoRequest,
   type DeleteWorkspaceRequest,
   type ExportArtifactRequest,
   type ExportPresetRequest,
+  type ExportSkillRequest,
   type ImportLibraryFilesRequest,
   type ImportPresetRequest,
+  type ImportSkillRequest,
   type LibraryEntryRequest,
   type LibraryScopeRequest,
   type RenameChatThreadRequest,
@@ -35,6 +40,7 @@ import {
   type RenameSubjectRequest,
   type RenameWorkspaceRequest,
   type RestorePresetRequest,
+  type RestoreSkillRequest,
   type RetryChatMessageRequest,
   type SaveTimerSessionRequest,
   type SaveArtifactRequest,
@@ -51,6 +57,7 @@ import {
   type TestModelConnectionRequest,
   type UpdateModelConfigRequest,
   type UpdatePresetRequest,
+  type UpdateSkillRequest,
   type UpdateProfileRequest,
   type UpdateTimerSettingsRequest,
   type UpdateTodoRequest,
@@ -252,6 +259,20 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.importPreset, input) as Promise<PresetSnapshot>,
     exportPreset: (input: ExportPresetRequest) =>
       invoke(IPC_CHANNELS.exportPreset, input) as Promise<PresetExportFile>,
+    getSkillSnapshot: () =>
+      invoke(IPC_CHANNELS.getSkillSnapshot) as Promise<SkillSnapshot>,
+    createSkill: (input: CreateSkillRequest) =>
+      invoke(IPC_CHANNELS.createSkill, input) as Promise<SkillSnapshot>,
+    updateSkill: (input: UpdateSkillRequest) =>
+      invoke(IPC_CHANNELS.updateSkill, input) as Promise<SkillSnapshot>,
+    deleteSkill: (input: DeleteSkillRequest) =>
+      invoke(IPC_CHANNELS.deleteSkill, input) as Promise<SkillSnapshot>,
+    restoreSkill: (input: RestoreSkillRequest) =>
+      invoke(IPC_CHANNELS.restoreSkill, input) as Promise<SkillSnapshot>,
+    importSkill: (input: ImportSkillRequest) =>
+      invoke(IPC_CHANNELS.importSkill, input) as Promise<SkillSnapshot>,
+    exportSkill: (input: ExportSkillRequest) =>
+      invoke(IPC_CHANNELS.exportSkill, input) as Promise<SkillExportFile>,
     getWhiteNoiseSnapshot: () =>
       invoke(IPC_CHANNELS.getWhiteNoiseSnapshot) as Promise<WhiteNoiseSnapshot>,
     importWhiteNoiseFiles: (input: ImportWhiteNoiseFilesRequest) =>

@@ -34,7 +34,7 @@ export interface ChatActions {
   selectThread(threadId: string): Promise<ChatSnapshot>;
   selectModel(modelConfigId: string | null): Promise<ChatSnapshot>;
   selectPreset(presetId: string): Promise<ChatSnapshot>;
-  sendMessage(content: string): Promise<ChatSnapshot>;
+  sendMessage(content: string, skillId?: string | null): Promise<ChatSnapshot>;
   stopMessage(): Promise<ChatSnapshot>;
   retryMessage(messageId: string): Promise<ChatSnapshot>;
   reload(): Promise<void>;
@@ -51,6 +51,8 @@ export interface ChatContextValue {
   sending: boolean;
   runtimeError: string | null;
   clearRuntimeError(): void;
+  manualSkillId: string | null;
+  setManualSkillId(skillId: string | null): void;
 }
 
 const ChatContext = createContext<ChatContextValue | null>(null);
@@ -193,6 +195,12 @@ export function ChatProvider({
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
+  const [manualSkillId, setManualSkillIdState] = useState<string | null>(null);
+  const manualSkillIdRef = useRef<string | null>(null);
+  const setManualSkillId = useCallback((skillId: string | null) => {
+    manualSkillIdRef.current = skillId;
+    setManualSkillIdState(skillId);
+  }, []);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const clearRuntimeError = useCallback(() => setRuntimeError(null), []);
   const scopeRef = useRef<ChatScope | null>(scope);
@@ -291,12 +299,15 @@ export function ChatProvider({
             presetId
           })
         ),
-      sendMessage: (content) =>
+      sendMessage: (content, skillId) =>
         run((active) =>
           window.workbench.sendChatMessage({
             ...active,
             threadId: activeThreadId(scopeRef.current, chatSnapshot),
-            content
+            content,
+            ...(skillId !== undefined && skillId !== null && skillId.length > 0
+              ? { skillId }
+              : {})
           })
         ),
       stopMessage: () =>
@@ -336,7 +347,9 @@ export function ChatProvider({
     setRuntimeError(null);
     setSending(true);
     try {
-      await actionsRef.current?.sendMessage(content);
+      await actionsRef.current?.sendMessage(content, manualSkillIdRef.current);
+      manualSkillIdRef.current = null;
+      setManualSkillIdState(null);
     } catch (sendError) {
       const messageText = getUserFacingErrorMessage(sendError, FALLBACK_ACTION_ERROR);
       setRuntimeError(messageText);
@@ -380,7 +393,9 @@ export function ChatProvider({
       defaultModelConfigId,
       sending,
       runtimeError,
-      clearRuntimeError
+      clearRuntimeError,
+      manualSkillId,
+      setManualSkillId
     }),
     [
       scope,
@@ -392,7 +407,9 @@ export function ChatProvider({
       defaultModelConfigId,
       sending,
       runtimeError,
-      clearRuntimeError
+      clearRuntimeError,
+      manualSkillId,
+      setManualSkillId
     ]
   );
 

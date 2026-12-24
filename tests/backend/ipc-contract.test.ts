@@ -23,6 +23,8 @@ import {
   createInspirationSourceResolver
 } from '../../src/main/backend/inspiration-runtime';
 import { createMockInspirationModelClient } from '../../src/main/backend/inspiration-model-client';
+import { openSkillStore } from '../../src/main/backend/skill-store';
+import { registerSkillIpc } from '../../src/main/backend/skill-ipc';
 import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
 import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
@@ -152,6 +154,7 @@ describe('typed IPC 约定与 preload API', () => {
     const whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
     const artifactService = createTestArtifactService(dataRoot, store);
     const presetStore = await openPresetStore({ dataRoot });
+    const skillStore = await openSkillStore({ dataRoot });
     const workspaceFiles = new WorkspaceFileService({
       resolveWorkspaceRoot: (scope) => store.resolveWorkspaceRoot(scope)
     });
@@ -169,6 +172,7 @@ describe('typed IPC 约定与 preload API', () => {
     registerWhiteNoiseIpc(ipcMain, whiteNoiseStore, TRUST_ALL);
     registerArtifactIpc(ipcMain, artifactService, { ...TRUST_ALL, ...ARTIFACT_IPC_DEFAULTS });
     registerPresetIpc(ipcMain, presetStore, TRUST_ALL);
+    registerSkillIpc(ipcMain, skillStore, TRUST_ALL);
     registerWorkspaceFilesIpc(ipcMain, workspaceFiles, TRUST_ALL);
     registerInspirationIpc(ipcMain, inspirationService, TRUST_ALL);
 
@@ -458,6 +462,7 @@ describe('typed IPC 约定与 preload API', () => {
     const whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
     const artifactService = createTestArtifactService(dataRoot, store);
     const presetStore = await openPresetStore({ dataRoot });
+    const skillStore = await openSkillStore({ dataRoot });
     const workspaceFiles = new WorkspaceFileService({
       resolveWorkspaceRoot: (scope) => store.resolveWorkspaceRoot(scope)
     });
@@ -481,6 +486,7 @@ describe('typed IPC 约定与 preload API', () => {
       ...ARTIFACT_IPC_DEFAULTS
     });
     registerPresetIpc(ipcMain, presetStore, { isTrustedSender });
+    registerSkillIpc(ipcMain, skillStore, { isTrustedSender });
     registerWorkspaceFilesIpc(ipcMain, workspaceFiles, { isTrustedSender });
     registerInspirationIpc(ipcMain, inspirationService, { isTrustedSender });
     const rejection = '拒绝来自不受信任来源的请求';

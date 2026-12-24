@@ -2,7 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { ChatMessage, ChatScope, ChatSnapshot, ChatStreamEvent, ChatThread } from '../../shared/chat';
 import { DEFAULT_THREAD_TITLE } from '../../shared/chat';
 import { isMode, type Mode } from '../../shared/domain';
-import { DEFAULT_PRESET_ID, toolPermissionsFromPreset, type Preset } from '../../shared/presets';
+import {
+  DEFAULT_PRESET_ID,
+  toolPermissionsFromPreset,
+  type Preset
+} from '../../shared/presets';
+import type { Skill } from '../../shared/skills';
 import type { AgentRuntimeMessage, ChatModelResolver } from './agent-runtime';
 import type { ArtifactToolStore } from './builtin-tools';
 import {
@@ -27,6 +32,12 @@ import {
 import { ChatRunManager } from './chat-run-manager';
 import { ChatStateStore } from './chat-state-store';
 import { buildPresetPromptSections } from './preset-prompt';
+import {
+  buildManualSkillPromptSections,
+  MANUAL_SKILL_SELECTION_ERROR,
+  parseManualSkillId,
+  selectRuntimeAutoSkills
+} from './skill-prompt';
 import type { ModeChatRuntime, ModeRuntimeRegistry } from './mode-runtime';
 import {
   createSystemPromptAssembler,
@@ -39,6 +50,9 @@ import type { ThreadRepository } from './thread-repository';
 export type ChatPresetResolver = (
   presetId: string
 ) => Promise<Preset | null> | Preset | null;
+
+/** 读取技巧库全部技巧；ChatService 只把已启用技巧按触发方式送入运行时请求。 */
+export type ChatSkillResolver = () => Promise<Skill[]> | Skill[];
 
 export interface ChatServiceOptions {
   repository: ThreadRepository;
@@ -56,6 +70,8 @@ export interface ChatServiceOptions {
    * 未提供或解析不到预设时工具权限全部关闭（fail-closed）。
    */
   resolvePreset?: ChatPresetResolver;
+  /** 技巧解析器（读取技巧库）；提供后自动触发技巧作为工具、手动技巧按请求注入。 */
+  resolveSkills?: ChatSkillResolver;
   /** 系统提示词拼装器覆盖（测试用）；省略时按当前模式的基础提示词、模式扩展点与线程预设拼装。 */
   systemPromptAssembler?: SystemPromptAssembler;
   /** 工作区产物文件写入端口；提供时 save_artifact 工具可用（仍受 artifact-write 权限控制）。 */
@@ -74,6 +90,7 @@ export class ChatService {
   private readonly hasModelConfig?: ChatServiceOptions['hasModelConfig'];
   private readonly modes: ModeRuntimeRegistry<Mode>;
   private readonly resolvePreset?: ChatPresetResolver;
+  private readonly resolveSkills?: ChatSkillResolver;
   private readonly systemPromptAssembler?: SystemPromptAssembler;
   private readonly artifactStore?: ArtifactToolStore;
   private readonly makeId: () => string;
@@ -89,6 +106,7 @@ export class ChatService {
     this.hasModelConfig = options.hasModelConfig;
     this.modes = options.modes;
     this.resolvePreset = options.resolvePreset;
+    this.resolveSkills = options.resolveSkills;
     this.systemPromptAssembler = options.systemPromptAssembler;
     this.artifactStore = options.artifactStore;
     this.makeId = options.makeId ?? randomUUID;
@@ -254,6 +272,7 @@ export class ChatService {
     const record = requireRecord(input);
     const { scope: rawScope, threadId } = parseThreadRequest(record);
     const content = normalizeContent(record.content);
+    const manualSkillId = parseManualSkillId(record.skillId);
     const scope = await this.resolveScope(rawScope);
     return this.withScopeOp(scope, async () => {
       this.assertNoActiveRun(scope, threadId);
@@ -261,10 +280,12 @@ export class ChatService {
       const currentThreadState = await this.store.get(scope);
       const threadBefore = findThread(currentThreadState, threadId);
       const preset = await this.resolvePresetForThread(threadBefore);
+      const { autoSkills, invokedSkill } = await this.resolveRequestSkills(preset, manualSkillId);
       const toolPermissions = preset ? toolPermissionsFromPreset(preset) : [];
       const systemPrompt = await this.assembleSystemPrompt(modeChat, {
         threadId,
-        ...(preset ? { preset } : {})
+        ...(preset ? { preset } : {}),
+        ...(invokedSkill ? { invokedSkill } : {})
       });
       const presetModelConfigId = preset?.defaultModelConfigId ?? null;
       const now = this.now();
@@ -315,6 +336,8 @@ export class ChatService {
         executor: modeChat.executor,
         modelConfigId,
         systemPrompt,
+        autoSkills,
+        invokedSkill,
         ...(preset ? { preset } : {}),
         toolPermissions,
         ...(this.artifactStore ? { artifactStore: this.artifactStore } : {}),
@@ -335,6 +358,7 @@ export class ChatService {
       const currentThreadState = await this.store.get(scope);
       const threadBefore = findThread(currentThreadState, threadId);
       const preset = await this.resolvePresetForThread(threadBefore);
+      const { autoSkills, invokedSkill } = await this.resolveRequestSkills(preset, null);
       const toolPermissions = preset ? toolPermissionsFromPreset(preset) : [];
       const systemPrompt = await this.assembleSystemPrompt(modeChat, {
         threadId,
@@ -381,6 +405,8 @@ export class ChatService {
         executor: modeChat.executor,
         modelConfigId,
         systemPrompt,
+        autoSkills,
+        invokedSkill: null,
         ...(preset ? { preset } : {}),
         toolPermissions,
         ...(this.artifactStore ? { artifactStore: this.artifactStore } : {}),
@@ -481,12 +507,52 @@ export class ChatService {
             }
           };
 
+    const skills: SystemPromptExtensionPoint | undefined =
+      modeChat.skills || this.resolveSkills
+        ? {
+            collect: async (promptContext) => {
+              const sections = [];
+              if (modeChat.skills) {
+                sections.push(...(await modeChat.skills.collect(promptContext)));
+              }
+              if (this.resolveSkills && promptContext.invokedSkill) {
+                sections.push(...buildManualSkillPromptSections(promptContext.invokedSkill));
+              }
+              return sections;
+            }
+          }
+        : undefined;
+
     const assembler = createSystemPromptAssembler({
       basePrompt: modeChat.basePrompt,
       ...(presets ? { presets } : {}),
-      ...(modeChat.skills ? { skills: modeChat.skills } : {})
+      ...(skills ? { skills } : {})
     });
     return assembler(context);
+  }
+
+  private async resolveRequestSkills(
+    preset: Preset | null,
+    manualSkillId: string | null
+  ): Promise<{ autoSkills: Skill[]; invokedSkill: Skill | null }> {
+    if (!this.resolveSkills) {
+      if (manualSkillId !== null) throw new Error(MANUAL_SKILL_SELECTION_ERROR);
+      return { autoSkills: [], invokedSkill: null };
+    }
+    const skills = await this.resolveSkills();
+    const invokedSkill =
+      manualSkillId === null
+        ? null
+        : (skills.find(
+            (skill) => skill.id === manualSkillId && skill.enabled
+          ) ?? null);
+    if (manualSkillId !== null && invokedSkill === null) {
+      throw new Error(MANUAL_SKILL_SELECTION_ERROR);
+    }
+    return {
+      autoSkills: selectRuntimeAutoSkills(skills, preset),
+      invokedSkill
+    };
   }
 
   private async withScopeOp<T>(scope: ChatScope, task: () => Promise<T>): Promise<T> {

@@ -33,6 +33,8 @@ import {
   createMockInspirationModelClient,
   type InspirationModelClient
 } from '../../src/main/backend/inspiration-model-client';
+import { openSkillStore, type SkillStore } from '../../src/main/backend/skill-store';
+import { registerSkillIpc } from '../../src/main/backend/skill-ipc';
 import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
 import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
@@ -176,6 +178,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   let timerStore: TimerStore;
   let presetStore: PresetStore;
   let inspirationService: InspirationService;
+  let skillStore: SkillStore;
   let whiteNoiseStore: WhiteNoiseStore;
   let artifactService: ArtifactService;
   const ipc = createFakeIpcMain();
@@ -203,6 +206,10 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       dataRoot,
       ...(options.onWarning ? { onWarning: options.onWarning } : {})
     });
+    skillStore = await openSkillStore({
+      dataRoot,
+      ...(options.onWarning ? { onWarning: options.onWarning } : {})
+    });
     const repository = new FileThreadRepository({
       dataRoot,
       onWarning: options.onWarning,
@@ -219,6 +226,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       artifactStore: artifactService,
       ...(resolveModel ? { resolveModel } : {}),
       resolvePreset: (presetId) => presetStore.getPreset(presetId),
+      resolveSkills: async () => (await skillStore.getSnapshot()).skills,
       ...(options.resolveModelFromStore
         ? {
             hasModelConfig: async (configId: string) => {
@@ -285,6 +293,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     });
     registerPresetIpc(ipc.ipcMain, presetStore, { isTrustedSender: () => true });
     registerInspirationIpc(ipc.ipcMain, inspirationService, { isTrustedSender: () => true });
+    registerSkillIpc(ipc.ipcMain, skillStore, { isTrustedSender: () => true });
     registerWorkspaceFilesIpc(ipc.ipcMain, workspaceFileService, {
       isTrustedSender: () => true,
       sendEvent: (event: WorkspaceFilesChangedEvent) => {
@@ -320,6 +329,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       await chatService.dispose();
       await store.dispose();
       await presetStore.dispose();
+      await skillStore.dispose();
       await whiteNoiseStore.dispose();
       await openStores();
       register();
@@ -330,6 +340,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       await chatService.dispose();
       await store.dispose();
       await presetStore.dispose();
+      await skillStore.dispose();
       await whiteNoiseStore.dispose();
       await removeTempDir(dataRoot);
     }
