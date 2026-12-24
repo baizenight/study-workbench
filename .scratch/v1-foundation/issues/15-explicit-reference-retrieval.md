@@ -117,3 +117,19 @@
 - **Standards P2 backlog**：死代码/未用导出（`reference-segments.ts:201-209` `stripMarkdownInline`、`:83-85` 空 if；`agent-runtime.ts:25-28` 未接入 `execute` 的上下文类型；`probes.mjs` 多个未用导出；`evidence.mjs:79` 向 `report.mjs` 传的死参 `ok:false`；`scenarios/selector.mjs` 重复 import）；`error-utils.ts` 与 `library-manifest.ts`/`library-recovery.ts`/`white-noise-recovery.ts` 仍有其他 `describeError` 副本待后续统一；`chat-service.ts:497` 可改走 `permissionsForPreset`、`:566` 去非空断言、`selectPermittedRuntimeTools` 校验 `entry.tool` 形状；`explicit-retrieval-evidence.test.ts:3` 的 `@ts-expect-error` 注释乱码 `????????????`；`retrieval-turn.ts:44` 与 `reference-segments.ts:152` 的定位标签正则重复。
 
 **结论：Spec 轴未通过（P1-1 触发假阴性仍未修复、P1-2 证据记录残余），Standards 轴通过；总体仍需返工（needs-rework），暂不合并。请施工会话仅修 Spec P1-1/P1-2 并补相应测试与验证证据，提交带 `(ticket 15)`，勿改票文件；返回后 PM 复审并决定是否合并。**
+
+### PM 补充审核记录（第 2 轮 Spec 复核）
+
+在复审提交 `ecf6219` 后完成 Spec 轴子代理复核，并对补充例句用工作树外临时探针实际调用 `detectReferenceTrigger` 逐条验证，确认 P1-1/P1-2 返工范围需包含以下反例：
+
+- **P1-1 触发判定仍有多类误触发/漏触发（与上条 P1-1 合并返工，不要只补单个词表）**
+  - 否定点名仍误触发：`不再引用《物理讲义》`、`别参考物理讲义`、`物理讲义不讲了` 均实测 `triggered:true, focused:[物理讲义]`（`reference-trigger.ts:26-27` 否定词表缺 `不再`/`别参考`；同句 `物理讲义不讲了` 也未被识别为否定）。
+  - 同分句无标点混合作用域错误：`不要查资料库但请根据《物理讲义》第 2 页解释` 实测 `triggered:false`（整分句否定误吞后半点名）；`不要忘了帮我查资料库` 实测 `triggered:false`（反向误判为否定）。
+  - 方法咨询仍误触发 `allowAllEntries:true`：`资料库检索功能怎么用`、`资料库搜索功能怎么用？`、`资料库检索的办法有哪些`、`搜索资料功能怎么用`、`检索资料需要什么工具`、`搜索资料有啥技巧` 全部实测 `triggered:true, explicitLibraryRequest:true, allowAllEntries:true`（`METHOD_ADVICE_AFTER` 仅匹配定位后缀开头，`isMethodConsultation:79-89` 不识别中间插入的「功能/需要/有啥/办法」）。
+  - 明确查库请求仍漏触发：`我需要查一下资料库里的内容`、`能查一下资料库吗`、`帮我找资料库里的内容`、`找资料库里的内容`、`从资料库中找出关于动量的内容`、`打开资料库查一下动量`、`请用资料库查动量` 全部实测 `triggered:false`（`REQUEST_PREFIX_TOKEN` 缺 `需要`/`能`；`VERB_FIRST_REQUEST`/`REVERSE_REQUEST` 缺 `找`/`找出`，且要求前缀剥离后为空）。
+  - 泛化标题误触发：资料库存在标题为「学习笔记」的条目时，`写学习笔记有什么技巧` 实测 `triggered:true, focused:[学习笔记]`（`reference-trigger.ts:125-154,213-226` 裸文本提及）。
+  - 过宽触发：`查一下数学资料`、`查一下资料`、`帮我查一下相关资料` 均实测 `triggered:true, explicitLibraryRequest:true, allowAllEntries:true`（未提「资料库」也判显式查库，虽已在 Spec P2 记录，建议修判定时一并评估收窄）。
+  - **返工要求补充**：请按分句/祈使请求 vs 咨询 vs 否定作用域重做触发判定，停止仅追加单个关键词/例句补丁；补齐上述全部正反例测试（否定点名、无标点混合作用域、方法咨询、明确请求、泛化标题、过宽请求），同时保留既有正向/否定/咨询测试。真实 `ChatService` 路径测试需覆盖「触发后出现引用规则与 `library_search`」及「不触发不读正文」。
+- **P1-2 证据文档仍有超出断言的表述（与上条 P1-2 合并返工）**
+  - `docs/evidence/ticket-15/explicit-reference-retrieval-verification.md:76` 称「Electron 正常退出」，但 `scripts/lib/explicit-retrieval-verify/pipeline.mjs:196-208` 未断言 `launchState.exitInfo.code === 0`，`scripts/lib/digest-verify/runtime.mjs:309-337` 清理时 `Browser.close` 超时会直接 `taskkill`，证据 JSON 也未记录退出码。请改为显式断言并记录退出码，或删除该表述。
+- **补充 P2（非阻塞 backlog）**：`README.md:661` 称选择器场景覆盖「整份资料或指定段落」，但 `scripts/lib/explicit-retrieval-verify/scenarios/selector.mjs` 实际只选指定段落，需补整份资料场景或改文案；验证文档 `:64` 命令未写 `--timeout 20000` 而证据 JSON `:6` 记录了该参数，保持一致。
