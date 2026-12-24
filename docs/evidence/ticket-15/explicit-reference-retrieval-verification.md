@@ -42,7 +42,7 @@ pnpm verify
 `pnpm verify`（`typecheck` + `test` + `build`）结果：**通过**。
 
 - `pnpm typecheck`：通过，无 TypeScript 错误。
-- `pnpm test`：**166 个测试文件全部通过，2509 个测试用例全部通过**（91.37s）。
+- `pnpm test`：**166 个测试文件全部通过，2509 个测试用例全部通过**（95.33s）。
 - `pnpm build`：通过（main/preload/digest-worker 与 renderer 构建完成；Vite 仅有原有的 chunk 体积提示）。
 
 ### 新增/相关自动化测试覆盖
@@ -72,7 +72,7 @@ pnpm build
 node scripts/verify-explicit-retrieval-ui.mjs --skip-build --timeout 20000
 ```
 
-本次实际结果：**8/8 项检查全部通过，退出码 0；mock 模型请求 12 次（含启动后每日灵感生成 1 次，对话验收场景 11 次）；耗时 10.637 秒（10637 ms）；视口 1512×982；外部请求 0；页面异常/console.error/日志错误/弹窗 0；证据 JSON 记录 `electronExitCode: 0`、`ok: true`**。
+本次实际结果：**8/8 项检查全部通过，退出码 0；mock 模型请求 12 次（含启动后每日灵感生成 1 次，对话验收场景 11 次）；耗时 10.050 秒（10050 ms）；视口 1512×982；外部请求 0；页面异常/console.error/日志错误/弹窗 0；证据 JSON 记录 `electronExitCode: 0`、`ok: true`**。
 
 1. **隔离工作区、本地 mock 模型与资料夹具就绪**：创建工作区与模型，导入 `sample-notes.txt`、`sample-notes.md`、`sample-text.pdf`、`sample-slides.pptx` 及生成的提示注入 Markdown；等待真实本地消化全部 `done` 并重命名为「课堂笔记」「复习大纲」「物理试卷」「物理课件」「注入测试样本」；**实际断言** PDF 消化产物定位包含 `第 1 页`、`第 2 页`、`第 3 页`，PPTX 消化产物定位包含 `## 第 1 页幻灯片`、`## 第 2 页幻灯片`、`## 第 3 页幻灯片`（证据夹具另记录图片位置定位）。
 2. **未提及资料的普通提问**：启动后每日灵感生成占用 mock `#1`；普通问题场景从 `#2` 起只发出 1 次请求（`#2`），请求体不包含 `library_search`（仅含预设启用的 ticket 16 内置绘图/产物工具，无工具结果）、消息仅 `system,user`；系统提示词与完整 `messages` 均无资料正文/注入文本；回答无 `出处：`。
@@ -87,10 +87,10 @@ node scripts/verify-explicit-retrieval-ui.mjs --skip-build --timeout 20000
 
 - 证据 JSON：`docs/ui/explicit-retrieval-evidence.json`（含 8 项检查、mock 12 次请求摘要、网络与诊断信息、截图尺寸/字节数与 SHA-256、`electronExitCode: 0`；`ok: true`）
 - 截图（1512×982）：
-  - `docs/ui/screenshots/explicit-retrieval-citation-dark-1512x982.png`（234946 bytes，SHA-256 `1912b533388bbf22d911c1c0af7db1b00cb33494a36630a572367db155f7bf33`）
-  - `docs/ui/screenshots/explicit-retrieval-citation-light-1512x982.png`（238638 bytes，SHA-256 `ec5257851650bb5e83727a50dc9125a3853149181260c935e8e747fbd68c3259`）
-  - `docs/ui/screenshots/explicit-retrieval-selector-dark-1512x982.png`（204210 bytes，SHA-256 `fd6edd0f45688fe57f72933e68486b9df30e97f71637bab34e55598a49f7ae61`）
-  - `docs/ui/screenshots/explicit-retrieval-selector-light-1512x982.png`（239385 bytes，SHA-256 `271990cbcc33c6e42d16de47ee26791569717c3a2bd20f265141a069e936c769`）
+  - `docs/ui/screenshots/explicit-retrieval-citation-dark-1512x982.png`（234256 bytes，SHA-256 `6652d9a0be98b378a7bc3605262feae412d6ea1876b5c020341cc78670e24998`）
+  - `docs/ui/screenshots/explicit-retrieval-citation-light-1512x982.png`（238044 bytes，SHA-256 `d45b4cb431064f3b5bfdba046b7f22489bd67faf244c86ff083115125ba862bc`）
+  - `docs/ui/screenshots/explicit-retrieval-selector-dark-1512x982.png`（204309 bytes，SHA-256 `0c994321c261852fcdb5fe720a01de9330aafd195e516433a9a57f36927fcaf9`）
+  - `docs/ui/screenshots/explicit-retrieval-selector-light-1512x982.png`（239184 bytes，SHA-256 `c1ba169bbc74e7287ae1cdb60674765a62e4e09634db135868b858832a4ccd9f`）
 
 ## 4. 已知限制与非阻塞项
 
