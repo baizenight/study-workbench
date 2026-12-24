@@ -44,6 +44,7 @@ import { buildPresetPromptSections } from './preset-prompt';
 import {
   createRetrievalTurn,
   detectReferenceTrigger,
+  isMethodConsultationOnly,
   type ChatLibraryResolver,
   type RetrievalTurn
 } from './reference-retrieval';
@@ -608,6 +609,7 @@ export class ChatService {
       if (references.length > 0) throw referenceNotFoundError();
       return null;
     }
+    if (references.length === 0 && isMethodConsultationOnly(content)) return null;
     let entries;
     try {
       entries = await this.resolveLibrary.listEntries(scope);

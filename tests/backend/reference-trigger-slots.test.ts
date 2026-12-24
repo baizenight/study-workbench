@@ -22,7 +22,8 @@ const entries: LibraryEntry[] = [
   entry('lib-physics', '物理讲义', '物理讲义.pdf', 'pdf'),
   entry('lib-notes', '学习笔记', '学习笔记.md', 'md'),
   entry('lib-exam', '物理试卷', '物理试卷.pdf', 'pdf'),
-  entry('lib-class', '课堂笔记', '课堂笔记.md', 'md')
+  entry('lib-class', '课堂笔记', '课堂笔记.md', 'md'),
+  entry('lib-inject', '注入测试样本', '注入测试样本.md', 'md')
 ];
 
 const falseResult: ReferenceTriggerResult = {
@@ -170,8 +171,6 @@ describe('动作谓词词干 + 结果/时态/语气后缀', () => {
     '资料库里的内容说明',
     '资料库里的内容解释',
     '资料库里的内容总结',
-    '资料库里的内容看完了吗',
-    '资料库里的内容看过了吗',
     '我看资料库',
     '资料库介绍',
     '资料库使用说明',
@@ -236,6 +235,13 @@ describe('内容询问与功能/方法咨询边界', () => {
     '资料库里有没有关于动量的内容',
     '资料库里有什么内容',
     '资料库里的内容是什么',
+    '资料库里的内容讲了什么',
+    '资料库里关于动量的内容讲了什么',
+    '资料库里关于动量的内容说了什么',
+    '资料库里的内容讲了哪些知识点',
+    '资料库里的内容都讲了什么',
+    '资料库里的内容看完了吗',
+    '资料库里的内容看过了吗',
     '查一下资料库，应该注意什么',
     '查一下资料库，要注意什么',
     '介绍资料库里的内容',
@@ -271,8 +277,30 @@ describe('内容询问与功能/方法咨询边界', () => {
     '资料库查资料操作',
     '资料库观看指南',
     '《物理讲义》的检索方法有哪些',
-    '关于检索资料技巧的说明'
-  ])('功能咨询/方法咨询不触发，且不扩大为整库检索：%s', (content) => {
+    '关于检索资料技巧的说明',
+    '资料库检索怎么配置',
+    '资料库检索怎么设置',
+    '资料库检索怎么开启',
+    '资料库检索怎么关闭',
+    '资料库检索如何配置',
+    '资料库检索怎么弄',
+    '资料库搜索怎么配置',
+    '资料库搜索记录怎么删除',
+    '资料库检索速度慢怎么办',
+    '资料库检索速度慢',
+    '资料库检索速度很慢',
+    '资料库检索速度怎么样',
+    '资料库检索速度快吗',
+    '资料库搜索很慢',
+    '资料库搜索记录',
+    '资料库搜索历史',
+    '资料库检索历史',
+    '资料库检索结果',
+    '资料库查看历史',
+    '资料库查阅记录',
+    '资料库查询记录',
+    '资料库里的内容难吗'
+  ])('功能/方法/状态咨询与属性名词短语不触发，且不扩大为整库检索：%s', (content) => {
     expectNoTrigger(content);
   });
 });
@@ -371,7 +399,22 @@ describe('通用标题元信息、评价与讨论边界', () => {
     ['关于禁止使用《物理讲义》的说明是什么', [{ entryId: 'lib-physics', locators: [] }]],
     ['解释不能使用《物理讲义》的原因', [{ entryId: 'lib-physics', locators: [] }]],
     ['关于拒绝使用《物理讲义》的规定', [{ entryId: 'lib-physics', locators: [] }]],
-    ['分析避免使用《物理讲义》的方法', [{ entryId: 'lib-physics', locators: [] }]]
+    ['分析避免使用《物理讲义》的方法', [{ entryId: 'lib-physics', locators: [] }]],
+    ['《物理讲义》讲了什么', [{ entryId: 'lib-physics', locators: [] }]],
+    ['物理讲义讲了什么', [{ entryId: 'lib-physics', locators: [] }]],
+    ['《物理讲义》说了什么', [{ entryId: 'lib-physics', locators: [] }]],
+    ['物理讲义说了什么', [{ entryId: 'lib-physics', locators: [] }]],
+    ['物理讲义讲了什么内容', [{ entryId: 'lib-physics', locators: [] }]],
+    ['物理讲义讲了哪些内容', [{ entryId: 'lib-physics', locators: [] }]],
+    ['物理讲义讲了哪些知识点', [{ entryId: 'lib-physics', locators: [] }]],
+    ['物理讲义的主要内容是什么', [{ entryId: 'lib-physics', locators: [] }]],
+    ['请问《物理讲义》讲了什么', [{ entryId: 'lib-physics', locators: [] }]],
+    ['请告诉我《物理讲义》讲了什么', [{ entryId: 'lib-physics', locators: [] }]],
+    ['帮我看看《物理讲义》讲了什么', [{ entryId: 'lib-physics', locators: [] }]],
+    ['请查询《物理讲义》讲了什么', [{ entryId: 'lib-physics', locators: [] }]],
+    ['请总结《物理讲义》讲了什么', [{ entryId: 'lib-physics', locators: [] }]],
+    ['请解释《物理讲义》讲了什么', [{ entryId: 'lib-physics', locators: [] }]],
+    ['请查看《注入测试样本》讲了什么', [{ entryId: 'lib-inject', locators: [] }]]
   ])('点名内容请求与元信息误用区分：%s', (content, focused) => {
     expect(trigger(content)).toMatchObject({
       triggered: true,

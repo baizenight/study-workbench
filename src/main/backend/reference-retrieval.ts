@@ -10,6 +10,7 @@ export {
 } from './retrieval-turn';
 export {
   detectReferenceTrigger,
+  isMethodConsultationOnly,
   type ReferenceFocus,
   type ReferenceTriggerResult
 } from './reference-trigger';

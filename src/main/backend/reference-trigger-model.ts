@@ -57,10 +57,12 @@ import {
   CLAUSE_DELIMITERS,
   CONTRAST_WORDS,
   FEATURE_METHOD_PATTERN,
+  GENERIC_EVALUATION_SUFFIX,
   GENERIC_METHOD_NOUN_PATTERN,
   GENERIC_METHOD_QUESTION_PATTERN,
   GENERIC_SEARCH_HOWTO_PATTERN,
   LIBRARY_CAPABILITY_PATTERN,
+  LIBRARY_EVALUATION_QUESTION_PATTERN,
   LIBRARY_FAILURE_PATTERN,
   LIBRARY_HOWTO_PATTERN,
   LIBRARY_INTRO_PATTERN,
@@ -183,6 +185,11 @@ const BARE_STATEMENT_TAIL_PATTERN = /(?:了|过|着|啦)(?:吗|么|没|没有|[�
 const AUXILIARY_BEFORE_PREDICATE_PATTERN = /^(?:(?:进行|加以)(?:一下)?|做(?:一下)?)\s*/u;
 const RESIDUAL_PRONOUN_PATTERN = /^(?:我|你|您|我们|他|她)$/u;
 const PROGRESSIVE_TAIL_PATTERN = /(?:正在|正|在|已经|已)\s*$/u;
+const PREFIX_RELATION_TOKENS = new Set([
+  '根据', '依据', '按照', '依照', '按', '参考', '参考一下', '结合', '基于', '针对', '围绕',
+  '使用', '通过', '利用', '借助', '打开', '用', '用一下', '从', '在', '把', '将', '到', '去',
+  '对', '往', '跟', '给', '给我', '帮你', '帮您', '替你', '替我', '帮我', '帮我个忙', '帮忙', '帮'
+]);
 
 const INQUIRY_PREFIXES = ['有没有', '有哪些', '有什么', '有啥', '有多少'] as const;
 const CONTENT_QUESTION_MARKER_PATTERN =
@@ -430,38 +437,91 @@ export function hasNegatedMentionSuffix(suffix: string): boolean {
   return NEGATED_SUFFIX_PATTERN.test(suffix);
 }
 
-/** 方法/功能咨询按自身句式结构判定；内容载体询问优先于泛化教程。 */
+function hasActionBeforeTarget(text: string): boolean {
+  const index = text.indexOf('资料库');
+  if (index <= 0) return false;
+  const prefix = parseRequestPrefix(text.slice(0, index));
+  return prefix.predicate !== null && prefix.predicate.status !== 'non-imperative';
+}
+
+/**
+ * 紧邻裸目标「资料库」的尾部若既不是疑问内容、也没有请求形态（祈使后缀或关系/处置前缀），
+ * 则属于方法/状态咨询或属性名词短语，而不是显式查库请求。
+ */
+function hasNonRequestLibraryTail(text: string): boolean {
+  const targets = findTargetOccurrences(text);
+  if (targets.length !== 1) return false;
+  const target = targets[0]!;
+  const prefix = parseRequestPrefix(text.slice(0, target.start));
+  if (!prefix.complete || prefix.predicate) return false;
+
+  const rawTail = text.slice(target.end).trim();
+  if (!rawTail) return false;
+  const tail = analyzeTail(rawTail, target.hasLocative);
+  if (tail.slot.question) return false;
+
+  if (tail.slot.kind !== 'none') {
+    const fragment = tail.slot.rest;
+    if (!fragment) return false;
+    const fragmentParse = parseRequestFragment(fragment);
+    if (!fragmentParse.request) return true;
+    return (
+      fragmentParse.predicate?.status === 'bare' &&
+      prefix.tokens.length === 0 &&
+      fragmentParse.remaining.length === 0
+    );
+  }
+
+  const fragmentParse = parseRequestFragment(rawTail);
+  if (!fragmentParse.request) return true;
+  if (fragmentParse.predicate?.status === 'imperative') return false;
+  return (
+    fragmentParse.predicate?.status === 'bare' &&
+    !prefix.tokens.some((token) => PREFIX_RELATION_TOKENS.has(token))
+  );
+}
+
+/** 方法/功能/状态/能力咨询按自身句式结构判定；内容载体询问优先于泛化教程。 */
 export function isMethodConsultationClause(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
   if (ADVICE_QUESTION_PATTERN.test(trimmed)) return true;
   if (
-    LIBRARY_HOWTO_PATTERN.test(trimmed) ||
+    (!hasActionBeforeTarget(trimmed) && LIBRARY_HOWTO_PATTERN.test(trimmed)) ||
     REVERSE_HOWTO_PATTERN.test(trimmed) ||
     GENERIC_METHOD_QUESTION_PATTERN.test(trimmed) ||
     LIBRARY_CAPABILITY_PATTERN.test(trimmed) ||
     LIBRARY_FAILURE_PATTERN.test(trimmed) ||
-    LIBRARY_INTRO_PATTERN.test(trimmed)
+    LIBRARY_INTRO_PATTERN.test(trimmed) ||
+    LIBRARY_EVALUATION_QUESTION_PATTERN.test(trimmed)
   ) {
     return true;
   }
   if (TARGET_CONTENT_REFERENCE_PATTERN.test(trimmed)) return false;
-  return (
+  if (
     GENERIC_SEARCH_HOWTO_PATTERN.test(trimmed) ||
     FEATURE_METHOD_PATTERN.test(trimmed) ||
     GENERIC_METHOD_NOUN_PATTERN.test(trimmed)
-  );
+  ) {
+    return true;
+  }
+  return hasNonRequestLibraryTail(trimmed);
 }
 
 function hasQuestionMarker(text: string): boolean {
   return CONTENT_QUESTION_MARKER_PATTERN.test(text);
 }
 
+/** 疑问标记优先于体标记；但属性评价问句（难吗/怎么样等）不属于内容询问。 */
+export function isContentQuestionText(text: string): boolean {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (GENERIC_EVALUATION_SUFFIX.test(trimmed)) return false;
+  return hasQuestionMarker(trimmed);
+}
+
 function hasContentQuestionInRest(rest: string): boolean {
-  if (!rest) return false;
-  const parsed = parseRequestFragment(rest);
-  if (parsed.predicate?.status === 'non-imperative') return false;
-  return hasQuestionMarker(rest);
+  return isContentQuestionText(rest);
 }
 
 function stripAboutPrefix(text: string): string | null {
@@ -641,6 +701,15 @@ function analyzeTarget(text: string, target: TargetOccurrence): TargetAnalysis |
       tail.slot.kind !== 'none'
     ) {
       // 无关系/语气前缀的单裸谓词紧贴内容载体（如「内容说明」）视为名词短语而非祈使。
+      requestFromTail = false;
+    }
+    if (
+      requestFromTail &&
+      tail.slot.kind === 'none' &&
+      fragmentParse.predicate?.status === 'bare' &&
+      !prefix.tokens.some((token) => PREFIX_RELATION_TOKENS.has(token))
+    ) {
+      // 裸目标后的无后缀谓词必须处于关系/处置语境才是请求；属性/记录/结果等名词短语不是。
       requestFromTail = false;
     }
   }

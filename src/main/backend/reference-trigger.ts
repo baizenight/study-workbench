@@ -6,6 +6,7 @@ import {
   analyzeClauses,
   endsWithPositiveLead,
   hasNegatedMentionSuffix,
+  isContentQuestionText,
   isNegatedMentionPrefix,
   parseRequestFragment,
   parseRequestPrefix
@@ -223,6 +224,7 @@ function evaluateMention(
   if (TITLE_PREFIX_COMPLETION_PATTERN.test(prefixTrimmed)) return null;
   if (TITLE_PROGRESSIVE_PREFIX_PATTERN.test(prefixTrimmed)) return null;
   if (isBareSubjectPrefix(parseRequestPrefix(prefixTrimmed))) return null;
+  if (isContentQuestionText(suffixTrimmed)) return {};
   if (parseRequestFragment(suffixTrimmed).predicate?.status === 'non-imperative') return null;
   const locativeAspectTail = TITLE_LOCATIVE_ASPECT_TAIL_PATTERN.test(suffixTrimmed);
   if (locativeContent) return locativeAspectTail ? null : {};
@@ -279,4 +281,10 @@ export function detectReferenceTrigger(
     focused,
     allowAllEntries: explicitLibraryRequest
   };
+}
+
+/** 所有分句均为方法/功能/状态咨询时，触发结果与资料库条目无关，可避免列库。 */
+export function isMethodConsultationOnly(content: string): boolean {
+  const analyses = analyzeClauses(content);
+  return analyses.length === 0 || analyses.every((analysis) => analysis.methodConsultation);
 }

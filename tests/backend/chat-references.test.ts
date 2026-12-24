@@ -54,6 +54,12 @@ const CLASS_DIGEST = [
   '第一段：测试。'
 ].join('\n');
 
+const INJECT_DIGEST = [
+  '# 注入测试样本',
+  '',
+  '第一段：测试。'
+].join('\n');
+
 function entry(
   id: string,
   title: string,
@@ -82,7 +88,8 @@ const entries: LibraryEntry[] = [
   entry('lib-physics', '物理讲义', '物理讲义.pdf', 'pdf'),
   entry('lib-notes', '学习笔记', '学习笔记.md', 'md'),
   entry('lib-exam', '物理试卷', '物理试卷.pdf', 'pdf'),
-  entry('lib-class', '课堂笔记', '课堂笔记.md', 'md')
+  entry('lib-class', '课堂笔记', '课堂笔记.md', 'md'),
+  entry('lib-inject', '注入测试样本', '注入测试样本.md', 'md')
 ];
 
 function createLibrary(): ChatLibraryResolver & {
@@ -93,7 +100,8 @@ function createLibrary(): ChatLibraryResolver & {
     'lib-physics': PHYSICS_DIGEST,
     'lib-notes': NOTES_DIGEST,
     'lib-exam': EXAM_DIGEST,
-    'lib-class': CLASS_DIGEST
+    'lib-class': CLASS_DIGEST,
+    'lib-inject': INJECT_DIGEST
   };
   const library = {
     readCalls: [] as string[],
@@ -793,6 +801,96 @@ describe('显式引用检索与出处（ticket 15）', () => {
     await waitForAssistantComplete(h);
     const stored = await h.getSnapshot();
     expect(stored.threads[0]!.messages[1]!.content).not.toContain('出处：');
+    expect(stored.threads[0]!.messages[0]!.references).toBeUndefined();
+  });
+
+  it.each([
+    ['《物理讲义》讲了什么', '动量', '《物理讲义》· 第 2 页'],
+    ['物理讲义讲了什么', '动量', '《物理讲义》· 第 2 页'],
+    ['物理讲义说了什么', '动量', '《物理讲义》· 第 2 页'],
+    ['物理讲义讲了什么内容', '动量', '《物理讲义》· 第 2 页'],
+    ['物理讲义讲了哪些内容', '动量', '《物理讲义》· 第 2 页'],
+    ['物理讲义讲了哪些知识点', '动量', '《物理讲义》· 第 2 页'],
+    ['物理讲义的主要内容是什么', '动量', '《物理讲义》· 第 2 页'],
+    ['请问《物理讲义》讲了什么', '动量', '《物理讲义》· 第 2 页'],
+    ['请告诉我《物理讲义》讲了什么', '动量', '《物理讲义》· 第 2 页'],
+    ['帮我看看《物理讲义》讲了什么', '动量', '《物理讲义》· 第 2 页'],
+    ['请查询《物理讲义》讲了什么', '动量', '《物理讲义》· 第 2 页'],
+    ['请总结《物理讲义》讲了什么', '动量', '《物理讲义》· 第 2 页'],
+    ['请解释《物理讲义》讲了什么', '动量', '《物理讲义》· 第 2 页'],
+    ['请查看《注入测试样本》讲了什么', '测试', '《注入测试样本》'],
+    ['资料库里的内容讲了什么', '动量', '《物理讲义》· 第 2 页'],
+    ['资料库里关于动量的内容讲了什么', '动量', '《物理讲义》· 第 2 页'],
+    ['资料库里关于动量的内容说了什么', '动量', '《物理讲义》· 第 2 页'],
+    ['资料库里的内容讲了哪些知识点', '动量', '《物理讲义》· 第 2 页'],
+    ['资料库里的内容都讲了什么', '动量', '《物理讲义》· 第 2 页']
+  ] as const)(
+    'ChatService 标题/内容载体完成体疑问触发检索并在工具调用后产出出处：%s',
+    async (content, query, expectedCitation) => {
+      const h = createHarness();
+      const created = await h.service.createThread({ ...EXAM_SCOPE, title: '完成体疑问检索' });
+      const threadId = created.activeThreadId!;
+
+      await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content });
+      const call = await h.runtime.waitForCall(0);
+      expect(call.request.tools?.some((tool) => tool.name === LIBRARY_SEARCH_TOOL_NAME)).toBe(true);
+      expect(call.request.systemPrompt).toContain('资料引用规则');
+      expect(h.library.readCalls).toEqual([]);
+
+      const tool = call.request.tools!.find((item) => item.name === LIBRARY_SEARCH_TOOL_NAME)!;
+      const rawResult = String((await tool.execute({ query })).output);
+      expect(JSON.parse(rawResult).untrusted).toBe(true);
+      expect(h.library.readCalls.length).toBeGreaterThan(0);
+
+      call.push('这是根据检索结果整理的内容。');
+      call.finish();
+      await waitForAssistantComplete(h);
+      const stored = await h.getSnapshot();
+      const assistant = stored.threads[0]!.messages[1]!;
+      expect(assistant.content).toContain('出处：');
+      expect(assistant.content).toContain(expectedCitation);
+      expect(stored.threads[0]!.messages[0]!.references).toBeUndefined();
+    }
+  );
+
+  it.each([
+    '资料库检索怎么配置',
+    '资料库检索怎么设置',
+    '资料库检索怎么开启',
+    '资料库检索怎么关闭',
+    '资料库检索如何配置',
+    '资料库检索怎么弄',
+    '资料库搜索怎么配置',
+    '资料库检索速度慢',
+    '资料库检索速度很慢',
+    '资料库检索速度怎么样',
+    '资料库检索速度快吗',
+    '资料库搜索很慢',
+    '资料库搜索记录',
+    '资料库搜索历史',
+    '资料库检索历史',
+    '资料库检索结果',
+    '资料库查看历史',
+    '资料库查阅记录',
+    '资料库查询记录',
+    '资料库搜索记录怎么删除',
+    '资料库检索速度慢怎么办',
+    '资料库里的内容难吗'
+  ])('ChatService 方法/状态咨询与属性名词短语不列库不读正文不暴露工具：%s', async (content) => {
+    const h = createHarness();
+    const created = await h.service.createThread({ ...EXAM_SCOPE, title: '方法状态咨询' });
+    const threadId = created.activeThreadId!;
+
+    await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content });
+    const call = await h.runtime.waitForCall(0);
+    expect(call.request.tools?.some((tool) => tool.name === LIBRARY_SEARCH_TOOL_NAME)).toBe(false);
+    expect(call.request.systemPrompt).not.toContain('资料引用规则');
+    expect(h.library.listCalls).toBe(0);
+    expect(h.library.readCalls).toEqual([]);
+    call.push('直接回答。');
+    call.finish();
+    await waitForAssistantComplete(h);
+    const stored = await h.getSnapshot();
     expect(stored.threads[0]!.messages[0]!.references).toBeUndefined();
   });
 });

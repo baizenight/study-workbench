@@ -697,7 +697,7 @@ node scripts/verify-chat-markdown-ui.mjs --skip-build
 
 ### 显式引用检索与出处真机验收（`scripts/verify-explicit-retrieval-ui.mjs`）
 
-- 入口为薄 CLI，实现拆分在 `scripts/lib/explicit-retrieval-verify/`（`support.mjs` 浏览器/等待工具、`seed.mjs` 种子与消化定位断言、`scenarios/*.mjs` 分组场景、`mock-openai-server.mjs` 记录完整 `messages` 的本地 mock OpenAI SSE 服务、`evidence.mjs` 证据落盘与失败语义、`pipeline.mjs` 254 行编排并显式传递上下文）。脚本启动隔离 Electron 与本地 `127.0.0.1` mock OpenAI 服务（支持流式 `tool_calls`；使用 `ollama` 模板且不提供 API Key），通过 IPC 创建隔离工作区与模型配置，导入 `sample-notes.txt`、`sample-notes.md`、`sample-text.pdf`、`sample-slides.pptx` 和注入测试资料，等待本地消化完成，并创建关闭 `library-search` 工具权限的预设。
+- 入口为薄 CLI，实现拆分在 `scripts/lib/explicit-retrieval-verify/`（`support.mjs` 浏览器/等待工具、`seed.mjs` 种子与消化定位断言、`scenarios/*.mjs` 分组场景、`mock-openai-server.mjs` 记录完整 `messages` 的本地 mock OpenAI SSE 服务、`evidence.mjs` 证据落盘与失败语义、`pipeline.mjs` 235 行（非空行）编排并显式传递上下文）。脚本启动隔离 Electron 与本地 `127.0.0.1` mock OpenAI 服务（支持流式 `tool_calls`；使用 `ollama` 模板且不提供 API Key），通过 IPC 创建隔离工作区与模型配置，导入 `sample-notes.txt`、`sample-notes.md`、`sample-text.pdf`、`sample-slides.pptx` 和注入测试资料，等待本地消化完成，并创建关闭 `library-search` 工具权限的预设。
 - 覆盖场景：种子检查实际断言 PDF 消化产物包含 `第 1/2/3 页`、PPTX 包含 `## 第 1/2/3 页幻灯片` 定位；未提及资料的普通提问不触发检索、不注入资料正文；点名资料名与定位触发检索并附带 `《资料名》· 定位` 出处，且断言工具返回的真实资料正文未写入线程/快照；在 Composer 的「引用资料」选择器中选择「物理试卷」的「第 1 页」段落（整份资料引用按钮为组件能力，本脚本场景仅覆盖段落），引用随消息触发检索，同样断言真实段落正文不落盘；明确说「查一下资料库里……」时按需检索；注入资料正文只作为 `untrusted` 工具结果进入触发轮次的模型循环，不进入系统提示词、不执行其中指令、不写入线程历史，后续普通轮次请求的完整 `messages`（不止工具消息/系统提示词）也不携带资料正文；预设关闭「资料检索」工具权限后不暴露 `library_search` 工具且无引用出处。否定指令与普通方法咨询不触发检索由 `reference-trigger.test.ts` 覆盖；证据 JSON 写入失败的 `ok:false`/非零退出由 `explicit-retrieval-evidence.test.ts` 注入覆盖。
 - 输出截图：`docs/ui/screenshots/explicit-retrieval-citation-{dark,light}-1512x982.png`、`docs/ui/screenshots/explicit-retrieval-selector-{dark,light}-1512x982.png`；证据：`docs/ui/explicit-retrieval-evidence.json`（包含每轮 mock 请求摘要、工具调用/工具结果、检查项、网络与诊断信息、截图尺寸与哈希）。
 - 运行命令：
@@ -708,7 +708,7 @@ pnpm build
 node scripts/verify-explicit-retrieval-ui.mjs --skip-build --timeout 20000
 ```
 
-- 2026-12-24 实机运行结果：8/8 项检查通过，mock 模型请求 12 次（含启动后每日灵感生成 1 次；对话场景 11 次：普通提问 1 次无工具、点名资料 2 次含 `library_search`、选择器引用 2 次、资料库查询 2 次、注入 2 次、后续普通轮次 1 次无工具、禁用检索预设 1 次无工具），耗时 10.199 秒（10199 ms）；页面外部请求 0、无未捕获异常、`console.error`、主进程日志错误或 JS 弹窗；Electron 清理后断言已退出且退出码 0、无信号，证据 JSON 记录 `electronExitCode: 0`、`ok: true`；截图与证据哈希见 `docs/ui/explicit-retrieval-evidence.json`。
+- 2026-12-24 实机运行结果：8/8 项检查通过，mock 模型请求 12 次（含启动后每日灵感生成 1 次；对话场景 11 次：普通提问 1 次无工具、点名资料 2 次含 `library_search`、选择器引用 2 次、资料库查询 2 次、注入 2 次、后续普通轮次 1 次无工具、禁用检索预设 1 次无工具），耗时 10.205 秒（10205 ms）；页面外部请求 0、无未捕获异常、`console.error`、主进程日志错误或 JS 弹窗；Electron 清理后断言已退出且退出码 0、无信号，证据 JSON 记录 `electronExitCode: 0`、`ok: true`；截图与证据哈希见 `docs/ui/explicit-retrieval-evidence.json`。
 - 失败条件：任一检查失败、存在页面外部请求、诊断错误、Electron 异常退出或清理后仍存活、截图尺寸不等于 `1512x982`、证据 JSON 无法写出或检查项为空时，脚本以非零退出码结束；证据写入失败会把证据 `ok` 置为 `false`、追加可读 `errors` 并由 CLI 返回非零退出码（另有单元测试注入覆盖）。
 - 范围说明：mock 模型只验证应用侧请求结构、工具循环、注入边界与出处兜底，不评估真实模型质量；音频/视频时间戳等定位格式由单元测试覆盖解析与匹配（本地消化不生成音频夹具）。
 
