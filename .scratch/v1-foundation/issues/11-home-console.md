@@ -74,3 +74,16 @@
 - standards P2 backlog：`home-preset-entry.ts` 最近预设/最近工作区取数逻辑与 `inspiration-source.ts` 两套实现可后续统一；`home-preset-entry.test.ts` 500 行可拆分组；验证脚本清理检查应抽出可测试行为（与 Spec P1-1 一并修）；渲染层 `chat.actions.reload` 调用语义后续收紧。
 
 **结论：Spec 轴未通过（验证脚本清理假通过并泄漏临时目录，证据 `tempRemoved` 失实），Standards 轴通过；总体退回返工（needs-rework），暂不合并。功能实现本身通过，返工范围仅修复清理逻辑、清理残留临时目录、重跑真机脚本更新证据/README/截图（如有变化）；返回后 PM 复审并决定合并。**
+
+### PM 补充审核记录（Standards 轴详细 P2 backlog）
+
+Standards 轴子代理复核确认唯一阻塞项与上述 Spec P1-1 相同（清理逻辑与证据真实性），无额外 P1；以下为补充 P2（非阻塞，与首轮已记项合并去重后可留待后续加固）：
+
+1. **最近预设取数重复与全量快照**：`home-preset-entry.ts:57-96,150-173` 的 `compareThreadRecency`/`toThreadRef`/`uniquePresetCandidates` 与 `inspiration-source.ts:54-113,130-150` 重复；`:66-78` 对每个备考工作区调用 `chat.getSnapshot` 取元数据却携带全部消息体，建议抽共享纯函数或轻量线程摘要端口。
+2. **入口多步写非原子**：`home-preset-entry.ts:175-242` 的 `setActiveMode` → `selectWorkspace` → `selectThread`/`createThreadWithPreset` 多步独立落盘，后步失败不回滚；`SerialQueue` 只串行入口自身；`:202-208` 靠新旧快照差集识别新建工作区在并发下可能选错，建议补偿回滚或单次 store 操作并补失败/并发测试。
+3. **`enterHomePreset` 返回体过大且 Renderer 丢弃大部分字段**：`contract.ts:333-347` 返回完整 `chat: ChatSnapshot`，`App.tsx:124-128` 只消费 `snapshot`，`HomePage.tsx:40-42` 丢弃其余字段后仍 `chat.actions.reload()` 多走一次 IPC；可改为直接应用 `result.chat` 或收窄 Result 字段。
+4. **`HomePage` 异步入口缺卸载/取消保护**：`HomePage.tsx:35-48` 在 `await actions.enterHomePreset(...)` 后无条件 `reload` + `navigate(workspace)`，期间用户切到其它页会被拉回；建议 mounted ref 或请求序号守卫。
+5. **`HomeTimerCard` 死回退与 `TimerDial` 重复**：`HomeTimerCard.tsx:14-22` 的 `?? '第 1 轮 · 25:00 专注'` 不可达且硬编码 25:00；`:48-58,153-177` 的动作/文案分发与 `TimerDial.tsx:374-438` 重复，建议抽共享 view-model/动作辅助到 `timer/` 模块；两处模式切换可访问性模式（`aria-pressed` 分段 vs `tablist`）若有意保留应注释说明。
+6. **测试资源泄漏、无效断言与关键边界漏测**：`tests/renderer/home-console.test.tsx:34-36,102` 与 `tests/renderer/home-cards.test.tsx:56-58,119` 在 `beforeEach` 创建 harness 后用例内又 `openHarness()` 覆盖，首个 harness 未 dispose、临时目录未删（`tests/helpers/workbench-harness.ts:346-354`）；`tests/backend/home-preset-entry.test.ts:422-424` 断言既有 `createChatThread` 空标题校验，与主页入口无关但 README 计为边界覆盖；漏测 `SerialQueue` 并发、中途失败状态、历史线程缺省 `presetId` 快速开始、计时卡倒计时/正计时与错误重试、主页预设空/失败/重试渲染态；小项：`home-cards.test.tsx:2` 未使用 `fireEvent`、`home-skeleton` 断言已不存在的预览文案、`home-timer.test.tsx` 单测过长及 CSS 类选择器偏实现细节。
+7. **验证脚本表达式重复与证据字段**：`scripts/lib/home-console-verify/expressions.mjs:4-60` 与既有 `preset-verify` 的 DOM 表达式重复；stage 中多处使用脆弱类路径选择器（`todo.mjs:51`、`timer-stats.mjs:17,74,115,183`、`presets.mjs:96`），优先 role/aria-label/常量；`stages/presets.mjs:113` 记录 `workspaceId: language.workspaceId` 而非 `quick.workspaceId`；`context.mjs:131` 对已静态导入的 `electron-harness` 多余动态 `import`。
+8. **文档与实现不一致**：根 `README.md:12,342,353,547-548` 仍写主页计时器/统计卡为「占位示意数据」、置顶按钮「展示态禁用」、`home-preview-data.ts` 仍存在；`docs/evidence/ticket-11/README.md:20` 写「既有 86 个通道未改动」实际为改前 85、新增后 86；`:43` 声称覆盖倒计时/正计时但测试仅切番茄钟；`:110`「平均 <80 行」实际 8 个 stage 共 659 行均值约 82.4；`:117` HomePage 149 行实际约 151 行；`docs/evidence/ticket-11/README.md:35,59,69` 的清理陈述随 P1-1 一并更正。
