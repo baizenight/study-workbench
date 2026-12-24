@@ -4,7 +4,7 @@
 
 **Blocked by:** 04：预设系统与管理页；05：技巧系统与管理页；06：待办；07：计时器与科目；12：资料库基础与源文件操控
 
-**Status:** needs-rework
+**Status:** ready-to-merge
 
 ## Testing Decisions
 
@@ -20,11 +20,11 @@
 - 不清理或轮换 Windows 凭据管理器中的密钥（`WF-USER-01`/用户自行处理）；不提供任意路径浏览/删除/执行能力，备份与重置仅限计算出的数据根与工作区根；不实现票外的资料库/对话/预设功能改动。
 - 不修改票文件；共享契约（`src/shared/contract.ts`、`src/preload/api.ts`、`src/main/main.ts`）只做本票必需的最小增量，不得改/删已有通道与方法签名；若需新增第三方依赖（如归档库）先报告 PM 说明理由，优先使用 Node 内置能力或现有依赖。
 
-- [ ] 显示存储位置并可打开文件夹
-- [ ] 导出备份包含工作区、预设、技巧、设置等数据；备份中不含明文 API Key
-- [ ] 重置需二次确认；确认后数据清空并回到初始状态
-- [ ] 备份/重置只操作应用数据目录与工作区
-- [ ] 单测验证备份内容结构与无明文 Key
+- [x] 显示存储位置并可打开文件夹
+- [x] 导出备份包含工作区、预设、技巧、设置等数据；备份中不含明文 API Key
+- [x] 重置需二次确认；确认后数据清空并回到初始状态
+- [x] 备份/重置只操作应用数据目录与工作区
+- [x] 单测验证备份内容结构与无明文 Key
 
 ## Comments
 
@@ -73,3 +73,32 @@
 - 原生保存对话框未在真机点击（由 `STUDY_WORKBENCH_BACKUP_SAVE_PATH` 主进程 seam 与 fake 对话框测试覆盖）；smoke 41/42 的既有失败项与本票无关（已披露）。
 
 **结论：两轴均未通过，退回返工（needs-rework），暂不合并。请按上述 P1 返工并在提交前合并 master 解决冲突，重跑 `pnpm verify`、Electron 真机脚本与 smoke（至少 `--screenshots-only` 或完整输出摘要），同步更新证据 JSON/截图/README（修复后截图与证据重新生成，不手改），提交带 `(ticket 21)`，勿手动改票文件；返回后 PM 两轴复审。**
+
+### PM 2026-12-24 复审结论（第 2 轮）：通过（ready-to-merge）
+
+审核对象：分支 `ticket/21-data-management-and-backup`，HEAD `e0b928f`（`docs: record ticket 21 review follow-up (ticket 21)`），返工提交 `7cd978d`（merge master）、`5dd7c41`（fix）、`367e91c`（test）；工作树干净，`7cd978d..HEAD` 27 文件 +2358/-410。分支未修改票文件、`package.json`/锁文件、`docs/agents`；`scripts/smoke.mjs` 与 master 基线一致，共享契约/预加载只做本票必需的增量（4 个数据管理通道/方法）。
+
+**独立验证**
+
+- 在 ticket 21 工作树、Node 22.24.0 下运行 `pnpm verify`：**通过（EXITCODE=0）**；157 个测试文件 / 1608 个用例全部通过（76.84s），typecheck、build 通过（仅既有 Vite chunk 警告），与 README 宣称一致。
+- 独立运行 `node scripts/verify-data-management.mjs --skip-build --out-dir <temp> --evidence <temp>\evidence.json`：**退出码 0、8/8 检查通过**，证据 `ok:true`；`electronExitCode=0`、视口 1512x982；归档 21 成员、清单 SHA 重算一致、哨兵明文在原始字节与所有成员均不存在、无凭据文件、`userContentPreservedByteExact=true`；重置后快照默认、主题回到暗色、界面已刷新、工作区仅剩 9 个初始文件；凭据管理器 `available=true` 且 `unchanged=true`；`diagnostics` 的 errors/ignored/externalResources 均为空；`cleanup.tempRootRemoved=true`、`error=null`，运行后 `%TEMP%` 无 `study-workbench-ticket21-*` 残留。提交的两张截图字节数与 SHA-256 与证据 JSON 一致（dark 216310 / `E7843829...`，light 223108 / `AD4F894C...`）。
+
+**Spec 轴（通过）**
+
+- 验收项 1（存储位置/打开文件夹）：个人页数据管理区展示后端计算的数据根与工作区路径，打开文件夹通道只接受固定目录键，IPC 守卫与输入校验到位；renderer 与 Elektron 真机检查覆盖。
+- 验收项 2 与验收项 5（备份完整性、结构、无明文 Key）：备份包含工作区/资料库/产物/预设/技巧/设置/待办/计时/灵感/白噪音/档案/模型配置等；`data-management.ts:52-54,93-108,185-199` 只对顶层已知敏感文件跳过、只脱敏 `models.json` 字段，其余用户内容按原始字节复制；`tests/backend/data-management.test.ts:574` 反向用例验证 `credentials.md`/`secret.pdf`/`credentials.json`/`apikey.md`/`草稿.tmp` 与含 token/secret/password 字段的产物 JSON 均字节保留，顶层凭据跳过、模型配置脱敏；真机检查再次确认 `userContentPreservedByteExact=true`、哨兵不在归档中。
+- 验收项 3（二次确认重置回初始状态）：`DataManagementCard.tsx` 二次确认、取消/失败反馈与可访问性保持；主进程 `reset-lifecycle.ts:67-165` 统一执行隔离→关闭→移除运行期 IPC→清盘→重开→重注册→解除隔离，失败时恢复重开与重注册，首次重开失败自动重试一次；`App.tsx:219-249` 重置前挂起 `DataResetGate`、失败恢复、成功后 epoch 重挂载，`TimerContext.tsx` 在入队/落盘/心跳/主体切换等写入点检查挂起；重置后快照默认、磁盘清空、界面刷新经单测与真机检查证实。
+- 验收项 4（仅操作数据根与工作区根）：备份/重置路径校验、符号链接与路径穿越拒绝用例保留，Electron 检查 `externalResources=[]`，无任意路径浏览/删除能力。
+- 首轮 P1 复核：**Spec P1-1 已关闭**（`runtime-ipc-registry.ts` 隔离期拒绝运行期通道，Timer/Preset/Skill/Workbench/Chat/ChatState/HomePresetEntry/Artifact 均有 closed 标志排空/拒绝；新增 `data-reset-lifecycle.test.ts` 10 例、`store-quiescence.test.ts` 8 例、`timer-reset-gate.test.tsx` 3 例、`app-reset-gate-wiring.test.tsx` 1 例、运行中计时并发重置用例与真机检查）。**Spec P1-2 已关闭**（关闭/清盘失败恢复、部分删除后重试、持久重开失败后通过数据管理通道重试均有行为测试）。**Standards P1-1/P1-2 已关闭**（脱敏范围收紧并有反向测试；master 已合并，`HomePresetEntryService`/`registerHomePresetIpc`/`ArtifactService` 纳入受追踪运行期 IPC 与关闭/重开生命周期，重置后主页预设入口使用新 store 的集成测试与真机检查均通过）。
+
+**Standards 轴（通过）**
+
+- `reset-lifecycle.ts`、`runtime-ipc-registry.ts`、`data-reset-gate.ts` 拆分清晰，生产主进程与测试 harness 复用同一生命周期编排；资源 dispose 失败汇总抛出、不吞错；关闭任务动态读取当前实例；队列关闭+排空语义统一；备份脱敏规则收敛到明确配置路径；验证脚本补上清单 SHA 重算、临时路径脱敏、清理校验与 `electronExitCode`；评审证据与代码/截图一致。
+
+**P2 backlog（不阻塞合并）**
+
+- `docs/evidence/ticket-21/README.md:69` 引用了不存在的常量名 `APP_SANITIZED_CONFIG_FILES`（实现为 `isSanitizedAppConfigPath`），提交列表 `:146-148` 未列全实际哈希（仅写见 git log）；属文档小瑕疵。
+- README 已披露的 P2 保留：关闭失败时引用仍全部置空、ArtifactService 非保存操作未统一排空、失败恢复时旧树 `resetGate.resume()` 的窄竞态、`resetNotice` 不清理、重挂载失焦、`ResetDataDialog` 重复、`zipSync` 全内存、Windows 覆盖备份 unlink 回退风险、原生保存对话框未人工点击、验证脚本 811 行单文件、`cmdkey` 不可用时 `unchanged=null` 仍通过、根 README 未同步。
+- 新增小项：`TimerContext.performLoad` 在初始加载返回前若门控被挂起会直接返回，重置失败恢复后需等重挂载才重新应用快照（启动时极窄窗口，记录为 P2）。
+
+**结论：Spec 与 Standards 两轴均通过，5 项验收全部勾选，状态置为 `ready-to-merge`，合并入 master。**
