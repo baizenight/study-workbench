@@ -2,7 +2,7 @@
 
 **Blocked by:** 25
 
-**Status:** ready-for-agent
+**Status:** in-progress
 
 ## Acceptance criteria
 
