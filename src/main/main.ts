@@ -29,6 +29,8 @@ import { ArtifactService } from './backend/artifact-service';
 import { registerArtifactIpc } from './backend/artifact-ipc';
 import { openPresetStore, type PresetStore } from './backend/preset-store';
 import { registerPresetIpc } from './backend/preset-ipc';
+import { openSkillStore, type SkillStore } from './backend/skill-store';
+import { registerSkillIpc } from './backend/skill-ipc';
 import { ChatService } from './backend/chat-service';
 import { registerChatIpc } from './backend/chat-ipc';
 import { createAiSdkAgentRuntime } from './backend/ai-sdk-agent-runtime';
@@ -55,6 +57,7 @@ let timerStore: TimerStore | null = null;
 let chatService: ChatService | null = null;
 let artifactService: ArtifactService | null = null;
 let presetStore: PresetStore | null = null;
+let skillStore: SkillStore | null = null;
 let whiteNoiseStore: WhiteNoiseStore | null = null;
 let workspaceFileService: WorkspaceFileService | null = null;
 let ipcRegistered = false;
@@ -101,6 +104,7 @@ function createWorkspaceResolver(
 function createChatService(
   workbenchStore: WorkbenchStore,
   activePresetStore: PresetStore,
+  activeSkillStore: SkillStore,
   artifacts: ArtifactService
 ): ChatService {
   const service = new ChatService({
@@ -111,6 +115,7 @@ function createChatService(
     modes: createDefaultModeRegistry({ examExecutor: createAiSdkAgentRuntime() }),
     resolveModel: (modelConfigId) => workbenchStore.resolveChatModel(modelConfigId),
     resolvePreset: (presetId) => activePresetStore.getPreset(presetId),
+    resolveSkills: async () => (await activeSkillStore.getSnapshot()).skills,
     hasModelConfig: async (configId) => {
       const snapshot = await workbenchStore.getSnapshot();
       return snapshot.modelConfigs.some((config) => config.id === configId);
@@ -141,6 +146,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
   let workbenchStore = store;
   let activeTimerStore = timerStore;
   let activePresetStore = presetStore;
+  let activeSkillStore = skillStore;
   let activeWhiteNoiseStore = whiteNoiseStore;
   if (!workbenchStore) {
     const openedStore = await openWorkbenchStore({
@@ -184,6 +190,19 @@ async function ensureBackend(): Promise<WorkbenchStore> {
       timeoutMs: 5000
     });
   }
+  if (!activeSkillStore) {
+    const openedSkillStore = await openSkillStore({
+      dataRoot: resolveDataRoot(),
+      onWarning: (warning) => console.warn(warning)
+    });
+    activeSkillStore = openedSkillStore;
+    skillStore = openedSkillStore;
+    shutdownCoordinator.register({
+      name: 'skill-store-dispose',
+      run: () => openedSkillStore.dispose(),
+      timeoutMs: 5000
+    });
+  }
   if (!artifactService) {
     artifactService = new ArtifactService({
       dataRoot: resolveDataRoot(),
@@ -191,7 +210,12 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     });
   }
   if (!chatService) {
-    chatService = createChatService(workbenchStore, activePresetStore, artifactService);
+    chatService = createChatService(
+      workbenchStore,
+      activePresetStore,
+      activeSkillStore,
+      artifactService
+    );
   }
   if (!activeTimerStore) {
     activeTimerStore = await openTimerStore({ dataRoot: resolveDataRoot() });
@@ -242,6 +266,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
       }
     });
     registerPresetIpc(ipcMain, activePresetStore, { isTrustedSender });
+    registerSkillIpc(ipcMain, activeSkillStore, { isTrustedSender });
     if (workspaceFileService) {
       registerWorkspaceFilesIpc(ipcMain, workspaceFileService, {
         isTrustedSender,

@@ -150,7 +150,6 @@ function createLanguageModel(
   });
   return openai.chat(resolved.modelId);
 }
-
 function collectErrorNodes(error: unknown): unknown[] {
   const nodes: unknown[] = [];
   const seen = new Set<object>();
@@ -319,7 +318,6 @@ export function createAiSdkAgentRuntime(
         let streamError: unknown;
         let hasStreamError = false;
         const tools = createAiSdkTools(request);
-
         const agent = new ToolLoopAgent({
           id: AGENT_ID,
           model,

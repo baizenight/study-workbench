@@ -1,5 +1,6 @@
 import { chatErrorMessage, type ChatErrorCode, type ChatScope } from '../../shared/chat';
 import type { Preset, ToolPermissions } from '../../shared/presets';
+import type { Skill } from '../../shared/skills';
 import type { ProviderTemplateId } from '../../shared/providers';
 
 export interface AgentRuntimeMessage {
@@ -57,6 +58,8 @@ export interface AgentRuntimeRequest {
   systemPrompt?: string;
   /** 当前线程生效的预设（只读快照），用于运行时按预设约束与工具权限执行。 */
   preset?: Preset;
+  /** 用户本次手动调用的已启用技巧；其指令注入系统提示词，不进入自动工具列表。 */
+  invokedSkill?: Skill | null;
   /** 当前对话所属工作区作用域，供应用内工具定位产物文件等资源。 */
   scope?: ChatScope;
   /** 本次请求生效的预设工具权限；缺省视为全部关闭（fail-closed）。 */

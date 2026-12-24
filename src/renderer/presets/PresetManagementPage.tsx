@@ -14,6 +14,7 @@ import { PresetCard } from './PresetCard';
 import { PresetForm } from './PresetForm';
 import { usePresets } from './PresetProvider';
 import { readPresetFileText, triggerPresetDownload } from './preset-file';
+import { SkillManagementPanel } from '../skills/SkillManagementPanel';
 import '../styles/presets.css';
 
 type TabId = 'presets' | 'skills';
@@ -377,7 +378,7 @@ export function PresetManagementPage(): React.JSX.Element {
           role="tabpanel"
           aria-labelledby="preset-mgmt-tab-skills"
         >
-          <p className="preset-mgmt-placeholder">技巧管理将在后续版本开放。</p>
+          <SkillManagementPanel />
         </div>
       )}
     </PageShell>

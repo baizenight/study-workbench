@@ -12,6 +12,7 @@ import { LibraryPage } from './pages/LibraryPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { PresetManagementPage } from './presets/PresetManagementPage';
+import { SkillProvider } from './skills/SkillProvider';
 import { InspirationPage } from './pages/SimplePlaceholderPage';
 import { StatsPage } from './pages/StatsPage';
 import { TimerPage } from './pages/TimerPage';
@@ -151,8 +152,9 @@ function WorkbenchShell(): React.JSX.Element {
 
   return (
     <PresetProvider>
-      <TodoProvider>
-        <ChatProvider snapshot={snapshot}>
+      <SkillProvider>
+        <TodoProvider>
+          <ChatProvider snapshot={snapshot}>
           <div className="app-backdrop">
             <div className="window-frame">
               <TitleBar />
@@ -180,7 +182,8 @@ function WorkbenchShell(): React.JSX.Element {
             </div>
           </div>
         </ChatProvider>
-      </TodoProvider>
+        </TodoProvider>
+      </SkillProvider>
     </PresetProvider>
   );
 }

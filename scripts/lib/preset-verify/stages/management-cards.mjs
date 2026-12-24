@@ -24,7 +24,7 @@ import {
 export async function runManagementCardsChecks(ctx) {
   const { options, runner } = ctx;
 
-  await runner.check('预设管理页：标题「预设与技巧管理」、预设/技巧页签与技巧占位', async () => {
+  await runner.check('预设管理页：标题「预设与技巧管理」、预设/技巧页签与技巧页签', async () => {
     await clickNavLink(ctx, ctx.client1, ctx.assertAlive1, '预设与技巧管理');
     await waitForCondition(ctx.client1, MANAGEMENT_READY_EXPRESSION, {
       timeoutMs: options.timeoutMs,
@@ -52,21 +52,59 @@ export async function runManagementCardsChecks(ctx) {
       ctx.client1,
       `(() => {
         const panel = document.querySelector('#preset-mgmt-panel-skills');
-        return Boolean(panel && String(panel.textContent || '').includes('技巧管理将在后续版本开放。'));
+        if (!panel || document.querySelector('.preset-mgmt-loading')) return false;
+        return panel.querySelectorAll('.skill-mgmt-card').length === 10;
       })()`,
       {
         timeoutMs: options.timeoutMs,
-        description: '技巧页签显示占位说明',
+        description: '技巧页签载入 10 个内置技巧',
         beforePoll: ctx.assertAlive1
       }
     );
     const skillsPage = await ev(ctx.client1, MANAGEMENT_PAGE_EXPRESSION, options.timeoutMs);
+    const expectedSkillNames = [
+      '讲解与推导',
+      '苏格拉底提问',
+      '费曼复述',
+      '出题机（出题+批改）',
+      '错题归因',
+      '对比表',
+      '思维导图',
+      '一页纸速记',
+      '双语精读',
+      '作文批改'
+    ];
     assert(
-      skillsPage.placeholder === '技巧管理将在后续版本开放。',
-      `技巧页签占位文本不符：${JSON.stringify(skillsPage.placeholder)}`
+      skillsPage.skillCards.length === 10,
+      `技巧页签应显示 10 个内置技巧，实际 ${skillsPage.skillCards.length}`
+    );
+    assert(
+      JSON.stringify(skillsPage.skillCards.map((card) => card.name)) ===
+        JSON.stringify(expectedSkillNames),
+      `内置技巧名称不符：${JSON.stringify(skillsPage.skillCards.map((card) => card.name))}`
     );
     assert(skillsPage.cards.length === 0, '技巧页签不应显示预设卡片');
-    assert(skillsPage.hasImportInput === false, '技巧页签不应显示导入输入框');
+    assert(
+      skillsPage.skillsPlaceholder === null,
+      `技巧页签不应再显示占位文本：${JSON.stringify(skillsPage.skillsPlaceholder)}`
+    );
+    assert(skillsPage.skillsHasImportInput === true, '技巧页签应显示导入技巧文件输入框');
+    assert(
+      skillsPage.skillCards.every(
+        (card) => card.badges.includes('内置') && card.enabled && card.state === '已启用'
+      ),
+      '内置技巧应全部启用并显示内置徽标'
+    );
+    assert(
+      skillsPage.skillCards.every(
+        (card) =>
+          card.buttons.includes(`编辑 ${card.name}`) &&
+          card.buttons.includes(`恢复默认 ${card.name}`) &&
+          card.buttons.includes(`导出 ${card.name}`) &&
+          !card.buttons.includes(`删除 ${card.name}`)
+      ),
+      '内置技巧操作按钮不符'
+    );
     assert(
       skillsPage.tabs.find((tab) => tab.label === '技巧')?.selected === true,
       '点击后技巧页签应选中'
@@ -74,10 +112,11 @@ export async function runManagementCardsChecks(ctx) {
     ctx.evidence.management.tabs = {
       labels: tabLabels,
       initialSelected: '预设',
-      skillsPlaceholder: skillsPage.placeholder,
-      skillsCards: skillsPage.cards.length,
-      skillsHasImportInput: skillsPage.hasImportInput,
-      skillsPanelText: skillsPage.panelText
+      skillsPlaceholder: skillsPage.skillsPlaceholder,
+      skillsCards: skillsPage.skillCards.length,
+      skillNames: skillsPage.skillCards.map((card) => card.name),
+      skillsHasImportInput: skillsPage.skillsHasImportInput,
+      skillsSummary: skillsPage.skillsStatus
     };
 
     await clickButtonExact(ctx, ctx.client1, '预设');
