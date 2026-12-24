@@ -133,3 +133,45 @@
 - **P1-2 证据文档仍有超出断言的表述（与上条 P1-2 合并返工）**
   - `docs/evidence/ticket-15/explicit-reference-retrieval-verification.md:76` 称「Electron 正常退出」，但 `scripts/lib/explicit-retrieval-verify/pipeline.mjs:196-208` 未断言 `launchState.exitInfo.code === 0`，`scripts/lib/digest-verify/runtime.mjs:309-337` 清理时 `Browser.close` 超时会直接 `taskkill`，证据 JSON 也未记录退出码。请改为显式断言并记录退出码，或删除该表述。
 - **补充 P2（非阻塞 backlog）**：`README.md:661` 称选择器场景覆盖「整份资料或指定段落」，但 `scripts/lib/explicit-retrieval-verify/scenarios/selector.mjs` 实际只选指定段落，需补整份资料场景或改文案；验证文档 `:64` 命令未写 `--timeout 20000` 而证据 JSON `:6` 记录了该参数，保持一致。
+
+### PM 2026-12-24 复审结论（第 3 轮）：仍需返工（needs-rework）
+
+审核对象：分支 `ticket/15-explicit-reference-retrieval`，HEAD `0056fba`（`fix: rework explicit reference triggers and verification assertions (ticket 15)`），上一轮 HEAD `91858b8`，merge-base `f43d76d`；本次提交 15 文件 +583/-115；工作树干净，未改票文件/`package.json`/锁文件。按 `docs/agents/review-standards.md` 完成 Spec 轴与 Standards 轴复审。结论：**Spec 轴仍需返工（P1-1 触发假阴性仍未完全修复），Standards 轴仍需返工（P1-1 触发判定仍为词表/补丁堆叠并产生新误判）**，总体退回返工，暂不合并；6 项验收保持未勾选。
+
+**独立验证**
+
+- 在 ticket 15 工作树、Node 22.24.0 下运行 `pnpm verify`：**通过（EXITCODE=0）**；138 个测试文件 / 1547 个用例全部通过（79.24s），`pnpm typecheck` 通过，`pnpm build` 通过（仅既有 Vite chunk 体积提示）。
+- 证据核对：`docs/ui/explicit-retrieval-evidence.json` 合法，`ok:true`、8/8 项检查通过，`electronExitCode: 0`，mock 请求 11 次，`externalRequests: []`，诊断全空，`durationMs: 10030`，视口 1512×982；4 张 PNG 的字节数与 SHA-256 均与 JSON 及验证文档一致（citation dark 232889、citation light 236869、selector dark 200754、selector light 235343）。文档场景 5 三条来源（`物理课件`·`第 2 页幻灯片`、`物理课件`·`第 3 页幻灯片`、`课堂笔记`·`第 2 段`）与证据 JSON 及 `scenarios/library.mjs` 的 `EXPECTED_LIBRARY_SOURCES` 逐条断言一致；Electron 退出显式断言/记录、README 选择器描述、验证文档命令 `--timeout 20000` 均已修正。
+- 工作树外临时探针（esbuild 打包最新 `reference-trigger.ts`，未改工作树）实测触发判定：上轮列出的否定点名、混合作用域、方法咨询、明确请求、泛化标题等例句均已通过；但发现下列新的常见请求假阴性与多分句误抑制。
+
+**Spec 轴：仍需返工（P1-1）**
+
+- **P1-1｜「请问……」礼貌请求与「查一下资料库，要注意……」复合请求仍全部漏触发，违反验收项 2**
+  - 位置：`src/main/backend/reference-trigger.ts:39-104`（`REQUEST_PREFIX_TOKENS` 未覆盖「请问」及可组合前缀）、`:216-224`（`stripRequestPrefix` 剥完「请」后残留「问」，循环结束仍返回非空）、`:236-258`（`hasExplicitLibraryRequest` 严格要求前缀剥离后为空才认 `VERB_FIRST_REQUEST`/`LIBRARY_TARGET`+`REVERSE_REQUEST`），而 `chat-service.ts:561-562` 在 `triggered:false` 时直接返回 `null`，不注册 `library_search`、不追加引用规则、不产出出处。
+  - 实测 `triggered:false, explicitLibraryRequest:false, focused:[]` 的常见明确请求：`请问查一下资料库里的内容`、`请问帮我查一下资料库里的内容`、`请问能帮我查一下资料库里的内容吗`、`请问能不能帮我查一下资料库里的内容`、`请问可以查一下资料库里的内容吗`。这些句子均明确点名「查一下资料库」，却因「请问」前缀剥离失败而完全不触发。
+  - 另一类：`src/main/backend/reference-trigger.ts:149-157,226-234,236-238` 的 `methodConsultationSentences` 只要分句里任意一条方法咨询正则命中，就把**整个句子编号**加入抑制集合，`:238` 跳过同句所有分句的显式查库判定。实测 `查一下资料库，要注意引用页码`、`查一下资料库，应该注意什么`、`查一下资料库，应该注意引用页码` 均 `triggered:false`（第二分句命中 `:155` 的 `(?:应该|应当|需要|要|该)注意`，连第一分句的明确请求一起误杀）。其中 `查一下资料库，要注意引用页码` 是明确的查库请求 + 输出要求，必须触发；`查一下资料库，应该注意什么` 这类请求+咨询是否触发需产品语义明确，但不得仅因第二个分句是注意事项就吞掉第一分句的独立祈使请求。
+  - 现有 `tests/backend/reference-trigger.test.ts` 与 `chat-references.test.ts` 未覆盖「请问……」前缀和「查一下资料库，要注意……」同句多分句组合，导致 `pnpm verify` 全绿仍未覆盖验收项 2 的常见中文表达。
+  - **返工要求**：按分句/句式重做前缀归一与请求判定（例如把「请问」及可组合的礼貌前缀纳入统一归一化并测试组合，而非在现有列表尾部追加单词），方法咨询抑制限定到对应分句或请求谓语，不得让咨询分句毒化同句独立祈使分句；保留「查一下资料库，然后总结」「查一下资料库，但是不要编造」等复合祈使触发，以及「查一下资料库里的内容，应该注意什么」不触发。补齐上述全部正反测试与真实 `ChatService` 路径测试。
+
+**上轮 P1-2 已修复部分**
+
+上轮 P1-2 的具体缺口均已补实且本次验证一致：场景 5 三条来源有脚本逐条断言且文档/JSON 一致；Electron 退出以 `evaluateElectronExit` 显式断言 `exited`/`code===0`/`signal===null` 并记录 `electronExitCode`，失败写 `errors` 使证据 `ok:false`；验证文档命令、退出断言与 README 选择器场景描述已对齐；证据写入失败非零退出与 `tests/backend/explicit-retrieval-p1-2.test.ts` 覆盖仍在。本次无需再改验证文档主体，但修复触发判定后仍须重跑 `pnpm verify` 与 Electron 验证脚本并更新证据（若有变化，同步文档/截图哈希）。
+
+**Standards 轴：仍需返工（P1-1）**
+
+- **P1-1｜`reference-trigger.ts` 仍是词表/补丁堆叠，且新补丁已产生作用域与词边界缺陷**
+  - 位置：`src/main/backend/reference-trigger.ts:39-104` 前缀词表膨胀到 66 项且含大量可循环剥离的冗余组合；`:88-95` 与 `:203-210` 的「不要忘了/别忘记/别漏了」两处重复维护；`:108-137` `REQUEST_VERBS` 含重复词项 `检索`（`:114,132`）与 `看看`（`:129,136`），却靠运行时 `.filter(indexOf)` 掩盖，排序结果又在 `:140,146` 重复构造两次。
+  - `:203-210` `sanitizeForNegation` 对 `能不能/可不可以/要不要/需不需要` 做无词边界全局字符串替换：`功能不能查资料库` 会被替换成 `功能能查资料库` 抹掉否定；只枚举 4 种 A 不 A 句式，`用不用/该不该/行不行` 等不覆盖。`:226-234` 把方法咨询按整句投毒正是上条 P1-1 多分句误杀的直接原因；`:149-157` 7 条咨询正则互相重叠（`办法|方法|技巧` 在 `:152-154` 重复），`:155` `(?:应该|应当|需要|要|该)注意` 过宽。
+  - `:166-200` 分句器内嵌字符级特判（`但(?!愿)`、`content[index-1] === '不'` 规避「不但」、对比词可命中词内「却」），`:187` 每字符 `content.slice(index)` 为 O(n²) 字符串切分；`:139-147,240-256` 模块级 `/g` 正则依赖手动重置 `lastIndex`，重入易状态泄漏。
+  - 测试 `tests/backend/reference-trigger.test.ts:73-139` 与 `tests/backend/chat-references.test.ts:436-505` 重复堆砌同一批评审例句，未覆盖前缀组合、词边界、同句多分句抑制等结构性边界，不能证明规则可扩展。
+  - **返工要求**：把触发判定重构为清晰的「分句 → 意图分类（祈使请求 / 方法咨询 / 否定作用域） → 规范化」流程：统一礼貌前缀归一（覆盖组合与「请问」）、A 不 A 按词边界处理（不要整串替换）、方法咨询限定作用域到分句/请求谓语而非整句、去除重复词表/正则/状态；保留现有正反例作为回归，并补能暴露上述缺陷的边界测试。此项与 Spec P1-1 是同一模块的根因修复，必须一并完成。
+
+**Standards P2（非阻塞，记录 backlog）**
+
+1. `scripts/lib/explicit-retrieval-verify/evidence.mjs:21-27` + `pipeline.mjs:229`：`evaluateElectronExit(null)` 在未启动时返回「清理后仍存活」且会追加误导诊断，应区分「未启动/无启动状态」与「清理后仍存活」。
+2. `scripts/lib/explicit-retrieval-verify/report.mjs:19-23` + `evidence.mjs:145`：`ok` 计算未直接纳入 `electronExitCode`，正确性依赖 pipeline 额外 push `errors`；建议由证据构建统一以 `electronExitCode === null || electronExitCode === 0` 参与 `ok`。
+3. `tests/backend/explicit-retrieval-p1-2.test.ts:1-13,40-44`：文件名/describe 绑定审核批次而非行为；`EXPECTED_SOURCES` 与脚本常量逐字复制自证；只测纯 helper 未覆盖 pipeline 把退出判定写入 `errors`/`electronExitCode` 的组合路径；`tests/backend/explicit-retrieval-evidence.test.ts:3` 的乱码注释 `????????????` 仍未修。
+4. `scripts/lib/explicit-retrieval-verify/scenarios/library.mjs:13-32` 硬编码检索顺序较脆，至少与测试常量合并为一处来源并注明锁定顺序的原因。
+5. 文档小项：验证文档 `:46` 对 `reference-trigger.test.ts` 覆盖说明未补本轮新增句式；README `:672` 失败条件未列「Electron 未正常退出/仍存活」。
+
+**结论：Spec 轴未通过（「请问……」与复合请求假阴性、方法咨询整句误杀），Standards 轴未通过（触发判定仍为词表/补丁堆叠并产生词边界与作用域缺陷）；总体仍需返工（needs-rework），暂不合并。请施工会话按上述两轴 P1 对触发判定做根因重构并补齐测试，提交带 `(ticket 15)`，不得只追加单个词/例句补丁；修复后重跑 `pnpm verify` 与 Electron 验证脚本并更新证据，勿改票文件；返回后 PM 复审。**
