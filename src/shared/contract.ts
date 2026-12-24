@@ -128,7 +128,8 @@ export const IPC_CHANNELS = {
   saveMarkdownFile: 'workbench:save-markdown-file',
   getDailyInspiration: 'workbench:get-daily-inspiration',
   refreshDailyInspiration: 'workbench:refresh-daily-inspiration',
-  cancelInspirationGeneration: 'workbench:cancel-inspiration-generation'
+  cancelInspirationGeneration: 'workbench:cancel-inspiration-generation',
+  enterHomePreset: 'workbench:enter-home-preset'
 } as const;
 
 /** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；请求在关窗前暂停并落盘计时。 */
@@ -324,6 +325,27 @@ export interface SelectChatPresetRequest extends ChatThreadRequest {
   presetId: string;
 }
 
+/** 主页进入预设：presetId 省略/null 表示「快速开始」（最近一次使用的备考预设）。 */
+export interface EnterHomePresetRequest {
+  presetId?: string | null;
+}
+
+export interface EnterHomePresetQuickStart {
+  kind: 'recent' | 'default';
+  skippedPresetIds: string[];
+}
+
+export interface EnterHomePresetResult {
+  snapshot: Snapshot;
+  chat: ChatSnapshot;
+  presetId: string;
+  workspaceId: string;
+  threadId: string;
+  createdWorkspace: boolean;
+  createdThread: boolean;
+  quickStart: EnterHomePresetQuickStart | null;
+}
+
 export interface CreatePresetRequest extends PresetDraft {}
 
 export interface UpdatePresetRequest extends PresetDraft {
@@ -501,6 +523,7 @@ export interface WorkbenchApi {
   getDailyInspiration(): Promise<InspirationResponse>;
   refreshDailyInspiration(): Promise<InspirationResponse>;
   cancelInspirationGeneration(): Promise<void>;
+  enterHomePreset(input: EnterHomePresetRequest): Promise<EnterHomePresetResult>;
   /**
    * 订阅主进程关窗请求事件（仅固定事件通道，不接受任意通道名）；返回取消订阅函数。
    * 非 Electron 环境（如测试 harness）下为空实现。

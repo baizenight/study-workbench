@@ -27,6 +27,8 @@ import {
   type DeleteSubjectRequest,
   type DeleteTodoRequest,
   type DeleteWorkspaceRequest,
+  type EnterHomePresetRequest,
+  type EnterHomePresetResult,
   type ExportArtifactRequest,
   type ExportPresetRequest,
   type ExportSkillRequest,
@@ -319,6 +321,8 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.refreshDailyInspiration) as Promise<InspirationResponse>,
     cancelInspirationGeneration: () =>
       invoke(IPC_CHANNELS.cancelInspirationGeneration) as Promise<void>,
+    enterHomePreset: (input: EnterHomePresetRequest) =>
+      invoke(IPC_CHANNELS.enterHomePreset, input) as Promise<EnterHomePresetResult>,
     onAppCloseRequest: (listener: () => void) => subscribeAppCloseRequest(listener),
     onChatStream: (listener: (event: ChatStreamEvent) => void) =>
       subscribeChatStream(listener),

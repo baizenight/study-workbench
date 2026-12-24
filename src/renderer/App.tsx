@@ -41,7 +41,7 @@ function renderRoute(
 
   switch (route) {
     case ROUTES.home:
-      return <HomePage />;
+      return <HomePage snapshot={snapshot} actions={actions} />;
     case ROUTES.todo:
       return <TodoPage />;
     case ROUTES.timer:
@@ -120,7 +120,12 @@ function WorkbenchShell(): React.JSX.Element {
       deleteModelConfig: (input) => applySnapshot(() => window.workbench.deleteModelConfig(input)),
       setDefaultModel: (input) => applySnapshot(() => window.workbench.setDefaultModel(input)),
       getProfileAvatar: () => window.workbench.getProfileAvatar(),
-      testModelConnection: (input) => window.workbench.testModelConnection(input)
+      testModelConnection: (input) => window.workbench.testModelConnection(input),
+      enterHomePreset: async (input) => {
+        const result = await window.workbench.enterHomePreset(input);
+        setSnapshot(result.snapshot);
+        return result;
+      }
     }),
     [applySnapshot]
   );

@@ -79,6 +79,23 @@ export function describeTimerStatus(
   return `${TIMER_MODE_LABELS[mode]} · 计时中`;
 }
 
+/** 番茄钟轮次与阶段文案；非番茄钟返回 null。主页计时卡与计时页表盘共用同一口径。 */
+export function describePomodoroRound(controller: TimerControllerValue): string | null {
+  if (controller.mode !== 'pomodoro') return null;
+  const session = controller.activeSession?.mode === 'pomodoro' ? controller.activeSession : null;
+  const currentPhase: PomodoroPhase =
+    controller.phase ?? session?.phase ?? 'focus';
+  const currentRound = Math.max(1, controller.round > 0 ? controller.round : (session?.round ?? 1));
+  const durationMs = session
+    ? currentPhase === 'focus'
+      ? session.pomodoroFocusMs
+      : session.pomodoroRestMs
+    : (currentPhase === 'focus'
+        ? controller.settings.pomodoroFocusMinutes
+        : controller.settings.pomodoroRestMinutes) * 60_000;
+  return `第 ${currentRound} 轮 · ${formatClockFromSeconds(durationMs / 1000)} ${POMODORO_PHASE_LABELS[currentPhase]}`;
+}
+
 function parseMinutes(value: string): number {
   const trimmed = value.trim();
   if (trimmed === '') return Number.NaN;
@@ -352,20 +369,7 @@ export function TimerDial({ controller, subjectLabel }: TimerDialProps): React.J
         ? ' timer-status-paused'
         : ' timer-status-idle';
 
-  let phaseCaption: string | null = null;
-  if (mode === 'pomodoro') {
-    const session = controller.activeSession?.mode === 'pomodoro' ? controller.activeSession : null;
-    const currentPhase: PomodoroPhase = phase ?? session?.phase ?? 'focus';
-    const currentRound = Math.max(1, round > 0 ? round : (session?.round ?? 1));
-    const durationMs = session
-      ? currentPhase === 'focus'
-        ? session.pomodoroFocusMs
-        : session.pomodoroRestMs
-      : (currentPhase === 'focus'
-          ? controller.settings.pomodoroFocusMinutes
-          : controller.settings.pomodoroRestMinutes) * 60_000;
-    phaseCaption = `第 ${currentRound} 轮 · ${formatClockFromSeconds(durationMs / 1000)} ${POMODORO_PHASE_LABELS[currentPhase]}`;
-  }
+  const phaseCaption = describePomodoroRound(controller);
 
   const primaryLabel = status === 'idle' ? '开始' : status === 'running' ? '暂停' : '继续';
 
