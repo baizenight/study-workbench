@@ -37,12 +37,6 @@ export interface HomeStatsPreview {
   caption: string;
 }
 
-export interface HomeInspirationPreview {
-  id: string;
-  title: string;
-  text: string;
-}
-
 export interface HomeTrendPointPreview {
   label: string;
   /** 0–100 的相对高度，仅用于占位曲线。 */
@@ -109,18 +103,3 @@ export const HOME_TREND_POINTS: readonly HomeTrendPointPreview[] = [
   { label: '周一', value: 72 },
   { label: '今天', value: 86 }
 ];
-
-export const HOME_INSPIRATIONS: readonly HomeInspirationPreview[] = [
-  {
-    id: 'inspired-1',
-    title: '拉格朗日乘数法',
-    text: '在约束曲线上找极值时，把目标函数与约束方程「打包」成一个新函数，再对它求偏导。'
-  },
-  {
-    id: 'inspired-2',
-    title: '特征值',
-    text: '矩阵作用在某个向量上只把它拉伸或压缩、不改变方向时，那个伸缩倍数就是特征值。'
-  }
-];
-
-export const HOME_INSPIRATION_FOOTER = '取自最近 7 天计时科目 · 已缓存本地';

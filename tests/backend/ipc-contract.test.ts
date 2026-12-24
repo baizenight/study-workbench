@@ -16,6 +16,13 @@ import { ArtifactService } from '../../src/main/backend/artifact-service';
 import { registerWhiteNoiseIpc } from '../../src/main/backend/white-noise-ipc';
 import { openPresetStore } from '../../src/main/backend/preset-store';
 import { registerPresetIpc } from '../../src/main/backend/preset-ipc';
+import { openInspirationService } from '../../src/main/backend/inspiration-service';
+import { registerInspirationIpc } from '../../src/main/backend/inspiration-ipc';
+import {
+  createInspirationModelResolver,
+  createInspirationSourceResolver
+} from '../../src/main/backend/inspiration-runtime';
+import { createMockInspirationModelClient } from '../../src/main/backend/inspiration-model-client';
 import { openSkillStore } from '../../src/main/backend/skill-store';
 import { registerSkillIpc } from '../../src/main/backend/skill-ipc';
 import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
@@ -65,6 +72,20 @@ function createTestChatService(dataRoot: string, store: Awaited<ReturnType<typeo
   });
 }
 
+function createTestInspirationService(
+  dataRoot: string,
+  store: Awaited<ReturnType<typeof openTestStore>>,
+  timerStore: Awaited<ReturnType<typeof openTimerStore>>,
+  presetStore: Awaited<ReturnType<typeof openPresetStore>>
+) {
+  return openInspirationService({
+    dataRoot,
+    resolveModel: createInspirationModelResolver(store),
+    resolveSource: createInspirationSourceResolver({ dataRoot, timerStore, presetStore }),
+    modelClient: createMockInspirationModelClient()
+  });
+}
+
 function createTestArtifactService(dataRoot: string, store: Awaited<ReturnType<typeof openTestStore>>) {
   return new ArtifactService({
     dataRoot,
@@ -81,7 +102,6 @@ const ARTIFACT_IPC_DEFAULTS = {
   shell: { openPath: async () => '' },
   exportDialog: { chooseExportPath: async () => null }
 };
-
 function makePausedPomodoroSession(subjectId: string, subjectName: string): ActiveTimerSession {
   const startedAt = '2020-01-01T01:00:00.000Z';
   return {
@@ -138,6 +158,12 @@ describe('typed IPC 约定与 preload API', () => {
     const workspaceFiles = new WorkspaceFileService({
       resolveWorkspaceRoot: (scope) => store.resolveWorkspaceRoot(scope)
     });
+    const inspirationService = await createTestInspirationService(
+      dataRoot,
+      store,
+      timerStore,
+      presetStore
+    );
     const { ipcMain, invoke, channels } = createFakeIpcMain();
     const onAppCloseConfirmed = vi.fn();
     registerWorkbenchIpc(ipcMain, store, TRUST_ALL);
@@ -148,6 +174,7 @@ describe('typed IPC 约定与 preload API', () => {
     registerPresetIpc(ipcMain, presetStore, TRUST_ALL);
     registerSkillIpc(ipcMain, skillStore, TRUST_ALL);
     registerWorkspaceFilesIpc(ipcMain, workspaceFiles, TRUST_ALL);
+    registerInspirationIpc(ipcMain, inspirationService, TRUST_ALL);
 
     const expectedChannels = Object.values(IPC_CHANNELS);
     const expectedChannelCount = Object.keys(IPC_CHANNELS).length;
@@ -314,6 +341,7 @@ describe('typed IPC 约定与 preload API', () => {
 
     await expect(api.confirmAppClose()).resolves.toBeUndefined();
     expect(onAppCloseConfirmed).toHaveBeenCalledTimes(1);
+    await inspirationService.dispose();
   });
 
   it('个人资料与模型配置通道可通过 IPC 往返并返回快照', async () => {
@@ -438,6 +466,12 @@ describe('typed IPC 约定与 preload API', () => {
     const workspaceFiles = new WorkspaceFileService({
       resolveWorkspaceRoot: (scope) => store.resolveWorkspaceRoot(scope)
     });
+    const inspirationService = await createTestInspirationService(
+      dataRoot,
+      store,
+      timerStore,
+      presetStore
+    );
     const { ipcMain, invoke } = createFakeIpcMain();
     const onAppCloseConfirmed = vi.fn();
     const isTrustedSender = createIpcSenderGuard({
@@ -454,6 +488,7 @@ describe('typed IPC 约定与 preload API', () => {
     registerPresetIpc(ipcMain, presetStore, { isTrustedSender });
     registerSkillIpc(ipcMain, skillStore, { isTrustedSender });
     registerWorkspaceFilesIpc(ipcMain, workspaceFiles, { isTrustedSender });
+    registerInspirationIpc(ipcMain, inspirationService, { isTrustedSender });
     const rejection = '拒绝来自不受信任来源的请求';
 
     const channels = Object.values(IPC_CHANNELS);
@@ -475,6 +510,7 @@ describe('typed IPC 约定与 preload API', () => {
     expect(await store.getTodos()).toEqual({ items: [] });
     expect(await timerStore.getTimerSnapshot()).toEqual(createEmptyTimerSnapshot());
     await workspaceFiles.dispose();
+    await inspirationService.dispose();
   });
 
   it('每个成功返回快照的通道都会调用 onSnapshot，失败的调用、待办与非快照通道不调用', async () => {

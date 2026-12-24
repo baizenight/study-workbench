@@ -17,6 +17,7 @@ import type {
   LibrarySnapshot,
   LibrarySourceContent
 } from './library';
+import type { InspirationResponse } from './inspiration';
 import type { ProviderTemplateId } from './providers';
 import type { ActiveTimerSession, TimerMode, TimerRecord, TimerSnapshot } from './timer';
 import type { DateKey, TodoSnapshot } from './todo';
@@ -113,7 +114,10 @@ export const IPC_CHANNELS = {
   getWorkspaceFiles: 'workbench:get-workspace-files',
   readWorkspaceFile: 'workbench:read-workspace-file',
   watchWorkspaceFiles: 'workbench:watch-workspace-files',
-  unwatchWorkspaceFiles: 'workbench:unwatch-workspace-files'
+  unwatchWorkspaceFiles: 'workbench:unwatch-workspace-files',
+  getDailyInspiration: 'workbench:get-daily-inspiration',
+  refreshDailyInspiration: 'workbench:refresh-daily-inspiration',
+  cancelInspirationGeneration: 'workbench:cancel-inspiration-generation'
 } as const;
 
 /** 主进程 → 渲染进程（固定事件通道，不用于 invoke）；请求在关窗前暂停并落盘计时。 */
@@ -476,6 +480,9 @@ export interface WorkbenchApi {
   readWorkspaceFile(input: ReadWorkspaceFileRequest): Promise<WorkspaceFileContent>;
   watchWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<WorkspaceFilesSnapshot>;
   unwatchWorkspaceFiles(input: WorkspaceFilesScopeRequest): Promise<void>;
+  getDailyInspiration(): Promise<InspirationResponse>;
+  refreshDailyInspiration(): Promise<InspirationResponse>;
+  cancelInspirationGeneration(): Promise<void>;
   /**
    * 订阅主进程关窗请求事件（仅固定事件通道，不接受任意通道名）；返回取消订阅函数。
    * 非 Electron 环境（如测试 harness）下为空实现。

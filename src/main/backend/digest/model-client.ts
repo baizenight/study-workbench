@@ -7,6 +7,10 @@ import {
 } from '../model-http';
 import { cancellationReason } from './errors';
 import { decodedBase64Bytes } from './bytes';
+import {
+  extractAnthropicCompletionText,
+  extractOpenAiCompletionText
+} from '../model-text-extract';
 
 export interface ModelImageInput {
   readonly mimeType: string;
@@ -179,56 +183,6 @@ function parseJsonResponse(text: string): unknown {
   }
 }
 
-function extractOpenAiText(payload: unknown): string {
-  if (typeof payload !== 'object' || payload === null) {
-    throw new DigestModelError('unexpected-response', '模型服务返回了非预期响应');
-  }
-  const choices = (payload as { choices?: unknown }).choices;
-  if (!Array.isArray(choices) || choices.length === 0) {
-    throw new DigestModelError('unexpected-response', '模型服务返回了非预期响应');
-  }
-  const first = choices[0];
-  if (typeof first !== 'object' || first === null) {
-    throw new DigestModelError('unexpected-response', '模型服务返回了非预期响应');
-  }
-  const message = (first as { message?: unknown }).message;
-  if (typeof message !== 'object' || message === null) {
-    throw new DigestModelError('unexpected-response', '模型服务返回了非预期响应');
-  }
-  const content = (message as { content?: unknown }).content;
-  if (typeof content === 'string') return content;
-  if (Array.isArray(content)) {
-    return content
-      .map((part) =>
-        typeof part === 'object' && part !== null && typeof (part as { text?: unknown }).text === 'string'
-          ? (part as { text: string }).text
-          : ''
-      )
-      .join('');
-  }
-  throw new DigestModelError('unexpected-response', '模型服务返回了非预期响应');
-}
-
-function extractAnthropicText(payload: unknown): string {
-  if (typeof payload !== 'object' || payload === null) {
-    throw new DigestModelError('unexpected-response', '模型服务返回了非预期响应');
-  }
-  const content = (payload as { content?: unknown }).content;
-  if (!Array.isArray(content)) {
-    throw new DigestModelError('unexpected-response', '模型服务返回了非预期响应');
-  }
-  return content
-    .map((block) =>
-      typeof block === 'object' &&
-      block !== null &&
-      (block as { type?: unknown }).type === 'text' &&
-      typeof (block as { text?: unknown }).text === 'string'
-        ? (block as { text: string }).text
-        : ''
-    )
-    .join('');
-}
-
 function parseSegments(payload: unknown): readonly TranscriptionSegment[] {
   if (typeof payload !== 'object' || payload === null) {
     throw new DigestModelError('audio-invalid-response', '音频转写服务返回了非预期响应');
@@ -386,8 +340,11 @@ export function createProviderDigestModelClient(
       const payload = parseJsonResponse(responseText);
       const text =
         template.protocol === 'anthropic-messages'
-          ? extractAnthropicText(payload)
-          : extractOpenAiText(payload);
+          ? extractAnthropicCompletionText(payload)
+          : extractOpenAiCompletionText(payload);
+      if (text === null) {
+        throw new DigestModelError('unexpected-response', '模型服务返回了非预期响应');
+      }
       const cleaned = text.trim();
       if (!cleaned) throw new DigestModelError('empty-content', '模型未返回有效内容');
       return cleaned;

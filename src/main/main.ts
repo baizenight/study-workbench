@@ -29,6 +29,13 @@ import { ArtifactService } from './backend/artifact-service';
 import { registerArtifactIpc } from './backend/artifact-ipc';
 import { openPresetStore, type PresetStore } from './backend/preset-store';
 import { registerPresetIpc } from './backend/preset-ipc';
+import { openInspirationService, type InspirationService } from './backend/inspiration-service';
+import {
+  createInspirationModelResolver,
+  createInspirationSourceResolver
+} from './backend/inspiration-runtime';
+import { createProviderInspirationModelClient } from './backend/inspiration-model-client';
+import { registerInspirationIpc } from './backend/inspiration-ipc';
 import { openSkillStore, type SkillStore } from './backend/skill-store';
 import { registerSkillIpc } from './backend/skill-ipc';
 import { ChatService } from './backend/chat-service';
@@ -57,6 +64,7 @@ let timerStore: TimerStore | null = null;
 let chatService: ChatService | null = null;
 let artifactService: ArtifactService | null = null;
 let presetStore: PresetStore | null = null;
+let inspirationService: InspirationService | null = null;
 let skillStore: SkillStore | null = null;
 let whiteNoiseStore: WhiteNoiseStore | null = null;
 let workspaceFileService: WorkspaceFileService | null = null;
@@ -221,6 +229,27 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     activeTimerStore = await openTimerStore({ dataRoot: resolveDataRoot() });
     timerStore = activeTimerStore;
   }
+  if (!inspirationService) {
+    const dataRoot = resolveDataRoot();
+    const openedInspiration = await openInspirationService({
+      dataRoot,
+      resolveModel: createInspirationModelResolver(workbenchStore),
+      resolveSource: createInspirationSourceResolver({
+        dataRoot,
+        timerStore: activeTimerStore,
+        presetStore: activePresetStore,
+        onWarning: (warning) => console.warn(warning)
+      }),
+      modelClient: createProviderInspirationModelClient({ timeoutMs: 60_000 }),
+      onWarning: (warning) => console.warn(warning)
+    });
+    inspirationService = openedInspiration;
+    shutdownCoordinator.register({
+      name: 'inspiration-service-dispose',
+      run: () => openedInspiration.dispose(),
+      timeoutMs: 5000
+    });
+  }
   if (!activeWhiteNoiseStore) {
     const openedWhiteNoiseStore = await openWhiteNoiseStore({ dataRoot: resolveDataRoot() });
     activeWhiteNoiseStore = openedWhiteNoiseStore;
@@ -266,6 +295,7 @@ async function ensureBackend(): Promise<WorkbenchStore> {
       }
     });
     registerPresetIpc(ipcMain, activePresetStore, { isTrustedSender });
+    registerInspirationIpc(ipcMain, inspirationService, { isTrustedSender });
     registerSkillIpc(ipcMain, activeSkillStore, { isTrustedSender });
     if (workspaceFileService) {
       registerWorkspaceFilesIpc(ipcMain, workspaceFileService, {
