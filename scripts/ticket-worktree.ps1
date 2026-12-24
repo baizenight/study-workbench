@@ -1,13 +1,15 @@
-param(
+﻿param(
   [Parameter(Mandatory = $true, Position = 0)]
-  [ValidateSet('start', 'finish', 'list', 'status', 'sync', 'cleanup')]
+  [ValidateSet('start', 'finish', 'list', 'status', 'sync', 'cleanup','doctor','approve','resume','submit')]
   [string]$Action,
 
   [Parameter(Position = 1)]
   [string]$Ticket,
 
-  [switch]$DryRun,
-  [switch]$SkipVerify
+  [switch]$Json, [switch]$Apply, [switch]$DryRun,
+  [switch]$SkipVerify,
+  [string]$ReviewedHead, [string]$ReviewedBase, [string]$Reviewer, [string]$Evidence,
+  [string]$Reason, [string]$ApprovedBy, [string]$FollowUp, [string]$ExpiresUtc
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,8 +18,19 @@ $repo = Split-Path -Parent $PSScriptRoot
 $issuesDir = Join-Path $repo '.scratch\v1-foundation\issues'
 $worktreesRoot = Join-Path (Split-Path -Parent $repo) ((Split-Path -Leaf $repo) + '-worktrees')
 
+. "$PSScriptRoot/lib/workflow/environment.ps1"
+. "$PSScriptRoot/lib/workflow/diagnostics.ps1"
+. "$PSScriptRoot/lib/workflow/review.ps1"
+. "$PSScriptRoot/lib/workflow/integration.ps1"
+
+
+function Assert-CleanTree($dir) {
+  if (!(Test-Path -LiteralPath $dir -PathType Container)) { throw "Missing: $dir" }
+  if (Read-EnvironmentGit -C $dir status --porcelain) { throw "Uncommitted changes in $dir" }
+}
+
 function Resolve-IssueFile([string]$num) {
-  if (-not $num) { return $null }
+  if ($num -notmatch '^(?:[0-9]|[0-9]{2}[a-z]?)$') { throw "Invalid ticket: $num" }
   $padded = $num.Trim().PadLeft(2, '0')
   return Get-ChildItem -Path $issuesDir -Filter "$padded-*.md" -File | Select-Object -First 1
 }
@@ -79,8 +92,31 @@ function Assert-BlockedDone([string]$path) {
   }
 }
 
+$previousEncoding=[Console]::OutputEncoding
+[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 Push-Location $repo
+$lock=$null
 try {
+  if ($DryRun -and $Action -ne 'finish') { throw 'DryRun is for finish only.' }
+  if ($SkipVerify -and $Action -notin 'approve','finish') { throw 'SkipVerify is for approve/finish only.' }
+  if ($Action -in 'start','finish','sync','approve','resume','submit' -or $Apply) {
+    if (!$DryRun -and $Action -ne 'submit') {
+      $common=Join-Path $repo ".git"
+      $lock=[IO.File]::Open((Join-Path $common 'workflow.lock'),'OpenOrCreate','ReadWrite','None')
+      $lock.SetLength(0)
+      $payload=[Text.Encoding]::UTF8.GetBytes("$PID $Action $Ticket")
+      $lock.Write($payload,0,$payload.Length)
+      $lock.Flush()
+    }
+    Assert-PrimaryMaster
+    Assert-CleanTree $repo
+    Assert-WorkflowEnvironment
+  }
+  if ($Action -in 'sync','finish','approve') {
+    $target = Resolve-Ticket $Ticket
+    Assert-CleanTree $target.Dir
+    if ((Read-EnvironmentGit -C $target.Dir rev-parse --abbrev-ref HEAD) -cne $target.Branch) { throw "Wrong branch in $($target.Dir)" }
+  }
   switch ($Action) {
     'list' {
       & git worktree list
@@ -89,23 +125,20 @@ try {
       & git branch -vv
       break
     }
-    'status' {
-      Write-Output 'Ticket | Status | Blocked by | Frontier'
-      Get-ChildItem -Path $issuesDir -Filter '*.md' -File | Sort-Object Name | ForEach-Object {
-        $num = $_.BaseName.Substring(0, $_.BaseName.IndexOf('-'))
-        $st = Get-TicketStatus $_.FullName
-        $blocked = @(Get-BlockedBy $_.FullName)
-        $allDone = $true
-        foreach ($b in $blocked) {
-          $bf = Resolve-IssueFile $b
-          if (-not $bf -or (Get-TicketStatus $bf.FullName) -ne 'done') { $allDone = $false }
-        }
-        $frontier = if ($st -eq 'ready-for-agent' -and $allDone) { 'YES' } else { 'no' }
-        $blockedText = if ($blocked.Count -gt 0) { $blocked -join ', ' } else { '-' }
-        Write-Output "$num | $st | $blockedText | $frontier"
-      }
+    'doctor' { Write-WorkflowDoctor -Json:$Json; break }
+    'submit' {
+      $t=Resolve-Ticket $Ticket
+      if ((Get-TicketStatus $t.File) -notin 'in-progress','needs-rework','in-review','ready-to-merge') { throw 'Ticket is not active.' }
+      Get-IntegrationPlan $t | ConvertTo-Json
       break
     }
+    'approve' {
+      if ([bool]$SkipVerify -ne [bool]$Reason) { throw 'SkipVerify requires -Reason and explicit flag.' }
+      $null=Get-IntegrationPlan $target
+      Invoke-WorkflowApproval $Ticket $ReviewedHead $ReviewedBase $Reviewer $Evidence $Reason $ApprovedBy $FollowUp $ExpiresUtc
+      break
+    }
+    'status' { Write-WorkflowStatus -Json:$Json; break }
     'start' {
       $t = Resolve-Ticket $Ticket
       $existing = & git branch --list $t.Branch
@@ -115,15 +148,21 @@ try {
       if ($dirtyMain) { throw 'Main repository has uncommitted changes. Commit or clean them on master first.' }
       $st = Get-TicketStatus $t.File
       if ($st -eq 'split') { throw "Ticket $($t.Number) is split; start one of its slice tickets instead." }
-      if ($st -ne 'ready-for-agent') { throw "Ticket $($t.Number) Status is '$st'; start requires 'ready-for-agent'." }
+      if ($st -eq 'in-progress') {
+        $last = Read-EnvironmentGit log -1 --format=%s -- $t.File
+        if ($last -ne "docs: start ticket $($t.Number)") { throw 'Inspect missing worktree before continuing.' }
+        Write-Output 'Continuing interrupted start (existing in-progress ticket).'
+      } elseif ($st -ne 'ready-for-agent') { throw "Ticket $($t.Number) Status is '$st'; start requires 'ready-for-agent'." }
       Assert-BlockedDone $t.File
+      if ($st -eq 'ready-for-agent') {
       Set-TicketStatus $t.File 'ready-for-agent' 'in-progress'
       & git add -- $t.File
       & git commit -m "docs: start ticket $($t.Number)" -- $t.File | Out-Null
       if ($LASTEXITCODE -ne 0) { throw 'Failed to commit ticket start status on master.' }
+      }
       if (-not (Test-Path $worktreesRoot)) { New-Item -ItemType Directory -Path $worktreesRoot | Out-Null }
       & git worktree add -b $t.Branch $t.Dir master
-      if ($LASTEXITCODE -ne 0) { throw 'git worktree add failed' }
+      if ($LASTEXITCODE -ne 0) { throw 'Ticket remains in-progress. Inspect branch and path with status, then retry start if both absent.' }
       Write-Output ''
       Write-Output "Ticket $($t.Number) worktree ready (Status -> in-progress)"
       Write-Output "  Branch: $($t.Branch)"
@@ -148,85 +187,22 @@ try {
       Write-Output "Synced master into $($t.Branch)."
       break
     }
+    'resume' {
+      $t=Resolve-Ticket $Ticket
+      Invoke-WorkflowIntegration $t -Resume
+      break
+    }
     'finish' {
       $t = Resolve-Ticket $Ticket
-      $existing = & git branch --list $t.Branch
-      if (-not $existing) { throw "Branch $($t.Branch) not found. Inspect with: powershell -File scripts\ticket-worktree.ps1 list" }
-      $wtExists = Test-Path $t.Dir
-      $dirtyMain = & git status --porcelain
-      if ($dirtyMain) { throw 'Main repository has uncommitted changes. Commit or clean them on master first.' }
-      if ($wtExists) {
-        $dirtyWt = & git -C $t.Dir status --porcelain
-        if ($dirtyWt) { throw "Worktree $($t.Dir) has uncommitted changes. Commit them on $($t.Branch) first." }
-      }
-      $st = Get-TicketStatus $t.File
-      if ($st -ne 'ready-to-merge') {
-        throw "Ticket $($t.Number) Status is '$st'; finish requires 'ready-to-merge' (PM writes acceptance Comments and sets it on master first)."
-      }
       Assert-BlockedDone $t.File
-      $changedTickets = & git diff --name-only "master...$($t.Branch)" -- '.scratch/v1-foundation/issues'
-      if ($LASTEXITCODE -ne 0) { throw 'git diff against master failed.' }
-      if ($changedTickets) {
-        throw "Branch $($t.Branch) modifies ticket files (forbidden): $($changedTickets -join ', '). Revert those changes on the branch first."
-      }
-      if ($DryRun) {
-        Write-Output "Dry-run passed for ticket $($t.Number): clean trees, Status=ready-to-merge, Blocked by done, no ticket-file changes."
-        Write-Output 'No verification, merge, or cleanup performed.'
-        break
-      }
-      if ($wtExists) {
-        if (-not $SkipVerify) {
-          Write-Output "Running pnpm verify in $($t.Dir) ..."
-          Push-Location $t.Dir
-          try {
-            & pnpm verify
-            if ($LASTEXITCODE -ne 0) { throw 'pnpm verify failed. Fix the branch before finishing.' }
-          }
-          finally {
-            Pop-Location
-          }
-        }
-        else {
-          Write-Output 'WARNING: -SkipVerify passed; record this skip and the reason in the ticket acceptance Comments.'
-        }
-      }
-      else {
-        if (-not $SkipVerify) {
-          throw "Worktree directory missing: $($t.Dir). Restore it before finish (or pass -SkipVerify only with PM approval and note it in Comments)."
-        }
-      }
-      & git checkout master
-      if ($LASTEXITCODE -ne 0) { throw 'git checkout master failed' }
-      $before = ((& git rev-parse HEAD) | Out-String).Trim()
-      & git merge --no-ff $t.Branch -m "merge: ticket $($t.Number) ($($t.Slug))"
-      if ($LASTEXITCODE -ne 0) {
-        & git merge --abort 2>$null
-        throw "Merge conflict while merging $($t.Branch) into master. Merge aborted; master is unchanged. Resolve in the worktree (sync), then run finish again."
-      }
-      if ($wtExists) {
-        & git worktree remove $t.Dir --force
-        if ($LASTEXITCODE -ne 0) { Write-Output "Warning: could not remove worktree $($t.Dir); remove it manually." }
-      }
-      & git branch -d $t.Branch
-      if ($LASTEXITCODE -ne 0) { Write-Output "Warning: branch $($t.Branch) not deleted." }
-      Set-TicketStatus $t.File 'ready-to-merge' 'done'
-      & git add -- $t.File
-      & git commit -m "docs: close ticket $($t.Number)" -- $t.File | Out-Null
-      if ($LASTEXITCODE -ne 0) { Write-Output "Warning: merged but failed to commit Status=done for ticket $($t.Number); update it manually." }
-      $after = ((& git rev-parse HEAD) | Out-String).Trim()
-      Write-Output "Merged $($t.Branch) into master; ticket $($t.Number) Status -> done."
-      Write-Output "  master: $before -> $after"
+      Invoke-WorkflowIntegration $t -DryRun:$DryRun -SkipVerify:$SkipVerify -Reason $Reason -ApprovedBy $ApprovedBy -FollowUp $FollowUp
       break
     }
-    'cleanup' {
-      & git worktree prune
-      & git worktree list
-      Write-Output ''
-      Write-Output 'Note: cleanup only prunes stale worktree metadata and never deletes detached/dirty worktrees automatically. Confirm ownership before removing them.'
-      break
-    }
+    'cleanup' { Invoke-WorkflowCleanup -Apply:$Apply; break }
   }
 }
 finally {
+  if ($lock) { $lock.Dispose() }
   Pop-Location
+  [Console]::OutputEncoding=$previousEncoding
 }
