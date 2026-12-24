@@ -68,3 +68,48 @@
 - 渲染/可访问性：`InspirationProvider.tsx:46,56` `snapshotRef` 只写不读，死状态应删除或接入逻辑；`InspirationPage.tsx:5` 仅它导入 `inspiration.css`，主页 `InspirationCard.tsx` 未导入，目前依赖 `App.tsx` 静态导入 `InspirationPage` 且 Vite 合并 CSS 才生效，若路由懒加载主页 `.inspiration-guidance`/`.inspiration-status` 会丢样式，建议由 `InspirationCard.tsx` 或公共样式入口显式导入；`InspirationCard.tsx:60-76` 把带链接引导放 `role="status"` 内、重试按钮放 `role="alert"` 内，`InspirationPage.tsx:61-87` 同样把链接/按钮放 live region，建议 live region 只用于文本状态，交互控件放普通区块并补 `aria-busy`；`inspiration-source.ts:80,85,97` 警告拼本地绝对路径，`docs/ui/inspiration-evidence.json` 的 `dataRoot`/`network.requests` 也含本机绝对路径（无 Key），建议相对路径/脱敏；`tests/renderer/inspiration.test.tsx:85` 无意义 `...(options.withModel ? {} : {})` 可清理。
 
 **结论：Spec 轴通过，6 项验收均满足；但 Standards 轴存在 2 项 P1（未同步 master 冲突/缺合并后验证、证据文档夸大与关键生命周期/竞态测试缺失），总体退回返工（needs-rework），暂不合并。请施工会话按 P1-1、P1-2 修复并在分支提交（带 `(ticket 10)`，勿改票据文件），返回后 PM 按两轴复审。**
+
+### PM 2026-12-24 第二轮复审结论：仍需返工（needs-rework）
+
+审核对象：分支 `ticket/10-daily-inspiration`，HEAD `0020b1c`（`ec82eca`、`ce5c5ab`、`43bd11c`、返工修复 `4bedabc` + merge `master` `d84d49b`），merge-base `d84d49b`；diff 41 files +4899/-193；工作树干净。按 `docs/agents/review-standards.md` 完成 Spec 轴与 Standards 轴复审。结论：**Spec 轴通过（无 P1），Standards 轴需要返工（1 项新 P1）**，总体仍需返工，暂不合并；6 项验收保持未勾选。上一轮 P1-1（未同步 master/合并冲突/harness 与 ipc-contract 集成验证）与 P1-2（证据夸大与关键生命周期/竞态测试缺失）已实质修复。
+
+**独立验证**
+
+- 在 ticket 10 工作树、Node 22.24.0 下运行 `pnpm verify`：**通过（EXITCODE=0）**；vitest **132 个测试文件 / 1448 个用例全部通过**，build 通过（仅 Vite chunk 体积提示）。
+- 证据核对：`docs/ui/inspiration-evidence.json` 合法，`ok:true`、11 项 checks 全部通过，mock 请求 6 次、`externalRequests: []`；9 张 PNG 均 1440×900，字节数与 SHA-256 与 JSON 一致。真机脚本未独立重放（只读审查），脚本断言已逐项核对。
+- 范围与仓库：工作树干净；未改票文件、`docs/agents/*`、`package.json`/锁文件；commit 带 `(ticket 10)`。合并后 `tests/helpers/workbench-harness.ts` 与 `tests/backend/ipc-contract.test.ts` 同时保留 ticket 16 与 ticket 10 装配/清理。
+
+**Spec 轴：通过（6 项验收全部满足，无 P1）**
+
+1. 每日首次打开生成并缓存、同日不重复调用模型：通过。`inspiration-service.ts:351-362,276-301`、`InspirationProvider.tsx:97-102`；证据首次生成写盘、重载/重启请求计数符合预期。
+2. 「换一批」重新生成并更新缓存：通过。`inspiration-service.ts:364-373`、`InspirationCard.tsx:89-97`。
+3. 取材规则正确（近 7 天计时科目优先，无记录取最近有效备考预设）：通过。`inspiration-source.ts:24-52,60-150`，返工已修复无效预设时回退次新有效预设。
+4. 未配置模型引导、失败可读原因与重试：通过。`inspiration-runtime.ts:11-36`、`InspirationCard.tsx:60-77`、`InspirationPage.tsx:60-87`；真机覆盖无模型引导、503 保留旧条目与重试成功。
+5. 不在后台生成、不通知：通过。`InspirationProvider.tsx:47-52,97-102`、`src/main/main.ts:208-228`；无定时器/轮询/Notification。
+6. mock 下解析、条数边界与异常处理：通过（解析器实现质量见下方 P1）。`inspiration-parser.ts`、`inspiration-model-client.ts`、`tests/backend/inspiration.test.ts`、`inspiration-evidence.json`。
+
+上一轮要求补的测试已确认存在：取消迟到结果不落盘 `tests/backend/inspiration.test.ts:678-723`、`dispose()` 中止在途生成 `:725-759`、状态码/响应过大 `:391-441`、已有内容刷新失败保留旧 UI `tests/renderer/inspiration.test.tsx:225-261`。
+
+**Spec 轴 P2（非阻塞）**
+
+1. 证据文档 `docs/evidence/ticket-10/daily-inspiration-verification.md:79` 称素材解析阶段立即取消，但 `inspiration-service.ts:247,258` 的 `resolveModel`/`resolveSource` 为裸 `await`，仅模型请求等待在 `raceWithCancellation` 中；请澄清文档或把解析阶段纳入取消。
+2. 文档/README 覆盖声称仍略超出断言（去重、无 Key 端点、错误不回显 Key/响应体、按码点截断、写盘失败不污染内存；跨午夜旧生成中止、取消写盘窗口、7 天窗口边界缺测试）；请对齐或补测。
+3. 证据文档合并基线只写到 `43bd11c`/`c9f975a`，最终 HEAD 是合并 `d84d49b` 的 `0020b1c`；另有个别基线、测试名称精度问题，请更新。
+
+**Standards 轴：需要返工（1 项 P1）**
+
+**P1（阻塞，必须返工）**
+
+- **P1-1｜解析器括号候选扫描仍是 O(n²) 补丁式实现，且候选命中即停会误报**
+  - 位置：`src/main/backend/inspiration-parser.ts:42-58,61-89,107-134`；模型响应上限 2 MB（`inspiration-model-client.ts:45`）。
+  - 性能：对每个 `[`/`{` 都从该位置重新扫描到结尾；无围栏时 `sources = [unfenced, trimmed]` 还会把同样内容扫描两遍。Standards 子代理等价脚本实测 5k / 10k / 20k / 40k 个未闭合 `[` 单次扫描约 53ms / 166ms / 1.37s / 7.56s（无围栏翻倍），2 MB 响应可直接长时间占用主进程/冻结 UI。
+  - 正确性：`hasInspirationShape`（`:56-58`）把任意数组或含 `items` 的对象都视为命中，`:50` 命中首个候选即返回；若说明文字先出现 `[1,2]`、`[]`、`{"items":[]}` 或仅 1–2 条结果，会直接报 `empty`/`invalid-count`，不再继续查找后面真正 3–5 条的结果。现有测试只覆盖非法 JSON `[供参考]`（`tests/backend/inspiration.test.ts:95-106`）。
+  - **返工要求**：改为单遍线性/有界候选提取，避免每个起点重扫及无围栏重复扫描；候选需规范化并确认含 3–5 条可用条目后才返回，否则继续检查下一个候选；补前置合法 JSON/空对象/不足条数及大量未闭合括号回归测试（用稳定宽松时间界或线性行为断言，避免 CI 抖动）；同步更新验证文档与 README 的解析器描述，重跑 `pnpm verify` 与 `node scripts/verify-inspiration-ui.mjs --out-dir docs/ui/screenshots`（或等价参数）刷新证据。
+
+**Standards P2（非阻塞 backlog）**
+
+- `inspiration-model-client.ts` 与 `digest/model-client.ts` 的请求装配/错误映射仍重复；`inspiration-source.ts` 直接读 `threads.json` 绕过仓库且手写日期逻辑。
+- `scripts/lib/inspiration-verify/pipeline.mjs` 842 行、`tests/backend/inspiration.test.ts` 903 行，后续可拆分。
+- 证据 JSON 含本机绝对路径；卡片/页面重复状态块、live region 内放交互控件、测试 act 警告；缓存校验未限制 `source.labels`/`generatedAt`/魔法数；跨午夜、取消写盘窗口、7 天边界缺测试。
+
+**结论：Spec 轴通过，6 项验收均满足；但 Standards 轴存在 1 项新 P1（解析器 O(n²) 扫描与候选误判），总体仍需返工（needs-rework），暂不合并。请施工会话只修复 P1-1（可在返工中顺带处理 P2，不作阻塞），在分支提交（带 `(ticket 10)`，勿改票据文件），返回后 PM 按两轴复审。**
