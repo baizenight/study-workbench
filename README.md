@@ -708,7 +708,7 @@ pnpm build
 node scripts/verify-explicit-retrieval-ui.mjs --skip-build --timeout 20000
 ```
 
-- 2026-12-24 实机运行结果：8/8 项检查通过，mock 模型请求 12 次（含启动后每日灵感生成 1 次；对话场景 11 次：普通提问 1 次无工具、点名资料 2 次含 `library_search`、选择器引用 2 次、资料库查询 2 次、注入 2 次、后续普通轮次 1 次无工具、禁用检索预设 1 次无工具），耗时 10.205 秒（10205 ms）；页面外部请求 0、无未捕获异常、`console.error`、主进程日志错误或 JS 弹窗；Electron 清理后断言已退出且退出码 0、无信号，证据 JSON 记录 `electronExitCode: 0`、`ok: true`；截图与证据哈希见 `docs/ui/explicit-retrieval-evidence.json`。
+- 2026-12-24 实机运行结果：8/8 项检查通过，mock 模型请求 12 次（含启动后每日灵感生成 1 次；对话场景 11 次：普通提问 1 次无工具、点名资料 2 次含 `library_search`、选择器引用 2 次、资料库查询 2 次、注入 2 次、后续普通轮次 1 次无工具、禁用检索预设 1 次无工具），耗时 10.239 秒（10239 ms）；页面外部请求 0、无未捕获异常、`console.error`、主进程日志错误或 JS 弹窗；Electron 清理后断言已退出且退出码 0、无信号，证据 JSON 记录 `electronExitCode: 0`、`ok: true`；截图与证据哈希见 `docs/ui/explicit-retrieval-evidence.json`。
 - 失败条件：任一检查失败、存在页面外部请求、诊断错误、Electron 异常退出或清理后仍存活、截图尺寸不等于 `1512x982`、证据 JSON 无法写出或检查项为空时，脚本以非零退出码结束；证据写入失败会把证据 `ok` 置为 `false`、追加可读 `errors` 并由 CLI 返回非零退出码（另有单元测试注入覆盖）。
 - 范围说明：mock 模型只验证应用侧请求结构、工具循环、注入边界与出处兜底，不评估真实模型质量；音频/视频时间戳等定位格式由单元测试覆盖解析与匹配（本地消化不生成音频夹具）。
 

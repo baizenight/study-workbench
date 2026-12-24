@@ -42,7 +42,7 @@ pnpm verify
 `pnpm verify`（`typecheck` + `test` + `build`）结果：**通过**。
 
 - `pnpm typecheck`：通过，无 TypeScript 错误。
-- `pnpm test`：**166 个测试文件全部通过，2437 个测试用例全部通过**（78.62s）。
+- `pnpm test`：**166 个测试文件全部通过，2463 个测试用例全部通过**（78.69s）。
 - `pnpm build`：通过（main/preload/digest-worker 与 renderer 构建完成；Vite 仅有原有的 chunk 体积提示）。
 
 ### 新增/相关自动化测试覆盖
@@ -50,7 +50,7 @@ pnpm verify
 | 测试文件 | 覆盖内容 |
 | --- | --- |
 | `tests/backend/reference-segments.test.ts` | PDF/PPTX/音视频时间戳/图片/TXT/MD 段落切段与定位匹配 |
-| `tests/backend/reference-trigger.test.ts`、`tests/backend/reference-trigger-slots.test.ts` | 按行为/语法类别参数化：目标槽、关系/处置槽同句组合、动作词干与结果/时态/语气后缀、语气与礼貌 A-not-A 槽、内容询问边界（含 `讲了什么/说了什么/讲了哪些内容/主要内容是什么` 完成体+疑问与内容载体询问）、方法/功能/能力/状态咨询与属性名词短语边界、否定与完成体作用域、通用标题元信息/评价/讨论、同句主题分句+独立请求、最长标题跨度、`MP3` 定位边界、结构化引用与缺失引用 `ReferenceRetrievalError`；保留全部历史回归输入并补充正反组合矩阵 |
+| `tests/backend/reference-trigger.test.ts`、`tests/backend/reference-trigger-slots.test.ts` | 按行为/语法类别参数化：目标槽、关系/处置槽同句组合、动作词干与结果/时态/语气后缀、语气与礼貌 A-not-A 槽、内容询问边界（含 `讲了什么/说了什么/讲了哪些内容/主要内容是什么` 完成体+疑问、内容载体询问及内容槽内含 `如何/怎样/怎么` 的主题询问）、方法/功能/能力/状态咨询与属性名词短语边界（含 `资料库里的内容怎么复习` 等真正方法咨询）、否定与完成体作用域、通用标题元信息/评价/讨论、同句主题分句+独立请求、最长标题跨度、`MP3` 定位边界、结构化引用与缺失引用 `ReferenceRetrievalError`；保留全部历史回归输入并补充正反组合矩阵 |
 | `tests/backend/reference-search.test.ts` | `extractQueryTerms` 去除停用词片段；纯函数跨条目按定位匹配/得分排序；定位过滤；工具输入 `entryId`/`locator` 限定与不匹配为空；空 query 每条目首段；无命中 fallback；`maxSources`/正文截断；读取消化产物失败抛 `ReferenceRetrievalError`（`library-read-failed`，含资料名与原因）；不可信 JSON 包装与出处去重/已在回答中则不重复追加 |
 | `tests/backend/chat-references.test.ts` | 未提及不触发/不读正文/不注入；点名资料名、`@`/结构化引用、明确「查资料库」触发；预设关闭 `library-search` 时无工具、无规则、不读正文（含显式查库请求）；资料正文仅作为不可信工具结果进入本轮；提示注入指令不进入系统提示词且回答/线程不执行；出处与定位补齐；重试携带引用；非法引用校验；触发/不触发组合矩阵（含建议咨询局部作用域、内容询问、关系槽同句请求、完成体陈述、标题元信息）与完成体疑问标题/内容载体路径（触发后执行工具并产出出处）、方法/状态咨询与属性名词短语路径（不列库、不读正文、无引用）覆盖真实 `ChatService` 路径：触发轮暴露 `library_search` + 引用规则且调用工具前不读正文，非触发轮无工具/无引用规则/不读正文/无引用元数据 |
 | `tests/backend/chat-reference-permissions.test.ts` | 仅启用 `drawing`/`artifact-write`（不含 `library-search`）时点名资料不暴露 `library_search`、仍保留绘图工具且不读资料；直接驱动 `ChatRunManager` 验证未授权 `extraTools` 被权限过滤；`listEntries` 失败、跨工作区/缺失引用均抛可读 `ReferenceRetrievalError` 且不写入消息/不启动模型请求；`readDigest` 失败在工具执行时抛出可诊断的 `ReferenceRetrievalError`（`library-read-failed`，含资料名与原因；此用例已发出模型请求且暴露检索工具）；send 与 retry 共用装配，重试复用 `references`、权限与检索工具并产出相同出处 |
@@ -72,7 +72,7 @@ pnpm build
 node scripts/verify-explicit-retrieval-ui.mjs --skip-build --timeout 20000
 ```
 
-本次实际结果：**8/8 项检查全部通过，退出码 0；mock 模型请求 12 次（含启动后每日灵感生成 1 次，对话验收场景 11 次）；耗时 10.205 秒（10205 ms）；视口 1512×982；外部请求 0；页面异常/console.error/日志错误/弹窗 0；证据 JSON 记录 `electronExitCode: 0`、`ok: true`**。
+本次实际结果：**8/8 项检查全部通过，退出码 0；mock 模型请求 12 次（含启动后每日灵感生成 1 次，对话验收场景 11 次）；耗时 10.239 秒（10239 ms）；视口 1512×982；外部请求 0；页面异常/console.error/日志错误/弹窗 0；证据 JSON 记录 `electronExitCode: 0`、`ok: true`**。
 
 1. **隔离工作区、本地 mock 模型与资料夹具就绪**：创建工作区与模型，导入 `sample-notes.txt`、`sample-notes.md`、`sample-text.pdf`、`sample-slides.pptx` 及生成的提示注入 Markdown；等待真实本地消化全部 `done` 并重命名为「课堂笔记」「复习大纲」「物理试卷」「物理课件」「注入测试样本」；**实际断言** PDF 消化产物定位包含 `第 1 页`、`第 2 页`、`第 3 页`，PPTX 消化产物定位包含 `## 第 1 页幻灯片`、`## 第 2 页幻灯片`、`## 第 3 页幻灯片`（证据夹具另记录图片位置定位）。
 2. **未提及资料的普通提问**：启动后每日灵感生成占用 mock `#1`；普通问题场景从 `#2` 起只发出 1 次请求（`#2`），请求体不包含 `library_search`（仅含预设启用的 ticket 16 内置绘图/产物工具，无工具结果）、消息仅 `system,user`；系统提示词与完整 `messages` 均无资料正文/注入文本；回答无 `出处：`。
@@ -87,10 +87,10 @@ node scripts/verify-explicit-retrieval-ui.mjs --skip-build --timeout 20000
 
 - 证据 JSON：`docs/ui/explicit-retrieval-evidence.json`（含 8 项检查、mock 12 次请求摘要、网络与诊断信息、截图尺寸/字节数与 SHA-256、`electronExitCode: 0`；`ok: true`）
 - 截图（1512×982）：
-  - `docs/ui/screenshots/explicit-retrieval-citation-dark-1512x982.png`（235153 bytes，SHA-256 `23b02218dec608c5ecb45b4301c9899654dbe21cfc3da8a53938efb01a35edf2`）
-  - `docs/ui/screenshots/explicit-retrieval-citation-light-1512x982.png`（238855 bytes，SHA-256 `b55533169bd8cb220663ce275a419678346f8ecaa3a49c5ecd944568e1f4e1f5`）
-  - `docs/ui/screenshots/explicit-retrieval-selector-dark-1512x982.png`（204344 bytes，SHA-256 `47452916ac59e91b324efdd205775029d273cd5b37516bbefdce3b4731c9192c`）
-  - `docs/ui/screenshots/explicit-retrieval-selector-light-1512x982.png`（239694 bytes，SHA-256 `33503c088b40b234cb664f0fb296b311e37fd8aa24ffa8dd8716a0294c642256`）
+  - `docs/ui/screenshots/explicit-retrieval-citation-dark-1512x982.png`（235048 bytes，SHA-256 `a97b8e1cacf694f70cfe7177bd38d20d8c4ffaa128532bdcd39a6c5b28f711be`）
+  - `docs/ui/screenshots/explicit-retrieval-citation-light-1512x982.png`（238799 bytes，SHA-256 `87c4628494895ae69197b40e0ba8e7371ecb964a7d481dbcc958511d987e1ee0`）
+  - `docs/ui/screenshots/explicit-retrieval-selector-dark-1512x982.png`（203829 bytes，SHA-256 `f73ae1b04e6cef0b6e3d3a1a3c63c7a3d12ed2d48213eda3b005e7b36ed46920`）
+  - `docs/ui/screenshots/explicit-retrieval-selector-light-1512x982.png`（239116 bytes，SHA-256 `819f70f4ed456166187cf3a032a3f102166179531746bff9ad82d76ece89758d`）
 
 ## 4. 已知限制与非阻塞项
 

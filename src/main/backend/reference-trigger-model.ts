@@ -445,6 +445,29 @@ function hasActionBeforeTarget(text: string): boolean {
 }
 
 /**
+ * 目标内容槽的结构化内容询问判定：目标后存在 about/carrier 内容槽且槽后（或前导疑问词）
+ * 形成内容询问。只有「关于如何/怎样/怎么…的内容」这类疑问词位于内容主题内部时才优先；
+ * 若疑问词支配内容槽之后的部分（如「…的内容怎么复习」），仍归方法咨询。
+ */
+function hasContentSlotInquiry(text: string): boolean {
+  for (const target of findTargetOccurrences(text)) {
+    const prefix = parseRequestPrefix(text.slice(0, target.start));
+    if (!prefix.complete || prefix.predicate?.status === 'non-imperative') continue;
+    const tail = analyzeTail(text.slice(target.end), target.hasLocative);
+    if (tail.slot.kind !== 'about' && tail.slot.kind !== 'carrier') continue;
+    if (!tail.slot.question) continue;
+    const rest = tail.slot.rest;
+    const howtoGoverning =
+      /^(?:怎么|如何|怎样|咋)/u.test(rest) &&
+      !/(?:什么|哪些|多少)/u.test(rest) &&
+      tail.slot.inquiryPrefix.length === 0;
+    if (howtoGoverning) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
  * 紧邻裸目标「资料库」的尾部若既不是疑问内容、也没有请求形态（祈使后缀或关系/处置前缀），
  * 则属于方法/状态咨询或属性名词短语，而不是显式查库请求。
  */
@@ -486,6 +509,7 @@ export function isMethodConsultationClause(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
   if (ADVICE_QUESTION_PATTERN.test(trimmed)) return true;
+  if (hasContentSlotInquiry(trimmed)) return false;
   if (
     (!hasActionBeforeTarget(trimmed) && LIBRARY_HOWTO_PATTERN.test(trimmed)) ||
     REVERSE_HOWTO_PATTERN.test(trimmed) ||
