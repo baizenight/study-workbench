@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-24T04:41:23.216Z",
-  "durationMs": 7264,
+  "generatedAt": "2026-12-24T04:46:14.062Z",
+  "durationMs": 7221,
   "script": "scripts/verify-skills-ui.mjs",
   "command": "node scripts/verify-skills-ui.mjs",
   "viewport": {
@@ -48,12 +48,12 @@
     },
     "customSkill": {
       "created": {
-        "id": "skill-c98da554-e52d-4d92-8194-81ca176a0bfe",
+        "id": "skill-42e3a04c-33fe-4910-a85d-3d232c9d3c58",
         "name": "自定义手动技巧",
         "trigger": "manual"
       },
       "edited": {
-        "id": "skill-c98da554-e52d-4d92-8194-81ca176a0bfe",
+        "id": "skill-42e3a04c-33fe-4910-a85d-3d232c9d3c58",
         "name": "自定义自动技巧",
         "trigger": "auto"
       },
@@ -71,7 +71,7 @@
     },
     "import": {
       "sourceFile": "思维导图.skill.json",
-      "importedId": "skill-452e6b6d-4494-48d8-8c99-5d1ad1e82fa2",
+      "importedId": "skill-24a86171-99a8-4a59-bed3-5c60e3dd3467",
       "importedName": "思维导图（导入）",
       "duplicateNameSuffixApplied": true,
       "trigger": "manual",
@@ -259,8 +259,8 @@
         "path": "docs/ui/screenshots/skills-management-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 301607,
-        "sha256": "a67e1d064ae323f1fd8fcccf548bd97ede58ae0409932167d3ddd4c03ad27b72"
+        "bytes": 301467,
+        "sha256": "f623e6776284ea8abb0c0c9a6d7b485ba6a39bfa41655d58a6b1420f644bb891"
       },
       "light": {
         "name": "skills-management-light",
@@ -269,8 +269,8 @@
         "path": "docs/ui/screenshots/skills-management-light-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 316241,
-        "sha256": "a86af7eb698ce970d4aca8a0c0eedd2ed88a65e8d64ab1fb0a0dfc16a915bf15"
+        "bytes": 315949,
+        "sha256": "36502fe44b232e913dc78b219e7c9d5a35f552e7edb4ce87e09b946555478d6e"
       }
     }
   },
@@ -358,16 +358,16 @@
         "path": "docs/ui/screenshots/skills-chat-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 206208,
-        "sha256": "8fae830970b48b82095534b58c63f99c522ecefd7f098a6f9666dea85f062017"
+        "bytes": 206150,
+        "sha256": "af2caf55e0d6f7d25b483ba5076a7cdf135bb0e10c6fe4f7e040ccb29d8db94c"
       }
     }
   },
   "restart": {
     "skillsJson": {
-      "relativePath": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-skills-verify-PTMyO8/data/skills.json",
+      "relativePath": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-skills-verify-Jv6AWA/data/skills.json",
       "bytes": 9670,
-      "sha256": "f42b28fac42a0fcab0ea909cb2a1e822a7c6e2a026a94d9bc51ba157bc910cf4",
+      "sha256": "6ccdef77d983489733977cedad0ef3439663a7f1c3be9cacc4b4094dde67c0b8",
       "version": 1,
       "skillCount": 11
     },
@@ -405,8 +405,8 @@
       "path": "docs/ui/screenshots/skills-management-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 301607,
-      "sha256": "a67e1d064ae323f1fd8fcccf548bd97ede58ae0409932167d3ddd4c03ad27b72"
+      "bytes": 301467,
+      "sha256": "f623e6776284ea8abb0c0c9a6d7b485ba6a39bfa41655d58a6b1420f644bb891"
     },
     {
       "name": "skills-management-light",
@@ -415,8 +415,8 @@
       "path": "docs/ui/screenshots/skills-management-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 316241,
-      "sha256": "a86af7eb698ce970d4aca8a0c0eedd2ed88a65e8d64ab1fb0a0dfc16a915bf15"
+      "bytes": 315949,
+      "sha256": "36502fe44b232e913dc78b219e7c9d5a35f552e7edb4ce87e09b946555478d6e"
     },
     {
       "name": "skills-chat-dark",
@@ -425,8 +425,8 @@
       "path": "docs/ui/screenshots/skills-chat-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 206208,
-      "sha256": "8fae830970b48b82095534b58c63f99c522ecefd7f098a6f9666dea85f062017"
+      "bytes": 206150,
+      "sha256": "af2caf55e0d6f7d25b483ba5076a7cdf135bb0e10c6fe4f7e040ccb29d8db94c"
     }
   ],
   "network": {
