@@ -325,3 +325,43 @@
 - **P2**：`LIBRARY_HOWTO_PATTERN` 与 `LIBRARY_EVALUATION_QUESTION_PATTERN` 的判定顺序/作用范围应与内容槽位判定统一收口，避免“先命中咨询关键字、后检查内容载体”的优先级陷阱；`reference-trigger-model.ts` 已较大（约 800 行），后续可按槽位解析/意图分类拆分；其余 P2 同上。
 
 **结论：Spec 轴未通过（P1-1 「资料库里关于如何/怎么/怎样……的内容……」内容询问被误判为方法咨询而漏触发），Standards 轴通过；总体仍需返工（needs-rework），暂不合并。请施工会话在现有模型中仅修此阻塞优先级/作用域问题并补齐对应正反测试与真实 `ChatService` 路径测试，提交带 `(ticket 15)`，勿改票文件；重跑 `pnpm verify` 与 Electron 验证脚本并同步文档/证据（若有变化）；返回后 PM 按 workflow-gates 重新送审复审。**
+
+### PM 2026-12-24 复审结论（第 7 轮）：仍需返工（needs-rework）
+
+审核对象：分支 `ticket/15-explicit-reference-retrieval`，HEAD `7293b2e7a1e41e504644816634ae1e85b9b76a29`（同步 `master` 文档后的合并提交；代码修复为 `6735edab4f78cbdac37918358bddb601bd094e7c` `fix: prioritize content slot over howto consultation in reference trigger (ticket 15)`），上一轮 `0698e3c`；本轮 11 files +119/-39（调整方法咨询与内容槽位判定优先级，补测试/证据并更新验证文档）；工作树干净，未改票文件、`package.json`/锁文件。审核快照（`ticket-worktree.ps1 submit 15`）：Base `2b34e518c52fbf393888aa10d019df10c38f07a2`，Head `7293b2e7a1e41e504644816634ae1e85b9b76a29`，Tree `6f796e47945ce8f75b0d085ca74b1f1849703784`。按 `docs/agents/review-standards.md` 完成 Spec 轴与 Standards 轴复审。结论：**Spec 轴仍需返工（P1-1 同一根因的残余假阴性：主题含「如何/怎么/怎样」的内容型关系/处置/尾置请求被方法咨询模式误吞）；Standards 轴通过（本轮修复在既有分层模型内，余下为 P2）**，总体退回返工，暂不合并；6 项验收保持未勾选。
+
+**独立验证**
+
+- 在 ticket 15 工作树、Node 22.24.0 下运行 `pnpm verify`：**通过（EXITCODE=0）**；166 个测试文件 / 2463 个用例全部通过（87.03s；文档记 78.69s，属正常波动），`pnpm typecheck`、`pnpm build` 通过（仅既有 Vite chunk 体积提示）。
+- 证据核对：`docs/ui/explicit-retrieval-evidence.json` 合法，`ok:true`、8/8 项 checks 通过，`electronExitCode: 0`，`mockModel.requestCount: 12`，`durationMs: 10239` 与文档 10.239s 一致，视口 1512×982，`externalRequests: []`，诊断全空；场景 5 `explicitLibraryQuery.sources` 3 条与文档/脚本一致；4 张 PNG 字节数与 SHA-256 与 JSON 及验证文档完全一致（235048/238799/203829/239116）；`scripts/lib/explicit-retrieval-verify/pipeline.mjs` 实测 235 行，与验证文档 `:65` 及 README `:700` 一致。
+- 工作树外临时 esbuild 探针（4 个标题夹具，未改工作树）复测第 5/6 轮全部阻塞项：第 5 轮 P1-1 完成体疑问（`《物理讲义》讲了什么`、`请总结《物理讲义》讲了什么`、`资料库里的内容讲了什么`、`资料库里关于动量的内容说了什么` 等）与 P1-2 方法/状态咨询（`资料库检索怎么配置`、`资料库检索速度慢`、`资料库搜索记录`、`资料库里的内容难吗` 等）保持正确；第 6 轮列出的 8 条内容型「关于如何/怎么/怎样……」疑问（`资料库里关于如何学习物理的内容有哪些` 等）均已触发，真方法咨询负例（`资料库里的内容怎么复习`、`资料库里关于如何学习的内容怎么复习` 等）保持不触发；`介绍一下资料库`、`我把资料库里的内容都看完了`、`查一下资料库，应该注意什么`、`查一下资料库里的内容，应该注意什么` 等既有回归均正确。**但发现同一根因在非疑问内容请求中的残余假阴性，见下。**
+
+**Spec 轴：仍需返工（P1-1）**
+
+**P1（阻塞，必须返工）**
+
+- **P1-1｜主题含「如何/怎么/怎样」的内容载体在关系/处置/尾置请求句中仍被方法咨询判定误吞，明确查库请求不触发**
+  - 位置：`src/main/backend/reference-trigger-lexicon.ts:84-88` 的 `LIBRARY_HOWTO_PATTERN = 资料库(?:里面|里|中|内)?[^标点]{0,16}?(?:怎么|如何|怎样|咋)[^标点]*` 仍会把内容主题里的「关于如何学习……的内容」整句命中的能力；`src/main/backend/reference-trigger-model.ts:452-468` 的 `hasContentSlotInquiry` 只在 `slot.question === true` 时提前返回「不是方法咨询」，对关系/处置/尾置祈使句中 `slot.question === false` 的内容载体不生效；`reference-trigger-model.ts:508-524` 的 `isMethodConsultationClause` 第 512 行只检查 `hasContentSlotInquiry`，第 514 行在 `!hasActionBeforeTarget(trimmed)`（`:440-445`）时命中 `LIBRARY_HOWTO_PATTERN` 即返回 `true`，第 524 行的 `TARGET_CONTENT_REFERENCE_PATTERN` 来不及生效；`src/main/backend/chat-service.ts:612` 的 `isMethodConsultationOnly(content)` 早退直接返回 `null`，不读取资料库/不注册工具。
+  - 实测 `triggered:false, explicitLibraryRequest:false, focused:[]` 的自然请求：
+    - `请根据资料库里关于如何学习物理的内容总结一下`、`根据资料库里关于如何学习物理的内容总结一下`、`根据资料库里关于如何学习物理的内容解释动量守恒`、`请根据资料库里关于怎么复习的内容给出建议`、`请根据资料库里关于如何学习的内容回答问题`；
+    - `资料库里关于如何学习物理的内容帮我总结一下`、`对资料库里关于如何学习物理的内容进行总结`、`请结合资料库里关于如何复习的内容分析`、`请按照资料库里关于如何查询成绩的内容回答`、`资料库里关于如何学习物理的内容总结一下`、`根据资料库里关于如何学习物理的内容总结`、`资料库里关于如何学习物理的内容帮我解释一下`；
+    - 同类内容询问省略「关于」：`资料库里如何学习物理的内容有哪些` 也 `triggered:false`。
+  - 对照全部为 `triggered:true`：动作在目标前时 `帮我总结资料库里关于如何学习物理的内容`、`帮我查一下资料库里关于如何学习物理的内容`、`查一下资料库里关于怎么复习的内容`、`请看看/总结/解释资料库里关于如何学习物理的内容` 均触发（`hasActionBeforeTarget` 优先生效）；纯疑问槽 `资料库里关于如何学习物理的内容有哪些`、`……有哪些呢` 也触发（`slot.question=true`）。说明失败仅发生在「关系/处置/尾置动作 + 内容主题含如何/怎么/怎样」路径，属第 6 轮 P1-1 根因未统一收口。
+  - 现有 `tests/backend/reference-trigger-slots.test.ts:245-254` 只覆盖 `…关于如何……的内容有哪些/是什么` 的疑问形式，未覆盖无动作前缀的关系/处置/尾置请求；`chat-references.test.ts` 的真实 `ChatService` 路径同样只测疑问形式，故 2463 个用例全绿不能证明验收项 2。
+  - **返工要求**：不要再给 `hasContentSlotInquiry` 加单句/单词语形补丁。应在分层模型中统一「内容槽位 vs 方法咨询」的优先级：一旦解析出内容目标槽（`about`/`carrier`/`locative-noun` 中的资料内容）且存在关系/处置前缀（根据/按照/结合/依据/基于/用/参考/对…进行/把/将/资料库内容帮我…）、尾置祈使谓语或疑问内容询问，就必须以 `content-inquiry`/`request` 为准，不能因为主题文本里出现 `如何/怎么/怎样/咋` 被 `LIBRARY_HOWTO_PATTERN` 判为方法咨询；`LIBRARY_HOWTO_PATTERN` 应只匹配询问「资料库/检索/搜索/使用/功能」自身用法/配置的句子，而不是任意 `资料库…如何…`（或由槽位解析结果先行决定是否进入方法咨询判定）。同时确保 `chat-service.ts:612` 的 `isMethodConsultationOnly` 仅对真正的方法咨询早退，不吞内容型请求。
+  - 补齐行为矩阵：关系/处置/尾置动作/动作前置/纯疑问 × 主题含 `如何/怎么/怎样/咋`（如 `请根据资料库里关于如何学习物理的内容总结一下`、`资料库里关于如何学习物理的内容总结一下`、`请结合资料库里关于如何复习的内容分析`、`资料库里关于如何学习物理的内容有哪些` 等）全部触发并测真实 `ChatService` 路径（工具、规则、未调工具前不读正文、调用后出处）；保留并扩充真方法/状态咨询负例（`资料库检索怎么配置`、`资料库检索速度慢`、`资料库搜索记录`、`资料库里的内容怎么复习`、`资料库里关于如何学习的内容怎么复习`、`资料库里关于如何检索的方法有哪些` 等）不触发、不读正文。
+
+**Spec P2（非阻塞，记录 backlog）**
+
+1. 目标前置裸谓词请求仍被过度抑制：`资料库查动量`、`资料库搜索动量`、`资料库查找动量`、`资料库找关于动量的内容`、`资料库检索动量`、`资料库翻阅动量`、`资料库解释动量守恒` 仍 `triggered:false`，而 `资料库总结一下动量`、`资料库看看动量`、`资料库查一查动量` 触发；请明确产品是否要求裸目标后必须带祈使后缀或关系前缀。
+2. 通用标题评价噪声仍在：`物理讲义好吗`、`物理讲义贵吗`、`物理讲义讲得怎么样`、`物理讲义讲完了吗`、`物理讲义里的内容难吗` 触发 focused。
+3. 带定位标题早退保护顺序未变：`reference-trigger.ts:206` 定位早退仍在完成体/叙事/元信息检查前，`我看了《物理讲义》第 2 页`、`我把《物理讲义》第 2 页看完了`、`《物理讲义》第 2 页是谁写的` 仍触发 focused。
+4. `资料库里有什么` 触发 `allowAllEntries:true` 而 `资料库里有什么呢` 不触发；`资料库里的内容看完了吗` / `资料库里关于动量守恒的内容看完了吗` 被作为内容询问正向（`reference-trigger-slots.test.ts:243-244`），请确认完成状态问句与内容询问的产品边界；`资料库里关于如何学习物理的内容`（无请求）与 `资料库里关于如何学习物理的内容怎么复习呢`（方法咨询）当前 false，请在文档/测试中说明。
+5. 第 4/5/6 轮未处理 P2 继续保留（验证文档 `:56` 读取失败措辞、`ChatProvider` 同工作区切线未清 `pendingReferences`、引用上限/key 硬编码与 renderer 测试缺失、无命中回退首段、`finalizeAnswer` 无条件补出处、`hh:mm:ss` 定位、>3 来源/单条目饥饿、真机覆盖不足、`evidence.mjs`/`report.mjs` 的 `ok` 与 `electronExitCode` 语义、审核批次命名测试文件、乱码注释等）。
+
+**Standards 轴：通过（P2 backlog）**
+
+- 本轮 `hasContentSlotInquiry`、`isContentQuestionText`、`hasNonRequestLibraryTail` 等改动仍落在既有分层纯函数模型与既有词表/槽位组织内，没有再建旁路结构；测试继续按行为类别参数化并新增了真实 `ChatService` 路径断言；验证文档/README 行数与最新证据/截图保持一致。整体架构仍满足第 5 轮通过的分层槽位模型要求，不需要再次全盘重写。
+- **P2（须随本轮 P1 一并收口）**：`LIBRARY_HOWTO_PATTERN` 裸正则仍先于/独立于 `analyzeTarget` 的槽位解析执行，`hasContentSlotInquiry` 只覆盖 `slot.question` 是导致本轮残余假阴性的直接设计缝隙；修复时请让 `isMethodConsultationClause` 消费已解析的 target/content/request 结果，统一优先级而不是继续加例外分支；`reference-trigger-model.ts` 约 800 行，后续可按槽位解析/意图分类拆分。
+
+**结论：Spec 轴未通过（P1-1 主题含如何/怎么/怎样的内容型关系/处置/尾置请求被方法咨询模式误吞），Standards 轴通过；总体仍需返工（needs-rework），暂不合并。请施工会话在现有分层模型中统一内容槽位与方法咨询优先级（非再加单句补丁），补齐上述矩阵与真实 `ChatService` 路径测试，提交带 `(ticket 15)`，勿改票文件；若验证/证据有变化重跑 `pnpm verify` 与 Electron 验证脚本并同步文档/截图/JSON；返回后 PM 按 workflow-gates 重新送审复审。**
