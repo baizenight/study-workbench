@@ -4,7 +4,7 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；03b：工作界面渲染与布局骨架；03c：真实运行时与模型切换；04：预设系统与管理页；13：本地消化（TXT/MD、PDF 文字层、PPTX）
 
-**Status:** in-review
+**Status:** ready-to-merge
 
 - [x] 未提及资料的普通提问不注入资料内容、不触发检索（测试可证）
 - [x] 点名资料名 / @ 选择资料或段落 / 明确要求查资料库时触发检索，回答附出处
@@ -394,3 +394,5 @@
 - **P2**：`hasContentSlotRequest` 在 `isMethodConsultationClause` 内重复解析 targets/tails，且原始 `LIBRARY_HOWTO_PATTERN` 仍与结构化槽位并存；`PREFIX_RELATION_TOKENS` 与 `REQUEST_PREFIX_TOKENS` 重复维护；`reference-trigger-model.ts` 约 800 行，后续可按槽位解析/意图分类拆分；其余 P2 同上。
 
 **结论：Spec 轴通过、Standards 轴通过，验收项 1–6 全部满足；本轮通过（ready-to-merge），未发现新的阻塞项。后续按 workflow-gates 执行 approve 与 finish（合并验证由 finish 在隔离临时工作树重跑 `pnpm verify` 与核对最终树）；上述 P2 作为后续 backlog 跟踪，不阻塞本票合并。**
+
+<!-- workflow-approval: {"Version":1,"Round":1,"Decision":"approved","Ticket":"15","ReviewedHead":"9c441f15fc06d304a02b0d897025708236655d32","ReviewedBase":"3af6ca2de96edd71b5bfdef50445ba2bfc6b04b5","Reviewer":"PM（OpenCode）","Evidence":"D:\\A资源\\AI智能开发\\评审记录\\15-round8-2026-12-24.md","EvidenceHash":"6dfca4eb5187d2f843eb54b960952ff20c72f40e38413836f17024d38c413064","SpecDecision":"PASS","StandardsDecision":"PASS","SkipReason":null,"SkipApprovedBy":null,"SkipFollowUp":null,"SkipExpiresUtc":null,"SpecHash":"9bf824fdf0794cc4593e22fddec757343604954a04a2ee4e83ffe42bb9edf512","ApprovedAtUtc":"2026-12-24T11:27:14.9310260Z"} -->
