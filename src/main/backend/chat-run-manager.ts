@@ -1,11 +1,15 @@
 import type { ChatScope, ChatStreamEvent, ChatMessage, ChatErrorCode } from '../../shared/chat';
 import type { Preset, ToolPermissions } from '../../shared/presets';
+import { describeError } from './error-utils';
+import {
+  selectPermittedRuntimeTools,
+  type PermissionedRuntimeTool
+} from './tool-permissions';
 import { chatErrorMessage } from '../../shared/chat';
 import type {
   AgentRuntime,
   AgentRuntimeMessage,
   AgentRuntimeModelConfig,
-  AgentRuntimeTool,
   AgentRuntimeToolEvent,
   ChatModelResolver
 } from './agent-runtime';
@@ -41,7 +45,7 @@ export interface StartChatRunInput {
   /** 产物文件存储端口；提供时 save_artifact 工具可用（仍受 artifact-write 权限门控）。 */
   artifactStore?: ArtifactToolStore;
   /** 本轮由用户显式触发启用的应用内工具（如资料检索）。 */
-  extraTools?: readonly AgentRuntimeTool[];
+  extraTools?: readonly PermissionedRuntimeTool[];
   /** 回答完成前补齐缺失出处；返回要追加的后缀。 */
   finalizeAnswer?: (answer: string) => string;
 }
@@ -192,7 +196,10 @@ export class ChatRunManager {
       permissions: toolPermissions,
       ...(input.artifactStore ? { artifactStore: input.artifactStore } : {})
     });
-    const tools = [...builtinTools, ...(input.extraTools ?? [])];
+    const tools = [
+      ...builtinTools,
+      ...selectPermittedRuntimeTools(toolPermissions, input.extraTools ?? [])
+    ];
     const appendDelta = async (delta: string): Promise<boolean> => {
       if (run.controller.signal.aborted || this.store.isDeleted(scope)) return false;
       const applied = await this.store.applyDelta(scope, threadId, messageId, delta);
@@ -395,8 +402,4 @@ function waitForRunStart(signal: AbortSignal): Promise<boolean> {
     }, 0);
     timer.unref?.();
   });
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }

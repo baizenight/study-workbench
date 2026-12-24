@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { exitCodeForEvidence } from './lib/explicit-retrieval-verify/evidence.mjs';
 // Ticket 15 真机 Electron 验收：显式引用检索与出处（127.0.0.1 本地 mock OpenAI 服务，无外网/真实 Key）。
 //
 // 用法：
@@ -35,7 +36,7 @@ async function cliMain() {
     const { evidence, evidencePath } = await runVerification(options, { root, log });
     if (options.json) process.stdout.write(`${JSON.stringify(evidence, null, 2)}\n`);
     else process.stdout.write(`${formatSummary(evidence, { evidencePath })}\n`);
-    process.exitCode = evidence.ok ? 0 : 1;
+    process.exitCode = exitCodeForEvidence(evidence);
   } catch (error) {
     log(`[verify] 未预期异常：${errorMessage(error)}`);
     process.exitCode = 1;

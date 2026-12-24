@@ -119,3 +119,8 @@ export const WORKSPACE_READY_EXPRESSION = `Boolean(
   document.querySelector('button[aria-label="引用资料"]') &&
   document.querySelector('textarea[aria-label="输入消息"]')
 )`;
+
+export function segmentButtonExistsExpression(title, locator) {
+  const label = `引用 ${title} ${locator}`;
+  return `(() => [...document.querySelectorAll('button')].some((item) => item.getAttribute('aria-label') === ${JSON.stringify(label)}))()`;
+}

@@ -1,6 +1,7 @@
 import type { ChatErrorCode, ChatMessage, ChatScope, ChatThreadState } from '../../shared/chat';
 import { cloneMessage, cloneState, formatScopeKey, normalizeLoadedState } from './chat-domain';
 import type { ThreadRepository } from './thread-repository';
+import { describeError } from './error-utils';
 
 export class ScopeDeletedError extends Error {
   constructor() {
@@ -45,9 +46,6 @@ interface ScopeEntry {
   recoveredMessages: Map<string, ChatMessage>;
 }
 
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 /**
  * 每个作用域一份不可变提交状态：

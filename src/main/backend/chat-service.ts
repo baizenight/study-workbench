@@ -9,7 +9,12 @@ import type {
 } from '../../shared/chat';
 import { DEFAULT_THREAD_TITLE } from '../../shared/chat';
 import { isMode, type Mode } from '../../shared/domain';
-import { DEFAULT_PRESET_ID, toolPermissionsFromPreset, type Preset } from '../../shared/presets';
+import {
+  DEFAULT_PRESET_ID,
+  toolPermissionsFromPreset,
+  type Preset,
+  type ToolPermissions
+} from '../../shared/presets';
 import type { AgentRuntimeMessage, ChatModelResolver } from './agent-runtime';
 import type { ArtifactToolStore } from './builtin-tools';
 import {
@@ -38,10 +43,14 @@ import { buildPresetPromptSections } from './preset-prompt';
 import {
   createRetrievalTurn,
   detectReferenceTrigger,
-  LIBRARY_SEARCH_TOOL_PERMISSION,
   type ChatLibraryResolver,
   type RetrievalTurn
 } from './reference-retrieval';
+import { libraryListFailedError, referenceNotFoundError } from './reference-errors';
+import {
+  isLibrarySearchEnabled,
+  LIBRARY_SEARCH_TOOL_PERMISSION
+} from './tool-permissions';
 import type { ModeChatRuntime, ModeRuntimeRegistry } from './mode-runtime';
 import {
   createSystemPromptAssembler,
@@ -51,13 +60,16 @@ import {
 } from './system-prompt';
 import type { ThreadRepository } from './thread-repository';
 
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 export type ChatPresetResolver = (
   presetId: string
 ) => Promise<Preset | null> | Preset | null;
+
+interface PreparedChatTurn {
+  toolPermissions: ToolPermissions;
+  systemPrompt: string;
+  presetModelConfigId: string | null;
+  retrieval: RetrievalTurn | null;
+}
 
 export interface ChatServiceOptions {
   repository: ThreadRepository;
@@ -100,7 +112,6 @@ export class ChatService {
   private readonly artifactStore?: ArtifactToolStore;
   private readonly makeId: () => string;
   private readonly now: () => string;
-  private readonly onWarning?: (warning: string) => void;
   private readonly store: ChatStateStore;
   private readonly runs: ChatRunManager;
   private readonly scopeOps = new Map<string, Promise<void>>();
@@ -116,7 +127,6 @@ export class ChatService {
     this.artifactStore = options.artifactStore;
     this.makeId = options.makeId ?? randomUUID;
     this.now = options.now ?? (() => new Date().toISOString());
-    this.onWarning = options.onWarning;
     this.store =
       options.store ??
       new ChatStateStore({
@@ -285,16 +295,14 @@ export class ChatService {
       const currentThreadState = await this.store.get(scope);
       const threadBefore = findThread(currentThreadState, threadId);
       const preset = await this.resolvePresetForThread(threadBefore);
-      const toolPermissions = preset ? toolPermissionsFromPreset(preset) : [];
-      const baseSystemPrompt = await this.assembleSystemPrompt(modeChat, {
+      const prepared = await this.prepareTurn({
+        scope,
+        modeChat,
         threadId,
-        ...(preset ? { preset } : {})
+        preset,
+        content,
+        references
       });
-      const retrieval = await this.prepareRetrieval(scope, content, references, preset);
-      const systemPrompt = retrieval
-        ? `${baseSystemPrompt}\n\n${retrieval.systemPromptSuffix}`
-        : baseSystemPrompt;
-      const presetModelConfigId = preset?.defaultModelConfigId ?? null;
       const now = this.now();
       const userMessage: ChatMessage = {
         id: this.makeId(),
@@ -318,7 +326,7 @@ export class ChatService {
       const state = await this.store.mutate(scope, (current) => {
         this.assertNoActiveRun(scope, threadId);
         const thread = findThread(current, threadId);
-        modelConfigId = thread.modelConfigId ?? presetModelConfigId;
+        modelConfigId = thread.modelConfigId ?? prepared.presetModelConfigId;
         runtimeMessages = buildRuntimeMessages([...thread.messages, userMessage]);
         const nextMessages = [
           ...thread.messages.map((message) => cloneMessage(message)),
@@ -335,7 +343,7 @@ export class ChatService {
           activeThreadId: current.activeThreadId ?? threadId
         };
       });
-      this.runs.startRun({
+      this.startRunForTurn({
         scope,
         threadId,
         messageId: assistantMessage.id,
@@ -343,14 +351,8 @@ export class ChatService {
         messages: runtimeMessages,
         executor: modeChat.executor,
         modelConfigId,
-        systemPrompt,
-        ...(preset ? { preset } : {}),
-        toolPermissions,
-        ...(this.artifactStore ? { artifactStore: this.artifactStore } : {}),
-        ...(retrieval
-          ? { extraTools: retrieval.tools, finalizeAnswer: retrieval.finalizeAnswer }
-          : {}),
-        ...(this.resolveModel ? { resolveModel: this.resolveModel } : {})
+        preset,
+        prepared
       });
       return toChatSnapshot(scope, state);
     });
@@ -367,23 +369,16 @@ export class ChatService {
       const currentThreadState = await this.store.get(scope);
       const threadBefore = findThread(currentThreadState, threadId);
       const preset = await this.resolvePresetForThread(threadBefore);
-      const toolPermissions = preset ? toolPermissionsFromPreset(preset) : [];
       const retryPreview = resolveRetryTarget(threadBefore, targetMessageId);
       const retryReferences = normalizeChatReferences(retryPreview.userMessage.references);
-      const baseSystemPrompt = await this.assembleSystemPrompt(modeChat, {
-        threadId,
-        ...(preset ? { preset } : {})
-      });
-      const retrieval = await this.prepareRetrieval(
+      const prepared = await this.prepareTurn({
         scope,
-        retryPreview.userMessage.content,
-        retryReferences,
-        preset
-      );
-      const systemPrompt = retrieval
-        ? `${baseSystemPrompt}\n\n${retrieval.systemPromptSuffix}`
-        : baseSystemPrompt;
-      const presetModelConfigId = preset?.defaultModelConfigId ?? null;
+        modeChat,
+        threadId,
+        preset,
+        content: retryPreview.userMessage.content,
+        references: retryReferences
+      });
       const now = this.now();
       const newMessageId = this.makeId();
       let attempt = 1;
@@ -393,7 +388,7 @@ export class ChatService {
         this.assertNoActiveRun(scope, threadId);
         const thread = findThread(current, threadId);
         const resolved = resolveRetryTarget(thread, targetMessageId);
-        modelConfigId = thread.modelConfigId ?? presetModelConfigId;
+        modelConfigId = thread.modelConfigId ?? prepared.presetModelConfigId;
         attempt = (resolved.target.attempt ?? 1) + 1;
         runtimeMessages = buildRuntimeMessages(resolved.contextMessages);
         const assistantMessage: ChatMessage = {
@@ -415,7 +410,7 @@ export class ChatService {
           activeThreadId: current.activeThreadId ?? threadId
         };
       });
-      this.runs.startRun({
+      this.startRunForTurn({
         scope,
         threadId,
         messageId: newMessageId,
@@ -423,14 +418,8 @@ export class ChatService {
         messages: runtimeMessages,
         executor: modeChat.executor,
         modelConfigId,
-        systemPrompt,
-        ...(preset ? { preset } : {}),
-        toolPermissions,
-        ...(this.artifactStore ? { artifactStore: this.artifactStore } : {}),
-        ...(retrieval
-          ? { extraTools: retrieval.tools, finalizeAnswer: retrieval.finalizeAnswer }
-          : {}),
-        ...(this.resolveModel ? { resolveModel: this.resolveModel } : {})
+        preset,
+        prepared
       });
       return toChatSnapshot(scope, state);
     });
@@ -486,47 +475,96 @@ export class ChatService {
     return preset ?? null;
   }
 
+  private async prepareTurn(input: {
+    scope: ChatScope;
+    modeChat: ModeChatRuntime;
+    threadId: string;
+    preset: Preset | null;
+    content: string;
+    references: readonly ChatReference[];
+  }): Promise<PreparedChatTurn> {
+    const baseSystemPrompt = await this.assembleSystemPrompt(input.modeChat, {
+      threadId: input.threadId,
+      ...(input.preset ? { preset: input.preset } : {})
+    });
+    const retrieval = await this.prepareRetrieval(
+      input.scope,
+      input.content,
+      input.references,
+      input.preset
+    );
+    return {
+      toolPermissions: input.preset ? toolPermissionsFromPreset(input.preset) : [],
+      systemPrompt: retrieval
+        ? `${baseSystemPrompt}\n\n${retrieval.systemPromptSuffix}`
+        : baseSystemPrompt,
+      presetModelConfigId: input.preset?.defaultModelConfigId ?? null,
+      retrieval
+    };
+  }
+
+  private startRunForTurn(input: {
+    scope: ChatScope;
+    threadId: string;
+    messageId: string;
+    attempt: number;
+    messages: AgentRuntimeMessage[];
+    executor: ModeChatRuntime['executor'];
+    modelConfigId: string | null;
+    preset: Preset | null;
+    prepared: PreparedChatTurn;
+  }): void {
+    const { prepared, preset } = input;
+    const retrieval = prepared.retrieval;
+    this.runs.startRun({
+      scope: input.scope,
+      threadId: input.threadId,
+      messageId: input.messageId,
+      attempt: input.attempt,
+      messages: input.messages,
+      executor: input.executor,
+      modelConfigId: input.modelConfigId,
+      systemPrompt: prepared.systemPrompt,
+      ...(preset ? { preset } : {}),
+      toolPermissions: prepared.toolPermissions,
+      ...(this.artifactStore ? { artifactStore: this.artifactStore } : {}),
+      ...(retrieval
+        ? {
+            extraTools: retrieval.tools.map((tool) => ({
+              tool,
+              permission: LIBRARY_SEARCH_TOOL_PERMISSION
+            })),
+            finalizeAnswer: retrieval.finalizeAnswer
+          }
+        : {}),
+      ...(this.resolveModel ? { resolveModel: this.resolveModel } : {})
+    });
+  }
+
   private async prepareRetrieval(
     scope: ChatScope,
     content: string,
     references: readonly ChatReference[],
     preset: Preset | null
   ): Promise<RetrievalTurn | null> {
-    if (!preset || !preset.tools.includes(LIBRARY_SEARCH_TOOL_PERMISSION)) {
-      return null;
-    }
+    if (!isLibrarySearchEnabled(preset)) return null;
     if (!this.resolveLibrary) {
-      if (references.length > 0) throw new Error('引用的资料不存在');
+      if (references.length > 0) throw referenceNotFoundError();
       return null;
     }
-    const library = this.resolveLibrary;
     let entries;
     try {
-      entries = await library.listEntries(scope);
+      entries = await this.resolveLibrary.listEntries(scope);
     } catch (error) {
-      this.warn(`资料库检索准备失败：${describeError(error)}`);
-      return null;
+      throw libraryListFailedError(error);
     }
-    let trigger;
-    try {
-      trigger = detectReferenceTrigger(content, references, entries);
-    } catch (error) {
-      if (error instanceof Error && error.message === '引用的资料不存在') throw error;
-      this.warn(`资料引用解析失败：${describeError(error)}`);
-      return null;
-    }
+    const trigger = detectReferenceTrigger(content, references, entries);
     if (!trigger.triggered) return null;
     return createRetrievalTurn({
       entries,
       trigger,
-      readDigest: (entryId) => library.readDigest(scope, entryId)
+      readDigest: (entryId) => this.resolveLibrary!.readDigest(scope, entryId)
     });
-  }
-
-  private warn(message: string): void {
-    if (this.onWarning) {
-      this.onWarning(message);
-    }
   }
 
   private async resolveScope(rawScope: ChatScope): Promise<ChatScope> {

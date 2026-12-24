@@ -87,6 +87,7 @@ export async function startMockOpenAiServer({ log } = {}) {
         stream: payload.stream === true,
         authorizationPresent: typeof req.headers.authorization === 'string',
         lastUserContent: lastUser,
+        messages,
         messageRoles: messages.map((message) => message.role),
         toolNames,
         toolMessages: messages
