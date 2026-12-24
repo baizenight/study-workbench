@@ -4,7 +4,7 @@
 
 **Blocked by:** 04：预设系统与管理页；05：技巧系统与管理页；06：待办；07：计时器与科目；12：资料库基础与源文件操控
 
-**Status:** ready-to-merge
+**Status:** done
 
 ## Testing Decisions
 
