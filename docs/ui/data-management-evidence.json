@@ -1,6 +1,6 @@
 {
   "script": "scripts/verify-data-management.mjs",
-  "generatedAt": "2026-12-24T05:56:34.718Z",
+  "generatedAt": "2026-12-24T08:17:46.496Z",
   "viewport": {
     "width": 1512,
     "height": 982
@@ -23,7 +23,8 @@
       "ok": true,
       "detail": {
         "path": "docs/ui/screenshots/data-management-dark-1512x982.png",
-        "bytes": 217161
+        "bytes": 216265,
+        "sha256": "30d6b68e03c20a3b06372ff51967f416763263949c6e04d9ac165679e29ebfeb"
       }
     },
     {
@@ -38,14 +39,21 @@
       "name": "导出备份：真实 IPC 生成归档，清单完整且无明文 API Key/凭据文件",
       "ok": true,
       "detail": {
-        "path": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-ticket21-G40K6q/ticket21-backup.zip",
-        "bytes": 10806,
-        "entryCount": 19,
+        "path": "<temp>/ticket21-backup.zip",
+        "bytes": 11581,
+        "sha256": "dd990a6e76b6c15539d170a6649834f86d22761a01c3c996223a935a6eb12956",
+        "entryCount": 21,
         "manifestFormat": "study-workbench-backup",
         "manifestVersion": 1,
+        "manifestSha256Recomputed": true,
         "hasCredentialFile": false,
         "sentinelAbsentInRawBytes": true,
         "sentinelAbsentInAllMembers": true,
+        "userContentPreservedByteExact": true,
+        "userContent": {
+          "userSourceRelative": "workspaces/exam/7059f717-7404-42bb-912c-7b295ebdfaab/library/sources/credentials.md",
+          "userArtifactRelative": "workspaces/exam/7059f717-7404-42bb-912c-7b295ebdfaab/artifacts/function.json"
+        },
         "modelConfigNames": [
           "真机验收模型"
         ]
@@ -56,7 +64,8 @@
       "ok": true,
       "detail": {
         "path": "docs/ui/screenshots/data-management-light-1512x982.png",
-        "bytes": 223499
+        "bytes": 222688,
+        "sha256": "9a805ce743fe43ff88de67fd3871fad4ff44a459c617ceebce5ca940efc60eba"
       }
     },
     {
@@ -65,6 +74,15 @@
       "detail": {
         "filesRemaining": 9,
         "credentialManagerUnchanged": true
+      }
+    },
+    {
+      "name": "重置后主页预设入口仍指向新 store 并可正常进入预设对话",
+      "ok": true,
+      "detail": {
+        "presetId": "builtin-math",
+        "workspaceId": "7d3030d1-a13f-46f1-82eb-c8cc21b7a374",
+        "threadId": "1907e005-944d-4201-aa0d-773dce705935"
       }
     },
     {
@@ -81,25 +99,34 @@
       "path": "docs/ui/screenshots/data-management-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 217161
+      "bytes": 216265,
+      "sha256": "30d6b68e03c20a3b06372ff51967f416763263949c6e04d9ac165679e29ebfeb"
     },
     {
       "theme": "light",
       "path": "docs/ui/screenshots/data-management-light-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 223499
+      "bytes": 222688,
+      "sha256": "9a805ce743fe43ff88de67fd3871fad4ff44a459c617ceebce5ca940efc60eba"
     }
   ],
   "archive": {
-    "path": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-ticket21-G40K6q/ticket21-backup.zip",
-    "bytes": 10806,
-    "entryCount": 19,
+    "path": "<temp>/ticket21-backup.zip",
+    "bytes": 11581,
+    "sha256": "dd990a6e76b6c15539d170a6649834f86d22761a01c3c996223a935a6eb12956",
+    "entryCount": 21,
     "manifestFormat": "study-workbench-backup",
     "manifestVersion": 1,
+    "manifestSha256Recomputed": true,
     "hasCredentialFile": false,
     "sentinelAbsentInRawBytes": true,
     "sentinelAbsentInAllMembers": true,
+    "userContentPreservedByteExact": true,
+    "userContent": {
+      "userSourceRelative": "workspaces/exam/7059f717-7404-42bb-912c-7b295ebdfaab/library/sources/credentials.md",
+      "userArtifactRelative": "workspaces/exam/7059f717-7404-42bb-912c-7b295ebdfaab/artifacts/function.json"
+    },
     "modelConfigNames": [
       "真机验收模型"
     ]
@@ -115,11 +142,11 @@
       "settings.json",
       "skills.json",
       "todos.json",
-      "workspaces/exam/b726bb7e-179c-4119-8da6-0d88e77549d2/library/INDEX.md",
-      "workspaces/exam/b726bb7e-179c-4119-8da6-0d88e77549d2/library/library.json",
-      "workspaces/exam/b726bb7e-179c-4119-8da6-0d88e77549d2/threads/threads.json",
-      "workspaces/exam/b726bb7e-179c-4119-8da6-0d88e77549d2/workspace.json",
-      "workspaces/exam/b726bb7e-179c-4119-8da6-0d88e77549d2/学习档案.md"
+      "workspaces/exam/7d3030d1-a13f-46f1-82eb-c8cc21b7a374/library/INDEX.md",
+      "workspaces/exam/7d3030d1-a13f-46f1-82eb-c8cc21b7a374/library/library.json",
+      "workspaces/exam/7d3030d1-a13f-46f1-82eb-c8cc21b7a374/threads/threads.json",
+      "workspaces/exam/7d3030d1-a13f-46f1-82eb-c8cc21b7a374/workspace.json",
+      "workspaces/exam/7d3030d1-a13f-46f1-82eb-c8cc21b7a374/学习档案.md"
     ],
     "snapshotDefault": true,
     "themeRevertedToDark": true,
@@ -135,7 +162,17 @@
     "ignored": [],
     "externalResources": []
   },
+  "cleanup": {
+    "kept": false,
+    "tempRootRemoved": true,
+    "error": null
+  },
+  "electronExitCode": 0,
   "ok": true,
-  "dataRoot": "C:\\Users\\Lenovo\\AppData\\Local\\Temp\\study-workbench-ticket21-G40K6q\\data",
-  "backupPath": "C:\\Users\\Lenovo\\AppData\\Local\\Temp\\study-workbench-ticket21-G40K6q\\ticket21-backup.zip"
+  "dataRoot": "<temp>/data",
+  "backupPath": "<temp>/ticket21-backup.zip",
+  "userContent": {
+    "userSourceRelative": "workspaces/exam/7059f717-7404-42bb-912c-7b295ebdfaab/library/sources/credentials.md",
+    "userArtifactRelative": "workspaces/exam/7059f717-7404-42bb-912c-7b295ebdfaab/artifacts/function.json"
+  }
 }

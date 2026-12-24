@@ -535,6 +535,8 @@ function formatBackupTimestamp(date: Date): string {
 class FileTimerStore implements TimerStore {
   private state: TimerSnapshot = createEmptyTimerSnapshot();
   private readonly queue = new SerialQueue();
+  private disposed = false;
+  private disposePromise: Promise<void> | null = null;
 
   constructor(
     private readonly dataRoot: string,
@@ -756,10 +758,15 @@ class FileTimerStore implements TimerStore {
   }
 
   dispose(): Promise<void> {
-    return this.queue.drain();
+    this.disposed = true;
+    this.disposePromise ??= this.queue.drain();
+    return this.disposePromise;
   }
 
   private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    if (this.disposed) {
+      return Promise.reject(new Error('计时存储已关闭'));
+    }
     return this.queue.enqueue(operation);
   }
 

@@ -16,25 +16,33 @@ const INVALID_DATA_ROOT = '数据目录无效';
 const INVALID_DESTINATION = '备份目标路径无效';
 const DESTINATION_INSIDE_ROOT = '备份文件不能保存到数据目录内';
 
-// 字段名归一化后属于敏感凭据的键一律从归档 JSON 中剔除；hasApiKey 等布尔标记不在此列。
+// 字段名归一化后属于敏感凭据的键，仅从顶层应用模型配置（models.json）中剔除；
+// hasApiKey 等布尔标记不在此列。用户工作区/资料库/产物中的 JSON 不做字段清理。
 const SECRET_FIELD_NAMES = new Set([
   'apikey',
+  'apikeyencrypted',
   'secret',
   'clientsecret',
   'secretkey',
   'privatekey',
   'accesstoken',
   'refreshtoken',
+  'sessiontoken',
   'password',
   'passwd',
-  'credential',
   'credentials',
+  'credential',
   'authorization',
   'authtoken',
-  'token'
+  'token',
+  'cookie',
+  'setcookie',
+  'xapikey'
 ]);
 
 const SENSITIVE_FILE_EXTENSIONS = new Set(['.key', '.pem', '.p12', '.pfx']);
+// 仅顶层应用级配置做密钥字段脱敏；其余文件（尤其 workspaces/library/artifacts 用户内容）按原始字节备份。
+const APP_SANITIZED_CONFIG_FILES = new Set(['models.json']);
 
 export interface DataBackupFileEntry {
   path: string;
@@ -72,16 +80,22 @@ function isSecretFieldName(name: string): boolean {
   return SECRET_FIELD_NAMES.has(normalizeFieldName(name));
 }
 
-function isSensitiveFileName(fileName: string): boolean {
-  const lower = fileName.toLowerCase();
+/** 仅顶层应用目录下已知凭据/密钥文件跳过；子目录（资料库、工作区、产物）同名文件属于用户内容必须保留。 */
+function isSkippedTopLevelFile(archivePath: string): boolean {
+  if (archivePath.includes('/')) return false;
+  const lower = archivePath.toLowerCase();
   const extension = path.extname(lower);
   if (SENSITIVE_FILE_EXTENSIONS.has(extension)) return true;
   if (lower === '.env' || lower.startsWith('.env.')) return true;
   const normalized = normalizeFieldName(path.basename(lower, extension));
-  if (normalized === 'credential' || normalized === 'credentials') return true;
-  if (normalized === 'secret' || normalized === 'secrets') return true;
-  if (normalized === 'apikey' || normalized === 'apikeys') return true;
-  return false;
+  return (
+    normalized === 'credential' ||
+    normalized === 'credentials' ||
+    normalized === 'secret' ||
+    normalized === 'secrets' ||
+    normalized === 'apikey' ||
+    normalized === 'apikeys'
+  );
 }
 
 function sanitizeJsonValue(value: unknown): unknown {
@@ -150,21 +164,21 @@ async function collectBackupFiles(
       continue;
     }
     if (!stat.isFile()) continue;
-    if (isSensitiveFileName(entry.name)) continue;
+    if (isSkippedTopLevelFile(archivePath)) continue;
     files.push({ archivePath, filePath: fullPath });
   }
 }
 
 async function readBackupFileBytes(file: WalkedFile): Promise<Uint8Array> {
   const raw = await fs.readFile(file.filePath);
-  if (path.extname(file.archivePath).toLowerCase() === '.json') {
+  if (APP_SANITIZED_CONFIG_FILES.has(file.archivePath)) {
     const text = raw.toString('utf8');
     try {
       const parsed = JSON.parse(text) as unknown;
       const sanitized = sanitizeJsonValue(parsed);
       return new Uint8Array(Buffer.from(`${JSON.stringify(sanitized, null, 2)}\n`, 'utf8'));
     } catch {
-      // 损坏的 JSON 保持原始字节，交由现有恢复/备份逻辑处理。
+      // 损坏的应用配置保持原始字节，交由现有恢复/备份逻辑处理。
       return new Uint8Array(raw);
     }
   }
@@ -179,7 +193,8 @@ export function defaultBackupFileName(now: Date = new Date()): string {
 /**
  * 把数据根下的应用数据打包成 zip 备份：
  * - 清单 manifest.json 记录每个成员的路径、字节数与 SHA-256；
- * - 跳过临时文件与凭据/密钥文件，并递归剔除 JSON 中的密钥字段；
+ * - 跳过临时文件与顶层已知凭据/密钥文件；仅对顶层应用配置 models.json 递归剔除密钥字段；
+ * - 用户工作区/资料库/产物文件按原始字节完整保留，不改写 JSON 格式或删除用户字段；
  * - 先写同目录临时文件再原子替换，失败/取消不留下半成品。
  */
 export async function createDataBackup(options: CreateDataBackupOptions): Promise<string> {

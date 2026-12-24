@@ -37,11 +37,10 @@ import { openSkillStore, type SkillStore } from '../../src/main/backend/skill-st
 import { registerSkillIpc } from '../../src/main/backend/skill-ipc';
 import { WorkspaceFileService } from '../../src/main/backend/workspace-files';
 import { registerWorkspaceFilesIpc } from '../../src/main/backend/workspace-files-ipc';
-import {
-  DataManagementService,
-  resetDataRoot
-} from '../../src/main/backend/data-management';
+import { DataManagementService } from '../../src/main/backend/data-management';
 import { registerDataManagementIpc } from '../../src/main/backend/data-management-ipc';
+import { disposeBackendResources, performDataReset } from '../../src/main/backend/reset-lifecycle';
+import { RuntimeIpcRegistry } from '../../src/main/backend/runtime-ipc-registry';
 import { createWorkbenchApi } from '../../src/preload/api';
 import {
   CHAT_STREAM_EVENT,
@@ -286,40 +285,37 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     });
   };
 
-  const closeStores = async (): Promise<void> => {
-    await timerStore.dispose();
-    await inspirationService.dispose();
-    await workspaceFileService.dispose();
-    await chatService.dispose();
-    await store.dispose();
-    await presetStore.dispose();
-    await skillStore.dispose();
-    await whiteNoiseStore.dispose();
-  };
+  const runtimeIpc = new RuntimeIpcRegistry(ipc.ipcMain);
 
-  const resetAll = async (): Promise<Awaited<ReturnType<WorkbenchStore['getSnapshot']>>> => {
-    await closeStores();
-    await resetDataRoot({ dataRoot });
-    await openStores();
-    register();
-    return store.getSnapshot();
-  };
+  async function closeStores(): Promise<void> {
+    await disposeBackendResources([
+      { name: 'workspaceFileService', resource: workspaceFileService },
+      { name: 'homePresetEntryService', resource: homePresetEntryService },
+      { name: 'chatService', resource: chatService },
+      { name: 'inspirationService', resource: inspirationService },
+      { name: 'timerStore', resource: timerStore },
+      { name: 'artifactService', resource: artifactService },
+      { name: 'store', resource: store },
+      { name: 'presetStore', resource: presetStore },
+      { name: 'skillStore', resource: skillStore },
+      { name: 'whiteNoiseStore', resource: whiteNoiseStore }
+    ]);
+  }
 
-  const register = (): void => {
-    ipc.clear();
-    registerWorkbenchIpc(ipc.ipcMain, store, {
+  function registerRuntimeHandlers(): void {
+    registerWorkbenchIpc(runtimeIpc.ipcMain, store, {
       isTrustedSender: () => true,
       shell: recordingShell
     });
-    registerTimerIpc(ipc.ipcMain, timerStore, { isTrustedSender: () => true });
-    registerChatIpc(ipc.ipcMain, chatService, {
+    registerTimerIpc(runtimeIpc.ipcMain, timerStore, { isTrustedSender: () => true });
+    registerChatIpc(runtimeIpc.ipcMain, chatService, {
       isTrustedSender: () => true,
       sendEvent: (event: ChatStreamEvent) => {
         ipc.emit(CHAT_STREAM_EVENT, event);
       }
     });
-    registerWhiteNoiseIpc(ipc.ipcMain, whiteNoiseStore, { isTrustedSender: () => true });
-    registerArtifactIpc(ipc.ipcMain, artifactService, {
+    registerWhiteNoiseIpc(runtimeIpc.ipcMain, whiteNoiseStore, { isTrustedSender: () => true });
+    registerArtifactIpc(runtimeIpc.ipcMain, artifactService, {
       isTrustedSender: () => true,
       shell: {
         openPath: async (filePath) => recordingShell.openPath(filePath)
@@ -336,36 +332,55 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
         }
       }
     });
-    registerPresetIpc(ipc.ipcMain, presetStore, { isTrustedSender: () => true });
-    registerInspirationIpc(ipc.ipcMain, inspirationService, { isTrustedSender: () => true });
-    registerSkillIpc(ipc.ipcMain, skillStore, { isTrustedSender: () => true });
-    registerWorkspaceFilesIpc(ipc.ipcMain, workspaceFileService, {
+    registerPresetIpc(runtimeIpc.ipcMain, presetStore, { isTrustedSender: () => true });
+    registerInspirationIpc(runtimeIpc.ipcMain, inspirationService, { isTrustedSender: () => true });
+    registerSkillIpc(runtimeIpc.ipcMain, skillStore, { isTrustedSender: () => true });
+    registerWorkspaceFilesIpc(runtimeIpc.ipcMain, workspaceFileService, {
       isTrustedSender: () => true,
       sendEvent: (event: WorkspaceFilesChangedEvent) => {
         ipc.emit(WORKSPACE_FILES_CHANGED_EVENT, event);
       }
     });
-    registerHomePresetIpc(ipc.ipcMain, homePresetEntryService, { isTrustedSender: () => true });
-    registerDataManagementIpc(ipc.ipcMain, dataManagementService, {
-      isTrustedSender: () => true,
-      shell: recordingShell,
-      backupDialog: {
-        chooseBackupPath: async (defaultFileName) => {
-          const configured = options.backupExportPath;
-          const destination =
-            typeof configured === 'function'
-              ? await configured(defaultFileName)
-              : configured ?? null;
-          backupExportCalls.push({ defaultFileName, destinationPath: destination });
-          return destination;
-        }
+    registerHomePresetIpc(runtimeIpc.ipcMain, homePresetEntryService, { isTrustedSender: () => true });
+  }
+
+  async function resetAll(): Promise<Awaited<ReturnType<WorkbenchStore['getSnapshot']>>> {
+    await performDataReset({
+      beginIsolation: () => runtimeIpc.beginIsolation(),
+      endIsolation: () => runtimeIpc.endIsolation(),
+      removeRuntimeIpc: () => runtimeIpc.removeAll(),
+      closeBackend: closeStores,
+      resetData: async () => {
+        await dataManagementService.reset();
       },
-      onReset: resetAll
+      openBackend: async () => {
+        await openStores();
+      },
+      registerRuntimeIpc: registerRuntimeHandlers,
+      onRecoveryWarning: (message, error) => options.onWarning?.(`${message}：${String(error)}`)
     });
-  };
+    return store.getSnapshot();
+  }
 
   await openStores();
-  register();
+  registerRuntimeHandlers();
+  // 与生产主进程一致：数据管理通道不纳入运行期 IPC 注册表，重置期间保持在线。
+  registerDataManagementIpc(ipc.ipcMain, dataManagementService, {
+    isTrustedSender: () => true,
+    shell: recordingShell,
+    backupDialog: {
+      chooseBackupPath: async (defaultFileName) => {
+        const configured = options.backupExportPath;
+        const destination =
+          typeof configured === 'function'
+            ? await configured(defaultFileName)
+            : configured ?? null;
+        backupExportCalls.push({ defaultFileName, destinationPath: destination });
+        return destination;
+      }
+    },
+    onReset: resetAll
+  });
   const api = createWorkbenchApi(
     ipc.invoke,
     undefined,
@@ -387,9 +402,10 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
     artifactExportCalls,
     backupExportCalls,
     restart: async () => {
+      runtimeIpc.removeAll();
       await closeStores();
       await openStores();
-      register();
+      registerRuntimeHandlers();
     },
     dispose: async () => {
       await closeStores();

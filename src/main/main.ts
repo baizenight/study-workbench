@@ -12,14 +12,15 @@ import type { ChatStreamEvent } from '../shared/chat';
 import type { Mode, Theme } from '../shared/domain';
 import type { WorkspaceFilesChangedEvent } from '../shared/workspace-files';
 import { createLocalDigestProcessors } from './backend/digest/local-processors';
-import { DataManagementService, resetDataRoot } from './backend/data-management';
+import { DataManagementService } from './backend/data-management';
 import { registerDataManagementIpc } from './backend/data-management-ipc';
+import { disposeBackendResources, performDataReset } from './backend/reset-lifecycle';
+import { RuntimeIpcRegistry } from './backend/runtime-ipc-registry';
 import {
   createIpcSenderGuard,
   createWindowBackgroundSync,
   registerBootThemeIpc,
-  registerWorkbenchIpc,
-  type IpcMainLike
+  registerWorkbenchIpc
 } from './backend/ipc';
 import { registerTimerIpc } from './backend/timer-ipc';
 import { openTimerStore, type TimerStore } from './backend/timer-store';
@@ -74,7 +75,7 @@ let inspirationService: InspirationService | null = null;
 let skillStore: SkillStore | null = null;
 let whiteNoiseStore: WhiteNoiseStore | null = null;
 let workspaceFileService: WorkspaceFileService | null = null;
-let ipcRegistered = false;
+let runtimeIpcRegistered = false;
 let bootThemeRegistered = false;
 let dataManagementIpcRegistered = false;
 let dataManagementService: DataManagementService | null = null;
@@ -82,14 +83,9 @@ let shutdownTasksRegistered = false;
 let resetInFlight: Promise<Awaited<ReturnType<WorkbenchStore['getSnapshot']>>> | null = null;
 let currentTheme: Theme = 'dark';
 
-// 运行期 IPC 通道集合：重置时先移除再重新注册，保证处理器闭包不持有已关闭的旧 store/service。
-const runtimeIpcChannels = new Set<string>();
-const runtimeIpcMain: IpcMainLike = {
-  handle(channel, listener) {
-    runtimeIpcChannels.add(channel);
-    ipcMain.handle(channel, listener);
-  }
-};
+// 运行期 IPC 注册表（数据管理通道除外）：重置时先隔离门控、摘除旧 handler，
+// 重开后再基于新 store/service 重新注册，避免闭包指向已关闭实例。
+const runtimeIpc = new RuntimeIpcRegistry(ipcMain);
 
 function syncWindowBackground(snapshot: Awaited<ReturnType<WorkbenchStore['getSnapshot']>>): void {
   createWindowBackgroundSync(() => mainWindow)(snapshot);
@@ -179,13 +175,15 @@ function registerShutdownTasksOnce(): void {
       timeoutMs: 5000
     });
   };
-  register('chat-service-dispose', () => chatService?.dispose());
-  register('library-store-dispose', () => store?.dispose());
   register('workspace-files-dispose', () => workspaceFileService?.dispose());
+  register('home-preset-entry-service-dispose', () => homePresetEntryService?.dispose());
+  register('chat-service-dispose', () => chatService?.dispose());
+  register('inspiration-service-dispose', () => inspirationService?.dispose());
   register('timer-store-dispose', () => timerStore?.dispose());
+  register('artifact-service-dispose', () => artifactService?.dispose());
+  register('library-store-dispose', () => store?.dispose());
   register('preset-store-dispose', () => presetStore?.dispose());
   register('skill-store-dispose', () => skillStore?.dispose());
-  register('inspiration-service-dispose', () => inspirationService?.dispose());
   register('white-noise-store-dispose', () => whiteNoiseStore?.dispose());
 }
 
@@ -199,7 +197,7 @@ function sendWorkspaceFilesChangedEvent(event: WorkspaceFilesChangedEvent): void
   mainWindow.webContents.send(WORKSPACE_FILES_CHANGED_EVENT, event);
 }
 
-async function ensureBackend(): Promise<WorkbenchStore> {
+async function openBackendResources(): Promise<WorkbenchStore> {
   registerShutdownTasksOnce();
   let workbenchStore = store;
   let activeTimerStore = timerStore;
@@ -282,132 +280,166 @@ async function ensureBackend(): Promise<WorkbenchStore> {
     activeWhiteNoiseStore = await openWhiteNoiseStore({ dataRoot: resolveDataRoot() });
     whiteNoiseStore = activeWhiteNoiseStore;
   }
-  if (!ipcRegistered) {
-    const isTrustedSender = createIpcSenderGuard(navigationPolicy);
-    registerWorkbenchIpc(runtimeIpcMain, workbenchStore, {
-      isTrustedSender,
-      shell: {
-        openPath: (filePath) => shell.openPath(filePath),
-        showItemInFolder: (filePath) => shell.showItemInFolder(filePath)
-      },
-      onSnapshot: handleSnapshotChanged
-    });
-    registerChatIpc(runtimeIpcMain, chatService, { isTrustedSender, sendEvent: sendChatStreamEvent });
-    registerTimerIpc(runtimeIpcMain, activeTimerStore, {
-      isTrustedSender,
-      onAppCloseConfirmed: () => shutdownCoordinator.confirmActiveWindowClose(),
-      onAppCloseHeld: () => shutdownCoordinator.holdActiveWindowClose(),
-      onAppCloseCancelled: () => shutdownCoordinator.cancelActiveWindowClose()
-    });
-    registerWhiteNoiseIpc(runtimeIpcMain, activeWhiteNoiseStore, { isTrustedSender });
-    registerArtifactIpc(runtimeIpcMain, artifactService, {
-      isTrustedSender,
-      shell: { openPath: (filePath) => shell.openPath(filePath) },
-      exportDialog: {
-        chooseExportPath: async (defaultFileName) => {
-          const result = await dialog.showSaveDialog({
-            title: '导出产物文件',
-            defaultPath: path.join(app.getPath('documents'), defaultFileName),
-            filters: [{ name: '产物文件', extensions: ['md', 'mmd', 'svg', 'json'] }]
-          });
-          return result.canceled || !result.filePath ? null : result.filePath;
-        }
+  return workbenchStore;
+}
+
+function ensureDataManagementIpc(): void {
+  if (dataManagementIpcRegistered) return;
+  const isTrustedSender = createIpcSenderGuard(navigationPolicy);
+  const service = new DataManagementService({ dataRoot: resolveDataRoot() });
+  dataManagementService = service;
+  // 数据管理通道使用真实 ipcMain 且只注册一次（不纳入 RuntimeIpcRegistry）：
+  // 重置期间它会保持在线，用于驱动重置并最终把新快照交还渲染层。
+  registerDataManagementIpc(ipcMain, service, {
+    isTrustedSender,
+    shell: { openPath: (filePath) => shell.openPath(filePath) },
+    backupDialog: {
+      chooseBackupPath: async (defaultFileName) => {
+        // 真机验收专用主进程环境变量（渲染进程不可见/不可传）：给出固定保存路径以跳过原生对话框；
+        // 正常启动不设置，始终通过系统保存对话框由用户选择目标路径。
+        const verifySavePath = process.env.STUDY_WORKBENCH_BACKUP_SAVE_PATH?.trim();
+        if (verifySavePath) return path.resolve(verifySavePath);
+        const result = await dialog.showSaveDialog({
+          title: '导出数据备份',
+          defaultPath: path.join(app.getPath('documents'), defaultFileName),
+          filters: [{ name: '备份归档', extensions: ['zip'] }]
+        });
+        return result.canceled || !result.filePath ? null : result.filePath;
       }
-    });
-    registerPresetIpc(runtimeIpcMain, activePresetStore, { isTrustedSender });
-    registerInspirationIpc(runtimeIpcMain, inspirationService, { isTrustedSender });
-    registerSkillIpc(runtimeIpcMain, activeSkillStore, { isTrustedSender });
-    if (workspaceFileService) {
-      registerWorkspaceFilesIpc(runtimeIpcMain, workspaceFileService, {
-        isTrustedSender,
-        sendEvent: sendWorkspaceFilesChangedEvent
-      });
+    },
+    onReset: resetBackendData,
+    onSnapshot: handleSnapshotChanged
+  });
+  dataManagementIpcRegistered = true;
+}
+
+function registerRuntimeIpcHandlers(): void {
+  if (
+    !store ||
+    !chatService ||
+    !timerStore ||
+    !whiteNoiseStore ||
+    !artifactService ||
+    !presetStore ||
+    !inspirationService ||
+    !skillStore ||
+    !workspaceFileService ||
+    !homePresetEntryService
+  ) {
+    throw new Error('后端尚未就绪，无法注册运行期 IPC');
+  }
+  const isTrustedSender = createIpcSenderGuard(navigationPolicy);
+  const handlerHost = runtimeIpc.ipcMain;
+  registerWorkbenchIpc(handlerHost, store, {
+    isTrustedSender,
+    shell: {
+      openPath: (filePath) => shell.openPath(filePath),
+      showItemInFolder: (filePath) => shell.showItemInFolder(filePath)
+    },
+    onSnapshot: handleSnapshotChanged
+  });
+  registerChatIpc(handlerHost, chatService, { isTrustedSender, sendEvent: sendChatStreamEvent });
+  registerTimerIpc(handlerHost, timerStore, {
+    isTrustedSender,
+    onAppCloseConfirmed: () => shutdownCoordinator.confirmActiveWindowClose(),
+    onAppCloseHeld: () => shutdownCoordinator.holdActiveWindowClose(),
+    onAppCloseCancelled: () => shutdownCoordinator.cancelActiveWindowClose()
+  });
+  registerWhiteNoiseIpc(handlerHost, whiteNoiseStore, { isTrustedSender });
+  registerArtifactIpc(handlerHost, artifactService, {
+    isTrustedSender,
+    shell: { openPath: (filePath) => shell.openPath(filePath) },
+    exportDialog: {
+      chooseExportPath: async (defaultFileName) => {
+        const result = await dialog.showSaveDialog({
+          title: '导出产物文件',
+          defaultPath: path.join(app.getPath('documents'), defaultFileName),
+          filters: [{ name: '产物文件', extensions: ['md', 'mmd', 'svg', 'json'] }]
+        });
+        return result.canceled || !result.filePath ? null : result.filePath;
+      }
     }
-    registerHomePresetIpc(runtimeIpcMain, homePresetEntryService, { isTrustedSender });
-    if (!bootThemeRegistered) {
-      registerBootThemeIpc(ipcMain, () => currentTheme, { isTrustedSender });
-      bootThemeRegistered = true;
-    }
-    registerWindowControlIpc(runtimeIpcMain, () => mainWindow, { isTrustedSender });
-    if (!dataManagementIpcRegistered) {
-      const service = new DataManagementService({ dataRoot: resolveDataRoot() });
-      dataManagementService = service;
-      // 数据管理通道使用真实 ipcMain 且只注册一次：重置过程中它会保持在线并移交给重开后的后端。
-      registerDataManagementIpc(ipcMain, service, {
-        isTrustedSender,
-        shell: { openPath: (filePath) => shell.openPath(filePath) },
-        backupDialog: {
-          chooseBackupPath: async (defaultFileName) => {
-            // 真机验收专用主进程环境变量（渲染进程不可见/不可传）：给出固定保存路径以跳过原生对话框；
-            // 正常启动不设置，始终通过系统保存对话框由用户选择目标路径。
-            const verifySavePath = process.env.STUDY_WORKBENCH_BACKUP_SAVE_PATH?.trim();
-            if (verifySavePath) return path.resolve(verifySavePath);
-            const result = await dialog.showSaveDialog({
-              title: '导出数据备份',
-              defaultPath: path.join(app.getPath('documents'), defaultFileName),
-              filters: [{ name: '备份归档', extensions: ['zip'] }]
-            });
-            return result.canceled || !result.filePath ? null : result.filePath;
-          }
-        },
-        onReset: resetBackendData,
-        onSnapshot: handleSnapshotChanged
-      });
-      dataManagementIpcRegistered = true;
-    }
-    ipcRegistered = true;
+  });
+  registerPresetIpc(handlerHost, presetStore, { isTrustedSender });
+  registerInspirationIpc(handlerHost, inspirationService, { isTrustedSender });
+  registerSkillIpc(handlerHost, skillStore, { isTrustedSender });
+  registerWorkspaceFilesIpc(handlerHost, workspaceFileService, {
+    isTrustedSender,
+    sendEvent: sendWorkspaceFilesChangedEvent
+  });
+  registerHomePresetIpc(handlerHost, homePresetEntryService, { isTrustedSender });
+  if (!bootThemeRegistered) {
+    registerBootThemeIpc(ipcMain, () => currentTheme, { isTrustedSender });
+    bootThemeRegistered = true;
+  }
+  registerWindowControlIpc(handlerHost, () => mainWindow, { isTrustedSender });
+  runtimeIpcRegistered = true;
+}
+
+function removeRuntimeIpcHandlers(): void {
+  runtimeIpc.removeAll();
+  runtimeIpcRegistered = false;
+}
+
+async function ensureBackend(): Promise<WorkbenchStore> {
+  const workbenchStore = await openBackendResources();
+  ensureDataManagementIpc();
+  if (!runtimeIpcRegistered) {
+    registerRuntimeIpcHandlers();
   }
   return workbenchStore;
 }
 
-function removeRuntimeIpcHandlers(): void {
-  for (const channel of runtimeIpcChannels) {
-    ipcMain.removeHandler(channel);
-  }
-  runtimeIpcChannels.clear();
-  ipcRegistered = false;
-}
-
-async function disposeBackendForReset(): Promise<void> {
-  const tasks: Array<[string, () => Promise<unknown> | undefined]> = [
-    ['workspaceFileService', () => workspaceFileService?.dispose()],
-    ['chatService', () => chatService?.dispose()],
-    ['inspirationService', () => inspirationService?.dispose()],
-    ['timerStore', () => timerStore?.dispose()],
-    ['store', () => store?.dispose()],
-    ['presetStore', () => presetStore?.dispose()],
-    ['skillStore', () => skillStore?.dispose()],
-    ['whiteNoiseStore', () => whiteNoiseStore?.dispose()]
+async function closeBackendForReset(): Promise<void> {
+  const resources = [
+    { name: 'workspaceFileService', resource: workspaceFileService },
+    { name: 'homePresetEntryService', resource: homePresetEntryService },
+    { name: 'chatService', resource: chatService },
+    { name: 'inspirationService', resource: inspirationService },
+    { name: 'timerStore', resource: timerStore },
+    { name: 'artifactService', resource: artifactService },
+    { name: 'store', resource: store },
+    { name: 'presetStore', resource: presetStore },
+    { name: 'skillStore', resource: skillStore },
+    { name: 'whiteNoiseStore', resource: whiteNoiseStore }
   ];
-  for (const [name, dispose] of tasks) {
-    try {
-      await dispose();
-    } catch (error) {
-      console.error(`重置前关闭 ${name} 异常：`, error);
-    }
+  try {
+    await disposeBackendResources(resources);
+  } finally {
+    workspaceFileService = null;
+    homePresetEntryService = null;
+    chatService = null;
+    inspirationService = null;
+    timerStore = null;
+    artifactService = null;
+    store = null;
+    presetStore = null;
+    skillStore = null;
+    whiteNoiseStore = null;
   }
-  workspaceFileService = null;
-  chatService = null;
-  inspirationService = null;
-  timerStore = null;
-  store = null;
-  presetStore = null;
-  skillStore = null;
-  whiteNoiseStore = null;
-  artifactService = null;
-}
-
-async function performResetBackend(): Promise<Awaited<ReturnType<WorkbenchStore['getSnapshot']>>> {
-  await disposeBackendForReset();
-  await resetDataRoot({ dataRoot: dataManagementService?.dataRoot ?? resolveDataRoot() });
-  removeRuntimeIpcHandlers();
-  const reopened = await ensureBackend();
-  return reopened.getSnapshot();
 }
 
 function resetBackendData(): Promise<Awaited<ReturnType<WorkbenchStore['getSnapshot']>>> {
   if (!resetInFlight) {
-    resetInFlight = performResetBackend().finally(() => {
+    resetInFlight = (async () => {
+      await performDataReset({
+        beginIsolation: () => runtimeIpc.beginIsolation(),
+        endIsolation: () => runtimeIpc.endIsolation(),
+        removeRuntimeIpc: removeRuntimeIpcHandlers,
+        closeBackend: closeBackendForReset,
+        resetData: async () => {
+          if (!dataManagementService) throw new Error('数据管理服务不可用');
+          await dataManagementService.reset();
+        },
+        openBackend: async () => {
+          await openBackendResources();
+        },
+        registerRuntimeIpc: registerRuntimeIpcHandlers,
+        onRecoveryWarning: (message, error) => console.error(`${message}：`, error)
+      });
+      if (!store) throw new Error('数据重置后后端未就绪');
+      return store.getSnapshot();
+    })().finally(() => {
       resetInFlight = null;
     });
   }

@@ -3,6 +3,7 @@ import type { Snapshot } from '../shared/domain';
 import type { WorkbenchActions } from './actions';
 import { ChatProvider } from './chat/ChatProvider';
 import { Sidebar } from './components/Sidebar';
+import { createDataResetGate } from './data-reset-gate';
 import { TitleBar } from './components/TitleBar';
 import { TimerNoticeBanner } from './components/timer/TimerNoticeBanner';
 import { getUserFacingErrorMessage } from './error-message';
@@ -65,10 +66,10 @@ function renderRoute(
 }
 
 function WorkbenchShell({
-  onDataReset,
+  onResetData,
   resetNotice
 }: {
-  onDataReset: () => void;
+  onResetData: () => Promise<void>;
   resetNotice: string | null;
 }): React.JSX.Element {
   const unsavedGuard = useUnsavedGuard();
@@ -136,12 +137,9 @@ function WorkbenchShell({
       getDataManagementInfo: () => window.workbench.getDataManagementInfo(),
       openDataFolder: (input) => window.workbench.openDataFolder(input),
       exportDataBackup: () => window.workbench.exportDataBackup(),
-      resetData: async () => {
-        await window.workbench.resetData();
-        onDataReset();
-      }
+      resetData: () => onResetData()
     }),
-    [applySnapshot, onDataReset]
+    [applySnapshot, onResetData]
   );
 
   if (loadError) {
@@ -224,16 +222,26 @@ export function App(): React.JSX.Element {
   // 让它们从重开后的后端重新载入快照、列表、主题并释放旧订阅/音频资源，避免陈旧内存态。
   const [dataEpoch, setDataEpoch] = useState(0);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
-  const handleDataReset = useCallback((): void => {
+  // 每个 epoch 使用独立门控：发起重置前同步挂起当前树的写入型 Provider；
+  // 成功时旧门控保持挂起直至旧树卸载，新 epoch 获得全新未挂起门控；失败时恢复旧门控。
+  const resetGate = useMemo(() => createDataResetGate(), [dataEpoch]);
+  const handleResetData = useCallback(async (): Promise<void> => {
+    resetGate.suspend();
+    try {
+      await window.workbench.resetData();
+    } catch (error) {
+      resetGate.resume();
+      throw error;
+    }
     setResetNotice('数据已重置，已恢复到初始状态');
     setDataEpoch((epoch) => epoch + 1);
-  }, []);
+  }, [resetGate]);
   return (
     <UnsavedGuardProvider registry={guardRegistry}>
       <Fragment key={dataEpoch}>
-        <TimerProvider api={window.workbench} closeGuard={guardRegistry}>
+        <TimerProvider api={window.workbench} closeGuard={guardRegistry} resetGate={resetGate}>
           <WhiteNoiseProvider api={window.workbench}>
-            <WorkbenchShell onDataReset={handleDataReset} resetNotice={resetNotice} />
+            <WorkbenchShell onResetData={handleResetData} resetNotice={resetNotice} />
           </WhiteNoiseProvider>
         </TimerProvider>
       </Fragment>

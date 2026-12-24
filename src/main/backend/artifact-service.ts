@@ -142,13 +142,26 @@ export class ArtifactService implements ArtifactStore {
   private readonly dataRoot: string;
   private readonly resolveWorkspace: ArtifactWorkspaceResolver;
   private readonly saveQueue = new SerialQueue();
+  private disposed = false;
+  private disposePromise: Promise<void> | null = null;
 
   constructor(options: ArtifactServiceOptions) {
     this.dataRoot = path.resolve(options.dataRoot);
     this.resolveWorkspace = options.resolveWorkspace;
   }
 
+  dispose(): Promise<void> {
+    this.disposed = true;
+    this.disposePromise ??= this.saveQueue.drain();
+    return this.disposePromise;
+  }
+
+  private assertOpen(): void {
+    if (this.disposed) throw new Error('产物服务已关闭');
+  }
+
   private async createContext(scope: ChatScope): Promise<ScopeContext> {
+    this.assertOpen();
     const parsed = parseScope(scope);
     const allowed = await this.resolveWorkspace(parsed.mode, parsed.workspaceId);
     if (!allowed) {
@@ -219,19 +232,28 @@ export class ArtifactService implements ArtifactStore {
   }
 
   async list(scope: ChatScope): Promise<ArtifactSnapshot> {
+    this.assertOpen();
     const context = await this.createContext(scope);
+    this.assertOpen();
     const artifactsDir = await this.prepareArtifactsDir(context);
     return this.listFromDir(context, artifactsDir);
   }
 
   save(scope: ChatScope, input: unknown): Promise<SaveArtifactResult> {
+    if (this.disposed) {
+      return Promise.reject(new Error('产物服务已关闭'));
+    }
     return this.saveQueue.enqueue(() => this.saveUnlocked(scope, input));
   }
 
   private async saveUnlocked(scope: ChatScope, input: unknown): Promise<SaveArtifactResult> {
+    this.assertOpen();
     const context = await this.createContext(scope);
+    this.assertOpen();
     const normalized = normalizeSaveInput(input);
+    this.assertOpen();
     const artifactsDir = await this.prepareArtifactsDir(context);
+    this.assertOpen();
     const baseName = sanitizeArtifactBaseName(normalized.title);
 
     let fileName: string | null = null;
@@ -251,7 +273,9 @@ export class ArtifactService implements ArtifactStore {
       throw new Error('同名产物文件过多，无法保存');
     }
 
+    this.assertOpen();
     await context.safeFs.writeText(targetPath, normalized.content, 'write-artifact');
+    this.assertOpen();
     const stat = await fs.stat(targetPath);
     const artifact: ArtifactSummary = {
       fileName,
@@ -281,6 +305,7 @@ export class ArtifactService implements ArtifactStore {
   }
 
   async read(scope: ChatScope, fileName: string): Promise<ArtifactContent> {
+    this.assertOpen();
     const context = await this.createContext(scope);
     const resolved = await this.resolveFile(context, fileName);
     if (resolved.stat.size > MAX_ARTIFACT_FILE_BYTES) {
@@ -305,6 +330,7 @@ export class ArtifactService implements ArtifactStore {
   }
 
   async resolveExistingPath(scope: ChatScope, fileName: string): Promise<string> {
+    this.assertOpen();
     const context = await this.createContext(scope);
     const resolved = await this.resolveFile(context, fileName);
     if (resolved.kind === 'svg') {
@@ -321,6 +347,7 @@ export class ArtifactService implements ArtifactStore {
   }
 
   async exportTo(scope: ChatScope, fileName: string, destinationPath: string): Promise<void> {
+    this.assertOpen();
     const context = await this.createContext(scope);
     const resolved = await this.resolveFile(context, fileName);
     if (

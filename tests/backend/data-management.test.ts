@@ -11,7 +11,9 @@ import {
 import { registerDataManagementIpc } from '../../src/main/backend/data-management-ipc';
 import { createWorkbenchApi } from '../../src/preload/api';
 import { IPC_CHANNELS } from '../../src/shared/contract';
+import { createHash } from 'node:crypto';
 import { createDefaultProfile } from '../../src/shared/domain';
+import { createTimerSession } from '../../src/shared/timer-engine';
 import { createFakeIpcMain } from '../helpers/fake-ipc';
 import { createTempDir, pathExists, removeTempDir } from '../helpers/temp-dir';
 import { createWorkbenchHarness, type WorkbenchHarness } from '../helpers/workbench-harness';
@@ -462,7 +464,7 @@ describe('数据管理：备份与重置后端', () => {
     await expect(api.openDataFolder({ target: '..\\outside' } as never)).rejects.toThrow('数据目录类型无效');
     await expect(api.openDataFolder({ path: 'C:\\Windows' } as never)).rejects.toThrow('参数无效');
     expect(shellCalls).toHaveLength(2);
-    expect(trustedInvoke(IPC_CHANNELS.openDataFolder, { target: 'data' })).resolves.toBeUndefined();
+    await expect(trustedInvoke(IPC_CHANNELS.openDataFolder, { target: 'data' })).resolves.toBeUndefined();
   });
 
   it('IPC 导出由主进程保存对话框决定目标，取消不落盘，拒绝渲染层传路径', async () => {
@@ -561,6 +563,164 @@ describe('数据管理：备份与重置后端', () => {
     expect((await harness.api.getSnapshot()).workspaces.map((workspace) => workspace.name)).toEqual([
       '默认工作区'
     ]);
+  });
+
+  it('用户目录内容按原始字节完整备份：资料库凭据同名文件与工作区 JSON 字段不被清理或改写', async () => {
+    harness = await createWorkbenchHarness();
+    await harness.api.createModelConfig({
+      name: '反向完整性测试模型',
+      providerTemplateId: 'openai',
+      baseUrl: 'https://api.openai.com/v1',
+      model: 'gpt-4o-mini',
+      apiKey: SENTINEL_KEY
+    });
+    const snapshot = await harness.api.getSnapshot();
+    const examWorkspace = snapshot.workspaces.find((workspace) => workspace.mode === 'exam')!;
+    const workspaceRoot = path.join(harness.dataRoot, 'workspaces', 'exam', examWorkspace.id);
+    const sourcesDir = path.join(workspaceRoot, 'library', 'sources');
+    const artifactsDir = path.join(workspaceRoot, 'artifacts');
+    await fs.mkdir(sourcesDir, { recursive: true });
+    await fs.mkdir(artifactsDir, { recursive: true });
+
+    const userFiles: Array<{ relative: string; absolute: string; bytes: Buffer }> = [
+      {
+        relative: `workspaces/exam/${examWorkspace.id}/library/sources/credentials.md`,
+        absolute: path.join(sourcesDir, 'credentials.md'),
+        bytes: Buffer.from('# 用户资料 credentials\n合法内容不应被跳过\n', 'utf8')
+      },
+      {
+        relative: `workspaces/exam/${examWorkspace.id}/library/sources/secret.pdf`,
+        absolute: path.join(sourcesDir, 'secret.pdf'),
+        bytes: Buffer.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x00, 0xff, 0x10, 0x20])
+      },
+      {
+        relative: `workspaces/exam/${examWorkspace.id}/library/sources/apikey.md`,
+        absolute: path.join(sourcesDir, 'apikey.md'),
+        bytes: Buffer.from('apikey 同名资料不是密钥文件\n', 'utf8')
+      },
+      {
+        relative: `workspaces/exam/${examWorkspace.id}/library/sources/credentials.json`,
+        absolute: path.join(sourcesDir, 'credentials.json'),
+        bytes: Buffer.from('{"token":"library-keep","secret":"library-secret"}\n', 'utf8')
+      },
+      {
+        relative: `workspaces/exam/${examWorkspace.id}/artifacts/function.json`,
+        absolute: path.join(artifactsDir, 'function.json'),
+        bytes: Buffer.from(
+          '{"expressions":["x^2"],"token":"keep-token","secret":"keep-secret","password":"keep-password","nested":{"accessToken":"keep-access","cookie":"keep-cookie","note":"原样保留"}}'
+        )
+      },
+      {
+        relative: `workspaces/exam/${examWorkspace.id}/artifacts/geometry.json`,
+        absolute: path.join(artifactsDir, 'geometry.json'),
+        bytes: Buffer.from('{\r\n  "points": [],\r\n  "token": "keep-crlf"\r\n}\r\n', 'utf8')
+      }
+    ];
+    for (const file of userFiles) {
+      await fs.writeFile(file.absolute, file.bytes);
+    }
+    // 顶层应用目录中的凭据文件仍应跳过，但不能波及用户目录里的同名文件。
+    await fs.writeFile(
+      path.join(harness.dataRoot, 'credentials.json'),
+      JSON.stringify({ apiKey: SENTINEL_KEY }),
+      'utf8'
+    );
+    await fs.writeFile(path.join(harness.dataRoot, 'server.key'), `key:${SENTINEL_KEY}`, 'utf8');
+
+    const destinationDir = await makeTempDir();
+    const destination = path.join(destinationDir, 'user-content.zip');
+    const service = new DataManagementService({ dataRoot: harness.dataRoot });
+    await service.exportBackup(destination);
+    const archiveBytes = await fs.readFile(destination);
+    const { entries, manifest } = readArchive(destination, archiveBytes);
+    const paths = Object.keys(entries);
+
+    for (const file of userFiles) {
+      expect(paths, `归档应包含用户文件 ${file.relative}`).toContain(file.relative);
+      expect(
+        Buffer.from(entries[file.relative]!).equals(file.bytes),
+        `用户文件必须按原始字节备份：${file.relative}`
+      ).toBe(true);
+      const manifestEntry = manifest.files.find((item) => item.path === file.relative);
+      expect(manifestEntry?.bytes).toBe(file.bytes.byteLength);
+      expect(manifestEntry?.sha256).toBe(createHash('sha256').update(file.bytes).digest('hex'));
+    }
+    expect(paths).not.toContain('credentials.json');
+    expect(paths).not.toContain('server.key');
+    expect(Buffer.from(entries['models.json']!).indexOf(Buffer.from(SENTINEL_KEY))).toBe(-1);
+    expect(archiveBytes.indexOf(Buffer.from(SENTINEL_KEY))).toBe(-1);
+  });
+
+  it('重置后主页预设入口指向重开的新 store 并可正常进入预设对话', async () => {
+    harness = await createWorkbenchHarness();
+    const before = await harness.api.getSnapshot();
+    const oldWorkspace = before.workspaces.find((workspace) => workspace.mode === 'exam')!;
+    const oldEntry = await harness.api.enterHomePreset({ presetId: 'builtin-math' });
+    expect(oldEntry.createdThread).toBe(true);
+    expect(oldEntry.workspaceId).toBe(oldWorkspace.id);
+    const oldThreadId = oldEntry.threadId;
+
+    const resetSnapshot = await harness.api.resetData();
+    expect(resetSnapshot.workspaces).toHaveLength(1);
+    expect(resetSnapshot.workspaces[0]!.name).toBe('默认工作区');
+
+    const entered = await harness.api.enterHomePreset({ presetId: 'builtin-math' });
+    expect(entered.presetId).toBe('builtin-math');
+    expect(entered.createdThread).toBe(true);
+    expect(entered.threadId).not.toBe(oldThreadId);
+    const current = await harness.api.getSnapshot();
+    expect(entered.snapshot).toEqual(current);
+    expect(current.workspaces.some((workspace) => workspace.id === entered.workspaceId)).toBe(true);
+    expect(entered.chat.threads.some((thread) => thread.id === entered.threadId)).toBe(true);
+    const threadsPath = path.join(
+      harness.dataRoot,
+      'workspaces',
+      entered.snapshot.workspaces.find((workspace) => workspace.id === entered.workspaceId)!.mode,
+      entered.workspaceId,
+      'threads',
+      'threads.json'
+    );
+    const persisted = JSON.parse(await fs.readFile(threadsPath, 'utf8')) as {
+      threads: Array<{ id: string }>;
+    };
+    expect(persisted.threads.some((thread) => thread.id === entered.threadId)).toBe(true);
+    expect(persisted.threads.some((thread) => thread.id === oldThreadId)).toBe(false);
+  });
+
+  it('运行中计时写入与重置并发后不复活旧 timer.json 或旧会话，新快照为默认状态', async () => {
+    harness = await createWorkbenchHarness();
+    const withSubject = await harness.api.addSubject({ name: '数学' });
+    const subject = withSubject.subjects[0]!;
+    const initialTimer = await harness.api.getTimerSnapshot();
+    const runningSession = createTimerSession({
+      mode: initialTimer.settings.mode,
+      subject,
+      settings: initialTimer.settings,
+      nowMs: Date.now()
+    });
+    await harness.api.saveTimerSession({ session: runningSession });
+    expect((await harness.api.getTimerSnapshot()).activeSession?.status).toBe('running');
+
+    const staleWrites = Array.from({ length: 5 }, () =>
+      harness!.api
+        .saveTimerSession({ session: runningSession })
+        .then(
+          () => ({ ok: true as const }),
+          (error: unknown) => ({ ok: false as const, error })
+        )
+    );
+    const resetSnapshot = await harness.api.resetData();
+    await Promise.all(staleWrites);
+
+    expect(resetSnapshot.settings.theme).toBe('dark');
+    const after = await harness.api.getTimerSnapshot();
+    expect(after.subjects).toEqual([]);
+    expect(after.records).toEqual([]);
+    expect(after.activeSession).toBeNull();
+    expect(await pathExists(path.join(harness.dataRoot, 'timer.json'))).toBe(false);
+    const snapshotAfter = await harness.api.getSnapshot();
+    expect(snapshotAfter.workspaces).toHaveLength(1);
+    expect(snapshotAfter.workspaces[0]!.name).toBe('默认工作区');
   });
 
   it('服务 resolveFolder 只接受固定枚举，不返回任意路径', () => {

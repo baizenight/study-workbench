@@ -6,6 +6,7 @@
 // 不会向真实 Windows 凭据管理器写入/删除条目（仅对比重置前后 cmdkey /list 输出）。
 
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,6 +38,9 @@ const ROOT = resolveRootFromMetaUrl(import.meta.url);
 const WIDTH = 1512;
 const HEIGHT = 982;
 const SENTINEL_KEY = 'sk-ticket21-REAL-ELECTRON-SENTINEL-7c1d-DO-NOT-LEAK';
+const USER_CREDENTIAL_SOURCE = '# 用户资料 credentials.md\n合法资料内容不应被备份脱敏跳过\n';
+const USER_JSON_ARTIFACT =
+  '{"token":"user-keep-token","secret":"user-keep-secret","password":"user-keep-password","nested":{"accessToken":"user-keep-access","note":"原样保留"}}';
 const PIXEL_PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=';
 
@@ -147,6 +151,8 @@ async function main() {
     reset: {},
     credentialManager: {},
     diagnostics: {},
+    cleanup: {},
+    electronExitCode: null,
     ok: false
   };
 
@@ -181,8 +187,8 @@ async function main() {
     const profileDir = path.join(tempRoot, 'profile');
     const backupPath = path.join(tempRoot, 'ticket21-backup.zip');
     await fs.mkdir(profileDir, { recursive: true });
-    evidence.dataRoot = dataRoot;
-    evidence.backupPath = backupPath;
+    evidence.dataRoot = '<temp>/data';
+    evidence.backupPath = '<temp>/ticket21-backup.zip';
 
     const port = await getFreePort();
     const child = spawn(electronPath, buildElectronArgs({ port, profileDir }), {
@@ -248,6 +254,8 @@ async function main() {
     );
     const explorationWorkspace = seeded.find((item) => item.mode === 'exploration');
     assert(explorationWorkspace, '未能创建探索工作区');
+    const examWorkspace = seeded.find((item) => item.mode === 'exam');
+    assert(examWorkspace, '缺少默认备考工作区');
 
     // 向真实数据目录故意注入明文 Key 字段与凭据文件，验证归档脱敏。
     const modelsPath = path.join(dataRoot, 'models.json');
@@ -263,6 +271,14 @@ async function main() {
       `${JSON.stringify({ apiKey: SENTINEL_KEY }, null, 2)}\n`,
       'utf8'
     );
+    // 用户内容反向验证：资料库同名凭据文件与工作区 JSON 产物字段必须原字节保留。
+    const userSourceRelative = `workspaces/exam/${examWorkspace.id}/library/sources/credentials.md`;
+    const userArtifactRelative = `workspaces/exam/${examWorkspace.id}/artifacts/function.json`;
+    await fs.mkdir(path.dirname(path.join(dataRoot, userSourceRelative)), { recursive: true });
+    await fs.mkdir(path.dirname(path.join(dataRoot, userArtifactRelative)), { recursive: true });
+    await fs.writeFile(path.join(dataRoot, userSourceRelative), USER_CREDENTIAL_SOURCE, 'utf8');
+    await fs.writeFile(path.join(dataRoot, userArtifactRelative), USER_JSON_ARTIFACT, 'utf8');
+    evidence.userContent = { userSourceRelative, userArtifactRelative };
 
     // 预置数据通过 API 直接写入后端，重载页面让渲染层从后端重新读取完整初始状态。
     await evalPage(client, 'location.reload(); true');
@@ -331,8 +347,14 @@ async function main() {
       await sleep(300);
       const filePath = path.join(options.outDir, `data-management-dark-${WIDTH}x${HEIGHT}.png`);
       const shot = await captureScreenshot(client, { filePath, width: WIDTH, height: HEIGHT });
-      evidence.screenshots.push({ theme: 'dark', ...shot, path: toRepoRelativePosixPath(filePath) });
-      return { path: toRepoRelativePosixPath(filePath), bytes: shot.bytes };
+      const sha256 = createHash('sha256').update(await fs.readFile(filePath)).digest('hex');
+      evidence.screenshots.push({
+        theme: 'dark',
+        ...shot,
+        path: toRepoRelativePosixPath(filePath),
+        sha256
+      });
+      return { path: toRepoRelativePosixPath(filePath), bytes: shot.bytes, sha256 };
     });
 
     await record('打开数据文件夹与工作区文件夹（走真实 shell/后端固定目录）', async () => {
@@ -369,8 +391,11 @@ async function main() {
       assertEqual(manifest.version, 1, '归档清单 version');
       assertEqual(manifest.files.map((file) => file.path).join('|'), dataPaths.join('|'), '清单文件列表');
       for (const file of manifest.files) {
-        assertEqual(file.bytes, entries[file.path].byteLength, `成员字节数 ${file.path}`);
-        assert(/^[0-9a-f]{64}$/.test(file.sha256), `成员 SHA-256 无效 ${file.path}`);
+        assert(entries[file.path], `归档缺少清单成员 ${file.path}`);
+        const memberBytes = Buffer.from(entries[file.path]);
+        assertEqual(file.bytes, memberBytes.byteLength, `成员字节数 ${file.path}`);
+        const actualSha256 = createHash('sha256').update(memberBytes).digest('hex');
+        assertEqual(file.sha256, actualSha256, `成员 SHA-256 不一致 ${file.path}`);
       }
       for (const expected of [
         'settings.json',
@@ -386,7 +411,12 @@ async function main() {
       assert(paths.some((entry) => entry.startsWith('profile/')), '归档缺少头像文件');
       assert(paths.some((entry) => entry.endsWith('/workspace.json')), '归档缺少工作区元数据');
       assert(paths.some((entry) => entry.endsWith('/学习档案.md')), '归档缺少学习档案');
-      assert(!paths.some((entry) => /credential|secret|\.key$|\.pem$/i.test(entry)), '归档包含凭据/密钥文件');
+      // 顶层已知凭据文件必须跳过；用户资料库里的同名文件必须原字节保留。
+      assert(!paths.includes('credentials.json'), '顶层 credentials.json 不应进入归档');
+      assert(paths.includes(userSourceRelative), '用户资料 credentials.md 不应被跳过');
+      assertEqual(strFromU8(entries[userSourceRelative]), USER_CREDENTIAL_SOURCE, '用户资料 credentials.md 字节');
+      assert(paths.includes(userArtifactRelative), '工作区 JSON 产物不应被跳过');
+      assertEqual(strFromU8(entries[userArtifactRelative]), USER_JSON_ARTIFACT, '工作区 JSON 产物字段与格式');
       assertEqual(archiveBytes.indexOf(Buffer.from(SENTINEL_KEY, 'utf8')), -1, '归档原始字节不应含明文 Key');
       for (const entryPath of paths) {
         assertEqual(
@@ -402,14 +432,18 @@ async function main() {
       assertEqual(archivedConfig.hasApiKey, false, '模型配置 hasApiKey 应保持 false');
 
       evidence.archive = {
-        path: toRepoRelativePosixPath(backupPath),
+        path: '<temp>/ticket21-backup.zip',
         bytes: archiveBytes.length,
+        sha256: createHash('sha256').update(archiveBytes).digest('hex'),
         entryCount: paths.length,
         manifestFormat: manifest.format,
         manifestVersion: manifest.version,
+        manifestSha256Recomputed: true,
         hasCredentialFile: false,
         sentinelAbsentInRawBytes: true,
         sentinelAbsentInAllMembers: true,
+        userContentPreservedByteExact: true,
+        userContent: { userSourceRelative, userArtifactRelative },
         modelConfigNames: archivedModels.configs.map((config) => config.name)
       };
       return evidence.archive;
@@ -448,8 +482,14 @@ async function main() {
       await sleep(300);
       const filePath = path.join(options.outDir, `data-management-light-${WIDTH}x${HEIGHT}.png`);
       const shot = await captureScreenshot(client, { filePath, width: WIDTH, height: HEIGHT });
-      evidence.screenshots.push({ theme: 'light', ...shot, path: toRepoRelativePosixPath(filePath) });
-      return { path: toRepoRelativePosixPath(filePath), bytes: shot.bytes };
+      const sha256 = createHash('sha256').update(await fs.readFile(filePath)).digest('hex');
+      evidence.screenshots.push({
+        theme: 'light',
+        ...shot,
+        path: toRepoRelativePosixPath(filePath),
+        sha256
+      });
+      return { path: toRepoRelativePosixPath(filePath), bytes: shot.bytes, sha256 };
     });
 
     await record('重置二次确认：对话框可访问、确认后清空数据并重回初始状态', async () => {
@@ -630,6 +670,39 @@ async function main() {
       return { filesRemaining: diskFiles.length, credentialManagerUnchanged: unchanged };
     });
 
+    await record('重置后主页预设入口仍指向新 store 并可正常进入预设对话', async () => {
+      const result = await evalPage(
+        client,
+        `(async () => {
+          const api = window.workbench;
+          const entered = await api.enterHomePreset({ presetId: 'builtin-math' });
+          const snapshot = await api.getSnapshot();
+          const persistedThreads = entered.chat.threads.find((thread) => thread.id === entered.threadId) || null;
+          return {
+            presetId: entered.presetId,
+            workspaceId: entered.workspaceId,
+            threadId: entered.threadId,
+            createdThread: entered.createdThread,
+            snapshot,
+            enteredSnapshot: entered.snapshot,
+            persistedThreadFound: Boolean(persistedThreads),
+            activeMode: snapshot.settings.activeMode
+          };
+        })()`
+      );
+      assertEqual(result.presetId, 'builtin-math', '主页预设入口 presetId');
+      assertEqual(result.createdThread, true, '重置后进入预设应创建新对话');
+      assertEqual(result.activeMode, 'exam', '主页预设入口应切回备考模式');
+      assert(result.snapshot.workspaces.some((workspace) => workspace.id === result.workspaceId), '入口指向的工作区不在新快照中');
+      assert(result.enteredSnapshot.workspaces.some((workspace) => workspace.id === result.workspaceId), '入口返回快照未包含新工作区');
+      assert(result.persistedThreadFound, '入口返回的对话线程不在新快照中');
+      return {
+        presetId: result.presetId,
+        workspaceId: result.workspaceId,
+        threadId: result.threadId
+      };
+    });
+
     await record('运行期无未捕获异常/错误日志，无外部网络请求', async () => {
       const external = await evalPage(
         client,
@@ -671,14 +744,46 @@ async function main() {
       await killProcessTree(state.child.pid).catch(() => {});
       await waitForChildExit(state.child, 4000);
     }
-    await fs.mkdir(path.dirname(options.evidencePath), { recursive: true }).catch(() => {});
-    await fs.writeFile(options.evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, 'utf8').catch(() => {});
+    evidence.electronExitCode = state.child?.exitCode ?? null;
+    if (evidence.electronExitCode !== null && evidence.electronExitCode !== 0 && evidence.ok) {
+      evidence.ok = false;
+      if (exitCode === 0) exitCode = 1;
+      process.stderr.write(`[verify] Electron 退出码异常：${evidence.electronExitCode}\n`);
+    }
     if (tempRoot) {
       if (options.keepData) {
+        evidence.cleanup = { kept: true, tempRootRemoved: false, error: null };
         process.stdout.write(`[verify] 保留临时目录：${tempRoot}\n`);
       } else {
-        await removeDirectory(tempRoot).catch(() => {});
+        let cleanupError = null;
+        try {
+          await removeDirectory(tempRoot);
+        } catch (error) {
+          cleanupError = errorMessage(error);
+        }
+        const stillExists = await fs.access(tempRoot).then(
+          () => true,
+          () => false
+        );
+        if (!cleanupError && stillExists) cleanupError = '删除后临时目录仍存在';
+        evidence.cleanup = {
+          kept: false,
+          tempRootRemoved: !stillExists && !cleanupError,
+          error: cleanupError
+        };
+        if (cleanupError) {
+          evidence.ok = false;
+          if (exitCode === 0) exitCode = 1;
+          process.stderr.write(`[verify] 临时目录清理失败：${cleanupError}\n`);
+        }
       }
+    }
+    try {
+      await fs.mkdir(path.dirname(options.evidencePath), { recursive: true });
+      await fs.writeFile(options.evidencePath, `${JSON.stringify(evidence, null, 2)}\n`, 'utf8');
+    } catch (error) {
+      if (exitCode === 0) exitCode = 1;
+      process.stderr.write(`[verify] 写入证据失败：${errorMessage(error)}\n`);
     }
   }
 

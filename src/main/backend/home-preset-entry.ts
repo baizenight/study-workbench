@@ -122,6 +122,8 @@ export class HomePresetEntryService {
   private readonly presets: HomePresetEntryPresets;
   private readonly chat: HomePresetEntryChat;
   private readonly queue = new SerialQueue();
+  private disposed = false;
+  private disposePromise: Promise<void> | null = null;
 
   constructor(options: HomePresetEntryOptions) {
     this.store = options.store;
@@ -129,7 +131,16 @@ export class HomePresetEntryService {
     this.chat = options.chat;
   }
 
+  dispose(): Promise<void> {
+    this.disposed = true;
+    this.disposePromise ??= this.queue.drain();
+    return this.disposePromise;
+  }
+
   async enterPreset(input: unknown): Promise<EnterHomePresetResult> {
+    if (this.disposed) {
+      throw new Error('主页预设入口服务已关闭');
+    }
     return this.queue.enqueue(() => this.enterPresetInternal(input));
   }
 
