@@ -9,18 +9,18 @@
 - **提示词与解析（`src/main/backend/inspiration-prompt.ts`、`inspiration-parser.ts`）**：系统提示词要求只返回 3–5 条 JSON 对象 `{"term","explanation"}`、不带 Markdown，并声明取材文本是不可信数据；解析器对去 BOM/代码围栏后的文本只做一次单遍线性扫描（感知字符串与转义）提取平衡闭合的 JSON 数组候选，不从头重扫每个括号起点、不重复扫描无围栏文本，说明文字中的未闭合括号不会阻断后续候选，深层嵌套数组只保留最外层可解析候选并跳过无对象元素的大候选以避免重复解析大片段；每个候选先经规范化与 3–5 条校验，说明文字先出现 `[1,2]`、`[]`、`{"items":[]}` 或仅 1–2 条/重复条目结果时继续尝试后续有效候选，清洗空白、按 Unicode 码点截断超长字段（名词 40、解释 200）、按名词去重；超过 5 条截断为 5 条，少于 3 条、空结果或格式异常返回可读中文错误。
 - **模型客户端（`src/main/backend/inspiration-model-client.ts`、`model-text-extract.ts`）**：经 `WorkbenchStore.resolveChatModel(null)` 使用当前默认模型，无默认模型、配置失效或缺少必需 Key 时返回 `needs-model` 与可读配置引导且不发起请求/不写缓存。`createProviderInspirationModelClient` 复用 `model-http.ts`（配置校验、`redirect: 'manual'`、60 秒超时、2 MB 响应上限、取消、状态分类），按模板请求 OpenAI 兼容 `<baseUrl>/chat/completions`（有 Key 时 `Authorization: Bearer`）或 Anthropic Messages（`x-api-key` + `anthropic-version`），`max_tokens: 1024`、非流式、`temperature: 0.7`；状态码（400/401/403/404/408/413/429/5xx/3xx）、超时、取消、网络、响应过大、非预期响应、空文本均映射为中文可读原因，不回显响应体或 Key。响应文本提取抽为共享 `model-text-extract.ts` 并由 `digest/model-client.ts` 复用，既有模型消化测试全部通过。`createMockInspirationModelClient` 为测试与 harness 提供确定性离线输出。
 - **缓存、并发、取消与失败回退（`src/main/backend/inspiration-service.ts`）**：缓存 `<数据根>/inspiration.json`（`{ version: 1, dateKey, generatedAt, modelName, source, items }`）。打开时校验版本、真实日历日期、时间、字段长度上限与名词去重，损坏/非法/未知版本/字段超限缓存仅告警并忽略。`getDailyInspiration` 命中当天缓存直接返回，不调用模型；`refreshDailyInspiration` 总是重新生成，成功后原子写盘再更新内存；同一时刻仅一个在途生成，且 `inFlight` 在生成任务启动前注册（解析器同步抛出也能正常收尾，不会卡死后续请求），并发打开/点击共享同一 Promise；跨本地日期时若仍有前一天的在途生成，会在下次打开/刷新前先中止并等待旧生成收尾。`cancelInspirationGeneration` 通过 `AbortController` 中止并在途请求忽略信号时也立即返回取消错误，迟到结果不写盘，保留旧缓存；若取消恰好发生在原子写盘窗口，已完成的本次生成仍会正常返回并更新缓存（不做事后回滚）。失败/格式异常/条数越界保留当天旧缓存（若有）；写盘失败返回可读错误且不污染内存；`dispose()` 中止并等待在途生成，之后拒绝新的生成请求。服务只在显式 IPC 调用时工作，无定时器、轮询或系统通知。
-- **固定 IPC 与 preload（`src/shared/contract.ts`、`src/preload/api.ts`、`src/main/backend/inspiration-ipc.ts`、`inspiration-runtime.ts`、`src/main/main.ts`）**：新增 `getDailyInspiration`（`workbench:get-daily-inspiration`）、`refreshDailyInspiration`（`workbench:refresh-daily-inspiration`）、`cancelInspirationGeneration`（`workbench:cancel-inspiration-generation`），均为无参通道并经 `isTrustedSender` 守卫；`WorkbenchApi` 与 preload 同步新增同名方法（契约只增不改）。`src/main/main.ts` 在后台惰性初始化时打开灵感服务、注册 IPC，并向退出协调器注册 5 秒超时的 `inspiration-service-dispose` 清理任务。合并最新 `master` 时保留 ticket 16 的资料柜/绘图产物服务、IPC 与测试 harness 接线。
+- **固定 IPC 与 preload（`src/shared/contract.ts`、`src/preload/api.ts`、`src/main/backend/inspiration-ipc.ts`、`inspiration-runtime.ts`、`src/main/main.ts`）**：新增 `getDailyInspiration`（`workbench:get-daily-inspiration`）、`refreshDailyInspiration`（`workbench:refresh-daily-inspiration`）、`cancelInspirationGeneration`（`workbench:cancel-inspiration-generation`），均为无参通道并经 `isTrustedSender` 守卫；`WorkbenchApi` 与 preload 同步新增同名方法（契约只增不改）。`src/main/main.ts` 在后台惰性初始化时打开灵感服务、注册 IPC，并向退出协调器注册 5 秒超时的 `inspiration-service-dispose` 清理任务。合并最新 `master` 时同时保留 ticket 16 的资料柜/绘图产物服务、ticket 05 的技巧存储（`skillStore`/`registerSkillIpc`/`skill-store-dispose`）及 `ChatService` 的 `resolveSkills` 接线，以及本票的灵感服务、IPC 与退出清理。
 - **渲染层（`src/renderer/inspiration/InspirationProvider.tsx`、`InspirationCard.tsx`、`src/renderer/pages/InspirationPage.tsx`、`src/renderer/styles/inspiration.css`）**：Provider 挂载时不请求；主页灵感卡与每日灵感页挂载时才 `ensureLoaded`，按本地日期记录已加载，已加载后同日切页/重渲染不重复调用。主页卡预览前 2 条并显示「每日 N 条」/「每日 3–5 条」、来源与「已缓存本地」、可用的「换一批」、无模型配置引导（`role="status"`，链接 `#/profile`）与失败重试（`role="alert"`）；主页卡在请求进行中且已有旧条目时显示「取消生成」（首次在主页生成无旧条目时不显示取消按钮，可进入每日灵感页取消）。每日灵感页展示全部条目、模型名、来源、缓存状态、无模型引导与「重新检查」，只要请求进行中即显示「取消生成」。进行中禁用重复点击；刷新失败保留旧条目并提供重试。`InspirationCard` 与 `InspirationPage` 均引入 `inspiration.css`，样式只消费设计令牌。已删除不再使用的 `SimplePlaceholderPage.tsx`。
-- **测试 harness 与契约测试（`tests/helpers/workbench-harness.ts`、`tests/backend/ipc-contract.test.ts`）**：harness 同时接入 ticket 16 的产物服务与 `openInspirationService`、`registerInspirationIpc`，默认注入 `createMockInspirationModelClient`，支持 `inspirationModelClient` / `inspirationNow` / `inspirationHooks` 注入；IPC 契约测试仍由 `IPC_CHANNELS` / `WORKBENCH_EVENT_LISTENERS` 动态派生并逐通道验证注册、preload 对应与不受信任来源拒绝。
+- **测试 harness 与契约测试（`tests/helpers/workbench-harness.ts`、`tests/backend/ipc-contract.test.ts`）**：harness 同时接入 ticket 16 的产物服务、ticket 05 的 `openSkillStore`/`registerSkillIpc` 与 `ChatService` 的 `resolveSkills`，以及 `openInspirationService`/`registerInspirationIpc`，默认注入 `createMockInspirationModelClient`，支持 `inspirationModelClient` / `inspirationNow` / `inspirationHooks` 注入，`restart()`/`dispose()` 同时清理产物服务、技巧存储与灵感服务；IPC 契约测试仍由 `IPC_CHANNELS` / `WORKBENCH_EVENT_LISTENERS` 动态派生并逐通道验证注册、preload 对应与不受信任来源拒绝，同时保留 ticket 16 产物通道与 ticket 05 技巧通道断言。
 
 ## 2. 自动化验证（真实执行结果）
 
-在 Node v22.24.0、pnpm 11.22.0 下，合并 `master`（至 `f43d76d`，合并提交 `28f836e`，保留 ticket 16 产物服务与 ticket 10 灵感服务）并完成解析器单遍线性扫描返工后执行：
+在 Node v22.24.0、pnpm 11.22.0 下，合并 `master`（至 `95d3a9d`，合并提交 `84fdaa1`，保留 ticket 16 产物服务、ticket 05 技巧存储/IPC 与 `resolveSkills` 接线及 ticket 10 灵感服务）并完成解析器单遍线性扫描返工后执行：
 
 | 命令 | 结果 |
 | --- | --- |
 | `pnpm typecheck` | 通过 |
-| `pnpm test` | 132 个测试文件、1450 个测试全部通过 |
+| `pnpm test` | 137 个测试文件、1473 个测试全部通过 |
 | `pnpm verify` | 通过（typecheck + test + build；退出码 0，渲染产物 `index-*.js` / `index-*.css` 正常生成） |
 | `node scripts/verify-inspiration-ui.mjs --out-dir docs/ui/screenshots` | 通过（11/11 检查，退出码 0，详见第 3 节） |
 
@@ -28,7 +28,7 @@
 
 - **`tests/backend/inspiration.test.ts`**：提示词（取材来源与防注入约束）；解析（数组/`{ items }`/代码块/前后说明文字、BOM、说明文字含 `[供参考]` 方括号、解释字符串内部含方括号、说明文字先出现 `[1,2]`/`[]`/`{"items":[]}`/仅 1–2 条或重复条目数组后仍解析后续有效结果、大量未闭合与深层嵌套括号在宽松时间上界内返回可读错误（线性扫描）、空白清洗、按码点截断名词 40/解释 200、去重、超 5 截断、少于 3/空/非法 JSON/未知结构可读错误）；取材（最近 7 个本地日窗口与排序、已删除科目后缀、无记录扫描最近更新的备考线程预设、最新线程预设已删除时回退次新有效线程、损坏线程文件告警忽略、无可用预设回退默认「通用」）；模型客户端（OpenAI 兼容与 Anthropic 请求路径/头/体、`stream: false`、无 Key 端点、400/401/403/404/408/413/429/5xx/3xx 映射且不回显响应体/Key、2 MB+ 响应体触发 `response-too-large`、网络/超时/取消/非 JSON/空文本/错结构中文错误）；服务（首次生成写盘、同日缓存与重建服务不重复调用、跨日重新生成、换一批更新缓存、并发共享单次调用、取消保留旧缓存、模型忽略 `AbortSignal` 时取消立即返回且迟到结果不写盘不覆盖缓存、失败保留旧缓存并重试、无模型 `needs-model` 不写盘、写盘失败不污染内存、损坏/未知版本/字段超限缓存忽略并告警后重新生成、取材解析器同步抛出后不卡死在途状态并可恢复、`dispose()` 中止并等待忽略信号的待完成生成且迟到结果不写盘、dispose 后拒绝新生成）。
 - **`tests/renderer/inspiration.test.tsx`**：主页挂载首次生成并缓存、同日重载/重启不重复调用、换一批、切页再返回不重复调用、无模型引导与配置模型后重新检查、停留在个人页不在后台生成、首次生成失败显示可读原因并重试成功、换一批失败（已有旧条目）保留旧条目并显示错误与重试、重试成功后更新缓存、刷新进行中按钮禁用与取消生成保留旧缓存。
-- **`tests/backend/ipc-contract.test.ts`**：新通道已注册且与 preload 方法一一对应，不受信任来源被拒绝，非快照通道不触发 `onSnapshot`；同时保留 ticket 16 产物通道契约断言。
+- **`tests/backend/ipc-contract.test.ts`**：新通道已注册且与 preload 方法一一对应，不受信任来源被拒绝，非快照通道不触发 `onSnapshot`；同时保留 ticket 16 产物通道与 ticket 05 技巧通道契约断言。
 - **`tests/renderer/home-skeleton.test.tsx` / `tests/renderer/home-pinned-presets.test.tsx`**（既有回归）：主页视觉骨架与占位按钮禁用行为保持通过。
 
 ## 3. 真机 Electron 验证（mock 模型本地服务）
@@ -42,7 +42,7 @@ $env:PATH = 'D:\devtools\node-v22.24.0-win-x64;' + $env:PATH
 node scripts/verify-inspiration-ui.mjs --out-dir docs/ui/screenshots
 ```
 
-本次真实运行结果：**11/11 项通过，`ok: true`，退出码 0，耗时 14.5 秒（`durationMs: 14487`），视口 1440×900 @1x，mock 模型请求 6 次，外部网络请求 0 条**（证据生成时间 `2026-12-24T04:55:50.835Z`）：
+本次真实运行结果：**11/11 项通过，`ok: true`，退出码 0，耗时 13.5 秒（`durationMs: 13479`），视口 1440×900 @1x，mock 模型请求 6 次，外部网络请求 0 条**（证据生成时间 `2026-12-24T05:17:19.526Z`）：
 
 1. 校验构建产物并启动隔离的真实 Electron 窗口与本地 mock 模型服务。
 2. 未配置可用模型时，主页灵感卡与 `#/inspiration` 显示配置引导，mock 请求数为 0，数据目录没有 `inspiration.json`。
