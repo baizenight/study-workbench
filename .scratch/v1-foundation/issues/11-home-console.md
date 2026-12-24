@@ -4,7 +4,7 @@
 
 **Blocked by:** 04：预设系统与管理页；06：待办；07：计时器与科目；09：学习统计；10：每日灵感
 
-**Status:** needs-rework
+**Status:** ready-to-merge
 
 ## Testing Decisions
 
@@ -19,13 +19,13 @@
 - 不改待办、计时器、学习统计、每日灵感、预设管理页的既有业务规则与数据 schema；本票只做主页面板接线与导航联动（必要的小幅抽取/复用不改变既有行为）。不改对话 AgentRuntime/流式核心，不实现附件/@ 引用（19）或端到端验收打磨（22）。
 - 不修改票文件；不在本票顺手重构票外模块或删除其它页面既有测试；需要改共享契约（`src/shared/contract.ts`、`src/preload/api.ts`、`src/main/main.ts`）时只做本票必需的最小增量，不得改/删已有通道与方法签名。
 
-- [ ] 启动进入主页；顶部显示问候语、3 个置顶预设按钮与快速开始
-- [ ] 点击预设按钮按规则进入正确的备考工作区与对话（含新建对话、自动创建默认工作区），并选中该预设
-- [ ] 「快速开始」使用最近一次使用的预设按同样规则跳转/新建
-- [ ] 待办卡可快速添加与勾选，与待办页数据一致；点击标题进入待办页
-- [ ] 计时器卡可显示状态、选科目、切模式、开始/暂停/结束，与计时页状态一致；点击标题进入计时页
-- [ ] 统计卡与灵感卡展示与对应页面一致的数据并可进入对应页面
-- [ ] 在主页与各页面间切换后状态不丢失
+- [x] 启动进入主页；顶部显示问候语、3 个置顶预设按钮与快速开始
+- [x] 点击预设按钮按规则进入正确的备考工作区与对话（含新建对话、自动创建默认工作区），并选中该预设
+- [x] 「快速开始」使用最近一次使用的预设按同样规则跳转/新建
+- [x] 待办卡可快速添加与勾选，与待办页数据一致；点击标题进入待办页
+- [x] 计时器卡可显示状态、选科目、切模式、开始/暂停/结束，与计时页状态一致；点击标题进入计时页
+- [x] 统计卡与灵感卡展示与对应页面一致的数据并可进入对应页面
+- [x] 在主页与各页面间切换后状态不丢失
 
 ## Comments
 
@@ -87,3 +87,27 @@ Standards 轴子代理复核确认唯一阻塞项与上述 Spec P1-1 相同（�
 6. **测试资源泄漏、无效断言与关键边界漏测**：`tests/renderer/home-console.test.tsx:34-36,102` 与 `tests/renderer/home-cards.test.tsx:56-58,119` 在 `beforeEach` 创建 harness 后用例内又 `openHarness()` 覆盖，首个 harness 未 dispose、临时目录未删（`tests/helpers/workbench-harness.ts:346-354`）；`tests/backend/home-preset-entry.test.ts:422-424` 断言既有 `createChatThread` 空标题校验，与主页入口无关但 README 计为边界覆盖；漏测 `SerialQueue` 并发、中途失败状态、历史线程缺省 `presetId` 快速开始、计时卡倒计时/正计时与错误重试、主页预设空/失败/重试渲染态；小项：`home-cards.test.tsx:2` 未使用 `fireEvent`、`home-skeleton` 断言已不存在的预览文案、`home-timer.test.tsx` 单测过长及 CSS 类选择器偏实现细节。
 7. **验证脚本表达式重复与证据字段**：`scripts/lib/home-console-verify/expressions.mjs:4-60` 与既有 `preset-verify` 的 DOM 表达式重复；stage 中多处使用脆弱类路径选择器（`todo.mjs:51`、`timer-stats.mjs:17,74,115,183`、`presets.mjs:96`），优先 role/aria-label/常量；`stages/presets.mjs:113` 记录 `workspaceId: language.workspaceId` 而非 `quick.workspaceId`；`context.mjs:131` 对已静态导入的 `electron-harness` 多余动态 `import`。
 8. **文档与实现不一致**：根 `README.md:12,342,353,547-548` 仍写主页计时器/统计卡为「占位示意数据」、置顶按钮「展示态禁用」、`home-preview-data.ts` 仍存在；`docs/evidence/ticket-11/README.md:20` 写「既有 86 个通道未改动」实际为改前 85、新增后 86；`:43` 声称覆盖倒计时/正计时但测试仅切番茄钟；`:110`「平均 <80 行」实际 8 个 stage 共 659 行均值约 82.4；`:117` HomePage 149 行实际约 151 行；`docs/evidence/ticket-11/README.md:35,59,69` 的清理陈述随 P1-1 一并更正。
+
+### PM 2026-12-24 复审结论：通过（ready-to-merge）
+
+审核对象：分支 `ticket/11-home-console`，HEAD `feb8c91`（`fix: verify home console cleanup removes temp dirs (ticket 11)`），相对上一轮 `f143398` 仅 6 个文件 +302/-76；工作树干净，未改票文件/`package.json`/`pnpm-lock.yaml`/`docs/agents`，产品功能与 7 项验收行为未改。
+
+**独立验证**
+
+- 在 ticket 11 工作树、Node 22.24.0 下运行 `pnpm verify`：**通过（EXITCODE=0）**；151 个测试文件 / 1566 个用例全部通过（82.08s），typecheck、build 通过。README 记录的 151 文件 / 1566 用例及截图字节/哈希一致。
+- 独立运行 `node scripts/verify-home-console.mjs --out-dir <temp> --json`：**退出码 0、`ok:true`、10/10 检查通过**，`cleanup:{keptData:false,tempRemoved:true,errors:[]}`，`diagnostics` 全空、`externalRequests:[]`；两张截图 472122/484504 字节及 SHA-256 与提交证据一致。运行后检查 `%TEMP%` 无 `study-workbench-11-home-console-*` 残留（随后按要求恢复临时覆盖的 evidence 文件，工作树保持 clean）。
+- 提交证据 `docs/ui/home-console-evidence.json`：`ok:true`、10/10、`durationMs:8502`、`generatedAt:2026-12-24T06:57:38.577Z`、`cleanup.tempRemoved:true`、`cleanup.errors:[]`、`diagnostics.errors:[]`；此前 3 个旧残留目录（`...-PQSqTm`、`...-LFdBOo`、`...-cVj1Cd`）已不存在。
+
+**Spec 轴：P1-1 已修复**
+
+- `scripts/lib/home-console-verify/context.mjs:101-112` 已将 `ctx.state.tempRoot = ctx.tempRoot` 交给清理运行时。
+- 新增 `scripts/lib/home-console-verify/cleanup.mjs:46-108` 统一成功/失败清理：删除前 `stat` 确认目录存在，调用 `cleanupRuntime` 实际递归删除，删除后 `access` 断言 ENOENT，才允许 `tempRemoved: true`；目录缺失、仍存在或清理错误进入 `errors`。
+- `stages/finalize.mjs:8-21` 使用共用清理并检查 `result.errors` 与 `tempRemoved`，失败使检查失败并抛错；`pipeline.mjs:35-37` 失败路径走 `fallbackCleanup`（`context.mjs:114-133`）共用同一实现；`.cleanup-marker` 与硬编码 `tempRemoved` 已删除。
+- 新增 `tests/smoke/home-console-verify-cleanup.test.ts` 4 项行为测试：成功清理并以 `access(ENOENT)` 确认、`--keep-data` 保留且不误报、目录缺失时检查失败/`evidence.ok=false`/记录 `diagnostics.errors`、失败兜底路径同样真实清理。
+- 7 项验收项行为与上一轮审核一致，均通过；本轮未改产品代码，无回归。
+
+**Standards 轴：通过**
+
+清理逻辑抽为纯模块且成功/失败路径共用，自检为真实行为测试，无硬编码证据、无自证式恒真检查；改动范围克制，无票外重构。此前记录的 P2 backlog 继续保留为非阻塞，不要求本票处理。
+
+**结论：复审通过，状态置 `ready-to-merge`，7 项验收项已勾选，进入 `finish` 门禁合并。**
