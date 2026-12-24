@@ -854,6 +854,56 @@ describe('显式引用检索与出处（ticket 15）', () => {
   );
 
   it.each([
+    '请根据资料库里关于如何学习物理的内容总结一下',
+    '根据资料库里关于如何学习物理的内容总结一下',
+    '根据资料库里关于如何学习物理的内容解释动量守恒',
+    '请根据资料库里关于怎么复习的内容给出建议',
+    '请根据资料库里关于如何学习的内容回答问题',
+    '资料库里关于如何学习物理的内容帮我总结一下',
+    '对资料库里关于如何学习物理的内容进行总结',
+    '请结合资料库里关于如何复习的内容分析',
+    '请按照资料库里关于如何查询成绩的内容回答',
+    '资料库里关于如何学习物理的内容总结一下',
+    '根据资料库里关于如何学习物理的内容总结',
+    '资料库里关于如何学习物理的内容帮我解释一下',
+    '资料库里如何学习物理的内容有哪些',
+    '帮我总结资料库里关于如何学习物理的内容',
+    '帮我查一下资料库里关于如何学习物理的内容',
+    '查一下资料库里关于怎么复习的内容',
+    '请看看资料库里关于如何学习物理的内容',
+    '请总结资料库里关于如何学习物理的内容',
+    '请解释资料库里关于如何学习物理的内容',
+    '资料库里关于如何学习物理的内容有哪些呢'
+  ] as const)(
+    'ChatService 内容槽关系/处置/后置请求句触发检索并产出出处：%s',
+    async (content) => {
+      const h = createHarness();
+      const created = await h.service.createThread({ ...EXAM_SCOPE, title: '内容槽关系请求' });
+      const threadId = created.activeThreadId!;
+
+      await h.service.sendMessage({ ...EXAM_SCOPE, threadId, content });
+      const call = await h.runtime.waitForCall(0);
+      expect(call.request.tools?.some((tool) => tool.name === LIBRARY_SEARCH_TOOL_NAME)).toBe(true);
+      expect(call.request.systemPrompt).toContain('资料引用规则');
+      expect(h.library.readCalls).toEqual([]);
+
+      const tool = call.request.tools!.find((item) => item.name === LIBRARY_SEARCH_TOOL_NAME)!;
+      const rawResult = String((await tool.execute({ query: '动量' })).output);
+      expect(JSON.parse(rawResult).untrusted).toBe(true);
+      expect(h.library.readCalls.length).toBeGreaterThan(0);
+
+      call.push('这是根据检索结果整理的内容。');
+      call.finish();
+      await waitForAssistantComplete(h);
+      const stored = await h.getSnapshot();
+      const assistant = stored.threads[0]!.messages[1]!;
+      expect(assistant.content).toContain('出处：');
+      expect(assistant.content).toContain('《物理讲义》· 第 2 页');
+      expect(stored.threads[0]!.messages[0]!.references).toBeUndefined();
+    }
+  );
+
+  it.each([
     '资料库里关于如何学习物理的内容有哪些',
     '资料库里关于怎样学好物理的内容有哪些',
     '资料库里关于怎么复习的内容有哪些',
@@ -918,7 +968,10 @@ describe('显式引用检索与出处（ticket 15）', () => {
     '资料库里的内容难吗',
     '资料库里的内容怎么复习',
     '资料库里关于动量守恒的内容怎么复习',
-    '资料库里关于如何学习的内容怎么复习'
+    '资料库里关于如何学习的内容怎么复习',
+    '资料库里关于如何学习物理的内容怎么复习呢',
+    '资料库里关于如何检索的方法有哪些',
+    '资料库里关于如何学习的内容'
   ])('ChatService 方法/状态咨询与属性名词短语不列库不读正文不暴露工具：%s', async (content) => {
     const h = createHarness();
     const created = await h.service.createThread({ ...EXAM_SCOPE, title: '方法状态咨询' });

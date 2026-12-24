@@ -112,6 +112,8 @@ export interface ContentSlot {
   inquiryPrefix: string;
   /** Whether the suffix carries a content question marker. */
   question: boolean;
+  /** Whether the slot is anchored by a concrete content carrier noun. */
+  hasCarrier: boolean;
 }
 
 export type PredicateStatus = 'imperative' | 'bare' | 'non-imperative';
@@ -196,6 +198,10 @@ const CONTENT_QUESTION_MARKER_PATTERN =
   /(?:哪些|什么|是什么|有什么|有没有|有啥|有多少|多少|吗|呢|[？?])/u;
 const ABOUT_CARRIER_PATTERN = new RegExp(
   `^(.{1,24}?)(?:的)?(${CARRIER_NOUN_SOURCE})(.*)$`,
+  'u'
+);
+const TOPIC_CARRIER_PATTERN = new RegExp(
+  `^(.{1,24})的(${CARRIER_NOUN_SOURCE})(.*)$`,
   'u'
 );
 const TRAILING_PREDICATE_GUARD = /(?:免费|观看|正在|已经|曾|待会|明天|周末|不去)\s*$/u;
@@ -445,24 +451,35 @@ function hasActionBeforeTarget(text: string): boolean {
 }
 
 /**
- * 目标内容槽的结构化内容询问判定：目标后存在 about/carrier 内容槽且槽后（或前导疑问词）
- * 形成内容询问。只有「关于如何/怎样/怎么…的内容」这类疑问词位于内容主题内部时才优先；
- * 若疑问词支配内容槽之后的部分（如「…的内容怎么复习」），仍归方法咨询。
+ * 目标内容槽的结构化请求/询问判定：目标后存在真实内容载体（about/carrier/locative-noun）
+ * 并伴随关系/处置前缀、后置动作请求或内容疑问时，必须优先于泛化 howto 咨询。
+ * 若疑问词支配内容槽之后的部分（如「…的内容怎么复习」）或无载体修饰的方法名词短语
+ * （如「关于如何检索的方法有哪些」），仍归方法咨询。
  */
-function hasContentSlotInquiry(text: string): boolean {
+function hasContentSlotRequest(text: string): boolean {
   for (const target of findTargetOccurrences(text)) {
     const prefix = parseRequestPrefix(text.slice(0, target.start));
     if (!prefix.complete || prefix.predicate?.status === 'non-imperative') continue;
     const tail = analyzeTail(text.slice(target.end), target.hasLocative);
-    if (tail.slot.kind !== 'about' && tail.slot.kind !== 'carrier') continue;
-    if (!tail.slot.question) continue;
+    if (tail.slot.kind === 'none' || !tail.slot.hasCarrier) continue;
+    if (tail.slot.kind === 'locative-noun' && FEATURE_METHOD_PATTERN.test(text)) continue;
     const rest = tail.slot.rest;
     const howtoGoverning =
       /^(?:怎么|如何|怎样|咋)/u.test(rest) &&
       !/(?:什么|哪些|多少)/u.test(rest) &&
       tail.slot.inquiryPrefix.length === 0;
     if (howtoGoverning) continue;
-    return true;
+    if (tail.slot.question || tail.trailingRequest) return true;
+    if (prefix.predicate) return true;
+    if (rest) {
+      if (parseRequestFragment(rest).request) return true;
+      if (
+        prefix.tokens.some((token) => PREFIX_RELATION_TOKENS.has(token)) &&
+        !GENERIC_EVALUATION_SUFFIX.test(rest)
+      ) {
+        return true;
+      }
+    }
   }
   return false;
 }
@@ -509,7 +526,7 @@ export function isMethodConsultationClause(text: string): boolean {
   const trimmed = text.trim();
   if (!trimmed) return false;
   if (ADVICE_QUESTION_PATTERN.test(trimmed)) return true;
-  if (hasContentSlotInquiry(trimmed)) return false;
+  if (hasContentSlotRequest(trimmed)) return false;
   if (
     (!hasActionBeforeTarget(trimmed) && LIBRARY_HOWTO_PATTERN.test(trimmed)) ||
     REVERSE_HOWTO_PATTERN.test(trimmed) ||
@@ -578,7 +595,7 @@ function analyzeTail(rawTail: string, hasLocative: boolean): TailAnalysis {
   const tail = rawTail.trim();
   if (!tail) {
     return {
-      slot: { kind: 'none', rest: '', inquiryPrefix: '', question: false },
+      slot: { kind: 'none', rest: '', inquiryPrefix: '', question: false, hasCarrier: false },
       trailingRequest: false,
       topicEligible: true
     };
@@ -600,7 +617,7 @@ function analyzeTail(rawTail: string, hasLocative: boolean): TailAnalysis {
     if (match) {
       const rest = (match[3] ?? '').trim();
       const question = inquiryPrefix !== '' || hasContentQuestionInRest(rest);
-      const slot: ContentSlot = { kind: 'about', rest, inquiryPrefix, question };
+      const slot: ContentSlot = { kind: 'about', rest, inquiryPrefix, question, hasCarrier: true };
       return {
         slot,
         trailingRequest: rest !== '' && parseRequestFragment(rest).request,
@@ -609,7 +626,7 @@ function analyzeTail(rawTail: string, hasLocative: boolean): TailAnalysis {
     }
     const rest = aboutRemaining.trim();
     const question = inquiryPrefix !== '' || hasContentQuestionInRest(rest);
-    const slot: ContentSlot = { kind: 'about', rest, inquiryPrefix, question };
+    const slot: ContentSlot = { kind: 'about', rest, inquiryPrefix, question, hasCarrier: false };
     return {
       slot,
       trailingRequest: rest !== '' && parseRequestFragment(rest).request,
@@ -622,7 +639,19 @@ function analyzeTail(rawTail: string, hasLocative: boolean): TailAnalysis {
   if (carrier) {
     const rest = withoutLeadingDe.slice(carrier.length).trim();
     const question = inquiryPrefix !== '' || hasContentQuestionInRest(rest);
-    const slot: ContentSlot = { kind: 'carrier', rest, inquiryPrefix, question };
+    const slot: ContentSlot = { kind: 'carrier', rest, inquiryPrefix, question, hasCarrier: true };
+    return {
+      slot,
+      trailingRequest: rest !== '' && parseRequestFragment(rest).request,
+      topicEligible: rest === '' && !question
+    };
+  }
+
+  const topicCarrierMatch = TOPIC_CARRIER_PATTERN.exec(remaining);
+  if (topicCarrierMatch && !parseRequestFragment(remaining).request) {
+    const rest = (topicCarrierMatch[3] ?? '').trim();
+    const question = inquiryPrefix !== '' || hasContentQuestionInRest(rest);
+    const slot: ContentSlot = { kind: 'carrier', rest, inquiryPrefix, question, hasCarrier: true };
     return {
       slot,
       trailingRequest: rest !== '' && parseRequestFragment(rest).request,
@@ -632,7 +661,7 @@ function analyzeTail(rawTail: string, hasLocative: boolean): TailAnalysis {
 
   if (inquiryPrefix && remaining.length === 0) {
     return {
-      slot: { kind: 'none', rest: '', inquiryPrefix, question: true },
+      slot: { kind: 'none', rest: '', inquiryPrefix, question: true, hasCarrier: false },
       trailingRequest: false,
       topicEligible: false
     };
@@ -646,25 +675,44 @@ function analyzeTail(rawTail: string, hasLocative: boolean): TailAnalysis {
         kind: 'locative-noun',
         rest,
         inquiryPrefix,
-        question: hasQuestionMarker(rest)
+        question: hasQuestionMarker(rest),
+        hasCarrier: true
       };
       return { slot, trailingRequest: true, topicEligible: false };
     }
     if (found && found.predicate.status === 'non-imperative') {
       const rest = tail.slice(found.index).trim();
-      const slot: ContentSlot = { kind: 'locative-noun', rest, inquiryPrefix, question: false };
+      const slot: ContentSlot = {
+        kind: 'locative-noun',
+        rest,
+        inquiryPrefix,
+        question: false,
+        hasCarrier: true
+      };
       return { slot, trailingRequest: false, topicEligible: false };
     }
     if (hasQuestionMarker(tail)) {
-      const slot: ContentSlot = { kind: 'locative-noun', rest: tail, inquiryPrefix, question: true };
+      const slot: ContentSlot = {
+        kind: 'locative-noun',
+        rest: tail,
+        inquiryPrefix,
+        question: true,
+        hasCarrier: true
+      };
       return { slot, trailingRequest: false, topicEligible: false };
     }
-    const slot: ContentSlot = { kind: 'locative-noun', rest: '', inquiryPrefix, question: false };
+    const slot: ContentSlot = {
+      kind: 'locative-noun',
+      rest: '',
+      inquiryPrefix,
+      question: false,
+      hasCarrier: true
+    };
     return { slot, trailingRequest: false, topicEligible: true };
   }
 
   return {
-    slot: { kind: 'none', rest: tail, inquiryPrefix, question: false },
+    slot: { kind: 'none', rest: tail, inquiryPrefix, question: false, hasCarrier: false },
     trailingRequest: parseRequestFragment(tail).request,
     topicEligible: false
   };
