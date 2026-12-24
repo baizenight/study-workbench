@@ -67,28 +67,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ticket-worktree.ps
 
 脚本在对应工作树内执行 `git merge master`（遇冲突自动中止并保留工作树，由 PM 在工作树内解决后重试）。**不要用 rebase 改写已推送/已审查的共享分支历史。**
 
-### 5. 验收通过后，把票合回 master
+### 5. 送审、集成与恢复
 
-PM 先在 `master` 上完成验收记录：勾选已通过的验收项、在票的 `## Comments` 追加验收证据与遗留项、把 `Status` 设为 `ready-to-merge` 并提交。然后：
-
-```powershell
-# 先预览门禁检查（不合并）
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ticket-worktree.ps1 finish 03a -DryRun
-
-# 正式合并
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ticket-worktree.ps1 finish 03a
-```
-
-`finish` 门禁（任一不满足即中止，不改 `master`）：
-
-1. 主仓库与工作树都干净；
-2. 票 `Status` 为 `ready-to-merge`；
-3. `Blocked by` 中所有票均为 `done`；
-4. 分支相对 `master` 没有修改任何票文件；
-5. 在工作树内执行 `pnpm verify` 通过（需 Node 22 在 PATH；`-SkipVerify` 仅供紧急情况下 PM 显式跳过并在验收记录中注明）。
-
-通过后：`git checkout master` → `git merge --no-ff` → 删除工作树与分支 → 自动把票 `Status` 改为 `done` 并创建 `docs: close ticket <NN>` 提交。合并冲突时自动中止合并、保留工作树与分支，由 PM 解决后重新 `finish`。
-
+先按 [工作流操作手册](workflow-gates.md) 运行 submit，进行双轴审核，再用 approve 绑定送审快照。通过 finish -DryRun 后运行 finish，在临时工作树验证最终集成内容。已合并但关票失败时运行 resume，禁止重复合并。例外需事先批准，补验通过后才允许关闭。检查清理警告，遇到本地数据时保留工作树。
 ### 6. 其它维护命令
 
 ```powershell
@@ -96,7 +77,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ticket-worktree.ps
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\ticket-worktree.ps1 cleanup
 ```
 
-`cleanup` 只做 `git worktree prune` 并列出 detached/dirty 工作树提醒，不擅自删除未知工作树（需要 PM/用户确认归属后再移除）。
+cleanup 默认仅预演，确认异常后可用 cleanup -Apply 清理过期元数据。
 
 ## 施工会话规则
 

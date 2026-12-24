@@ -21,6 +21,14 @@
 | WF-10 | P1-4 | 本地 pre-push hook 启用 | 用户确认启用；已在主仓库执行 `git config core.hooksPath .githooks`（`.githooks/pre-push` 跑 `pnpm verify`） | 已完成 |
 | WF-11 | P1-2 | 交付口径确认 | 用户确认：时间灵活（不要求两天硬截止）+ 最终以开发模式运行验收（`pnpm dev` / `pnpm start`，不要求安装包）；已更新工作流记录供 22 号验收使用 | 已完成 |
 | WF-12 | P1-5 / 施工效率 | 施工会话多用子代理加速 | 用户要求写入施工标准：施工会话并行委派独立调研、互不重叠模块/测试/文档与两轴 self-review；禁止并发修改同一共享文件；主会话整合与验证；已写入 `parallel-workflow.md`、`ticket-lifecycle.md`、`AGENTS.md` 及施工提示模板 | 已完成 |
+| WF-13 | 运行环境 | 主仓库与工具检查 | doctor 和变更前检查 | 已实现 |
+| WF-14 | 集成 | 合并预演 | 在临时工作树验证最终合并内容 | 已实现 |
+| WF-15 | 审批 | 快照绑定 | submit、approve、finish 和 resume | 已实现 |
+| WF-16 | 例外 | 审计与补验 | 需批准、原因、期限和补验计划 | 已实现 |
+| WF-17 | 保护 | 本地钩子与二次检查 | 受保护路径和提交票号 | 已实现 |
+| WF-18 | 诊断 | 工作树检查 | status、cleanup 和重叠提示 | 已实现 |
+
+操作和迁移见 [工作流操作手册](workflow-gates.md)。
 
 ## B. 需要用户参与的工作流改善实现表
 

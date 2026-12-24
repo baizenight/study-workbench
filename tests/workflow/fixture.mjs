@@ -1,4 +1,4 @@
-﻿import {spawnSync} from 'node:child_process'
+import {spawnSync} from 'node:child_process'
 import {mkdtempSync, mkdirSync, readdirSync, writeFileSync, readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join,resolve} from 'node:path'
@@ -34,7 +34,7 @@ export function fixture(){
   g('config','user.email','test@local.invalid')
   g('config','core.hooksPath','.githooks')
   g('add','.')
-  g('commit','-m','docs: initialize')
+  g('commit','--no-verify','-m','docs: initialize')
   const wf=(...args)=>run(repo,'powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File','scripts/ticket-worktree.ps1',...args.filter(x=>x!==false)],!args.includes(false))
   return {root,repo,dir,issue,g,wf,body:()=>readFileSync(issue,'utf8')}
 }

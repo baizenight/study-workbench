@@ -2,6 +2,8 @@
 
 本文件把 `docs/agents/workflow-review-2026-12-22.md` 的建议落成日常规则。分拣标签（`triage-labels.md`）回答“这张票能不能做/由谁做”，本文件的 `Status` 回答“这张票现在走到哪一步”。两者不要混用，也不要把 `ready-for-agent` 当作完成态。
 
+详见 [工作流操作手册](workflow-gates.md)。验收通过须用 approve 绑定审核提交，不能只手动更改状态。操作与历史文档不一致时以手册为准。
+
 ## 状态机
 
 ```text
@@ -25,7 +27,7 @@ ready-for-agent → in-progress → in-review → ready-to-merge → done
 - 票文件（`.scratch/<feature>/issues/*.md`）只在 `master` 上由 PM 更新；施工分支**不得修改票文件**，`finish` 会检查分支相对 `master` 是否改过票文件，发现即中止。
 - `Status` 行统一格式为 `**Status:** <value>`（在票文件顶部附近）。
 - `Blocked by` 行写票号（如 `01：...；02：...` 或 `03a：...`）。`ticket-worktree.ps1 start` 要求被阻塞票全部为 `done` 才允许开工作树；`finish` 再检查一次。
-- 合并后立即关闭：`finish` 自动把 `ready-to-merge` 改为 `done` 并创建 `docs: close ticket <NN>` 提交；PM 在验收时先勾选已通过的验收项并追加 `## Comments`（验收证据、非阻塞项、遗留依赖）。
+- 验证完整通过才关闭，批准跳过时保留 ready-to-merge 和 Verification pending，恢复补验成功后关票。
 
 ## 阶段门禁
 

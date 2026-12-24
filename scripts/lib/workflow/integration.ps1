@@ -16,6 +16,8 @@ function Get-IntegrationPlan($t) {
   $tree = Get-WorkflowMergeTree $base $head
   $fork = Read-EnvironmentGit merge-base $base $head
   if ($fork -eq $head) { throw 'No outstanding commit. Check resume before retrying.' }
+  & node "$PSScriptRoot/protection.mjs" range $t.Branch $fork $head
+  if ($LASTEXITCODE -ne 0) { throw 'Protected file checks failed.' }
   $changes = @(Read-EnvironmentGit diff --name-only --no-renames $fork $base)
   foreach ($path in $changes) {
     if ($path -notmatch '^\.scratch/v1-foundation/issues/[^/]+\.md$') { throw "Master changed. Sync and revalidate: $path" }
