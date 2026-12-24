@@ -4,7 +4,7 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；03b：工作界面渲染与布局骨架；03c：真实运行时与模型切换；04：预设系统与管理页；13：本地消化（TXT/MD、PDF 文字层、PPTX）
 
-**Status:** ready-to-merge
+**Status:** done
 
 - [x] 未提及资料的普通提问不注入资料内容、不触发检索（测试可证）
 - [x] 点名资料名 / @ 选择资料或段落 / 明确要求查资料库时触发检索，回答附出处
@@ -396,3 +396,4 @@
 **结论：Spec 轴通过、Standards 轴通过，验收项 1–6 全部满足；本轮通过（ready-to-merge），未发现新的阻塞项。后续按 workflow-gates 执行 approve 与 finish（合并验证由 finish 在隔离临时工作树重跑 `pnpm verify` 与核对最终树）；上述 P2 作为后续 backlog 跟踪，不阻塞本票合并。**
 
 <!-- workflow-approval: {"Version":1,"Round":1,"Decision":"approved","Ticket":"15","ReviewedHead":"9c441f15fc06d304a02b0d897025708236655d32","ReviewedBase":"3af6ca2de96edd71b5bfdef50445ba2bfc6b04b5","Reviewer":"PM（OpenCode）","Evidence":"D:\\A资源\\AI智能开发\\评审记录\\15-round8-2026-12-24.md","EvidenceHash":"6dfca4eb5187d2f843eb54b960952ff20c72f40e38413836f17024d38c413064","SpecDecision":"PASS","StandardsDecision":"PASS","SkipReason":null,"SkipApprovedBy":null,"SkipFollowUp":null,"SkipExpiresUtc":null,"SpecHash":"9bf824fdf0794cc4593e22fddec757343604954a04a2ee4e83ffe42bb9edf512","ApprovedAtUtc":"2026-12-24T11:27:14.9310260Z"} -->
+<!-- workflow-result: {"Version":1,"Ticket":"15","Base":"0f656c5bd9353d6061fa77003365d117cefc7fc0","Head":"9c441f15fc06d304a02b0d897025708236655d32","Tree":"393a0542bb5a37b5d5a11ee4be4a627c4e34abe8","Extra":[],"Audit":"D:\\A资源\\AI智能开发\\超级备考学习系统\\.git\\workflow-verification\\393a0542bb5a37b5d5a11ee4be4a627c4e34abe8-1310da27-fb0a-46a6-b773-98b60f7c58da.json","MergeCommit":"94f649093801d7f8cfa4b6d8fd5c14d28a76140a","Closed":false,"Status":"PASS","Skip":false,"Reason":"","ApprovedBy":"","FollowUp":"","StartedUtc":"2026-12-24T11:27:25.3384950Z","ReviewedBase":"3af6ca2de96edd71b5bfdef50445ba2bfc6b04b5"} -->
