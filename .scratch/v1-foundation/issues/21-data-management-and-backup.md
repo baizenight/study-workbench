@@ -4,7 +4,7 @@
 
 **Blocked by:** 04：预设系统与管理页；05：技巧系统与管理页；06：待办；07：计时器与科目；12：资料库基础与源文件操控
 
-**Status:** in-progress
+**Status:** needs-rework
 
 ## Testing Decisions
 
@@ -25,3 +25,51 @@
 - [ ] 重置需二次确认；确认后数据清空并回到初始状态
 - [ ] 备份/重置只操作应用数据目录与工作区
 - [ ] 单测验证备份内容结构与无明文 Key
+
+## Comments
+
+### PM 2026-12-24 审核结论：退回返工（needs-rework）
+
+审核对象：分支 `ticket/21-data-management-and-backup`，HEAD `b2dfb70`（`feat: add profile data management backup and reset (ticket 21)`），merge-base `e8cf4aa`，工作树干净；22 文件 +3045/-101，未改票文件/`package.json`/锁文件/`docs/agents`。
+
+**独立验证**
+
+- 在 ticket 21 工作树、Node 22.24.0 下运行 `pnpm verify`：**通过（EXITCODE=0）**；148 个测试文件 / 1563 个用例全部通过（82.31s），typecheck、build 通过（仅既有 Vite chunk 警告）。
+- 独立运行 `node scripts/verify-data-management.mjs --skip-build --out-dir <temp> --evidence <temp>\evidence.json`：**退出码 0、7/7 检查通过**、`ok:true`；`archive.entryCount=19`、`reset.snapshotDefault=true`、`themeRevertedToDark=true`、`credentialManager.unchanged=true`、`diagnostics` 全空；运行后 `%TEMP%` 无 `study-workbench-ticket21-*` 残留（当前清理实际生效）。两张提交截图字节数与 JSON 一致（dark 217161 / `64DB0B...`，light 223499 / `94B799...`），但 JSON 仅记录 bytes/视口，无 SHA 字段。
+- 正常空闲路径的核心功能基本实现：个人页数据管理区展示双路径并可打开固定目录；导出包含应用数据且注入哨兵 Key 的归档成员/原始字节均无明文；重置二次确认、可访问性、空闲重置后快照/界面/磁盘回到默认；重置不触碰系统凭据管理器；IPC 守卫与输入校验到位；契约只增不改。
+
+**Spec 轴 P1-1（未通过）：重置期间旧计时 IPC 仍可回写 `timer.json`，可能使旧状态复活**
+
+- 位置：`src/main/main.ts:286-291`（timer IPC 以旧 `activeTimerStore` 注册到运行期通道）、`:389-394`（顺序为先 dispose → `await resetDataRoot` → 才 `removeRuntimeIpcHandlers` → `ensureBackend`，清盘和重开期间旧运行期通道仍在线）、`src/main/backend/timer-store.ts:758-760`（`dispose()` 仅 `queue.drain()`，无 closed 标志；`preset-store.ts:257-258`、`skill-store.ts:197-198` 同样只 drain）。
+- 渲染层 `src/renderer/timer/TimerContext.tsx:401-421,477-493` 运行中每 250ms tick、阶段边界提交记录、每 15s 心跳经 IPC 写盘；`src/renderer/App.tsx:220-235` 在 `resetData` Promise 返回后才重挂载 Provider，重置过程中旧 Provider 一直在计时。
+- 影响：若重置期间发生心跳/阶段完成，旧 timer IPC 会在清盘后写回 `timer.json`，或在新 IPC 注册后、旧 Provider 卸载前把旧会话写入新 store，违反“重置清空并回到初始状态、无陈旧内存状态”。`ArtifactService` 也没有 `dispose()` 排空 `saveQueue`，在途产物保存在删除后可能重建目录。
+- 返工要求：重置开始即门控/摘除除数据管理外的运行期 IPC；`TimerStore`/`PresetStore`/`SkillStore` 等 `dispose()` 标记 closed 并拒绝后续操作同时排空队列；`ArtifactService` 增加 drain/dispose 并纳入关闭与退出列表；渲染层在发起重置前暂停/挂起会写后端的 Provider（或等待静默）后再重置；补“运行中计时/晚到写请求/产物保存在途时重置”的回归测试。
+
+**Spec 轴 P1-2（未通过）：重置失败后无恢复策略，应用进入半损坏状态**
+
+- 位置：`src/main/main.ts:360-387`（逐项 dispose 并吞掉异常，随后把全部模块级 store/service 置 null）、`:389-395`（`performResetBackend` 无失败回滚；若 `resetDataRoot` 抛错，`removeRuntimeIpcHandlers` 与 `ensureBackend` 均不执行，`ipcRegistered` 仍为 true，旧 handler 仍指向已 dispose 的旧实例）。`resetDataRoot` 可因目录含 junction/symlink、文件被占用或权限失败（`tests/backend/data-management.test.ts:320-340` 已有 junction 拒绝用例）。
+- 影响：弹窗显示失败并可取消/重试，但主进程后端已拆散且模块引用为 null，旧运行期 IPC 仍注册且指向失效实例；用户取消后继续使用会随机报“已关闭”或写入旧句柄，退出清理也读不到当前实例。`tests/renderer/profile-data-management.test.tsx:283-322` 仅 mock `resetData` reject，未覆盖真实主进程失败。
+- 返工要求：将重置生命周期抽为可测试模块；先门控/移除运行期 IPC，再关闭资源；`resetDataRoot` 失败时在 catch/finally 重新打开并重新注册运行期 IPC（或采用可回滚的隔离-重建流程），不要吞掉 dispose 错误；补注入 `resetDataRoot` 失败（含部分删除后失败）与重开失败的测试，断言重试/回滚后 API 与快照一致、旧 handler 不再服务。
+
+**Standards 轴 P1-1（未通过）：备份脱敏/跳过按任意文件名与任意 JSON 生效，会静默丢用户数据**
+
+- 位置：`src/main/backend/data-management.ts:74-84`（`isSensitiveFileName` 仅看 basename）、`:131-155`（对整个 dataRoot 任意层级跳过）、`:157-170`（对任意 `.json` 重写为 pretty JSON 并递归删字段）、`:86-99`（`sanitizeJsonValue` 全局删 `token`/`secret`/`password` 等）。
+- 事实：资料库源文件按 `${title}${extension}` 存在 `library/source/<entryId>/`，标题可由用户填写，合法资料 `credentials.md`/`secret.pdf`/`apikey.md` 会被备份静默跳过；工作区 JSON 产物（如 `function.json`/`geometry.json`）或导入的 JSON 含 `token`/`secret`/`password` 字段会被删字段并改写格式。现有测试只验证敏感字段被删，没有验证用户内容被原样保留。
+- 影响：备份不再是工作区/资料库/产物的完整副本，违反验收项 2“导出备份包含工作区、预设、技巧、设置等数据”的完整性；属于数据丢失风险。
+- 返工要求：将敏感文件跳过与字段脱敏限定到已知应用级配置路径（如顶层 `models.json` 等精确规则）；`workspaces/`、`library/`、`artifacts/` 等用户内容按原始字节复制；补反向测试：资料库 `credentials.md`/`secret.pdf`、工作区 JSON 产物含 `secret`/`token` 字段断言归档中完整保留。
+
+**Standards 轴 P1-2（未通过）：未整合已合并的 master，存在 8 处冲突与重置后陈旧主页预设服务风险**
+
+- 分支基于 `e8cf4aa`，master 已合并 ticket 11；`git merge-tree --write-tree ticket/21-data-management-and-backup master` 确认 8 个冲突文件：`scripts/smoke.mjs`、`src/main/main.ts`、`src/preload/api.ts`、`src/renderer/App.tsx`、`src/renderer/actions.ts`、`src/shared/contract.ts`、`tests/backend/ipc-contract.test.ts`、`tests/helpers/workbench-harness.ts`。
+- master `src/main/main.ts:231-237` 创建 `HomePresetEntryService` 并经真实 `ipcMain` 注册 `registerHomePresetIpc`（`:318`）；分支 21 的 `main.ts:352-403` 只追踪 `runtimeIpcMain` 通道，不清理/重建 `homePresetEntryService`，合并后重置会使其持有已 dispose 的旧 store/preset/chat，且二次 ensureBackend 时通过真实 `ipcMain` 重复注册可能直接抛错。`scripts/smoke.mjs` 中 `onWorkspaceFilesChanged` 的票外键同步与 master 重复。
+- 返工要求：先 `git merge master`（或 rebase 到 master）并手工整合冲突，不手工修改任何 `.scratch` 票文件（若票文件冲突立即停下报告 PM）；把 `HomePresetEntryService` 及 `registerHomePresetIpc` 纳入统一受追踪 IPC 与重置关闭/置空/重开生命周期，或改为可重建的受控注册；补“重置后主页预设入口仍指向新 store 且可用”的集成测试；`smoke.mjs` 以 master 版本为基线去掉重复票外改动。
+
+**P2 backlog（不阻塞本轮返工）**
+
+- 验证脚本 `scripts/verify-data-management.mjs` 为 690 行单文件，CLI/启动/CDP/断言/证据混杂，可复用共享 harness；finally 写证据与 `removeDirectory(tempRoot).catch(()=>{})` 静默吞错，无 cleanup 字段/删除后校验/`electronExitCode`，证据 JSON 写入含本机用户名的临时绝对路径；README 声称“逐成员 bytes/SHA-256 与成员列表一致”但脚本与单测只校验 SHA 格式未重算；README 多处声明行数与实际差 5–8 行；根 README 仍称数据管理未实现且未收录验证脚本。
+- `cmdkey` 不可用时 `unchanged=null` 仍通过，应明确非通过或说明。
+- `resetNotice` 从不清理，离开再回个人页会重复显示旧提示；重置后整树重挂载导致原触发按钮失焦且无新焦点落点；`ResetDataDialog` 与现有确认对话框重复。
+- `main.ts` 已出现三份服务生命周期清单（ensure/open、shutdown tasks、reset dispose），新增服务易漏（`artifactService` 已漏）；`DataManagementService.reset()` 无调用方；IPC 校验包装与 artifact-ipc 重复；Windows 覆盖已有备份先 unlink 再 rename 失败会丢旧备份；`fflate.zipSync` 全内存压缩大资料库风险；脱敏字段黑名单可能漏 `sessionToken`/`cookie` 等；`tests/backend/data-management.test.ts:465` 的 `expect(...).resolves` 缺 `await`（浮动断言）；测试命名/取消失败阶段覆盖可加强；harness `resetAll` 与生产重置是两套实现，应复用抽出的生命周期模块。
+- 原生保存对话框未在真机点击（由 `STUDY_WORKBENCH_BACKUP_SAVE_PATH` 主进程 seam 与 fake 对话框测试覆盖）；smoke 41/42 的既有失败项与本票无关（已披露）。
+
+**结论：两轴均未通过，退回返工（needs-rework），暂不合并。请按上述 P1 返工并在提交前合并 master 解决冲突，重跑 `pnpm verify`、Electron 真机脚本与 smoke（至少 `--screenshots-only` 或完整输出摘要），同步更新证据 JSON/截图/README（修复后截图与证据重新生成，不手改），提交带 `(ticket 21)`，勿手动改票文件；返回后 PM 两轴复审。**

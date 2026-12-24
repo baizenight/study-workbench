@@ -129,6 +129,7 @@ export const IPC_CHANNELS = {
   getDailyInspiration: 'workbench:get-daily-inspiration',
   refreshDailyInspiration: 'workbench:refresh-daily-inspiration',
   cancelInspirationGeneration: 'workbench:cancel-inspiration-generation',
+  enterHomePreset: 'workbench:enter-home-preset',
   getDataManagementInfo: 'workbench:get-data-management-info',
   openDataFolder: 'workbench:open-data-folder',
   exportDataBackup: 'workbench:export-data-backup',
@@ -328,6 +329,27 @@ export interface SelectChatPresetRequest extends ChatThreadRequest {
   presetId: string;
 }
 
+/** 主页进入预设：presetId 省略/null 表示「快速开始」（最近一次使用的备考预设）。 */
+export interface EnterHomePresetRequest {
+  presetId?: string | null;
+}
+
+export interface EnterHomePresetQuickStart {
+  kind: 'recent' | 'default';
+  skippedPresetIds: string[];
+}
+
+export interface EnterHomePresetResult {
+  snapshot: Snapshot;
+  chat: ChatSnapshot;
+  presetId: string;
+  workspaceId: string;
+  threadId: string;
+  createdWorkspace: boolean;
+  createdThread: boolean;
+  quickStart: EnterHomePresetQuickStart | null;
+}
+
 export interface CreatePresetRequest extends PresetDraft {}
 
 export interface UpdatePresetRequest extends PresetDraft {
@@ -522,6 +544,7 @@ export interface WorkbenchApi {
   getDailyInspiration(): Promise<InspirationResponse>;
   refreshDailyInspiration(): Promise<InspirationResponse>;
   cancelInspirationGeneration(): Promise<void>;
+  enterHomePreset(input: EnterHomePresetRequest): Promise<EnterHomePresetResult>;
   getDataManagementInfo(): Promise<DataManagementInfo>;
   openDataFolder(input: OpenDataFolderRequest): Promise<void>;
   exportDataBackup(): Promise<ExportDataBackupResult>;

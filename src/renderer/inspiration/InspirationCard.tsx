@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { formatInspirationSource } from '../../shared/inspiration';
 import { Icon } from '../components/Icon';
+import { RouteLink } from '../components/RouteLink';
+import { ROUTES } from '../router';
 import '../styles/inspiration.css';
 import { useInspiration } from './InspirationProvider';
 
@@ -28,13 +30,17 @@ export function InspirationCard(): React.JSX.Element {
     <section className="card inspiration-card" aria-label="灵感">
       <header className="card-header">
         <div className="card-title-group">
-          <h2 className="card-title">灵感</h2>
+          <h2 className="card-title">
+            <RouteLink to={ROUTES.inspiration} className="card-title-link">
+              灵感
+            </RouteLink>
+          </h2>
           <span className="card-pill">{pillLabel}</span>
         </div>
-        <a className="card-link" href="#/inspiration">
+        <RouteLink to={ROUTES.inspiration} className="card-link">
           每日灵感
           <Icon name="arrow-right" size={14} />
-        </a>
+        </RouteLink>
       </header>
 
       {visibleItems.length > 0 ? (

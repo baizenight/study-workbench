@@ -42,7 +42,7 @@ function renderRoute(
 
   switch (route) {
     case ROUTES.home:
-      return <HomePage />;
+      return <HomePage snapshot={snapshot} actions={actions} />;
     case ROUTES.todo:
       return <TodoPage />;
     case ROUTES.timer:
@@ -128,6 +128,11 @@ function WorkbenchShell({
       setDefaultModel: (input) => applySnapshot(() => window.workbench.setDefaultModel(input)),
       getProfileAvatar: () => window.workbench.getProfileAvatar(),
       testModelConnection: (input) => window.workbench.testModelConnection(input),
+      enterHomePreset: async (input) => {
+        const result = await window.workbench.enterHomePreset(input);
+        setSnapshot(result.snapshot);
+        return result;
+      },
       getDataManagementInfo: () => window.workbench.getDataManagementInfo(),
       openDataFolder: (input) => window.workbench.openDataFolder(input),
       exportDataBackup: () => window.workbench.exportDataBackup(),

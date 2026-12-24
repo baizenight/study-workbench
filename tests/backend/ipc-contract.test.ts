@@ -5,6 +5,8 @@ import { createMockProviderAdapter } from '../../src/main/backend/mock-provider'
 import { createIpcSenderGuard, registerWorkbenchIpc } from '../../src/main/backend/ipc';
 import { registerChatIpc } from '../../src/main/backend/chat-ipc';
 import { ChatService } from '../../src/main/backend/chat-service';
+import { HomePresetEntryService } from '../../src/main/backend/home-preset-entry';
+import { registerHomePresetIpc } from '../../src/main/backend/home-preset-ipc';
 import { createMockAgentRuntime } from '../../src/main/backend/mock-agent-runtime';
 import { createDefaultModeRegistry } from '../../src/main/backend/mode-runtime';
 import { FileThreadRepository } from '../../src/main/backend/thread-repository';
@@ -173,6 +175,11 @@ describe('typed IPC 约定与 preload API', () => {
       timerStore,
       presetStore
     );
+    const homePresetEntryService = new HomePresetEntryService({
+      store,
+      presets: presetStore,
+      chat: chatService
+    });
     const { ipcMain, invoke, channels } = createFakeIpcMain();
     const onAppCloseConfirmed = vi.fn();
     registerWorkbenchIpc(ipcMain, store, TRUST_ALL);
@@ -184,6 +191,7 @@ describe('typed IPC 约定与 preload API', () => {
     registerSkillIpc(ipcMain, skillStore, TRUST_ALL);
     registerWorkspaceFilesIpc(ipcMain, workspaceFiles, TRUST_ALL);
     registerInspirationIpc(ipcMain, inspirationService, TRUST_ALL);
+    registerHomePresetIpc(ipcMain, homePresetEntryService, TRUST_ALL);
     registerDataManagementIpc(ipcMain, new DataManagementService({ dataRoot }), {
       ...TRUST_ALL,
       ...DATA_MANAGEMENT_IPC_DEFAULTS
@@ -337,6 +345,24 @@ describe('typed IPC 约定与 preload API', () => {
 
     const presetSnapshot = await api.getPresetSnapshot();
     expect(presetSnapshot.presets.length).toBeGreaterThan(0);
+    const enteredHomePreset = await api.enterHomePreset({ presetId: 'builtin-math' });
+    expect(enteredHomePreset).toMatchObject({
+      presetId: 'builtin-math',
+      createdWorkspace: false,
+      createdThread: true,
+      quickStart: null
+    });
+    expect(enteredHomePreset.snapshot.settings.activeMode).toBe('exam');
+    expect(
+      enteredHomePreset.chat.threads.find((thread) => thread.id === enteredHomePreset.threadId)
+    ).toMatchObject({ presetId: 'builtin-math' });
+    const reenteredHomePreset = await api.enterHomePreset({ presetId: 'builtin-math' });
+    expect(reenteredHomePreset).toMatchObject({
+      workspaceId: enteredHomePreset.workspaceId,
+      threadId: enteredHomePreset.threadId,
+      createdThread: false
+    });
+    await expect(api.enterHomePreset({ presetId: 'missing-preset' })).rejects.toThrow('预设不存在');
     const workspaceFilesSnapshot = await api.getWorkspaceFiles({
       mode: 'exam',
       workspaceId: exam.id
@@ -417,6 +443,21 @@ describe('typed IPC 约定与 preload API', () => {
     await expect(api.deleteModelConfig({ id: 'missing' })).rejects.toThrow('模型配置不存在');
     await expect(api.createTodo({ title: '   ' })).rejects.toThrow('待办内容不能为空');
     await expect(api.deleteTodo({ id: 'does-not-exist' })).rejects.toThrow('待办不存在');
+    const presetStore = await openPresetStore({ dataRoot });
+    const chatService = createTestChatService(dataRoot, store);
+    const homePresetEntryService = new HomePresetEntryService({
+      store,
+      presets: presetStore,
+      chat: chatService
+    });
+    const home = createFakeIpcMain();
+    registerHomePresetIpc(home.ipcMain, homePresetEntryService, TRUST_ALL);
+    const homeApi = createWorkbenchApi(home.invoke);
+    await expect(homeApi.enterHomePreset({ presetId: '' })).rejects.toThrow('预设选择无效');
+    await expect(homeApi.enterHomePreset({ presetId: 'missing-preset' })).rejects.toThrow(
+      '预设不存在'
+    );
+    await expect(homeApi.enterHomePreset(null as never)).rejects.toThrow('参数无效');
   });
 
   it('未注册的通道不会被 preload API 之外的方式暴露', async () => {
@@ -485,6 +526,11 @@ describe('typed IPC 约定与 preload API', () => {
       timerStore,
       presetStore
     );
+    const homePresetEntryService = new HomePresetEntryService({
+      store,
+      presets: presetStore,
+      chat: chatService
+    });
     const { ipcMain, invoke } = createFakeIpcMain();
     const onAppCloseConfirmed = vi.fn();
     const isTrustedSender = createIpcSenderGuard({
@@ -502,6 +548,7 @@ describe('typed IPC 约定与 preload API', () => {
     registerSkillIpc(ipcMain, skillStore, { isTrustedSender });
     registerWorkspaceFilesIpc(ipcMain, workspaceFiles, { isTrustedSender });
     registerInspirationIpc(ipcMain, inspirationService, { isTrustedSender });
+    registerHomePresetIpc(ipcMain, homePresetEntryService, { isTrustedSender });
     registerDataManagementIpc(ipcMain, new DataManagementService({ dataRoot }), {
       isTrustedSender,
       ...DATA_MANAGEMENT_IPC_DEFAULTS

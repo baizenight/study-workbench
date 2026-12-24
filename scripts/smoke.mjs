@@ -52,7 +52,7 @@ const EXAM_SMOKE_NAME = '冒烟测试工作区';
 const EXAM_RENAMED_NAME = '冒烟重命名';
 const EXPLORATION_SMOKE_NAME = '探索冒烟';
 const DEFAULT_WORKSPACE_NAME = '默认工作区';
-/** workbench IPC 固定事件订阅方法（不新增 invoke 通道）：关窗事件、对话流事件与工作区文件变化事件。 */
+/** workbench IPC 固定事件订阅方法（不新增 invoke 通道）：01 关窗事件 + 03a 对话流事件 + 右侧栏工作区文件变化事件。 */
 const WORKBENCH_EVENT_API_KEYS = Object.freeze([
   'onAppCloseRequest',
   'onChatStream',
@@ -452,7 +452,7 @@ async function runInitialChecks({ client, runner, options, dataRoot, workbenchAp
       assertDeepEqual(
         info.keys,
         expectedWorkbenchKeys,
-        'window.workbench 键列表（期望来自 contract.ts 的 IPC_CHANNELS + onAppCloseRequest/onChatStream/onWorkspaceFilesChanged 事件订阅）'
+        'window.workbench 键列表（期望来自 contract.ts 的 IPC_CHANNELS + onAppCloseRequest/onChatStream 事件订阅）'
       );
       return info.keys;
     }

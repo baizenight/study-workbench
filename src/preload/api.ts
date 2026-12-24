@@ -28,6 +28,8 @@ import {
   type DeleteTodoRequest,
   type DataManagementInfo,
   type DeleteWorkspaceRequest,
+  type EnterHomePresetRequest,
+  type EnterHomePresetResult,
   type ExportArtifactRequest,
   type ExportDataBackupResult,
   type ExportPresetRequest,
@@ -322,6 +324,8 @@ export function createWorkbenchApi(
       invoke(IPC_CHANNELS.refreshDailyInspiration) as Promise<InspirationResponse>,
     cancelInspirationGeneration: () =>
       invoke(IPC_CHANNELS.cancelInspirationGeneration) as Promise<void>,
+    enterHomePreset: (input: EnterHomePresetRequest) =>
+      invoke(IPC_CHANNELS.enterHomePreset, input) as Promise<EnterHomePresetResult>,
     getDataManagementInfo: () =>
       invoke(IPC_CHANNELS.getDataManagementInfo) as Promise<DataManagementInfo>,
     openDataFolder: (input: OpenDataFolderRequest) =>

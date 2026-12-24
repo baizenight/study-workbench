@@ -60,6 +60,8 @@ import {
 } from '../../src/main/backend/thread-repository';
 import { ChatService } from '../../src/main/backend/chat-service';
 import { registerChatIpc } from '../../src/main/backend/chat-ipc';
+import { HomePresetEntryService } from '../../src/main/backend/home-preset-entry';
+import { registerHomePresetIpc } from '../../src/main/backend/home-preset-ipc';
 import { createFakeIpcMain } from './fake-ipc';
 import { createTempDir, removeTempDir } from './temp-dir';
 
@@ -199,6 +201,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
   let skillStore: SkillStore;
   let whiteNoiseStore: WhiteNoiseStore;
   let artifactService: ArtifactService;
+  let homePresetEntryService: HomePresetEntryService;
   const ipc = createFakeIpcMain();
   const resolveWorkspace = async (
     mode: 'exam' | 'exploration',
@@ -259,6 +262,11 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
       onWarning: options.onWarning,
       ...(options.chatMakeId ? { makeId: options.chatMakeId } : {}),
       ...(options.chatNow ? { now: options.chatNow } : {})
+    });
+    homePresetEntryService = new HomePresetEntryService({
+      store,
+      presets: presetStore,
+      chat: chatService
     });
     whiteNoiseStore = await openWhiteNoiseStore({ dataRoot });
     inspirationService = await openInspirationService({
@@ -337,6 +345,7 @@ export async function createWorkbenchHarness<TCredentialStore extends Credential
         ipc.emit(WORKSPACE_FILES_CHANGED_EVENT, event);
       }
     });
+    registerHomePresetIpc(ipc.ipcMain, homePresetEntryService, { isTrustedSender: () => true });
     registerDataManagementIpc(ipc.ipcMain, dataManagementService, {
       isTrustedSender: () => true,
       shell: recordingShell,
