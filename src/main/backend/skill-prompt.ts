@@ -4,7 +4,7 @@ import type { Skill } from '../../shared/skills';
 import { isSafeSkillId } from '../../shared/skills';
 import type { SystemPromptSection } from './system-prompt';
 
-export const MANUAL_SKILL_SELECTION_ERROR = '技巧不存在或不可手动调用';
+export const MANUAL_SKILL_SELECTION_ERROR = '技巧不存在或已停用';
 
 export function parseManualSkillId(value: unknown): string | null {
   if (value === undefined || value === null) return null;
@@ -31,7 +31,7 @@ export function selectRuntimeAutoSkills(
   skills: readonly Skill[],
   preset?: Preset | null
 ): Skill[] {
-  if (preset && preset.tools.length === 0) return [];
+  if (!preset || preset.tools.length === 0) return [];
   return skills.filter((skill) => skill.enabled && skill.trigger === 'auto');
 }
 

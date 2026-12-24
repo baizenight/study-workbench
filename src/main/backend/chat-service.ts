@@ -544,7 +544,7 @@ export class ChatService {
       manualSkillId === null
         ? null
         : (skills.find(
-            (skill) => skill.id === manualSkillId && skill.enabled && skill.trigger === 'manual'
+            (skill) => skill.id === manualSkillId && skill.enabled
           ) ?? null);
     if (manualSkillId !== null && invokedSkill === null) {
       throw new Error(MANUAL_SKILL_SELECTION_ERROR);

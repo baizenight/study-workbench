@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentRuntime, AgentRuntimeRequest } from '../../src/main/backend/agent-runtime';
-import { buildSkillToolResult } from '../../src/main/backend/skill-prompt';
+import { createSkillTools } from '../../src/main/backend/builtin-tools';
+import { createMockAgentRuntime } from '../../src/main/backend/mock-agent-runtime';
 import { SKILL_PRECEDENCE_RULE } from '../../src/main/backend/skill-prompt';
 import type { ChatScope } from '../../src/shared/chat';
+import { createDefaultBuiltinPresets } from '../../src/shared/presets';
 import {
   BUILTIN_SKILL_IDS,
   createDefaultBuiltinSkills,
@@ -42,6 +44,10 @@ function createCapturingRuntime(): { runtime: AgentRuntime; requests: AgentRunti
       }
     }
   };
+}
+
+function toolNamesOf(request: AgentRuntimeRequest): string[] {
+  return (request.tools ?? []).map((tool) => tool.name);
 }
 
 async function waitForRequestCount(
@@ -182,24 +188,35 @@ describe('技巧与对话运行时', () => {
     const { scope, threadId } = await createThreadWithModelAndMessage(harness);
     const first = await waitForRequestCount(requests, 1);
 
-    expect(first.autoSkills?.map((skill) => skill.id)).toEqual(
-      createDefaultBuiltinSkills('x')
-        .filter((skill) => skill.trigger === 'auto')
-        .map((skill) => skill.id)
-    );
-    expect(first.autoSkills?.every((skill) => skill.trigger === 'auto' && skill.enabled)).toBe(true);
-    expect(first.autoSkills?.some((skill) => skill.trigger === 'manual')).toBe(false);
+    const builtinSkills = createDefaultBuiltinSkills('x');
+    const autoIds = builtinSkills
+      .filter((skill) => skill.trigger === 'auto')
+      .map((skill) => skill.id);
+    const manualIds = builtinSkills
+      .filter((skill) => skill.trigger === 'manual')
+      .map((skill) => skill.id);
+    const firstTools = toolNamesOf(first);
+    expect(autoIds.every((id) => firstTools.includes(id))).toBe(true);
+    expect(manualIds.every((id) => !firstTools.includes(id))).toBe(true);
     expect(first.invokedSkill).toBeNull();
-    expect(first.autoSkills?.[0]?.description).toContain('讲解');
-    expect(first.autoSkills?.[0]?.instruction).toContain('讲解与推导');
+
+    const explainTool = first.tools?.find((tool) => tool.name === 'builtin-explain');
+    expect(explainTool?.description).toContain('讲解与推导');
+    const explainOutput = String((await explainTool!.execute({})).output);
+    expect(explainOutput).toContain('【技巧指令：讲解与推导】');
+    expect(explainOutput).toContain('你正在使用「讲解与推导」技巧。');
+    expect(explainOutput).toContain(SKILL_PRECEDENCE_RULE);
 
     const created = await harness.api.createSkill(CUSTOM_AUTO);
     const custom = created.skills.find((skill) => skill.name === CUSTOM_AUTO.name)!;
     await harness.api.sendChatMessage({ ...scope, threadId, content: '第二问' });
     const second = await waitForRequestCount(requests, 2);
-    expect(second.autoSkills?.some((skill) => skill.id === custom.id)).toBe(true);
+    expect(toolNamesOf(second)).toContain(custom.id);
+    await waitForAssistantComplete(harness, scope, threadId, 2);
 
-    const explain = second.autoSkills?.find((skill) => skill.id === 'builtin-explain')!;
+    const explain = (await harness.api.getSkillSnapshot()).skills.find(
+      (skill) => skill.id === 'builtin-explain'
+    )!;
     await harness.api.updateSkill({ ...skillDraftOf(explain), id: explain.id, enabled: false });
     await harness.api.updateSkill({
       ...CUSTOM_AUTO,
@@ -208,12 +225,14 @@ describe('技巧与对话运行时', () => {
     });
     await harness.api.sendChatMessage({ ...scope, threadId, content: '第三问' });
     const third = await waitForRequestCount(requests, 3);
-    expect(third.autoSkills?.some((skill) => skill.id === 'builtin-explain')).toBe(false);
-    expect(third.autoSkills?.some((skill) => skill.id === custom.id)).toBe(false);
-    expect(third.autoSkills?.every((skill) => skill.enabled)).toBe(true);
+    const thirdTools = toolNamesOf(third);
+    expect(thirdTools).not.toContain('builtin-explain');
+    expect(thirdTools).not.toContain(custom.id);
+    expect(manualIds.every((id) => !thirdTools.includes(id))).toBe(true);
+    expect(thirdTools).toContain('builtin-socratic');
   });
 
-  it('手动调用技巧仅注入本次请求系统提示词，拒绝自动技巧或停用技巧', async () => {
+  it('手动调用技巧（含自动触发技巧）注入本次请求系统提示词，拒绝不存在或停用技巧', async () => {
     const { runtime, requests } = createCapturingRuntime();
     const harness = await startHarness({ runtime });
     const { scope, threadId } = await createThreadWithModelAndMessage(harness);
@@ -228,35 +247,40 @@ describe('技巧与对话运行时', () => {
     const manualRequest = await waitForRequestCount(requests, 2);
     expect(manualRequest.invokedSkill?.id).toBe('builtin-compare');
     expect(manualRequest.invokedSkill?.trigger).toBe('manual');
-    expect(manualRequest.autoSkills?.some((skill) => skill.id === 'builtin-compare')).toBe(false);
+    expect(toolNamesOf(manualRequest)).not.toContain('builtin-compare');
     expect(manualRequest.systemPrompt).toContain('## 当前调用技巧：对比表');
     expect(manualRequest.systemPrompt).toContain('你正在使用「对比表」技巧。');
     expect(manualRequest.systemPrompt).toContain(SKILL_PRECEDENCE_RULE);
     await waitForAssistantComplete(harness, scope, threadId, 2);
 
+    await harness.api.sendChatMessage({
+      ...scope,
+      threadId,
+      content: '手动调用自动技巧',
+      skillId: 'builtin-explain'
+    });
+    const autoManualRequest = await waitForRequestCount(requests, 3);
+    expect(autoManualRequest.invokedSkill?.id).toBe('builtin-explain');
+    expect(autoManualRequest.invokedSkill?.trigger).toBe('auto');
+    expect(toolNamesOf(autoManualRequest)).toContain('builtin-explain');
+    expect(autoManualRequest.systemPrompt).toContain('## 当前调用技巧：讲解与推导');
+    expect(autoManualRequest.systemPrompt).toContain('你正在使用「讲解与推导」技巧。');
+    await waitForAssistantComplete(harness, scope, threadId, 3);
+
     await expect(
       harness.api.sendChatMessage({
         ...scope,
         threadId,
-        content: '错误地调用自动技巧',
-        skillId: 'builtin-explain'
-      })
-    ).rejects.toThrow('技巧不存在或不可手动调用');
-    await expect(
-      harness.api.sendChatMessage({
-        ...scope,
-        threadId,
-        content: '错误地调用不存在技巧',
+        content: '调用不存在技巧',
         skillId: 'missing-skill'
       })
-    ).rejects.toThrow('技巧不存在或不可手动调用');
-    expect(requests).toHaveLength(2);
+    ).rejects.toThrow('技巧不存在或已停用');
+    expect(requests).toHaveLength(3);
 
-    await harness.api.updateSkill({
-      ...skillDraftOf(manualRequest.autoSkills![0]!),
-      id: 'builtin-mindmap',
-      enabled: false
-    });
+    const mindmap = (await harness.api.getSkillSnapshot()).skills.find(
+      (skill) => skill.id === 'builtin-mindmap'
+    )!;
+    await harness.api.updateSkill({ ...skillDraftOf(mindmap), id: mindmap.id, enabled: false });
     await expect(
       harness.api.sendChatMessage({
         ...scope,
@@ -264,7 +288,7 @@ describe('技巧与对话运行时', () => {
         content: '停用后手动调用',
         skillId: 'builtin-mindmap'
       })
-    ).rejects.toThrow('技巧不存在或不可手动调用');
+    ).rejects.toThrow('技巧不存在或已停用');
   });
 
   it('技巧与预设冲突时预设输出约束与工具权限优先', async () => {
@@ -293,8 +317,10 @@ describe('技巧与对话运行时', () => {
     expect(prompt).toContain(SKILL_PRECEDENCE_RULE);
     expect(prompt).toContain('你正在使用「一页纸速记」技巧。');
     expect(waterRequest.preset?.outputConstraints.maxCharacters).toBe(800);
-    const autoExplain = waterRequest.autoSkills!.find((skill) => skill.id === 'builtin-explain')!;
-    const toolResult = buildSkillToolResult(autoExplain, waterRequest.preset);
+
+    const explainTool = waterRequest.tools?.find((tool) => tool.name === 'builtin-explain');
+    expect(explainTool).toBeDefined();
+    const toolResult = String((await explainTool!.execute({})).output);
     expect(toolResult).toContain('回答不超过 800 个字符');
     expect(toolResult).toContain(SKILL_PRECEDENCE_RULE);
     expect(toolResult.indexOf(SKILL_PRECEDENCE_RULE)).toBeLessThan(
@@ -326,10 +352,53 @@ describe('技巧与对话运行时', () => {
     });
     const noToolsRequest = await waitForRequestCount(requests, 3);
     expect(noToolsRequest.preset?.id).toBe(customPreset.id);
-    expect(noToolsRequest.autoSkills).toEqual([]);
+    expect(noToolsRequest.tools ?? []).toEqual([]);
     expect(noToolsRequest.invokedSkill?.id).toBe('builtin-cheatsheet');
     expect(noToolsRequest.systemPrompt).toContain('当前预设未启用任何内置工具，不要调用或声称调用工具');
     expect(noToolsRequest.systemPrompt).toContain('回答长度：不超过 120 个字符');
+  });
+
+  it('Mock 运行时可通过 request.tools 调用自动技巧并获得指令输出', async () => {
+    let captured: AgentRuntimeRequest | undefined;
+    const runtime = createMockAgentRuntime({
+      chunkDelayMs: 0,
+      toolCalls: (request) => {
+        captured = request;
+        return [{ name: 'builtin-explain', input: {} }];
+      },
+      chunks: () => ['已按讲解与推导技巧完成回答']
+    });
+    const harness = await startHarness({ runtime });
+    const { scope, threadId } = await createThreadWithModelAndMessage(harness);
+    const snapshot = await harness.api.getChatSnapshot(scope);
+    const thread = snapshot.threads.find((item) => item.id === threadId)!;
+    expect(thread.messages.at(-1)?.content).toBe('已按讲解与推导技巧完成回答');
+
+    const explainTool = captured?.tools?.find((tool) => tool.name === 'builtin-explain');
+    expect(explainTool).toBeDefined();
+    expect(explainTool?.description).toContain('讲解与推导');
+    const output = String((await explainTool!.execute({})).output);
+    expect(output).toContain('【技巧指令：讲解与推导】');
+    expect(output).toContain('你正在使用「讲解与推导」技巧。');
+    expect(output).toContain(SKILL_PRECEDENCE_RULE);
+  });
+
+  it('无预设或空工具权限时不暴露自动技巧工具', () => {
+    const explain = createDefaultBuiltinSkills('x').find(
+      (skill) => skill.id === 'builtin-explain'
+    )!;
+    const general = createDefaultBuiltinPresets('x').find(
+      (preset) => preset.id === 'builtin-general'
+    )!;
+    expect(createSkillTools({ skills: [explain], preset: null, permissions: ['drawing'] })).toEqual(
+      []
+    );
+    expect(createSkillTools({ skills: [explain], preset: general, permissions: [] })).toEqual([]);
+    expect(
+      createSkillTools({ skills: [explain], preset: general, permissions: general.tools }).map(
+        (tool) => tool.name
+      )
+    ).toEqual(['builtin-explain']);
   });
 
   it('保留探索模式不可对话约束', async () => {

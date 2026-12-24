@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { writeOpenAiStream, writeSseEvent } from '../openai-mock/sse.mjs';
 
 function contentText(content) {
   if (typeof content === 'string') return content;
@@ -6,31 +7,6 @@ function contentText(content) {
   return content
     .map((part) => (part && typeof part.text === 'string' ? part.text : ''))
     .join('\n');
-}
-
-function writeSseEvent(response, payload) {
-  response.write(`data: ${JSON.stringify(payload)}\n\n`);
-}
-
-function writeOpenAiStream(response, model, deltas, finishReason) {
-  const base = {
-    id: 'chatcmpl-skill-verify',
-    object: 'chat.completion.chunk',
-    created: 1,
-    model
-  };
-  for (const delta of deltas) {
-    writeSseEvent(response, {
-      ...base,
-      choices: [{ index: 0, delta, finish_reason: null }]
-    });
-  }
-  writeSseEvent(response, {
-    ...base,
-    choices: [{ index: 0, delta: {}, finish_reason: finishReason }]
-  });
-  response.write('data: [DONE]\n\n');
-  response.end();
 }
 
 function readJsonBody(request) {

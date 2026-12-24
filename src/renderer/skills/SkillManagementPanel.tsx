@@ -130,7 +130,7 @@ export function SkillManagementPanel(): React.JSX.Element {
             共 {skills.length} 个技巧 · 已启用 {enabledCount} 个
           </p>
           <p className="preset-mgmt-hint">
-            自动触发技巧作为工具供模型按描述判断调用；手动触发技巧只在输入框技巧入口中列出。技巧仅提供提示词，不执行脚本或任意代码。
+            自动触发技巧作为工具供模型按描述判断调用，也可在输入框技巧入口手动调用；手动触发技巧仅在输入框技巧入口提供。技巧仅提供提示词，不执行脚本或任意代码。
           </p>
         </div>
         <div className="preset-mgmt-toolbar-actions">

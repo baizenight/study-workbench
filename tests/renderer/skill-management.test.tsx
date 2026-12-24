@@ -163,8 +163,8 @@ describe('技巧管理页签', () => {
   });
 });
 
-describe('输入框手动技巧入口', () => {
-  it('只列出已启用手动技巧，发送时传递 skillId 且自动/停用技巧不进入手动入口', async () => {
+describe('输入框技巧入口（手动调用技巧）', () => {
+  it('列出全部已启用技巧（含自动触发），发送时传递 skillId 注入自动技巧指令，手动/停用技巧不进入自动工具列表', async () => {
     const requests: AgentRuntimeRequest[] = [];
     const runtime: AgentRuntime = {
       async *stream(request) {
@@ -201,25 +201,36 @@ describe('输入框手动技巧入口', () => {
       .map((option) => option.textContent);
     expect(optionLabels).toEqual([
       '不使用技巧',
+      '讲解与推导',
+      '苏格拉底提问',
+      '费曼复述',
+      '出题机（出题+批改）',
+      '错题归因',
       '思维导图',
       '一页纸速记',
       '双语精读',
       '作文批改'
     ]);
 
-    fireEvent.change(skillSelect, { target: { value: 'builtin-mindmap' } });
-    expect(skillSelect).toHaveValue('builtin-mindmap');
+    fireEvent.change(skillSelect, { target: { value: 'builtin-explain' } });
+    expect(skillSelect).toHaveValue('builtin-explain');
     const input = screen.getByRole('textbox', { name: '输入消息' });
-    fireEvent.change(input, { target: { value: '帮我梳理这一章' } });
+    fireEvent.change(input, { target: { value: '帮我解释这一章' } });
     await user.click(screen.getByRole('button', { name: '发送' }));
 
     await waitFor(() => expect(requests).toHaveLength(1));
     const request = requests[0]!;
-    expect(request.invokedSkill?.id).toBe('builtin-mindmap');
-    expect(request.autoSkills?.some((skill) => skill.trigger === 'manual')).toBe(false);
-    expect(request.autoSkills?.some((skill) => skill.id === 'builtin-compare')).toBe(false);
-    expect(request.autoSkills?.some((skill) => skill.trigger === 'auto' && skill.enabled)).toBe(true);
-    expect(request.systemPrompt).toContain('## 当前调用技巧：思维导图');
+    expect(request.invokedSkill?.id).toBe('builtin-explain');
+    expect(request.invokedSkill?.trigger).toBe('auto');
+    const toolNames = (request.tools ?? []).map((tool) => tool.name);
+    expect(toolNames).toContain('builtin-explain');
+    expect(toolNames).toContain('builtin-socratic');
+    expect(toolNames).toContain('builtin-feynman');
+    for (const manualId of ['builtin-compare', 'builtin-mindmap', 'builtin-cheatsheet', 'builtin-bilingual', 'builtin-essay']) {
+      expect(toolNames).not.toContain(manualId);
+    }
+    expect(request.systemPrompt).toContain('## 当前调用技巧：讲解与推导');
+    expect(request.systemPrompt).toContain('你正在使用「讲解与推导」技巧。');
 
     await waitFor(() => {
       expect(screen.getByRole('textbox', { name: '输入消息' })).toBeEnabled();

@@ -198,7 +198,7 @@ export function ChatPanel(): React.JSX.Element {
   const { presets } = usePresets();
   const { skills } = useSkills();
   const manualSkills = useMemo(
-    () => skills.filter((skill) => skill.enabled && skill.trigger === 'manual'),
+    () => skills.filter((skill) => skill.enabled),
     [skills]
   );
   const [stopping, setStopping] = useState(false);
@@ -474,7 +474,7 @@ export function ChatPanel(): React.JSX.Element {
               <select
                 className="chat-model-select"
                 aria-label="技巧选择"
-                title="选择手动触发技巧"
+                title="选择本次调用的技巧"
                 value={manualSkillId ?? ''}
                 onChange={(event) => {
                   const value = event.target.value;

@@ -10,7 +10,7 @@ import type {
   ChatModelResolver
 } from './agent-runtime';
 import { AgentRuntimeError, isAbortError } from './agent-runtime';
-import { createBuiltinTools, type ArtifactToolStore } from './builtin-tools';
+import { createRuntimeTools, type ArtifactToolStore } from './builtin-tools';
 import { cloneMessage, cloneState, findThread, formatRunKey, formatScopeKey } from './chat-domain';
 import { ChatStateStore, ScopeDeletedError } from './chat-state-store';
 
@@ -187,10 +187,12 @@ export class ChatRunManager {
     }
 
     const toolPermissions = input.toolPermissions ?? [];
-    const tools = createBuiltinTools({
+    const tools = createRuntimeTools({
       scope,
       permissions: toolPermissions,
-      ...(input.artifactStore ? { artifactStore: input.artifactStore } : {})
+      ...(input.artifactStore ? { artifactStore: input.artifactStore } : {}),
+      ...(input.autoSkills ? { skills: input.autoSkills } : {}),
+      ...(input.preset ? { preset: input.preset } : {})
     });
     const appendDelta = async (delta: string): Promise<boolean> => {
       if (run.controller.signal.aborted || this.store.isDeleted(scope)) return false;
@@ -224,7 +226,6 @@ export class ChatRunManager {
         signal: run.controller.signal,
         ...(input.systemPrompt !== undefined ? { systemPrompt: input.systemPrompt } : {}),
         ...(input.preset !== undefined ? { preset: input.preset } : {}),
-        ...(input.autoSkills !== undefined ? { autoSkills: input.autoSkills } : {}),
         ...(input.invokedSkill !== undefined ? { invokedSkill: input.invokedSkill } : {}),
         ...(model !== undefined ? { model } : {}),
         scope,

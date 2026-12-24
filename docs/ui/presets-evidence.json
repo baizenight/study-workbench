@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-23T13:52:37.938Z",
-  "durationMs": 16986,
+  "generatedAt": "2026-12-24T04:43:41.139Z",
+  "durationMs": 17061,
   "script": "scripts/verify-presets-ui.mjs",
   "command": "node scripts/verify-presets-ui.mjs",
   "viewport": {
@@ -157,7 +157,7 @@
       "presetsJson": {
         "relativePath": "presets.json",
         "bytes": 7982,
-        "sha256": "3aa9949581a9858692cc0cf6dcd2b00005a6ad0ec2f8b38f9babb7b1425cc1c4",
+        "sha256": "f8c97529937d4c99bfe456f41529300a489eefbf11744550fa66f10cbf138f0c",
         "version": 1,
         "pinnedPresetIds": [
           "builtin-math",
@@ -459,8 +459,8 @@
           "path": "docs/ui/screenshots/presets-home-updated-dark-1440x900.png",
           "width": 1440,
           "height": 900,
-          "bytes": 447358,
-          "sha256": "2f607f404d9e673532eb93a8ac0ef26114c8eafea9f75e865fd90267d434caa0"
+          "bytes": 447365,
+          "sha256": "c56fd5876571d97af59daec0e173c90821e2a0babe38f41808c541584d85881d"
         }
       }
     },
@@ -647,7 +647,7 @@
       }
     },
     "customPreset": {
-      "id": "preset-a610d563-c58d-47bd-961f-892691dd11c5",
+      "id": "preset-07fff9d7-3cf8-4def-8487-6f748121f0ff",
       "builtin": false,
       "fields": {
         "name": "物理专项",
@@ -745,7 +745,7 @@
             "label": "跟随全局/对话选择（留空）"
           },
           {
-            "value": "12c3004e-91dd-4c18-8bc6-bdee53d62dec",
+            "value": "64b1556d-8766-4dcb-9582-362f2de3ed78",
             "label": "本地预设验收模型"
           }
         ],
@@ -926,7 +926,7 @@
       ]
     },
     "copyDelete": {
-      "copyId": "preset-8c57362a-e7c4-4a88-99ec-472df8dae1a0",
+      "copyId": "preset-aacea2a2-6df3-484a-a657-4d7e1edcdf78",
       "copyName": "物理专项（副本）",
       "copyBadge": "自定义",
       "copiedFieldsMatch": true,
@@ -936,7 +936,7 @@
       "remainingPresetCount": 6
     },
     "editCustom": {
-      "presetId": "preset-a610d563-c58d-47bd-961f-892691dd11c5",
+      "presetId": "preset-07fff9d7-3cf8-4def-8487-6f748121f0ff",
       "before": {
         "name": "物理专项",
         "description": "物理专项预设：公式推导与错题复盘",
@@ -1062,7 +1062,7 @@
       "sourceFile": "物理专项.preset.json",
       "sourceBytes": 871,
       "sourceSha256": "46d119a66ce4e8978299018f04ce465e363598ccedf23256717fe82766f4b1af",
-      "importedPresetId": "preset-811342c3-b0df-44bc-bbf7-c73356da6c10",
+      "importedPresetId": "preset-0f667ec6-135e-4c6c-bc14-8b0de1a0d5a5",
       "importedPresetName": "物理专项（导入）",
       "duplicateNameSuffixApplied": true,
       "fieldsMatchExportedPreset": true,
@@ -1120,24 +1120,24 @@
   },
   "chat": {
     "modelConfig": {
-      "id": "12c3004e-91dd-4c18-8bc6-bdee53d62dec",
+      "id": "64b1556d-8766-4dcb-9582-362f2de3ed78",
       "name": "本地预设验收模型",
       "model": "mock-preset-model",
       "providerTemplateId": "ollama",
-      "baseUrl": "http://127.0.0.1:52675/v1",
+      "baseUrl": "http://127.0.0.1:55154/v1",
       "hasApiKey": true,
-      "defaultModelConfigId": "12c3004e-91dd-4c18-8bc6-bdee53d62dec",
+      "defaultModelConfigId": "64b1556d-8766-4dcb-9582-362f2de3ed78",
       "apiKeyProvided": true,
       "apiKeyHiddenInSnapshot": true
     },
     "threads": {
-      "workspaceId": "dac74698-fc55-4aaf-a04f-92bc803b3b16",
+      "workspaceId": "fa1e8536-0349-4eea-baac-da68c72be533",
       "createdFromSidebarButton": true,
       "threadsBeforeCreate": 0,
-      "threadB": "70379f62-1a3f-4497-b641-d69913c50232",
+      "threadB": "3ecb3daa-0fdf-468c-b4a2-63c5b7f6023d",
       "threadsAfterCreate": [
         {
-          "id": "70379f62-1a3f-4497-b641-d69913c50232",
+          "id": "3ecb3daa-0fdf-468c-b4a2-63c5b7f6023d",
           "title": "新对话",
           "presetId": null,
           "messageCount": 0
@@ -1165,11 +1165,11 @@
           "label": "水课"
         },
         {
-          "value": "preset-a610d563-c58d-47bd-961f-892691dd11c5",
+          "value": "preset-07fff9d7-3cf8-4def-8487-6f748121f0ff",
           "label": "物理专项"
         },
         {
-          "value": "preset-811342c3-b0df-44bc-bbf7-c73356da6c10",
+          "value": "preset-0f667ec6-135e-4c6c-bc14-8b0de1a0d5a5",
           "label": "物理专项（导入）"
         }
       ],
@@ -1179,7 +1179,7 @@
           "label": "默认模型"
         },
         {
-          "value": "12c3004e-91dd-4c18-8bc6-bdee53d62dec",
+          "value": "64b1556d-8766-4dcb-9582-362f2de3ed78",
           "label": "本地预设验收模型"
         }
       ]
@@ -1250,7 +1250,7 @@
       ],
       "snapshotMessageCount": 4,
       "snapshotPresetId": "builtin-math",
-      "activeThreadId": "70379f62-1a3f-4497-b641-d69913c50232",
+      "activeThreadId": "3ecb3daa-0fdf-468c-b4a2-63c5b7f6023d",
       "request": {
         "index": 2,
         "path": "/v1/chat/completions",
@@ -1283,13 +1283,13 @@
     },
     "persistence": {
       "threadsJson": {
-        "relativePath": "workspaces/exam/dac74698-fc55-4aaf-a04f-92bc803b3b16/threads/threads.json",
+        "relativePath": "workspaces/exam/fa1e8536-0349-4eea-baac-da68c72be533/threads/threads.json",
         "bytes": 1679,
-        "sha256": "d2d8cf948375d4c2ee47aeb55ab906629e9a88db5f2ebe641605fb08de1b6a17",
-        "activeThreadId": "70379f62-1a3f-4497-b641-d69913c50232",
+        "sha256": "10d2301b1f37ff17d239fb07d22c874afaec413c76990e36fb25c12a682b0a10",
+        "activeThreadId": "3ecb3daa-0fdf-468c-b4a2-63c5b7f6023d",
         "threadCount": 1,
         "threadB": {
-          "id": "70379f62-1a3f-4497-b641-d69913c50232",
+          "id": "3ecb3daa-0fdf-468c-b4a2-63c5b7f6023d",
           "presetId": "builtin-math",
           "messageCount": 4,
           "messageRoles": [
@@ -1347,8 +1347,8 @@
         "path": "docs/ui/screenshots/presets-chat-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 214927,
-        "sha256": "27d8c2f576eac46545ed058a62607c1a4979c0c96792a20a1113a3e52b9c9785"
+        "bytes": 214507,
+        "sha256": "2b2e498460e17354a057cc36e08117c66a521803b6a82a318bd4b87c87f5040c"
       },
       "light": {
         "name": "chat-preset-light",
@@ -1357,8 +1357,8 @@
         "path": "docs/ui/screenshots/presets-chat-light-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 218679,
-        "sha256": "4849fa8467b43412e9e5ca8924b68179ef0196dc1a2afa453c2e16ad2fc969f2"
+        "bytes": 218163,
+        "sha256": "a0de8aa3c11a688c1ae2be420558b508dc15891d702bfcd6f97c390632af79b8"
       }
     }
   },
@@ -1417,8 +1417,8 @@
       ]
     },
     "workspace": {
-      "activeThreadId": "70379f62-1a3f-4497-b641-d69913c50232",
-      "threadId": "70379f62-1a3f-4497-b641-d69913c50232",
+      "activeThreadId": "3ecb3daa-0fdf-468c-b4a2-63c5b7f6023d",
+      "threadId": "3ecb3daa-0fdf-468c-b4a2-63c5b7f6023d",
       "presetId": "builtin-math",
       "messageCount": 4,
       "domCounts": {
@@ -1435,7 +1435,7 @@
             "label": "默认模型"
           },
           {
-            "value": "12c3004e-91dd-4c18-8bc6-bdee53d62dec",
+            "value": "64b1556d-8766-4dcb-9582-362f2de3ed78",
             "label": "本地预设验收模型"
           }
         ]
@@ -1487,12 +1487,12 @@
         }
       },
       "threadsJson": {
-        "relativePath": "workspaces/exam/dac74698-fc55-4aaf-a04f-92bc803b3b16/threads/threads.json",
-        "activeThreadId": "70379f62-1a3f-4497-b641-d69913c50232",
+        "relativePath": "workspaces/exam/fa1e8536-0349-4eea-baac-da68c72be533/threads/threads.json",
+        "activeThreadId": "3ecb3daa-0fdf-468c-b4a2-63c5b7f6023d",
         "threadBPresetId": "builtin-math",
         "threadBMessageCount": 6,
         "bytes": 2352,
-        "sha256": "a2d10d8087d96329ecab0f8add55879536e06745d765b9ede4d9e603c164568b"
+        "sha256": "ec23cf972ec4a27da43a7045aec17d2deea2cb03344bd9e6cecd2d134d6b5d44"
       }
     }
   },
@@ -1793,8 +1793,8 @@
       "path": "docs/ui/screenshots/presets-home-updated-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 447358,
-      "sha256": "2f607f404d9e673532eb93a8ac0ef26114c8eafea9f75e865fd90267d434caa0"
+      "bytes": 447365,
+      "sha256": "c56fd5876571d97af59daec0e173c90821e2a0babe38f41808c541584d85881d"
     },
     {
       "name": "chat-preset-dark",
@@ -1803,8 +1803,8 @@
       "path": "docs/ui/screenshots/presets-chat-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 214927,
-      "sha256": "27d8c2f576eac46545ed058a62607c1a4979c0c96792a20a1113a3e52b9c9785"
+      "bytes": 214507,
+      "sha256": "2b2e498460e17354a057cc36e08117c66a521803b6a82a318bd4b87c87f5040c"
     },
     {
       "name": "chat-preset-light",
@@ -1813,15 +1813,15 @@
       "path": "docs/ui/screenshots/presets-chat-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 218679,
-      "sha256": "4849fa8467b43412e9e5ca8924b68179ef0196dc1a2afa453c2e16ad2fc969f2"
+      "bytes": 218163,
+      "sha256": "a0de8aa3c11a688c1ae2be420558b508dc15891d702bfcd6f97c390632af79b8"
     }
   ],
   "network": {
     "requestCount": 3,
     "requests": [
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-BJJvXF2q.js",
       "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-Dc2XNG5S.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-R2F_exJg.js",
       "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/index.html"
     ],
     "externalRequests": [],

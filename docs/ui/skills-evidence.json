@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-23T13:52:09.233Z",
-  "durationMs": 7024,
+  "generatedAt": "2026-12-24T04:41:23.216Z",
+  "durationMs": 7264,
   "script": "scripts/verify-skills-ui.mjs",
   "command": "node scripts/verify-skills-ui.mjs",
   "viewport": {
@@ -48,12 +48,12 @@
     },
     "customSkill": {
       "created": {
-        "id": "skill-f6be6098-3dc6-479b-893d-9db149a40bdd",
+        "id": "skill-c98da554-e52d-4d92-8194-81ca176a0bfe",
         "name": "自定义手动技巧",
         "trigger": "manual"
       },
       "edited": {
-        "id": "skill-f6be6098-3dc6-479b-893d-9db149a40bdd",
+        "id": "skill-c98da554-e52d-4d92-8194-81ca176a0bfe",
         "name": "自定义自动技巧",
         "trigger": "auto"
       },
@@ -71,7 +71,7 @@
     },
     "import": {
       "sourceFile": "思维导图.skill.json",
-      "importedId": "skill-abd95ea7-88d9-41da-b846-565fca6f71cf",
+      "importedId": "skill-452e6b6d-4494-48d8-8c99-5d1ad1e82fa2",
       "importedName": "思维导图（导入）",
       "duplicateNameSuffixApplied": true,
       "trigger": "manual",
@@ -259,8 +259,8 @@
         "path": "docs/ui/screenshots/skills-management-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 300661,
-        "sha256": "83d791a23d804eeb5a898db5f404f43ee16fc17976add6b06ebc3cd0d2c85d27"
+        "bytes": 301607,
+        "sha256": "a67e1d064ae323f1fd8fcccf548bd97ede58ae0409932167d3ddd4c03ad27b72"
       },
       "light": {
         "name": "skills-management-light",
@@ -269,16 +269,20 @@
         "path": "docs/ui/screenshots/skills-management-light-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 315154,
-        "sha256": "955e438b81aaa11f6b1d57a7cfe824c0f41f141956d407b2ecea37d45c255f4a"
+        "bytes": 316241,
+        "sha256": "a86af7eb698ce970d4aca8a0c0eedd2ed88a65e8d64ab1fb0a0dfc16a915bf15"
       }
     }
   },
   "chat": {
     "manualSkill": {
-      "selectedSkillId": "builtin-bilingual",
+      "selectedSkillId": "builtin-socratic",
       "optionLabels": [
         "不使用技巧",
+        "讲解与推导",
+        "苏格拉底提问",
+        "出题机（出题+批改）",
+        "错题归因",
         "思维导图",
         "一页纸速记",
         "双语精读",
@@ -327,9 +331,13 @@
       "assistantText": "已按讲解与推导技巧完成回答。"
     },
     "composer": {
-      "title": "选择手动触发技巧",
+      "title": "选择本次调用的技巧",
       "optionLabels": [
         "不使用技巧",
+        "讲解与推导",
+        "苏格拉底提问",
+        "出题机（出题+批改）",
+        "错题归因",
         "思维导图",
         "一页纸速记",
         "双语精读",
@@ -339,11 +347,7 @@
       "disabled": false,
       "excluded": [
         "对比表",
-        "讲解与推导",
-        "苏格拉底提问",
-        "费曼复述",
-        "出题机（出题+批改）",
-        "错题归因"
+        "费曼复述"
       ]
     },
     "screenshots": {
@@ -354,16 +358,16 @@
         "path": "docs/ui/screenshots/skills-chat-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 206504,
-        "sha256": "aabc51d293f1c48da596225373fd6b4d91c7865153f198b9dadf6afbc4cc3e2e"
+        "bytes": 206208,
+        "sha256": "8fae830970b48b82095534b58c63f99c522ecefd7f098a6f9666dea85f062017"
       }
     }
   },
   "restart": {
     "skillsJson": {
-      "relativePath": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-skills-verify-tjM2Jf/data/skills.json",
+      "relativePath": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-skills-verify-PTMyO8/data/skills.json",
       "bytes": 9670,
-      "sha256": "339e25b200d67931d72d7e6cd105d4f6deb971bbdaae8e63b339930daf8741ae",
+      "sha256": "f42b28fac42a0fcab0ea909cb2a1e822a7c6e2a026a94d9bc51ba157bc910cf4",
       "version": 1,
       "skillCount": 11
     },
@@ -401,8 +405,8 @@
       "path": "docs/ui/screenshots/skills-management-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 300661,
-      "sha256": "83d791a23d804eeb5a898db5f404f43ee16fc17976add6b06ebc3cd0d2c85d27"
+      "bytes": 301607,
+      "sha256": "a67e1d064ae323f1fd8fcccf548bd97ede58ae0409932167d3ddd4c03ad27b72"
     },
     {
       "name": "skills-management-light",
@@ -411,8 +415,8 @@
       "path": "docs/ui/screenshots/skills-management-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 315154,
-      "sha256": "955e438b81aaa11f6b1d57a7cfe824c0f41f141956d407b2ecea37d45c255f4a"
+      "bytes": 316241,
+      "sha256": "a86af7eb698ce970d4aca8a0c0eedd2ed88a65e8d64ab1fb0a0dfc16a915bf15"
     },
     {
       "name": "skills-chat-dark",
@@ -421,15 +425,15 @@
       "path": "docs/ui/screenshots/skills-chat-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 206504,
-      "sha256": "aabc51d293f1c48da596225373fd6b4d91c7865153f198b9dadf6afbc4cc3e2e"
+      "bytes": 206208,
+      "sha256": "8fae830970b48b82095534b58c63f99c522ecefd7f098a6f9666dea85f062017"
     }
   ],
   "network": {
     "requestCount": 3,
     "requests": [
       "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/index.html",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-BJJvXF2q.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-R2F_exJg.js",
       "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-Dc2XNG5S.css"
     ],
     "externalRequests": [],
@@ -457,7 +461,7 @@
           "builtin-error-analysis"
         ],
         "authorizationPresent": false,
-        "systemPromptLength": 719,
+        "systemPromptLength": 728,
         "systemHasPresetSection": true,
         "systemHasManualSkill": true,
         "hasToolResult": false
@@ -562,7 +566,7 @@
       "ok": true
     },
     {
-      "name": "输入框技巧入口仅列出已启用手动技巧，手动调用注入本次请求系统提示词",
+      "name": "输入框技巧入口列出全部已启用技巧，自动技巧也可手动调用并注入本次请求系统提示词",
       "ok": true
     },
     {

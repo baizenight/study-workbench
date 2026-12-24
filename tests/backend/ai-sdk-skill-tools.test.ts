@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AgentRuntimeModelConfig, AgentRuntimeRequest } from '../../src/main/backend/agent-runtime';
 import { createAiSdkAgentRuntime } from '../../src/main/backend/ai-sdk-agent-runtime';
+import { createSkillTools } from '../../src/main/backend/builtin-tools';
 import { createDefaultBuiltinPresets } from '../../src/shared/presets';
 import { createDefaultBuiltinSkills } from '../../src/shared/skills';
 
@@ -162,12 +163,17 @@ describe('createAiSdkAgentRuntime 技巧工具', () => {
       writeOpenAiStream(response, [{ role: 'assistant', content: '已按技巧回答' }], 'stop');
     });
 
+    const tools = createSkillTools({
+      skills: [explain],
+      preset: water,
+      permissions: water.tools
+    });
     const runtime = createAiSdkAgentRuntime();
     const chunks = await collectChunks(
       runtime.stream(
         createRequest({
           model: createModelConfig(server.baseUrl),
-          autoSkills: [explain],
+          tools,
           invokedSkill: compare,
           preset: water,
           systemPrompt: '系统提示词：按水课预设精简回答'

@@ -12,9 +12,6 @@ import {
   type ModelMessage,
   type ToolSet
 } from 'ai';
-import { z } from 'zod';
-import type { Preset } from '../../shared/presets';
-import type { Skill } from '../../shared/skills';
 import {
   findProviderTemplate,
   normalizeBaseUrl,
@@ -32,11 +29,6 @@ import {
   createNoRedirectFetch,
   ModelHttpError
 } from './model-http';
-import {
-  buildSkillToolDescription,
-  buildSkillToolResult,
-  skillToolName
-} from './skill-prompt';
 import { CHAT_BASE_SYSTEM_PROMPT } from './system-prompt';
 
 export interface CreateAiSdkAgentRuntimeOptions {
@@ -158,25 +150,6 @@ function createLanguageModel(
   });
   return openai.chat(resolved.modelId);
 }
-
-function buildSkillTools(
-  skills: readonly Skill[] | undefined,
-  preset: Preset | undefined
-): ToolSet | undefined {
-  if (!skills || skills.length === 0) return undefined;
-  const tools: ToolSet = {};
-  for (const skill of skills) {
-    const name = skillToolName(skill);
-    if (tools[name]) continue;
-    tools[name] = tool({
-      description: buildSkillToolDescription(skill),
-      inputSchema: z.object({}),
-      execute: async () => buildSkillToolResult(skill, preset)
-    });
-  }
-  return Object.keys(tools).length > 0 ? tools : undefined;
-}
-
 function collectErrorNodes(error: unknown): unknown[] {
   const nodes: unknown[] = [];
   const seen = new Set<object>();
@@ -344,12 +317,7 @@ export function createAiSdkAgentRuntime(
         const model = createLanguageModel(modelConfig, resolved, options);
         let streamError: unknown;
         let hasStreamError = false;
-        const builtinTools = createAiSdkTools(request);
-        const skillTools = buildSkillTools(request.autoSkills, request.preset);
-        const tools =
-          builtinTools || skillTools
-            ? { ...(builtinTools ?? {}), ...(skillTools ?? {}) }
-            : undefined;
+        const tools = createAiSdkTools(request);
         const agent = new ToolLoopAgent({
           id: AGENT_ID,
           model,

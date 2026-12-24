@@ -176,7 +176,7 @@ export function SkillForm({
             ))}
           </select>
           <p className="preset-mgmt-field-hint">
-            模型自动触发会进入模型工具列表；用户手动触发只在输入框技巧入口中列出。
+            模型自动触发会进入模型工具列表，也可在输入框技巧入口手动调用；用户手动触发仅在输入框技巧入口提供。
           </p>
         </div>
         <div className="preset-mgmt-field">
