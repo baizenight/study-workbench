@@ -207,12 +207,14 @@ async function main() {
 
     const appDir = path.join(path.dirname(options.exe), 'resources', 'app');
     assert(existsSync(appDir), `打包应用缺少 resources/app：${appDir}`);
-    const bannedExtension = /\.(?:ts|tsx|mts|cts|md|mdx|map)$/i;
+    const bannedExtension = /\.(?:ts|tsx|mts|cts|mdx|map)$/i;
     const bannedDirs = new Set(['docs', 'doc', 'tests', 'test', '__tests__', '__mocks__', 'examples', 'example']);
+    const licenseDoc = /^(?:LICENSE|NOTICE|COPYING)[^/]*\.md$/i;
     const appFiles = findFiles(appDir, () => true);
     const unwanted = appFiles.filter((file) => {
       const relative = path.relative(appDir, file).replace(/\\/g, '/');
       if (bannedExtension.test(relative) || /\.(test|spec)\./i.test(path.basename(relative))) return true;
+      if (/\.md$/i.test(relative) && !licenseDoc.test(path.basename(relative))) return true;
       return relative.split('/').slice(0, -1).some((segment) => bannedDirs.has(segment));
     });
     assert(
@@ -228,7 +230,7 @@ async function main() {
     }, 0);
     summary.content = { files: appFiles.length, bytes: appFilesBytes };
     checks.push({
-      name: '打包内容递归检查：无 .ts/.tsx/.md/.mdx/.map、无 test/spec/docs 非运行时文件',
+      name: '打包内容递归检查：无源码/测试/文档（保留 LICENSE/NOTICE/COPYING 的 .md）与 .map',
       ok: true,
       files: appFiles.length
     });

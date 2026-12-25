@@ -1,2 +1,2 @@
-d1c3896153c967a58416e59ec0a6b859a755277b68bfbbe09d0e32dcb943e8b2  study-workbench-0.1.0-x64.zip
-cf975d9b73904f7ecf8cd41c773a67720c2f4bb7f129231b30c4a484a2a5c322  study-workbench-setup-0.1.0-x64.exe
+77ccd631af9ba9cdef3d069ef614173272d6ab02fa2fedcdf46a0647ad001761  study-workbench-0.1.0-x64.zip
+51a75ef8357532abd6f8568095b094285b790bed6481a781a5ba367be3abaf8b  study-workbench-setup-0.1.0-x64.exe

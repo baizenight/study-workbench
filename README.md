@@ -78,7 +78,7 @@ pnpm package:win:dir    # 只生成 release/win-unpacked/（不生成安装包/z
 
 - **版本号**来自 `package.json`（当前 `0.1.0`）；界面里的 `v1.0 · 本地优先` 是产品显示的代际标签，不决定安装包版本。
 - **默认镜像**：`scripts/package-win.mjs` 在未设置环境变量时，把 Electron 与 electron-builder 二进制下载默认指向 npmmirror，避免 GitHub 超时；如需自定义镜像，可在运行前设置 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR`。首次打包会下载约 150 MB 的 Electron 与 NSIS/7zip 工具；本机再次打包会使用缓存。
-- **打包内容**：`build.files` 只收 `dist/`、`dist-electron/`、`package.json` 与生产依赖，并递归排除依赖里的 `.ts/.tsx/.mts/.cts/.md/.mdx/.map`、`*.test.*`/`*.spec.*` 与 `docs/doc/tests/test/__tests__/__mocks__/examples/example` 目录（保留运行时必需的 `src/*.js`）；`verify-packaged.mjs` 会扫描 `resources/app` 并对上述非运行时文件断言，同时统计文件数/体积。
+- **打包内容**：`build.files` 只收 `dist/`、`dist-electron/`、`package.json` 与生产依赖，并递归排除依赖里的 `.ts/.tsx/.mts/.cts/.mdx/.map`、`*.test.*`/`*.spec.*` 与 `docs/doc/tests/test/__tests__/__mocks__/examples/example` 目录（保留运行时必需的 `src/*.js`）。`.md` 只排除 README/CHANGELOG/SPEC/SKILL 等文档名，保留 `LICENSE*`/`NOTICE*`/`COPYING*` 许可证声明；`verify-packaged.mjs` 会扫描 `resources/app` 并对上述非运行时文件断言，同时统计文件数/体积。
 - **安装**：双击 `study-workbench-setup-0.1.0-x64.exe` → 如出现 SmartScreen（未签名）选「更多信息 → 仍要运行」→ 选择安装目录 → 安装 → 可从桌面/开始菜单启动。
 - **卸载**：Windows 设置 → 应用，或运行安装目录里的卸载器；卸载会移除程序与快捷方式，但**保留应用数据**（`deleteAppDataOnUninstall=false`）。
 - **实测边界**：自动化已覆盖静默安装/卸载、`/D` 指定临时安装目录、桌面/开始菜单快捷方式创建与清理，以及安装后 exe 的启动验证；**图形向导逐屏点击、手动选择安装路径、跨版本覆盖升级尚未自动化/人工验证**，首次使用建议按上面步骤走一遍。

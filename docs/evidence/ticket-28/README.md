@@ -13,11 +13,11 @@
 
 | 产物 | 字节数 | SHA-256 |
 | --- | --- | --- |
-| `study-workbench-setup-0.1.0-x64.exe`（NSIS 安装包） | 152,440,016 | `cf975d9b73904f7ecf8cd41c773a67720c2f4bb7f129231b30c4a484a2a5c322` |
-| `study-workbench-0.1.0-x64.zip`（免安装版） | 193,588,353 | `d1c3896153c967a58416e59ec0a6b859a755277b68bfbbe09d0e32dcb943e8b2` |
+| `study-workbench-setup-0.1.0-x64.exe`（NSIS 安装包） | 152,447,070 | `51a75ef8357532abd6f8568095b094285b790bed6481a781a5ba367be3abaf8b` |
+| `study-workbench-0.1.0-x64.zip`（免安装版） | 193,597,734 | `77ccd631af9ba9cdef3d069ef614173272d6ab02fa2fedcdf46a0647ad001761` |
 | `win-unpacked/study-workbench.exe` | 246,294,016 | （在 win-unpacked 目录内） |
 
-`release/SHA256SUMS.txt` 为最终两行标准清单（也见本目录 `SHA256SUMS.txt`）。版本来自 `package.json` 的 `0.1.0`；界面 `v1.0` 标签是产品显示名，不影响安装版本。安装包约 145 MiB（152,440,016 B），免安装 zip 约 185 MiB（193,588,353 B）。
+`release/SHA256SUMS.txt` 为最终两行标准清单（也见本目录 `SHA256SUMS.txt`）。版本来自 `package.json` 的 `0.1.0`；界面 `v1.0` 标签是产品显示名，不影响安装版本。安装包约 145 MiB（152,447,070 B），免安装 zip 约 185 MiB（193,597,734 B）。
 
 ## 验证结果
 
@@ -34,15 +34,15 @@
 
 1. 打包应用能加载主页；`document.title` 包含产品名；`h1` 为「主页」；`navigator.userAgent` 为 Electron/44.10.2；渲染层不暴露 `window.require`/`window.process`。
 2. `window.workbench.getSnapshot()` 正常，默认备考工作区存在。
-3. 递归扫描 `resources/app`：不存在 `.ts/.tsx/.mts/.cts/.md/.mdx/.map` 文件、`*.test.*`/`*.spec.*` 文件，也不存在 `docs/doc/tests/test/__tests__/__mocks__/examples/example` 目录；同时记录文件数与字节数（结果：**5487 个文件 / 121,637,341 字节**）。
+3. 递归扫描 `resources/app`：不存在 `.ts/.tsx/.mts/.cts/.mdx/.map` 文件、`*.test.*`/`*.spec.*` 文件与非许可证 `.md` 文档（仅保留 `LICENSE*`/`NOTICE*`/`COPYING*` 开头的 `.md` 许可证），也不存在 `docs/doc/tests/test/__tests__/__mocks__/examples/example` 目录；同时记录文件数与字节数（结果：**5489 个文件 / 121,737,187 字节**）。
 4. 通过 IPC 导入 `packaged-smoke.md`，本地 **digest worker** 完成消化、状态为 `done`，`readLibraryDigest` 包含预期原文——确认 `pdfjs-dist` / `fflate` / `fast-xml-parser` 与 worker 路径在打包环境可用。
 5. 通过 `createModelConfig` 写入带临时 API Key 的模型配置（`hasApiKey:true`、默认模型正确）→ `models.json` 与数据目录扫描无明文 Key → `deleteModelConfig` 删除配置；确认打包环境中原生 **`@napi-rs/keyring`** 可加载并读写。
 
 ### 打包内容
 
-`release/win-unpacked/resources/app/` 顶层只包含 `dist/`、`dist-electron/`、`node_modules/`、`package.json`；不含仓库源码、测试、文档。**递归**检查也已通过：无 `.ts/.tsx/.mts/.cts/.md/.mdx/.map`、无 `*.test.*`/`*.spec.*`、无 `docs/doc/tests/test/__tests__/__mocks__/examples/example` 目录，共计 **5487 个文件 / 121,637,341 字节（约 116 MiB）**。`node_modules` 中少量 `src/` 目录仍可能含运行时 JS（例如 `fast-xml-parser` 的入口就在 `src/`），这是为运行时正确性有意保留的；不是源代码文件。`release/` 已加入 `.gitignore`，不提交 git。`electron-builder` 日志会提示 `asar usage is disabled`（有意取舍，见下）。
+`release/win-unpacked/resources/app/` 顶层只包含 `dist/`、`dist-electron/`、`node_modules/`、`package.json`；不含仓库源码、测试、文档。**递归**检查也已通过：无 `.ts/.tsx/.mts/.cts/.mdx/.map`、无 `*.test.*`/`*.spec.*`、无 `docs/doc/tests/test/__tests__/__mocks__/examples/example` 目录，共计 **5489 个文件 / 121,737,187 字节（约 116 MiB）**；只保留 2 个许可证 `.md`：`@napi-rs/keyring-win32-x64-msvc/LICENSE.third-party.md` 与 `@workflow/serde/LICENSE.md`。`node_modules` 中少量 `src/` 目录仍可能含运行时 JS（例如 `fast-xml-parser` 的入口就在 `src/`），这是为运行时正确性有意保留的；不是源代码文件。`release/` 已加入 `.gitignore`，不提交 git。`electron-builder` 日志会提示 `asar usage is disabled`（有意取舍，见下）。
 
-> 返工记录（独立评审 round 1 的 P1）：首次打包只排除了 `*.map`，依赖包内仍带入约 3101 个 `.ts/.tsx`、314 个 `.mdx` 与 docs/tests 文件（9305 文件 / 139.5 MB）。已在 `build.files` 增加负向规则并在 `verify-packaged.mjs` 增加递归断言；重打包后为 5487 文件 / 116.1 MB（约移除 3818 个非运行时文件 / 23.5 MB），新安装包与安装后 exe 重新验收均 5/5 通过。
+> 返工记录（独立评审 round 1 的 P1）：首次打包只排除了 `*.map`，依赖包内仍带入约 3101 个 `.ts/.tsx`、314 个 `.mdx` 与 docs/tests 文件（9305 文件 / 139.5 MB）。已在 `build.files` 增加负向规则并在 `verify-packaged.mjs` 增加递归断言；重打包后为 5489 文件 / 116.1 MB（约移除 3816 个非运行时文件 / 23.4 MB），新安装包与安装后 exe 重新验收均 5/5 通过。评审同时指出一刀切排除 `.md` 会误删许可证声明；最终规则已收窄为只排除 README/CHANGELOG/SPEC/SKILL 等文档名，保留 `LICENSE*`/`NOTICE*`/`COPYING*` 的 `.md` 许可证文件（最终 2 个），并再次重打包与验证通过。
 
 ## 过程中修复的问题
 
