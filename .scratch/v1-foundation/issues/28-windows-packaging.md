@@ -51,3 +51,10 @@
 - 实测：重打包后 `resources/app` **5487 文件 / 121,637,341 字节**（返工前 9305 / 139.5MB；移除 3818 个非运行时文件 / 23.5MB），递归检查 `.ts/.tsx/.mts/.cts/.md/.mdx/.map`、test/spec、docs/tests/examples 残留均为 0。
 - 验证：`pnpm verify` 返工后重跑 exit 0（172 文件 / 2564 用例 + build）；`pnpm package:win`（不手动设 env）exit 0（134.6s）；`verify-packaged` 对 win-unpacked 与安装后 exe 均 **5/5** 通过；静默安装 exit 0、安装后 exe 验收 exit 0、静默卸载 exit 0 且目录/快捷方式清零。
 - 最终产物：setup `152,440,016 B` / SHA-256 `cf975d9b73904f7ecf8cd41c773a67720c2f4bb7f129231b30c4a484a2a5c322`；zip `193,588,353 B` / SHA-256 `d1c3896153c967a58416e59ec0a6b859a755277b68bfbbe09d0e32dcb943e8b2`；`SHA256SUMS.txt` 已同步。非阻塞 P2 继续记录为 backlog。
+
+### 2026-12-25 round 2 复审后的追加修复（许可证保留）
+
+- round 2 复核已确认 P1-1 修复：Spec PASS / Standards PASS；并指出 P2：一刀切排除 `*.md` 误删原生依赖的许可证声明（`@napi-rs/keyring-win32-x64-msvc/LICENSE.third-party.md` 等）。
+- 追加提交 `2aa3ee5`：`.md` 排除收窄为 README/CHANGELOG/SPEC/SKILL 等文档名，保留 `LICENSE*`/`NOTICE*`/`COPYING*`；`verify-packaged.mjs` 递归断言允许许可证 `.md`，其余非运行时文件规则不变。
+- 重打包（`pnpm package:win` exit 0，125s）后 `resources/app` 为 **5489 文件 / 121,737,187 字节**，仅保留 2 个许可证 `.md`，其余 `.ts/.tsx/.mts/.cts/.md/.mdx/.map`、test/spec、docs/tests 残留 0；`verify-packaged` 对 win-unpacked 与安装后 exe 均 5/5 exit 0；静默安装/卸载 exit 0 且安装目录/快捷方式清零。
+- 最终产物更新：setup `152,447,070 B` / SHA-256 `51a75ef8357532abd6f8568095b094285b790bed6481a781a5ba367be3abaf8b`；zip `193,597,734 B` / SHA-256 `77ccd631af9ba9cdef3d069ef614173272d6ab02fa2fedcdf46a0647ad001761`；`SHA256SUMS.txt` 与证据已同步。请按本快照做最终 approve。
