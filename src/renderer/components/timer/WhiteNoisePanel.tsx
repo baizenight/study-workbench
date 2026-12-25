@@ -142,7 +142,7 @@ export function WhiteNoisePanel(): React.JSX.Element {
           </p>
         ) : null}
 
-        {!loading && tracks.length === 0 ? (
+        {!loading && tracks.length === 0 && !(error !== null && errorKind === 'load') ? (
           <div className="timer-noise-empty">
             <span className="timer-noise-empty-icon" aria-hidden="true">
               <Icon name="waveform" size={22} />

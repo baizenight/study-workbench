@@ -213,6 +213,8 @@ export function DataManagementCard({
           <span className="profile-field-label">数据目录</span>
           {info ? (
             <code className="data-management-path">{info.dataRoot}</code>
+          ) : infoError ? (
+            <span className="profile-hint">暂无法读取</span>
           ) : (
             <span className="profile-hint">正在读取存储位置…</span>
           )}
@@ -221,6 +223,8 @@ export function DataManagementCard({
           <span className="profile-field-label">工作区存储位置</span>
           {info ? (
             <code className="data-management-path">{info.workspaceRoot}</code>
+          ) : infoError ? (
+            <span className="profile-hint">暂无法读取</span>
           ) : (
             <span className="profile-hint">正在读取存储位置…</span>
           )}

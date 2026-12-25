@@ -19,7 +19,7 @@ function buildChunks(model, index) {
   ];
 }
 
-export async function startMockOpenAiServer({ onRequest } = {}) {
+export async function startMockOpenAiServer({ onRequest, roundIndex } = {}) {
   const requests = [];
   const sockets = new Set();
   let requestCounter = 0;
@@ -57,7 +57,11 @@ export async function startMockOpenAiServer({ onRequest } = {}) {
     requests.push(record);
     onRequest?.(record);
 
-    const chunkTexts = buildChunks(model, requestCounter);
+    // 默认按服务收到的请求数编号（chat-model 验证的既有契约）。
+    // 需要区分灵感/对话的调用方可传 roundIndex，按本轮用户消息数等自定义编号。
+    const responseRound =
+      typeof roundIndex === 'function' ? roundIndex({ messages, requestIndex: requestCounter, model }) : requestCounter;
+    const chunkTexts = buildChunks(model, responseRound);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
       'Cache-Control': 'no-cache',

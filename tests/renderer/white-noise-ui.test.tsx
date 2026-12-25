@@ -116,7 +116,8 @@ describe('WhiteNoisePanel 界面行为', () => {
     const errorBox = screen.getByRole('alert');
     expect(errorBox).toHaveClass('timer-noise-error');
     expect(errorBox).toHaveTextContent('读取音频失败，请重试');
-    expect(screen.getByText('还没有导入白噪音')).toBeInTheDocument();
+    // 列表加载失败不能被误读为“还没有导入音频”的空态。
+    expect(screen.queryByText('还没有导入白噪音')).not.toBeInTheDocument();
     expect(screen.getByLabelText('导入白噪音音频')).toBeInTheDocument();
 
     fireEvent.click(within(errorBox).getByRole('button', { name: '重试' }));

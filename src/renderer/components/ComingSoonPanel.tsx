@@ -12,7 +12,7 @@ interface ComingSoonPanelProps {
 export function ComingSoonPanel({
   title,
   description,
-  badge = '占位页面',
+  badge,
   icon = 'sparkle',
   children
 }: ComingSoonPanelProps): React.JSX.Element {
@@ -21,7 +21,7 @@ export function ComingSoonPanel({
       <span className="placeholder-icon" aria-hidden="true">
         <Icon name={icon} size={22} />
       </span>
-      <span className="badge">{badge}</span>
+      {badge ? <span className="badge">{badge}</span> : null}
       <h2 className="placeholder-title">{title}</h2>
       <p className="placeholder-description">{description}</p>
       {children ? <div className="placeholder-actions">{children}</div> : null}

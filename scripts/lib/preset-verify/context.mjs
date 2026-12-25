@@ -239,6 +239,15 @@ export async function sendUiMessage(ctx, client, assertAlive, text, expectedMark
   await sleep(180);
 }
 
+/** 只取对话请求；每日灵感等其它模型请求不含聊天系统提示中的「当前预设：」。 */
+export function chatRequests(ctx) {
+  return ctx.server.requests.filter((request) =>
+    (request.messages ?? []).some(
+      (message) => message.role === 'system' && message.content.includes('当前预设：')
+    )
+  );
+}
+
 export function presetFieldsOf(preset) {
   return {
     name: preset.name,

@@ -169,7 +169,8 @@ export function buildInspectDetailExpression() {
   const mathEls = collect(S.math, (el) => ({
     tag: el.tagName.toLowerCase(),
     className: typeof el.className === 'string' ? el.className : '',
-    text: String(el.textContent || '').trim().slice(0, 160)
+    text: String(el.textContent || '').trim().slice(0, 160),
+    label: String(el.getAttribute('aria-label') || '').trim().slice(0, 200)
   }));
   const images = collect(S.images, (img) => ({
     alt: img.getAttribute('alt') || '',

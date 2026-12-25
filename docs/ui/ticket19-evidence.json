@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-25T03:02:38.318Z",
-  "durationMs": 6137,
+  "generatedAt": "2026-12-25T04:12:37.968Z",
+  "durationMs": 5799,
   "script": "scripts/verify-ticket19-ui.mjs",
-  "command": "node scripts/verify-ticket19-ui.mjs --skip-build --json",
+  "command": "node scripts/verify-ticket19-ui.mjs --skip-build",
   "viewport": {
     "width": 1512,
     "height": 982,
@@ -83,7 +83,7 @@
     "hasImageContentPart": true,
     "bodyContainsImageUrlOrBase64": true,
     "persistedAttachment": {
-      "id": "e318f420-0bc1-490f-875f-9b4227725c33",
+      "id": "e0a12468-c8b6-4d12-8f65-67e9bfb0904e",
       "name": "screenshot.png",
       "mimeType": "image/png",
       "size": 68,
@@ -132,10 +132,10 @@
   },
   "network": {
     "requests": [
-      "blob:file:///cfbac4ed-a028-41ad-bffc-83ffaebe4dfc",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/19-attachments-mentions-and-dossier/dist/renderer/assets/index-CLI-RbEq.css",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/19-attachments-mentions-and-dossier/dist/renderer/assets/index-cN8qWZ-c.js",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/19-attachments-mentions-and-dossier/dist/renderer/index.html"
+      "blob:file:///ead0f606-be9f-41ac-8404-6dffa1845328",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-B3xv4TGf.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-CLI-RbEq.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/index.html"
     ],
     "externalRequests": [],
     "mockModelRequests": 7

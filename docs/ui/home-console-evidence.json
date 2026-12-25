@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-24T06:57:38.577Z",
-  "durationMs": 8502,
+  "generatedAt": "2026-12-25T04:11:10.381Z",
+  "durationMs": 8483,
   "script": "scripts/verify-home-console.mjs",
-  "command": "node scripts/verify-home-console.mjs --out-dir docs/ui/screenshots",
+  "command": "node scripts/verify-home-console.mjs",
   "viewport": {
     "width": 1512,
     "height": 982,
@@ -14,7 +14,7 @@
       "hash": "#/home",
       "h1": "主页",
       "heroTitle": "你好，今天想学什么？",
-      "eyebrow": "12月24日 · 备考模式",
+      "eyebrow": "12月25日 · 备考模式",
       "presets": [
         {
           "name": "数学",
@@ -57,82 +57,82 @@
   "presets": {
     "math": {
       "activeMode": "exam",
-      "workspaceId": "4ff81567-168d-4897-bac7-8777457e2708",
+      "workspaceId": "b8b3fff0-b567-46ca-bd80-fcf385bd9fbc",
       "workspaceName": "默认工作区",
       "threadTitle": "新对话",
       "presetValue": "builtin-math",
       "chat": {
         "threads": [
           {
-            "id": "01dc5024-4989-42ce-9210-b619f5cdc1ac",
+            "id": "f31fd7c0-1dfa-4e7d-924d-de36cdec3807",
             "title": "新对话",
-            "createdAt": "2026-12-24T06:57:32.084Z",
-            "updatedAt": "2026-12-24T06:57:32.084Z",
+            "createdAt": "2026-12-25T04:11:03.897Z",
+            "updatedAt": "2026-12-25T04:11:03.897Z",
             "messages": [],
             "presetId": "builtin-math"
           }
         ],
-        "activeThreadId": "01dc5024-4989-42ce-9210-b619f5cdc1ac",
+        "activeThreadId": "f31fd7c0-1dfa-4e7d-924d-de36cdec3807",
         "mode": "exam",
-        "workspaceId": "4ff81567-168d-4897-bac7-8777457e2708"
+        "workspaceId": "b8b3fff0-b567-46ca-bd80-fcf385bd9fbc"
       }
     },
     "language": {
-      "workspaceId": "4ff81567-168d-4897-bac7-8777457e2708",
+      "workspaceId": "b8b3fff0-b567-46ca-bd80-fcf385bd9fbc",
       "chat": {
         "threads": [
           {
-            "id": "01dc5024-4989-42ce-9210-b619f5cdc1ac",
+            "id": "f31fd7c0-1dfa-4e7d-924d-de36cdec3807",
             "title": "新对话",
-            "createdAt": "2026-12-24T06:57:32.084Z",
-            "updatedAt": "2026-12-24T06:57:32.084Z",
+            "createdAt": "2026-12-25T04:11:03.897Z",
+            "updatedAt": "2026-12-25T04:11:03.897Z",
             "messages": [],
             "presetId": "builtin-math"
           },
           {
-            "id": "e3ce5231-98ce-4e98-8086-343a11ee57b8",
+            "id": "bbb31385-6103-4138-ab3e-e3678607b510",
             "title": "新对话",
-            "createdAt": "2026-12-24T06:57:32.521Z",
-            "updatedAt": "2026-12-24T06:57:32.521Z",
+            "createdAt": "2026-12-25T04:11:04.332Z",
+            "updatedAt": "2026-12-25T04:11:04.332Z",
             "messages": [],
             "presetId": "builtin-language"
           }
         ],
-        "activeThreadId": "e3ce5231-98ce-4e98-8086-343a11ee57b8",
+        "activeThreadId": "bbb31385-6103-4138-ab3e-e3678607b510",
         "mode": "exam",
-        "workspaceId": "4ff81567-168d-4897-bac7-8777457e2708"
+        "workspaceId": "b8b3fff0-b567-46ca-bd80-fcf385bd9fbc"
       }
     },
     "quickStart": {
-      "workspaceId": "4ff81567-168d-4897-bac7-8777457e2708",
+      "workspaceId": "b8b3fff0-b567-46ca-bd80-fcf385bd9fbc",
       "chat": {
         "threads": [
           {
-            "id": "01dc5024-4989-42ce-9210-b619f5cdc1ac",
+            "id": "f31fd7c0-1dfa-4e7d-924d-de36cdec3807",
             "title": "新对话",
-            "createdAt": "2026-12-24T06:57:32.084Z",
-            "updatedAt": "2026-12-24T06:57:32.084Z",
+            "createdAt": "2026-12-25T04:11:03.897Z",
+            "updatedAt": "2026-12-25T04:11:03.897Z",
             "messages": [],
             "presetId": "builtin-math"
           },
           {
-            "id": "e3ce5231-98ce-4e98-8086-343a11ee57b8",
+            "id": "bbb31385-6103-4138-ab3e-e3678607b510",
             "title": "新对话",
-            "createdAt": "2026-12-24T06:57:32.521Z",
-            "updatedAt": "2026-12-24T06:57:32.521Z",
+            "createdAt": "2026-12-25T04:11:04.332Z",
+            "updatedAt": "2026-12-25T04:11:04.332Z",
             "messages": [],
             "presetId": "builtin-language"
           }
         ],
-        "activeThreadId": "e3ce5231-98ce-4e98-8086-343a11ee57b8",
+        "activeThreadId": "bbb31385-6103-4138-ab3e-e3678607b510",
         "mode": "exam",
-        "workspaceId": "4ff81567-168d-4897-bac7-8777457e2708"
+        "workspaceId": "b8b3fff0-b567-46ca-bd80-fcf385bd9fbc"
       }
     }
   },
   "timer": {
     "initial": {
-      "selectValue": "sub_0f17d4d9-293e-4082-aea7-c99e635e42e0",
+      "selectValue": "sub_189c79af-0cce-4dc2-804f-286be8c0267e",
       "options": [
         "请选择学习科目",
         "微积分"
@@ -148,14 +148,14 @@
     },
     "ended": {
       "record": {
-        "id": "rec_cd7b6f28-4629-4bd9-83aa-a6791d8cbbeb",
-        "subjectId": "sub_0f17d4d9-293e-4082-aea7-c99e635e42e0",
+        "id": "rec_b28ee52e-0d75-4970-a016-bec3495d5e97",
+        "subjectId": "sub_189c79af-0cce-4dc2-804f-286be8c0267e",
         "subjectName": "微积分",
         "mode": "pomodoro",
-        "startedAt": "2026-12-24T06:57:33.423Z",
-        "endedAt": "2026-12-24T06:57:35.234Z",
+        "startedAt": "2026-12-25T04:11:05.241Z",
+        "endedAt": "2026-12-25T04:11:07.061Z",
         "effectiveSeconds": 1,
-        "date": "2026-12-24"
+        "date": "2026-12-25"
       },
       "statsValue": "1 秒"
     }
@@ -163,7 +163,7 @@
   "stats": {
     "page": {
       "todayTotal": "1 秒",
-      "pointDate": "2026-12-24",
+      "pointDate": "2026-12-25",
       "pointSeconds": "1"
     }
   },
@@ -264,8 +264,8 @@
       "path": "docs/ui/screenshots/home-console-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 472122,
-      "sha256": "b85390c6d4916efd8a62d72a45f95973e2025d9fc70718744755e6d249c07598"
+      "bytes": 471963,
+      "sha256": "915e3c713eff634e7baa3548a2aed86042092cde406df9725108274ef0a925da"
     },
     {
       "name": "home-console-light",
@@ -274,8 +274,8 @@
       "path": "docs/ui/screenshots/home-console-light-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 484504,
-      "sha256": "df72e5b4d1d286d1897e331ead57dcdf3abec471e4c13d37d8fb4237d10779d7"
+      "bytes": 484387,
+      "sha256": "f63a5df0108187fdfefeda941a9dcb0ec5b13120032e1d59bd7c530cf3ba2c4f"
     }
   ],
   "network": {

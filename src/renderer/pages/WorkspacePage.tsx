@@ -243,7 +243,7 @@ export function WorkspacePage({ snapshot }: { snapshot: Snapshot }): React.JSX.E
               ) : (
                 <ComingSoonPanel
                   icon="folder"
-                  badge={isExploration ? '探索模式 · 即将上线' : undefined}
+                  badge={isExploration ? '探索模式 · 即将上线' : '工作区'}
                   title={`${MODE_LABELS[mode]}模式暂无工作区`}
                   description="点击左侧工作区块的「+」新建工作区后开始使用。"
                 />

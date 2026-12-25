@@ -547,6 +547,7 @@ describe('资料库页面与源文件操控', () => {
     await waitFor(() => expect(modeSelect).toHaveValue('exploration'));
     expect(await screen.findByRole('heading', { level: 1, name: '资料库' })).toBeInTheDocument();
     expect(screen.getByText('请先选择或创建工作区')).toBeInTheDocument();
+    expect(screen.queryByText('占位页面')).not.toBeInTheDocument();
 
     await user.click(within(sidebar).getByRole('button', { name: '新建工作区' }));
     await user.type(within(sidebar).getByRole('textbox', { name: '新建工作区名称' }), '论文阅读');

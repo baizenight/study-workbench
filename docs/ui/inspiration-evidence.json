@@ -1,16 +1,16 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-24T05:17:19.526Z",
-  "durationMs": 13479,
+  "generatedAt": "2026-12-25T04:12:21.918Z",
+  "durationMs": 13841,
   "script": "scripts/verify-inspiration-ui.mjs",
-  "command": "node scripts/verify-inspiration-ui.mjs --out-dir docs/ui/screenshots",
+  "command": "node scripts/verify-inspiration-ui.mjs",
   "viewport": {
     "width": 1440,
     "height": 900,
     "devicePixelRatio": 1
   },
   "inspiration": {
-    "dataRoot": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-10-inspiration-AfttYV/data",
+    "dataRoot": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-10-inspiration-7LxQ2C/data",
     "guidance": {
       "homeText": "尚未配置默认模型，请先在「个人 → 模型设置」中添加并配置默认模型去配置模型",
       "homeLink": "#/profile",
@@ -21,13 +21,13 @@
       "cacheFileExists": false
     },
     "modelConfig": {
-      "id": "88702ceb-2a92-454a-88c0-66a4057acd59",
+      "id": "3c1139ba-6fec-4662-94ce-0e8cf0ed3d75",
       "name": "本地灵感验收模型",
       "providerTemplateId": "ollama",
-      "baseUrl": "http://127.0.0.1:55167/v1",
+      "baseUrl": "http://127.0.0.1:59457/v1",
       "model": "mock-inspiration-model",
       "hasApiKey": false,
-      "defaultModelConfigId": "88702ceb-2a92-454a-88c0-66a4057acd59"
+      "defaultModelConfigId": "3c1139ba-6fec-4662-94ce-0e8cf0ed3d75"
     },
     "background": {
       "requestCountOnProfile": 0,
@@ -35,8 +35,8 @@
       "modelRequestCountAfterHomeOpen": 1
     },
     "firstGeneration": {
-      "dateKey": "2026-12-24",
-      "generatedAt": "2026-12-24T05:17:09.504Z",
+      "dateKey": "2026-12-25",
+      "generatedAt": "2026-12-25T04:12:11.695Z",
       "modelRequestCount": 1,
       "requestUserPrompt": "请围绕以下取材来源生成今日灵感：\n最近使用的备考预设：通用\n预设说明：均衡通用，按问题类型灵活调整讲解方式",
       "requestSystemPromptLength": 248,
@@ -79,7 +79,7 @@
     "sameDayReload": {
       "modelRequestCount": 1,
       "firstTerm": "边际效用",
-      "cacheDateKey": "2026-12-24"
+      "cacheDateKey": "2026-12-25"
     },
     "refresh": {
       "modelRequestCount": 2,
@@ -101,12 +101,12 @@
           "explanation": "面对同样数量的收益和损失时，损失带来的痛感通常更强。"
         }
       ],
-      "cacheGeneratedAt": "2026-12-24T05:17:11.285Z"
+      "cacheGeneratedAt": "2026-12-25T04:12:13.511Z"
     },
     "recentPreset": {
       "threadSetup": {
-        "workspaceId": "39f4e4d9-09ad-41b0-8b2d-c08df63f0baf",
-        "threadId": "5f00da6b-6427-4a3f-be0d-4ba4d98af260"
+        "workspaceId": "618820bb-39ac-4bb3-8af6-3f3d039b0bcc",
+        "threadId": "c13cc5d8-42c9-4637-844d-f985a49f1a01"
       },
       "modelRequestCount": 3,
       "requestUserPrompt": "请围绕以下取材来源生成今日灵感：\n最近使用的备考预设：数学\n预设说明：定义与公式先行，完整推导与例题不跳步",
@@ -120,20 +120,20 @@
     },
     "timerSubjects": {
       "subject": {
-        "id": "sub_37879aad-2f46-4cd6-9520-d3230f52bfd6",
+        "id": "sub_f53ea970-89b8-44e6-ae2d-e4eb7dd22a0d",
         "name": "高等数学",
-        "createdAt": "2026-12-24T05:17:11.769Z",
-        "updatedAt": "2026-12-24T05:17:11.769Z"
+        "createdAt": "2026-12-25T04:12:14.021Z",
+        "updatedAt": "2026-12-25T04:12:14.021Z"
       },
       "record": {
         "id": "rec-inspiration-verify-1",
-        "subjectId": "sub_37879aad-2f46-4cd6-9520-d3230f52bfd6",
+        "subjectId": "sub_f53ea970-89b8-44e6-ae2d-e4eb7dd22a0d",
         "subjectName": "高等数学",
         "mode": "stopwatch",
-        "startedAt": "2026-12-24T05:07:11.772Z",
-        "endedAt": "2026-12-24T05:17:11.772Z",
+        "startedAt": "2026-12-25T04:02:14.024Z",
+        "endedAt": "2026-12-25T04:12:14.024Z",
         "effectiveSeconds": 600,
-        "date": "2026-12-24"
+        "date": "2026-12-25"
       },
       "modelRequestCount": 4,
       "requestUserPrompt": "请围绕以下取材来源生成今日灵感：\n最近 7 天计时科目：高等数学",
@@ -143,7 +143,7 @@
           "高等数学"
         ]
       },
-      "cacheDateKey": "2026-12-24",
+      "cacheDateKey": "2026-12-25",
       "pageState": {
         "titles": [
           "光合作用",
@@ -287,8 +287,8 @@
       "path": "docs/ui/screenshots/inspiration-guidance-home-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 431435,
-      "sha256": "39d5ce96310fecc6db5b5258ab3cae2c075048b003cf7627f18cf3471b3d2a1f"
+      "bytes": 418388,
+      "sha256": "b7e79ec3cb31e49c3673e614073ff31155b4b5c206c0b6ccc5ae410c634d7c4e"
     },
     {
       "name": "inspiration-guidance-page-dark",
@@ -297,8 +297,8 @@
       "path": "docs/ui/screenshots/inspiration-guidance-page-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 237116,
-      "sha256": "8a917760a3c1ff639e0dff83caffeea81730b6d72794e838a446b61c34e81747"
+      "bytes": 237124,
+      "sha256": "59a4d6968be1ffa88e27fe234cde7dcf85eb0eaf1ec782a6b3eb12c1e421ec3e"
     },
     {
       "name": "inspiration-home-dark",
@@ -307,8 +307,8 @@
       "path": "docs/ui/screenshots/inspiration-home-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 441432,
-      "sha256": "68368239ba97008dc815093dedda96a6aa5b58bd4287c51eebda96ea4de80730"
+      "bytes": 427863,
+      "sha256": "745e7bf41d2e67eb2450b5fe6a6eb627e09084129ece0610c3e198dffb1e1190"
     },
     {
       "name": "inspiration-page-dark",
@@ -327,8 +327,8 @@
       "path": "docs/ui/screenshots/inspiration-home-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 453336,
-      "sha256": "53712a8759f26a38ce73cd829b1721fcfbe70b3b12d13f1693212b3bd7750299"
+      "bytes": 439279,
+      "sha256": "a2228ef39aa34695757e8f27f0c282d0cf0b6ef76f08907a41269df408afcf23"
     },
     {
       "name": "inspiration-page-light",
@@ -337,8 +337,8 @@
       "path": "docs/ui/screenshots/inspiration-page-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 283384,
-      "sha256": "8e0b3df5dd61f584fd0dd56651edb5db438cff35c36ec2077ca0bbb4edd0197a"
+      "bytes": 283308,
+      "sha256": "c4b586619ee8613dd7fd4e326150b10e78a91af08fd2540c08b4a48227ad8f1d"
     },
     {
       "name": "inspiration-error-dark",
@@ -367,16 +367,16 @@
       "path": "docs/ui/screenshots/inspiration-home-restart-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 442064,
-      "sha256": "88746831b23b156693068363e5d03d06b9e052f12bfaf4888497198e900816a0"
+      "bytes": 430258,
+      "sha256": "0090b2483c102b3d8ae297d379dfaf9526042a780beca22ac467113c28d6ac2f"
     }
   ],
   "network": {
     "requestCount": 3,
     "requests": [
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/10-daily-inspiration/dist/renderer/assets/index-m5CRarKT.css",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/10-daily-inspiration/dist/renderer/assets/index-qrve3lrB.js",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/10-daily-inspiration/dist/renderer/index.html"
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-B3xv4TGf.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-CLI-RbEq.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/index.html"
     ],
     "externalRequests": [],
     "mockModelRequestCount": 6,

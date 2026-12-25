@@ -20,6 +20,7 @@ import {
 import {
   MODEL_ID,
   MODEL_NAME,
+  chatRequests,
   getChatSnapshot,
   getSettingSnapshot,
   sendUiMessage,
@@ -115,8 +116,9 @@ export async function runChatChecks(ctx) {
     assert(ui.userMessages[0].includes(firstText), '第一轮 DOM 用户消息缺失');
     assert(ui.assistantMessages[0].includes('已收到第 1 轮请求'), '第一轮 DOM 助手回答缺失');
     assert(ui.assistantMessages[0].includes('本地模拟流式回答完成'), '第一轮助手回答未完整结束');
-    assert(ctx.server.requests.length === 1, `模拟模型服务应收到 1 次请求，实际 ${ctx.server.requests.length}`);
-    const req1 = ctx.server.requests[0];
+    const chatRequestsAfterFirst = chatRequests(ctx);
+    assert(chatRequestsAfterFirst.length === 1, `模拟模型服务应收到 1 次对话请求，实际 ${chatRequestsAfterFirst.length}`);
+    const req1 = chatRequestsAfterFirst[0];
     const systemPrompt1 = req1.messages.find((message) => message.role === 'system')?.content ?? '';
     assert(req1.path === '/v1/chat/completions', `首轮请求路径不符：${req1.path}`);
     assert(req1.model === MODEL_ID, `首轮请求模型应为 ${MODEL_ID}，实际 ${req1.model}`);
@@ -229,9 +231,10 @@ export async function runChatChecks(ctx) {
     assert(thread.messages.length >= 4, `切换预设并发送第二条后线程消息数应 >=4，实际 ${thread.messages.length}`);
     assert(thread.messages.length === 4, `两轮问答后线程消息数应为 4，实际 ${thread.messages.length}`);
     assert(chat.activeThreadId === ctx.threadB, '线程 B 应保持为当前激活线程');
-    assert(ctx.server.requests.length === 2, `模拟模型服务应收到 2 次请求，实际 ${ctx.server.requests.length}`);
+    const chatRequestsAfterSecond = chatRequests(ctx);
+    assert(chatRequestsAfterSecond.length === 2, `模拟模型服务应收到 2 次对话请求，实际 ${chatRequestsAfterSecond.length}`);
 
-    const req2 = ctx.server.requests[1];
+    const req2 = chatRequestsAfterSecond[1];
     assert(req2.path === '/v1/chat/completions', `第二轮请求路径不符：${req2.path}`);
     assert(req2.model === MODEL_ID, `第二轮请求模型应为 ${MODEL_ID}，实际 ${req2.model}`);
     assert(req2.stream === true, '第二轮请求应启用流式输出');

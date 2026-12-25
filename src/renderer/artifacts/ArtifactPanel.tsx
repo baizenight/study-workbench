@@ -6,6 +6,7 @@ import { formatFileSize } from '../../shared/library-limits';
 import { DrawingView } from '../drawing';
 import { getUserFacingErrorMessage } from '../error-message';
 import { SafeMarkdown } from '../markdown';
+import { MarkdownErrorBoundary } from '../markdown/ErrorBoundary';
 import { useModalFocus } from '../useModalFocus';
 import './artifacts.css';
 
@@ -376,15 +377,20 @@ function ArtifactPanelDialog({ scope, onClose }: ArtifactPanelDialogProps): Reac
                 ) : null}
                 {!previewLoading && previewError === null && previewContent !== null ? (
                   <div className="artifact-preview-content">
-                    {previewArtifact.kind === 'markdown' ? (
-                      <div className="artifact-markdown">
-                        <SafeMarkdown markdown={previewContent.content} drawings />
-                      </div>
-                    ) : (
-                      <div className="artifact-drawing">
-                        <DrawingView kind={previewArtifact.kind} source={previewContent.content} />
-                      </div>
-                    )}
+                    <MarkdownErrorBoundary
+                      key={`${previewArtifact.fileName}:${previewArtifact.kind}`}
+                      fallbackMessage="产物渲染失败，请打开原文件查看"
+                    >
+                      {previewArtifact.kind === 'markdown' ? (
+                        <div className="artifact-markdown">
+                          <SafeMarkdown markdown={previewContent.content} drawings />
+                        </div>
+                      ) : (
+                        <div className="artifact-drawing">
+                          <DrawingView kind={previewArtifact.kind} source={previewContent.content} />
+                        </div>
+                      )}
+                    </MarkdownErrorBoundary>
                   </div>
                 ) : null}
               </>

@@ -28,5 +28,10 @@ export async function runSetup(ctx) {
     state.tempRoot = null;
   }
   ctx.log(`[verify] 隔离数据目录：${ctx.dataRoot}`);
-  ctx.server = await startMockOpenAiServer();
+  // 主页接入每日灵感后，同一个 mock 服务也会收到灵感请求；预设验收的轮次标记
+  // 按本轮对话的用户消息数编号，避免灵感请求把「第 N 轮请求」推偏。
+  ctx.server = await startMockOpenAiServer({
+    roundIndex: ({ messages }) =>
+      Math.max(1, messages.filter((message) => message && message.role === 'user').length)
+  });
 }
