@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** in-review
+**Status:** ready-to-merge
 
 ## Testing Decisions
 
@@ -58,3 +58,5 @@
 - 追加提交 `2aa3ee5`：`.md` 排除收窄为 README/CHANGELOG/SPEC/SKILL 等文档名，保留 `LICENSE*`/`NOTICE*`/`COPYING*`；`verify-packaged.mjs` 递归断言允许许可证 `.md`，其余非运行时文件规则不变。
 - 重打包（`pnpm package:win` exit 0，125s）后 `resources/app` 为 **5489 文件 / 121,737,187 字节**，仅保留 2 个许可证 `.md`，其余 `.ts/.tsx/.mts/.cts/.md/.mdx/.map`、test/spec、docs/tests 残留 0；`verify-packaged` 对 win-unpacked 与安装后 exe 均 5/5 exit 0；静默安装/卸载 exit 0 且安装目录/快捷方式清零。
 - 最终产物更新：setup `152,447,070 B` / SHA-256 `51a75ef8357532abd6f8568095b094285b790bed6481a781a5ba367be3abaf8b`；zip `193,597,734 B` / SHA-256 `77ccd631af9ba9cdef3d069ef614173272d6ab02fa2fedcdf46a0647ad001761`；`SHA256SUMS.txt` 与证据已同步。请按本快照做最终 approve。
+
+<!-- workflow-approval: {"Version":1,"Round":1,"Decision":"approved","Ticket":"28","ReviewedHead":"2aa3ee5198d743c93c750a2230e40b4bc06996f0","ReviewedBase":"a032716fb7bd149e2c02fb7d12ba3773dc35cda1","Reviewer":"DeepSeek Harness lead (independent subagent review-ticket28)","Evidence":"D:\\A资源\\AI智能开发\\review-records\\ticket28-round2-review.md","EvidenceHash":"5388d38e323c6ee50cb1eb9ffc94d33f0b0f39993c05495bfd0485a7fa976a91","SpecDecision":"PASS","StandardsDecision":"PASS","SkipReason":null,"SkipApprovedBy":null,"SkipFollowUp":null,"SkipExpiresUtc":null,"SpecHash":"94528fa6fc4faf66e1a1bb109283544a7cdb7b74ec385bf9434f02c12c98b357","ApprovedAtUtc":"2026-12-25T06:05:07.0660250Z"} -->
