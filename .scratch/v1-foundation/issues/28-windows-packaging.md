@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** needs-rework
+**Status:** in-review
 
 ## Testing Decisions
 
@@ -44,3 +44,10 @@
 - **Spec：FAIL（阻塞）**。P1-1：打包内容只排除了 `*.map`，`resources/app/node_modules` 仍含大量源码/测试/文档（约 3101 个 `.ts/.tsx`、314 个 `.mdx`，按 `docs/src/test/tests/__tests__` 目录约 3546 文件 / 22.79 MB；zip 内同类 3967 项），违反“不打包源码、测试、docs…仅保留运行时必要文件”。`docs/evidence/ticket-28/README.md` 的“无 tests/src/README”仅对顶层成立，需修正措辞。其余验收项（构建、图标/元数据、打包后 exe、安装/卸载、worker/keyring、锁/override、README 主体）均通过。
 - **Standards：PASS（无阻塞）**。非阻塞 P2 记录：安装后验证证据应含 exe 路径/哈希；`--keep-data` 未记录临时目录；keyring 清理失败无告警；默认镜像策略应可显式切回官方源；README 中 verify 入口计数需同步；主 README 补安装向导/升级实测边界；`copyright` 无权利人；打包验证可补 TXT 路径；后续评估 asar 取舍。
 - 返工范围：只修 P1-1（`build.files` 递归排除 `node_modules` 非运行时文件 + `verify-packaged.mjs` 递归断言与文档订正 + 重打包/重验）；不触碰业务代码/Nsis 配置/验证逻辑核心。非阻塞 P2 记录为 backlog，不混入返工。
+
+### 2026-12-25 返工完成并重新送审（round 2）
+
+- 返工提交 `af283c1`（相对 round 1 Head `deca128`）：`build.files` 递归排除 `node_modules` 的 `.ts/.tsx/.mts/.cts/.md/.mdx/.map`、`*.test.*`/`*.spec.*` 与 `docs/doc/tests/test/__tests__/__mocks__/examples/example` 目录（保留运行时 `src/*.js`）；`verify-packaged.mjs` 新增递归内容断言（检查数 4→5）、写入 content 统计、`--keep-data` 记录临时目录；README 修正 verify 入口计数并补安装器实测边界；证据更新（`installed-verification.json` 含 exe 路径与 5 项检查）。
+- 实测：重打包后 `resources/app` **5487 文件 / 121,637,341 字节**（返工前 9305 / 139.5MB；移除 3818 个非运行时文件 / 23.5MB），递归检查 `.ts/.tsx/.mts/.cts/.md/.mdx/.map`、test/spec、docs/tests/examples 残留均为 0。
+- 验证：`pnpm verify` 返工后重跑 exit 0（172 文件 / 2564 用例 + build）；`pnpm package:win`（不手动设 env）exit 0（134.6s）；`verify-packaged` 对 win-unpacked 与安装后 exe 均 **5/5** 通过；静默安装 exit 0、安装后 exe 验收 exit 0、静默卸载 exit 0 且目录/快捷方式清零。
+- 最终产物：setup `152,440,016 B` / SHA-256 `cf975d9b73904f7ecf8cd41c773a67720c2f4bb7f129231b30c4a484a2a5c322`；zip `193,588,353 B` / SHA-256 `d1c3896153c967a58416e59ec0a6b859a755277b68bfbbe09d0e32dcb943e8b2`；`SHA256SUMS.txt` 已同步。非阻塞 P2 继续记录为 backlog。
