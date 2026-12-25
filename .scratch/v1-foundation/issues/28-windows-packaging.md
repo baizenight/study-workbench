@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-to-merge
+**Status:** done
 
 ## Testing Decisions
 
@@ -22,11 +22,11 @@
 
 ## 验收标准
 
-- [ ] electron-builder 精确锁定；`pnpm package:win` 能从干净构建产出 Windows x64 NSIS 安装包与免安装 zip，脚本可重复运行
-- [ ] 应用图标、产品名、版本与安装/卸载元数据正确；安装包可按用户选择目录安装并可卸载
-- [ ] 打包后的免安装 exe 与安装后的 exe 均可启动，主页与核心 IPC 正常；本地 digest worker 与原生 keyring 在打包环境可用
-- [ ] 打包体积/内容做清理（不打包源码、测试、docs、映射等无关文件；仅保留运行时必要文件），README 补充使用、安装/卸载、未签名与无自动更新限制
-- [ ] `pnpm verify` 通过；release/ 加入忽略；施工分支提交带 `(ticket 28)`；票文件未改
+- [x] electron-builder 精确锁定；`pnpm package:win` 能从干净构建产出 Windows x64 NSIS 安装包与免安装 zip，脚本可重复运行
+- [x] 应用图标、产品名、版本与安装/卸载元数据正确；安装包可按用户选择目录安装并可卸载
+- [x] 打包后的免安装 exe 与安装后的 exe 均可启动，主页与核心 IPC 正常；本地 digest worker 与原生 keyring 在打包环境可用
+- [x] 打包体积/内容做清理（不打包源码、测试、docs、映射等无关文件；仅保留运行时必要文件），README 补充使用、安装/卸载、未签名与无自动更新限制
+- [x] `pnpm verify` 通过；release/ 加入忽略；施工分支提交带 `(ticket 28)`；票文件未改
 
 ## Comments
 
@@ -60,3 +60,4 @@
 - 最终产物更新：setup `152,447,070 B` / SHA-256 `51a75ef8357532abd6f8568095b094285b790bed6481a781a5ba367be3abaf8b`；zip `193,597,734 B` / SHA-256 `77ccd631af9ba9cdef3d069ef614173272d6ab02fa2fedcdf46a0647ad001761`；`SHA256SUMS.txt` 与证据已同步。请按本快照做最终 approve。
 
 <!-- workflow-approval: {"Version":1,"Round":1,"Decision":"approved","Ticket":"28","ReviewedHead":"2aa3ee5198d743c93c750a2230e40b4bc06996f0","ReviewedBase":"a032716fb7bd149e2c02fb7d12ba3773dc35cda1","Reviewer":"DeepSeek Harness lead (independent subagent review-ticket28)","Evidence":"D:\\A资源\\AI智能开发\\review-records\\ticket28-round2-review.md","EvidenceHash":"5388d38e323c6ee50cb1eb9ffc94d33f0b0f39993c05495bfd0485a7fa976a91","SpecDecision":"PASS","StandardsDecision":"PASS","SkipReason":null,"SkipApprovedBy":null,"SkipFollowUp":null,"SkipExpiresUtc":null,"SpecHash":"94528fa6fc4faf66e1a1bb109283544a7cdb7b74ec385bf9434f02c12c98b357","ApprovedAtUtc":"2026-12-25T06:05:07.0660250Z"} -->
+<!-- workflow-result: {"Version":1,"Ticket":"28","Base":"31ae3a180636b0e4372acb3f4014881c5ac0d344","Head":"2aa3ee5198d743c93c750a2230e40b4bc06996f0","Tree":"4afe70035fba3a15710c7d9bfff6bad31988bfa0","Extra":[],"Audit":"D:\\A资源\\AI智能开发\\超级备考学习系统\\.git\\workflow-verification\\4afe70035fba3a15710c7d9bfff6bad31988bfa0-10bbc9b1-6475-4396-a64b-bb467c79ada4.json","MergeCommit":"9b1cf18e0d047df4d592849e89b8fc000e5f7217","Closed":false,"Status":"PASS","Skip":false,"Reason":"","ApprovedBy":"","FollowUp":"","StartedUtc":"2026-12-25T06:05:14.8119042Z","ReviewedBase":"a032716fb7bd149e2c02fb7d12ba3773dc35cda1"} -->
