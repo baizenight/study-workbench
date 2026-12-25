@@ -4,7 +4,7 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；03b：工作界面渲染与布局骨架；03c：真实运行时与模型切换；13：本地消化（TXT/MD、PDF 文字层、PPTX）；15：显式引用检索与出处；18：Markdown 编辑与渲染
 
-**Status:** in-review
+**Status:** ready-to-merge
 
 - [ ] 输入框可经 `+` 入口添加附件、拖拽文件/截图、粘贴截图/文本；附件随消息发送并持久化
 - [ ] 图片附件可被支持多模态的模型理解（mock 请求验证包含图片内容）
@@ -82,3 +82,5 @@ Standards
 - PDF/PPTX 仍按 `MAX_TEXT_ATTACHMENT_BYTES = 1MB` 限制（`src/shared/attachments.ts:10,88-90`），票 13 资料库上限为 50MB（`src/shared/library-limits.ts:9`），UI chip 也显示为“文本”；需产品决定是否放宽并在 README 写明上限。
 - 后续轮次不再携带历史图片（`chat-service.ts:387,458`），多轮追问旧图不可用；历史附件仍不可在后续轮次 `@` 引用；强制 `toolChoice=library_search`（`ai-sdk-agent-runtime.ts:375-382`）对不支持强制工具选择的兼容端点有风险。
 - `chat-state-store.ts:122-123` 在 `repository.write` 成功后若 `assertAlive` 抛错会清理已落盘附件；PDF/PPTX 判断在 `material-retrieval.ts:83-100` 与 `material-references.ts:156-158` 重复且依据不一致；`ai-sdk-agent-runtime.ts:375,379` 硬编码 `library_search` 未用共享常量；`ChatService`（约 770 行）/`ChatProvider`/`ChatPanel` 仍偏大；renderer 测试存在 React `act` 警告；`attachmentError` 优先级与清理小项；`tests/helpers/ticket19-*` 夹具重复未并入共享 helper。
+
+<!-- workflow-approval: {"Version":1,"Round":1,"Decision":"approved","Ticket":"19","ReviewedHead":"0aff3636aa631da426dfccc79d92632d6107f65f","ReviewedBase":"cc877e6740be0abdc65ab062656500a15122bc8a","Reviewer":"Codex (self-review, user-requested)","Evidence":"C:\\Users\\Lenovo\\AppData\\Local\\Temp\\ticket19-round3-review.md","EvidenceHash":"f3aadfa46b1b4f447a4291b04093201767a02192623d5dd73756286d9d79a050","SpecDecision":"PASS","StandardsDecision":"PASS","SkipReason":null,"SkipApprovedBy":null,"SkipFollowUp":null,"SkipExpiresUtc":null,"SpecHash":"aa3cfb8e7e0d9a22e467ce37b4def9e0e8cfedf3666c20dfeffe26d32f7fda66","ApprovedAtUtc":"2026-12-25T03:23:07.0578150Z"} -->
