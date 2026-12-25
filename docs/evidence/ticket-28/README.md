@@ -27,7 +27,7 @@
 | `pnpm package:win`（不手动设镜像环境变量） | **exit 0**（约 160.9s） | 生成 NSIS `study-workbench-setup-0.1.0-x64.exe`、`study-workbench-0.1.0-x64.zip`、`win-unpacked/`、blockmap、SHA256SUMS.txt |
 | `node scripts/verify-packaged.mjs --out-dir docs/evidence/ticket-28` | **exit 0** | 4/4 检查通过；见 `packaged-verification.json`、`packaged-home.png` |
 | NSIS 静默安装（`setup.exe /S /D=<临时目录>`） | **exit 0** | 安装出 exe、`Uninstall study-workbench.exe`、图标；桌面与开始菜单快捷方式存在 |
-| 安装后的 exe 跑 `verify-packaged.mjs --exe ...` | **exit 0** | 4/4 检查通过；终端输出保存为 `installed-verify.log` |
+| 安装后的 exe 跑 `verify-packaged.mjs --exe ...` | **exit 0** | 4/4 检查通过；终端输出保存为 `installed-verify.txt` |
 | 静默卸载（`Uninstall study-workbench.exe /S`） | **exit 0** | 安装目录已不存在；桌面/开始菜单中与产品相关的快捷方式计数均为 0 |
 
 ### 打包后真机验收的 4 项（`scripts/verify-packaged.mjs`）
@@ -76,7 +76,7 @@ node scripts/verify-packaged.mjs --exe "C:\Users\<你>\AppData\Local\Programs\st
 - `docs/evidence/ticket-28/README.md`（本文件）
 - `docs/evidence/ticket-28/packaged-home.png` — 打包后应用主页截图
 - `docs/evidence/ticket-28/packaged-verification.json` — win-unpacked 真机验收结构化结果
-- `docs/evidence/ticket-28/installed-verify.log` — 安装后 exe 的验收终端输出
+- `docs/evidence/ticket-28/installed-verify.txt` — 安装后 exe 的验收终端输出
 - `docs/evidence/ticket-28/SHA256SUMS.txt` — 最终安装包/zip 哈希
 - `build/icon.svg` / `build/icon.png` / `build/icon.ico` — 品牌图标与多尺寸 ico
 - `scripts/package-win.mjs`、`scripts/verify-packaged.mjs`、`package.json`（build 字段与脚本）、`pnpm-workspace.yaml`（overrides/allowBuilds）、`.gitignore`（release/）
