@@ -1,5 +1,8 @@
 allowBuilds:
+  electron-winstaller: false
   esbuild: true
+overrides:
+  app-builder-lib>@electron/get: '3.1.0'
 minimumReleaseAgeExclude:
   - '@ai-sdk/gateway@4.0.179'
   - ai@7.1.18

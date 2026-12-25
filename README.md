@@ -51,9 +51,47 @@ pnpm install
 | `pnpm verify` | **本地静态与单测/构建门禁**：依次执行 `typecheck`、`test`、`build`（`finish` 门禁会运行；也可启用 `.githooks/pre-push`）。**不运行任何 Electron 真机验收**；真机矩阵见下文「全量验收入口」 |
 | `pnpm smoke` | 完整真机冒烟（`node scripts/smoke.mjs`）：隔离临时数据目录启动真实 Electron，验证启动/路由、首帧主题、CSP、preload、工作区 CRUD、真实主页与对话；对话前自动启动本机 `127.0.0.1` mock OpenAI 模型，经真实 AI SDK 运行时流式对话并清理临时配置。输出页面截图，详见「真机冒烟与截图」 |
 | `pnpm smoke:keyring` | Windows 真机凭据管理器冒烟（`node scripts/smoke-keyring.mjs`）：先运行 `pnpm build`（或 `pnpm verify`），再用 Electron 44 + `@napi-rs/keyring` 对真实 Windows Credential Manager 执行保存/读取/清除/删除探针并清理；要求 Windows 桌面会话与 Credential Manager 可用 |
+| `pnpm package:win` | 先构建再打包 Windows x64：在 `release/` 生成 NSIS 安装包、免安装 zip 与 `win-unpacked/`；详见下文「Windows 打包与安装」 |
+| `pnpm package:win:dir` | 只生成免安装目录 `release/win-unpacked/`（不生成安装包/zip） |
+| `pnpm verify:packaged` | 启动 `release/win-unpacked/study-workbench.exe`，用隔离数据验证打包后的主页、快照、本地消化 worker 与原生 keyring；可用 `node scripts/verify-packaged.mjs --exe <exe>` 验安装后的 exe |
 | `node scripts/smoke.mjs --help`、`node scripts/verify-*.mjs --help` | 查看真机冒烟/各验收入口的用法与参数；16 个入口清单与构建前置见「全量验收入口」 |
 
 `scripts/dev.mjs`、`scripts/build-main.mjs` 与 `scripts/smoke*.mjs`、`scripts/verify-*.mjs` 都是 Node ESM 入口，以仓库已安装的 Electron/依赖运行，不新增 npm 依赖；`pnpm build` 内部通过 `npm run` 串联主进程与渲染进程构建。票据状态见 `docs/agents/ticket-lifecycle.md`。
+
+## Windows 打包与安装（ticket 28）
+
+当前仅支持 **Windows x64**；安装包**未做代码签名**，也不配置自动更新。先完成 `pnpm install` 并确保 Node 22 在 PATH 中，然后：
+
+```powershell
+pnpm package:win        # 先构建，再生成 NSIS 安装包 + 免安装 zip
+pnpm package:win:dir    # 只生成 release/win-unpacked/（不生成安装包/zip）
+```
+
+产物都在 `release/`（已加入 `.gitignore`，不提交 git）：
+
+| 产物 | 说明 |
+| --- | --- |
+| `release/study-workbench-setup-0.1.0-x64.exe` | NSIS 安装包（约 151 MB）：按当前用户安装，可选安装目录，创建桌面与开始菜单快捷方式；安装目录里有 `Uninstall study-workbench.exe` |
+| `release/study-workbench-0.1.0-x64.zip` | 免安装 zip（约 191 MB）：解压后直接运行 `study-workbench.exe` |
+| `release/win-unpacked/` | 未压缩的免安装目录（`study-workbench.exe` 所在目录） |
+| `release/*.blockmap` | electron-builder 生成的更新块信息；当前未启用自动更新，可忽略 |
+
+- **版本号**来自 `package.json`（当前 `0.1.0`）；界面里的 `v1.0 · 本地优先` 是产品显示的代际标签，不决定安装包版本。
+- **默认镜像**：`scripts/package-win.mjs` 在未设置环境变量时，把 Electron 与 electron-builder 二进制下载默认指向 npmmirror，避免 GitHub 超时；如需自定义镜像，可在运行前设置 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR`。首次打包会下载约 150 MB 的 Electron 与 NSIS/7zip 工具；本机再次打包会使用缓存。
+- **安装**：双击 `study-workbench-setup-0.1.0-x64.exe` → 如出现 SmartScreen（未签名）选「更多信息 → 仍要运行」→ 选择安装目录 → 安装 → 可从桌面/开始菜单启动。
+- **卸载**：Windows 设置 → 应用，或运行安装目录里的卸载器；卸载会移除程序与快捷方式，但**保留应用数据**（`deleteAppDataOnUninstall=false`）。
+- **数据目录**：打包版与源码运行使用同一默认 `app.getPath('userData')` 数据根（本机为 `%APPDATA%\香香软软小南梁专属可爱学习大集吧\workbench-data`），安装不会迁移或清空已有数据；`STUDY_WORKBENCH_DATA_DIR` 隔离语义不变。
+- **验证打包产物**（隔离临时数据，不读写正式数据）：
+
+```powershell
+pnpm verify:packaged
+node scripts/verify-packaged.mjs --out-dir docs/evidence/ticket-28
+node scripts/verify-packaged.mjs --exe "C:\Program Files\study-workbench\study-workbench.exe"
+```
+
+验收脚本会检查：主页标题与渲染层隔离、`window.workbench.getSnapshot()`、本地 Markdown 消化（digest worker + `pdfjs-dist`/`fflate`/`fast-xml-parser`）、原生 `@napi-rs/keyring` 创建/删除临时模型配置且 `models.json` 无明文 Key；临时配置/凭据与隔离数据目录会在结束时清理。
+
+维护备注：打包配置在 `package.json` 的 `build` 字段；当前 `asar: false`（让 digest worker 与原生模块按真实文件路径加载，日志会提示 asar 警告，这是有意取舍）、`npmRebuild: false`（使用预编译原生模块）；`pnpm-workspace.yaml` 中 `allowBuilds.electron-winstaller: false`（不用 Squirrel 安装器）。`electron-builder` 锁定 `26.18.0`，并用 `pnpm-workspace.yaml` 的 overrides 把 `app-builder-lib>@electron/get` 固定到 `3.1.0`（26.18 需要其中的 `ElectronDownloadCacheMode`，pnpm 默认解析到 3.0.0 会在准备 Electron 时崩溃）。待提交应用图标源为 `build/icon.svg`，产物为 `build/icon.png` 与 `build/icon.ico`。
 
 ## 演示数据与演示路径（隔离数据）
 
