@@ -54,7 +54,7 @@ pnpm install
 | `pnpm package:win` | 先构建再打包 Windows x64：在 `release/` 生成 NSIS 安装包、免安装 zip 与 `win-unpacked/`；详见下文「Windows 打包与安装」 |
 | `pnpm package:win:dir` | 只生成免安装目录 `release/win-unpacked/`（不生成安装包/zip） |
 | `pnpm verify:packaged` | 启动 `release/win-unpacked/study-workbench.exe`，用隔离数据验证打包后的主页、快照、本地消化 worker 与原生 keyring；可用 `node scripts/verify-packaged.mjs --exe <exe>` 验安装后的 exe |
-| `node scripts/smoke.mjs --help`、`node scripts/verify-*.mjs --help` | 查看真机冒烟/各验收入口的用法与参数；16 个入口清单与构建前置见「全量验收入口」 |
+| `node scripts/smoke.mjs --help`、`node scripts/verify-*.mjs --help` | 查看真机冒烟/各验收入口的用法与参数；16 个源码运行验收入口 + 1 个打包产物入口（`scripts/verify-packaged.mjs`）的清单与构建前置见「全量验收入口」 |
 
 `scripts/dev.mjs`、`scripts/build-main.mjs` 与 `scripts/smoke*.mjs`、`scripts/verify-*.mjs` 都是 Node ESM 入口，以仓库已安装的 Electron/依赖运行，不新增 npm 依赖；`pnpm build` 内部通过 `npm run` 串联主进程与渲染进程构建。票据状态见 `docs/agents/ticket-lifecycle.md`。
 
@@ -71,15 +71,17 @@ pnpm package:win:dir    # 只生成 release/win-unpacked/（不生成安装包/z
 
 | 产物 | 说明 |
 | --- | --- |
-| `release/study-workbench-setup-0.1.0-x64.exe` | NSIS 安装包（约 151 MB）：按当前用户安装，可选安装目录，创建桌面与开始菜单快捷方式；安装目录里有 `Uninstall study-workbench.exe` |
-| `release/study-workbench-0.1.0-x64.zip` | 免安装 zip（约 191 MB）：解压后直接运行 `study-workbench.exe` |
+| `release/study-workbench-setup-0.1.0-x64.exe` | NSIS 安装包（约 145 MiB）：按当前用户安装，可选安装目录，创建桌面与开始菜单快捷方式；安装目录里有 `Uninstall study-workbench.exe` |
+| `release/study-workbench-0.1.0-x64.zip` | 免安装 zip（约 185 MiB）：解压后直接运行 `study-workbench.exe` |
 | `release/win-unpacked/` | 未压缩的免安装目录（`study-workbench.exe` 所在目录） |
 | `release/*.blockmap` | electron-builder 生成的更新块信息；当前未启用自动更新，可忽略 |
 
 - **版本号**来自 `package.json`（当前 `0.1.0`）；界面里的 `v1.0 · 本地优先` 是产品显示的代际标签，不决定安装包版本。
 - **默认镜像**：`scripts/package-win.mjs` 在未设置环境变量时，把 Electron 与 electron-builder 二进制下载默认指向 npmmirror，避免 GitHub 超时；如需自定义镜像，可在运行前设置 `ELECTRON_MIRROR` / `ELECTRON_BUILDER_BINARIES_MIRROR`。首次打包会下载约 150 MB 的 Electron 与 NSIS/7zip 工具；本机再次打包会使用缓存。
+- **打包内容**：`build.files` 只收 `dist/`、`dist-electron/`、`package.json` 与生产依赖，并递归排除依赖里的 `.ts/.tsx/.mts/.cts/.md/.mdx/.map`、`*.test.*`/`*.spec.*` 与 `docs/doc/tests/test/__tests__/__mocks__/examples/example` 目录（保留运行时必需的 `src/*.js`）；`verify-packaged.mjs` 会扫描 `resources/app` 并对上述非运行时文件断言，同时统计文件数/体积。
 - **安装**：双击 `study-workbench-setup-0.1.0-x64.exe` → 如出现 SmartScreen（未签名）选「更多信息 → 仍要运行」→ 选择安装目录 → 安装 → 可从桌面/开始菜单启动。
 - **卸载**：Windows 设置 → 应用，或运行安装目录里的卸载器；卸载会移除程序与快捷方式，但**保留应用数据**（`deleteAppDataOnUninstall=false`）。
+- **实测边界**：自动化已覆盖静默安装/卸载、`/D` 指定临时安装目录、桌面/开始菜单快捷方式创建与清理，以及安装后 exe 的启动验证；**图形向导逐屏点击、手动选择安装路径、跨版本覆盖升级尚未自动化/人工验证**，首次使用建议按上面步骤走一遍。
 - **数据目录**：打包版与源码运行使用同一默认 `app.getPath('userData')` 数据根（本机为 `%APPDATA%\香香软软小南梁专属可爱学习大集吧\workbench-data`），安装不会迁移或清空已有数据；`STUDY_WORKBENCH_DATA_DIR` 隔离语义不变。
 - **验证打包产物**（隔离临时数据，不读写正式数据）：
 
@@ -649,7 +651,7 @@ scripts/
   dev.mjs                    # 开发启动（Vite + Electron）
   smoke.mjs                  # 真机冒烟 + 截图脚本（CDP 驱动；完整模式含本机 mock 模型对话）
   smoke-keyring.mjs          # 真机 Windows 凭据管理器冒烟（Electron 44 + @napi-rs/keyring，隔离数据目录）
-  verify-*.mjs               # 16 个真机验收入口（逐项命令、参数与说明见「全量验收入口」）
+  verify-*.mjs               # 16 个源码真机验收入口 + verify-packaged.mjs 打包产物入口（逐项命令、说明见「全量验收入口」）
   lib/*-verify/              # 各验收的阶段模块、夹具、本机 mock 服务与证据收集
   lib/electron-harness.mjs   # 共用辅助库（参数解析、CDP 客户端、截图、CSP 分析、主题时间线等）
   generate-digest-fixtures.mjs # 确定性重建 tests/fixtures/digest 的薄入口（常规使用不必重生成）
@@ -691,9 +693,9 @@ docs/
 
 ### 先看：全量验收入口
 
-`pnpm verify` 只是**静态检查 + Vitest + 构建**，不是整机验收。真正的 16 个 `scripts/verify-*.mjs` 入口都需要 Windows 桌面会话与已安装的 Electron 44，使用隔离临时数据目录/空临时 profile，并由脚本启动、清理 Electron；模型相关场景使用本机 `127.0.0.1` mock/模拟服务，不需要真实厂商 API Key。`smoke-keyring.mjs` 例外地按设计对真实 Windows Credential Manager 执行保存/读取/清理/删除探针，并删除探针条目。
+`pnpm verify` 只是**静态检查 + Vitest + 构建**，不是整机验收。真正的 16 个源码 `scripts/verify-*.mjs` 入口都需要 Windows 桌面会话与已安装的 Electron 44，使用隔离临时数据目录/空临时 profile，并由脚本启动、清理 Electron；模型相关场景使用本机 `127.0.0.1` mock/模拟服务，不需要真实厂商 API Key。`smoke-keyring.mjs` 例外地按设计对真实 Windows Credential Manager 执行保存/读取/清理/删除探针，并删除探针条目。打包产物另有 1 个 `scripts/verify-packaged.mjs` 入口（启动 `release/win-unpacked` 或 `--exe` 指定的安装后 exe，同样使用隔离数据）。
 
-**2026-12-25 验收基线**：全部 16 个 `verify-*.mjs` 在最终构建上已运行完毕并 exit 0；完整 `pnpm smoke` 与 `pnpm smoke:keyring` 也已 exit 0。验收结论以各命令退出码为准，多数入口同时把结果写入刷新后的 `docs/ui/*-evidence.json` 与截图（`verify-digest-ui` / `verify-model-digest-ui` 的摘要走终端输出、截图写 `docs/ui/screenshots/`，不产出同名 evidence JSON）；验收总记录见 [docs/evidence/ticket-22/README.md](docs/evidence/ticket-22/README.md)；本文不缓存测试用例数、检查项数、耗时或逐次结果。历史专题说明位于 `docs/evidence/ticket-{10,11,13,14,15,16,18,19,21}/README.md`，只作过程资料。
+**2026-12-25 验收基线**：全部 16 个源码 `verify-*.mjs` 在最终构建上已运行完毕并 exit 0；完整 `pnpm smoke` 与 `pnpm smoke:keyring` 也已 exit 0；打包产物 `verify-packaged.mjs` 见 [docs/evidence/ticket-28/README.md](docs/evidence/ticket-28/README.md)。验收结论以各命令退出码为准，多数入口同时把结果写入刷新后的 `docs/ui/*-evidence.json` 与截图（`verify-digest-ui` / `verify-model-digest-ui` 的摘要走终端输出、截图写 `docs/ui/screenshots/`，不产出同名 evidence JSON）；ticket 22 验收总记录见 [docs/evidence/ticket-22/README.md](docs/evidence/ticket-22/README.md)；本文不缓存测试用例数、检查项数、耗时或逐次结果。历史专题说明位于 `docs/evidence/ticket-{10,11,13,14,15,16,18,19,21}/README.md`，只作过程资料。
 
 | 真机验收入口（仓库根目录运行） | 覆盖重点 | 构建参数 |
 | --- | --- | --- |

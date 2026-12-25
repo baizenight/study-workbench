@@ -1,5 +1,0 @@
-﻿打包应用真机验收：通过
-✓ 主页渲染、标题、Electron 版本与渲染层隔离
-✓ window.workbench.getSnapshot 与默认备考工作区
-✓ 打包应用内本地 Markdown 消化（digest-worker + pdfjs/fflate 等运行时依赖）
-✓ 打包应用内原生 @napi-rs/keyring 可读写，models.json 无明文 Key，配置已删除

@@ -7,7 +7,7 @@
 
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -108,6 +108,7 @@ async function main() {
     exeBytes,
     electronVersion: null,
     dataDirKept: false,
+    content: null,
     checks
   };
 
@@ -203,6 +204,34 @@ async function main() {
     const exam = snapshot.workspaces.find((workspace) => workspace.mode === 'exam');
     assert(exam && typeof exam.id === 'string', '打包应用没有默认备考工作区');
     checks.push({ name: 'window.workbench.getSnapshot 与默认备考工作区', ok: true, workspaces: snapshot.workspaces.length });
+
+    const appDir = path.join(path.dirname(options.exe), 'resources', 'app');
+    assert(existsSync(appDir), `打包应用缺少 resources/app：${appDir}`);
+    const bannedExtension = /\.(?:ts|tsx|mts|cts|md|mdx|map)$/i;
+    const bannedDirs = new Set(['docs', 'doc', 'tests', 'test', '__tests__', '__mocks__', 'examples', 'example']);
+    const appFiles = findFiles(appDir, () => true);
+    const unwanted = appFiles.filter((file) => {
+      const relative = path.relative(appDir, file).replace(/\\/g, '/');
+      if (bannedExtension.test(relative) || /\.(test|spec)\./i.test(path.basename(relative))) return true;
+      return relative.split('/').slice(0, -1).some((segment) => bannedDirs.has(segment));
+    });
+    assert(
+      unwanted.length === 0,
+      `打包内容仍含源码/测试/文档等非运行时文件：${unwanted.slice(0, 8).join(', ')}（共 ${unwanted.length} 个）`
+    );
+    const appFilesBytes = appFiles.reduce((total, file) => {
+      try {
+        return total + statSync(file).size;
+      } catch {
+        return total;
+      }
+    }, 0);
+    summary.content = { files: appFiles.length, bytes: appFilesBytes };
+    checks.push({
+      name: '打包内容递归检查：无 .ts/.tsx/.md/.mdx/.map、无 test/spec/docs 非运行时文件',
+      ok: true,
+      files: appFiles.length
+    });
 
     const markdown = '# 打包验收\n\n打包后的本地消化验证。\n\n- 第一项\n- 第二项\n\n| 列 | 值 |\n| --- | --- |\n| A | 1 |\n';
     const imported = await evaluate(
@@ -337,7 +366,13 @@ async function main() {
       }
     }
     if (options.keepData) summary.dataDirKept = true;
-    else await removeDirectory(tempRoot).catch(() => {});
+    if (options.keepData) {
+      summary.tempRoot = tempRoot;
+      summary.dataDir = dataDir;
+      summary.profileDir = profileDir;
+    } else {
+      await removeDirectory(tempRoot).catch(() => {});
+    }
   }
 
   summary.durationMs = Date.now() - startedAt;

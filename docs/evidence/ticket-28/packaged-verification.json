@@ -4,6 +4,10 @@
   "exeBytes": 246294016,
   "electronVersion": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) 香香软软小南梁专属可爱学习大集吧/0.1.0 Chrome/152.0.7977.169 Electron/44.10.2 Safari/537.36",
   "dataDirKept": false,
+  "content": {
+    "files": 5487,
+    "bytes": 121637341
+  },
   "checks": [
     {
       "name": "主页渲染、标题、Electron 版本与渲染层隔离",
@@ -15,6 +19,11 @@
       "workspaces": 1
     },
     {
+      "name": "打包内容递归检查：无 .ts/.tsx/.md/.mdx/.map、无 test/spec/docs 非运行时文件",
+      "ok": true,
+      "files": 5487
+    },
+    {
       "name": "打包应用内本地 Markdown 消化（digest-worker + pdfjs/fflate 等运行时依赖）",
       "ok": true
     },
@@ -23,5 +32,5 @@
       "ok": true
     }
   ],
-  "durationMs": 1716
+  "durationMs": 1773
 }

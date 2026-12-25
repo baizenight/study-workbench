@@ -7,39 +7,42 @@
 
 ## 结论
 
-**通过。** `pnpm package:win`（不手动设置环境变量，由 `scripts/package-win.mjs` 默认镜像）在最终代码上 exit 0；产出 NSIS 安装包、免安装 zip 与 `win-unpacked` 目录。打包后的 `win-unpacked\study-workbench.exe` 与**实际安装后的 exe** 均通过 4 项打包验收（主页/标题/渲染层隔离、快照、本地 digest worker、原生 keyring）。NSIS 静默安装 exit 0，桌面/开始菜单快捷方式创建成功，静默卸载 exit 0 且安装目录与快捷方式清理干净。
+**通过。** `pnpm package:win`（不手动设置环境变量，由 `scripts/package-win.mjs` 默认镜像）在最终代码上 exit 0；产出 NSIS 安装包、免安装 zip 与 `win-unpacked` 目录。打包后的 `win-unpacked\study-workbench.exe` 与**实际安装后的 exe** 均通过 5 项打包验收（主页/标题/渲染层隔离、快照、打包内容递归清理检查、本地 digest worker、原生 keyring）。NSIS 静默安装 exit 0，桌面/开始菜单快捷方式创建成功，静默卸载 exit 0 且安装目录与快捷方式清理干净。
 
 ## 最终产物（release/，gitignored）
 
 | 产物 | 字节数 | SHA-256 |
 | --- | --- | --- |
-| `study-workbench-setup-0.1.0-x64.exe`（NSIS 安装包） | 158,310,423 | `5c017ef5ee30773451a9472da5168673242c52d591148f9f1561590bb9c2734d` |
-| `study-workbench-0.1.0-x64.zip`（免安装版） | 200,461,585 | `b069f7035eb3fd6eb81e7464bcfed7209c3b0eee1b667831c658d1c1b6ebb4bc` |
+| `study-workbench-setup-0.1.0-x64.exe`（NSIS 安装包） | 152,440,016 | `cf975d9b73904f7ecf8cd41c773a67720c2f4bb7f129231b30c4a484a2a5c322` |
+| `study-workbench-0.1.0-x64.zip`（免安装版） | 193,588,353 | `d1c3896153c967a58416e59ec0a6b859a755277b68bfbbe09d0e32dcb943e8b2` |
 | `win-unpacked/study-workbench.exe` | 246,294,016 | （在 win-unpacked 目录内） |
 
-`release/SHA256SUMS.txt` 为最终两行标准清单（也见本目录 `SHA256SUMS.txt`）。版本来自 `package.json` 的 `0.1.0`；界面 `v1.0` 标签是产品显示名，不影响安装版本。安装包约 151 MB（MiB 计），免安装 zip 约 191 MB。
+`release/SHA256SUMS.txt` 为最终两行标准清单（也见本目录 `SHA256SUMS.txt`）。版本来自 `package.json` 的 `0.1.0`；界面 `v1.0` 标签是产品显示名，不影响安装版本。安装包约 145 MiB（152,440,016 B），免安装 zip 约 185 MiB（193,588,353 B）。
 
 ## 验证结果
 
 | 检查 | 结果 | 证据 |
 | --- | --- | --- |
 | `pnpm verify` | **exit 0**（约 103.8s） | typecheck 通过；Vitest **172 files / 2564 tests passed**；build 成功 |
-| `pnpm package:win`（不手动设镜像环境变量） | **exit 0**（约 160.9s） | 生成 NSIS `study-workbench-setup-0.1.0-x64.exe`、`study-workbench-0.1.0-x64.zip`、`win-unpacked/`、blockmap、SHA256SUMS.txt |
-| `node scripts/verify-packaged.mjs --out-dir docs/evidence/ticket-28` | **exit 0** | 4/4 检查通过；见 `packaged-verification.json`、`packaged-home.png` |
+| `pnpm package:win`（不手动设镜像环境变量，内容裁剪后最终运行） | **exit 0**（约 134.6s） | 生成 NSIS `study-workbench-setup-0.1.0-x64.exe`、`study-workbench-0.1.0-x64.zip`、`win-unpacked/`、blockmap、SHA256SUMS.txt |
+| `node scripts/verify-packaged.mjs --out-dir docs/evidence/ticket-28` | **exit 0** | 5/5 检查通过；见 `packaged-verification.json`、`packaged-home.png` |
 | NSIS 静默安装（`setup.exe /S /D=<临时目录>`） | **exit 0** | 安装出 exe、`Uninstall study-workbench.exe`、图标；桌面与开始菜单快捷方式存在 |
-| 安装后的 exe 跑 `verify-packaged.mjs --exe ...` | **exit 0** | 4/4 检查通过；终端输出保存为 `installed-verify.txt` |
+| 安装后的 exe 跑 `verify-packaged.mjs --exe ...` | **exit 0** | 5/5 检查通过；结构化结果保存为 `installed-verification.json` |
 | 静默卸载（`Uninstall study-workbench.exe /S`） | **exit 0** | 安装目录已不存在；桌面/开始菜单中与产品相关的快捷方式计数均为 0 |
 
-### 打包后真机验收的 4 项（`scripts/verify-packaged.mjs`）
+### 打包后真机验收的 5 项（`scripts/verify-packaged.mjs`）
 
 1. 打包应用能加载主页；`document.title` 包含产品名；`h1` 为「主页」；`navigator.userAgent` 为 Electron/44.10.2；渲染层不暴露 `window.require`/`window.process`。
 2. `window.workbench.getSnapshot()` 正常，默认备考工作区存在。
-3. 通过 IPC 导入 `packaged-smoke.md`，本地 **digest worker** 完成消化、状态为 `done`，`readLibraryDigest` 包含预期原文——确认 `pdfjs-dist` / `fflate` / `fast-xml-parser` 与 worker 路径在打包环境可用。
-4. 通过 `createModelConfig` 写入带临时 API Key 的模型配置（`hasApiKey:true`、默认模型正确）→ `models.json` 与数据目录扫描无明文 Key → `deleteModelConfig` 删除配置；确认打包环境中原生 **`@napi-rs/keyring`** 可加载并读写。
+3. 递归扫描 `resources/app`：不存在 `.ts/.tsx/.mts/.cts/.md/.mdx/.map` 文件、`*.test.*`/`*.spec.*` 文件，也不存在 `docs/doc/tests/test/__tests__/__mocks__/examples/example` 目录；同时记录文件数与字节数（结果：**5487 个文件 / 121,637,341 字节**）。
+4. 通过 IPC 导入 `packaged-smoke.md`，本地 **digest worker** 完成消化、状态为 `done`，`readLibraryDigest` 包含预期原文——确认 `pdfjs-dist` / `fflate` / `fast-xml-parser` 与 worker 路径在打包环境可用。
+5. 通过 `createModelConfig` 写入带临时 API Key 的模型配置（`hasApiKey:true`、默认模型正确）→ `models.json` 与数据目录扫描无明文 Key → `deleteModelConfig` 删除配置；确认打包环境中原生 **`@napi-rs/keyring`** 可加载并读写。
 
 ### 打包内容
 
-`release/win-unpacked/resources/app/` 只包含 `dist/`、`dist-electron/`、`node_modules/`、`package.json`。已核验：无 `tests/`、无 `src/`、无 README、`*.map` 数量为 0；`release/` 已加入 `.gitignore`，不提交 git。`electron-builder` 日志会提示 `asar usage is disabled`（有意取舍，见下）。
+`release/win-unpacked/resources/app/` 顶层只包含 `dist/`、`dist-electron/`、`node_modules/`、`package.json`；不含仓库源码、测试、文档。**递归**检查也已通过：无 `.ts/.tsx/.mts/.cts/.md/.mdx/.map`、无 `*.test.*`/`*.spec.*`、无 `docs/doc/tests/test/__tests__/__mocks__/examples/example` 目录，共计 **5487 个文件 / 121,637,341 字节（约 116 MiB）**。`node_modules` 中少量 `src/` 目录仍可能含运行时 JS（例如 `fast-xml-parser` 的入口就在 `src/`），这是为运行时正确性有意保留的；不是源代码文件。`release/` 已加入 `.gitignore`，不提交 git。`electron-builder` 日志会提示 `asar usage is disabled`（有意取舍，见下）。
+
+> 返工记录（独立评审 round 1 的 P1）：首次打包只排除了 `*.map`，依赖包内仍带入约 3101 个 `.ts/.tsx`、314 个 `.mdx` 与 docs/tests 文件（9305 文件 / 139.5 MB）。已在 `build.files` 增加负向规则并在 `verify-packaged.mjs` 增加递归断言；重打包后为 5487 文件 / 116.1 MB（约移除 3818 个非运行时文件 / 23.5 MB），新安装包与安装后 exe 重新验收均 5/5 通过。
 
 ## 过程中修复的问题
 
@@ -54,7 +57,7 @@
 - **无自动更新**；新版本需要重新运行 `pnpm package:win` 并手动安装覆盖（未验证跨版本覆盖升级）。
 - **仅 Windows x64**；未产出 macOS/Linux 包。
 - 安装器只做了**静默安装/卸载**实测；图形向导的逐屏点击、安装路径选择、用户取消等交互未自动化验证（配置已设置 `oneClick:false`、`allowToChangeInstallationDirectory:true`）。
-- `asar:false` 会让安装体积较大（约 151 MB 安装包 / 191 MB zip），且 electron-builder 会提示 asar 警告；这是为保证 worker/原生模块可靠加载的有意取舍，后续可评估 asar + asarUnpack 优化。
+- `asar:false` 会让安装体积较大（约 145 MiB 安装包 / 185 MiB zip），且 electron-builder 会提示 asar 警告；这是为保证 worker/原生模块可靠加载的有意取舍，后续可评估 asar + asarUnpack 优化。
 - `release/*.blockmap` 是 electron-builder 更新元数据；当前没有自动更新功能，可忽略。
 - 打包验证使用独立临时数据目录，没有读写/清空正式 `%APPDATA%\香香软软小南梁专属可爱学习大集吧\workbench-data`；正式安装后首次启动的数据目录预计与源码运行一致（由 `app.getPath('userData')` 的应用名决定），本次未单独在正式数据路径上做变更测试。
 
@@ -76,7 +79,7 @@ node scripts/verify-packaged.mjs --exe "C:\Users\<你>\AppData\Local\Programs\st
 - `docs/evidence/ticket-28/README.md`（本文件）
 - `docs/evidence/ticket-28/packaged-home.png` — 打包后应用主页截图
 - `docs/evidence/ticket-28/packaged-verification.json` — win-unpacked 真机验收结构化结果
-- `docs/evidence/ticket-28/installed-verify.txt` — 安装后 exe 的验收终端输出
+- `docs/evidence/ticket-28/installed-verification.json` — 安装后 exe 的验收结构化结果（含 exe 路径、5 项检查与内容统计）
 - `docs/evidence/ticket-28/SHA256SUMS.txt` — 最终安装包/zip 哈希
 - `build/icon.svg` / `build/icon.png` / `build/icon.ico` — 品牌图标与多尺寸 ico
 - `scripts/package-win.mjs`、`scripts/verify-packaged.mjs`、`package.json`（build 字段与脚本）、`pnpm-workspace.yaml`（overrides/allowBuilds）、`.gitignore`（release/）
