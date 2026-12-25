@@ -16,7 +16,12 @@ import {
   type RetrievalTurn
 } from './reference-retrieval';
 import { describeError } from './error-utils';
-import { libraryListFailedError, ReferenceRetrievalError, referenceNotFoundError } from './reference-errors';
+import {
+  attachmentReferenceNotFoundError,
+  libraryListFailedError,
+  ReferenceRetrievalError,
+  referenceNotFoundError
+} from './reference-errors';
 import { isLibrarySearchEnabled } from './tool-permissions';
 import type { ChatAttachmentStore } from './attachment-store';
 import { runDigestWorker } from './digest/worker/client';
@@ -72,7 +77,7 @@ export class MaterialRetrievalCoordinator {
       const byId = new Map(input.attachments.map((attachment) => [attachment.id, attachment]));
       for (const focus of extra.attachmentFocus) {
         const attachment = byId.get(focus.entryId);
-        if (!attachment) throw referenceNotFoundError();
+        if (!attachment) throw attachmentReferenceNotFoundError();
         let text: string | null = null;
         if (attachment.kind === 'text') {
           if (!this.input.attachmentStore) {

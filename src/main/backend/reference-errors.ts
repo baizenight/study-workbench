@@ -21,6 +21,10 @@ export function referenceNotFoundError(): ReferenceRetrievalError {
   return new ReferenceRetrievalError('reference-not-found', '引用的资料不存在');
 }
 
+export function attachmentReferenceNotFoundError(): ReferenceRetrievalError {
+  return new ReferenceRetrievalError('attachment-not-found', '引用的附件不存在');
+}
+
 export function libraryListFailedError(error: unknown): ReferenceRetrievalError {
   return new ReferenceRetrievalError(
     'library-list-failed',

@@ -327,6 +327,95 @@ describe('显式引用附件资料与出处（ticket 19）', () => {
     await finishCall(h, 0, '普通回答。');
   });
 
+  it.each([
+    ['请参考@notes.txt回答', true],
+    ['@notes.txt的薄弱点是什么？', true],
+    ['a@notes.txt', false],
+    ['不要用 @notes.txt\n@notes.txt 是什么？', true]
+  ])('显式附件提及按边界和分句作用域解析：%s', async (content, attachmentMention) => {
+    const workspaceRoot = await makeTempDir();
+    const store = createStore(async () => workspaceRoot, createCounter('att'));
+    const resolveDossier = vi.fn(async () => '档案秘密');
+    const h = trackHarness(createTicket19Harness({
+      attachmentStore: store,
+      resolveDossier,
+      resolvePreset: presetResolver(),
+      makeId: createCounter('msg')
+    }));
+    const threadId = await createThread(h);
+    await h.service.sendMessage({
+      ...EXAM_SCOPE,
+      threadId,
+      content,
+      attachments: [{ name: 'notes.txt', mimeType: 'text/plain', bytes: TEXT_BYTES }]
+    });
+
+    const call = await h.runtime.waitForCall(0);
+    expect(Boolean(findLibraryTool(call.request))).toBe(attachmentMention);
+    expect(resolveDossier).not.toHaveBeenCalled();
+    if (attachmentMention) {
+      const tool = findLibraryTool(call.request)!;
+      const result = await runLibrarySearch(tool, { query: '薄弱点' });
+      expect(result.sources.map((source) => source.entryId)).toEqual(['att_1']);
+    }
+    await finishCall(h, 0, '已检查。');
+  });
+
+  it('同名附件与学习档案按具体 token 独立聚焦', async () => {
+    const workspaceRoot = await makeTempDir();
+    const store = createStore(async () => workspaceRoot, createCounter('att'));
+    const resolveDossier = vi.fn(async () => '# 学习档案\n\n档案中的链式法则');
+    const h = trackHarness(createTicket19Harness({
+      attachmentStore: store,
+      resolveDossier,
+      resolvePreset: presetResolver(),
+      makeId: createCounter('msg')
+    }));
+    const threadId = await createThread(h);
+    await h.service.sendMessage({
+      ...EXAM_SCOPE,
+      threadId,
+      content: '请比较@学习档案.md 与《学习档案》',
+      attachments: [{
+        name: '学习档案.md',
+        mimeType: 'text/plain',
+        bytes: new TextEncoder().encode('附件中的学习计划')
+      }]
+    });
+
+    const call = await h.runtime.waitForCall(0);
+    expect(resolveDossier).toHaveBeenCalledTimes(1);
+    const tool = findLibraryTool(call.request);
+    expect(tool).toBeDefined();
+    const result = await runLibrarySearch(tool!, { query: '' });
+    expect(result.sources.map((source) => source.entryId).sort()).toEqual(['att_1', 'dossier']);
+    await finishCall(h, 0, '两处内容不同。');
+  });
+
+  it('无扩展名同名附件使用 @名称，档案仍可用《学习档案》单独引用', async () => {
+    const workspaceRoot = await makeTempDir();
+    const store = createStore(async () => workspaceRoot, createCounter('att'));
+    const resolveDossier = vi.fn(async () => '# 学习档案\n\n档案正文');
+    const h = trackHarness(createTicket19Harness({
+      attachmentStore: store,
+      resolveDossier,
+      resolvePreset: presetResolver(),
+      makeId: createCounter('msg')
+    }));
+    const threadId = await createThread(h);
+    await h.service.sendMessage({
+      ...EXAM_SCOPE,
+      threadId,
+      content: '请读取@学习档案并比较《学习档案》',
+      attachments: [{ name: '学习档案', mimeType: 'text/plain', bytes: TEXT_BYTES }]
+    });
+    const call = await h.runtime.waitForCall(0);
+    expect(resolveDossier).toHaveBeenCalledTimes(1);
+    const result = await runLibrarySearch(findLibraryTool(call.request)!, { query: '' });
+    expect(result.sources.map((source) => source.entryId).sort()).toEqual(['att_1', 'dossier']);
+    await finishCall(h, 0, '两份内容已比较。');
+  });
+
   it('预设关闭 library-search 时：不列出资料库、不注册检索工具、不追加引用规则与出处', async () => {
     const workspaceRoot = await makeTempDir();
     const store = createStore(async () => workspaceRoot, createCounter('att'));

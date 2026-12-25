@@ -340,7 +340,7 @@ pnpm install
 - 备考工作区 `WorkspacePage` + `ChatPanel` 采用 Codex 式布局：中栏顶部展示当前工作区名称/备考模式与线程标题，右上角提供右栏折叠按钮（`aria-expanded` / `aria-controls`）折叠/展开空壳右栏容器（真实文件列表归 17）；折叠/展开与切换不丢失对话草稿与消息状态。
 - 消息流复用共享 `SafeMarkdown` 渲染 Markdown 标题、列表、表格、代码块、引用与行内 `$...$` / 块级 `$$...$$` 公式；公式由本地打包 `katex@0.19.1` 真实排版为 `.katex` / `.katex-display` 结构，保留 `role="math"` 与 `aria-label`，原始 HTML 只显示为文本、不执行脚本，链接不生成可导航 `href`，不发起网络请求；流式输出、停止、重试期间持续按同一安全管道渲染且不显示未解析 `$`。
 - 公式安全与降级：`MATH_LIMITS`（单条 ≤ 2000 字符、每文档 ≤ 200 条 / 总长 ≤ 20000 字符、宏展开 ≤ 1000、尺寸上限 20em）与 `MATH_LIMIT_NOTICES`；无效 LaTeX、超长公式或超预算公式显示可读 `.library-md-math-fallback` 提示，不崩溃、不把裸源码当作正常公式误导用户。
-- Composer：`+` 附件入口支持图片、TXT/MD、PDF 文字层与 PPTX，拖拽和 paste 事件可添加待发送附件；真实预设选择器（`aria-label="预设选择"`，来自预设库，切换即时生效且保留上下文，生成中/无线程时禁用）、真实模型选择器与发送/停止按钮；发送行为、流式/停止/重试与线程持久化保持 03a 契约不变，预设提示词/输出约束/工具权限与默认模型覆盖见「预设系统与管理（ticket 04）」。
+- Composer：`+` 附件入口支持图片、TXT/MD、PDF 文字层与 PPTX；拖拽和 paste 添加附件由 renderer 的 jsdom 合成事件测试覆盖，真实 Electron 验收验证点击 `+` 后选择/发送流程，未覆盖操作系统文件拖入或系统剪贴板；真实预设选择器（`aria-label="预设选择"`，来自预设库，切换即时生效且保留上下文，生成中/无线程时禁用）、真实模型选择器与发送/停止按钮；发送行为、流式/停止/重试与线程持久化保持 03a 契约不变，预设提示词/输出约束/工具权限与默认模型覆盖见「预设系统与管理（ticket 04）」。
 - 线程管理入口：工作区线程标题旁提供重命名/删除按钮，侧边栏同步展示真实线程列表并支持新建/切换/内联重命名/删除，重命名/删除与侧边栏状态一致。
 - 验证与证据：行为测试见 `tests/renderer/chat-rendering.test.tsx`（真实 `.katex` DOM、流式/停止/重试）、`tests/renderer/safe-markdown.test.tsx`（真实排版、XSS、无 fetch/XHR 网络）与 `tests/renderer/safe-markdown-limits.test.tsx`（无效/超长/超预算公式降级、深度/节点/扫描预算）；真机 Electron 1512×982 暗/亮截图 `docs/ui/screenshots/chat-markdown-dark-1512x982.png` / `chat-markdown-light-1512x982.png` 与证据 `docs/ui/chat-markdown-evidence.json` 由 `node scripts/verify-chat-markdown-ui.mjs` 生成，记录真实 `.katex` / 字体 / 可见性 / 滚动与零外部请求。
 

@@ -1,9 +1,9 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-24T13:44:20.073Z",
-  "durationMs": 14383,
+  "generatedAt": "2026-12-25T03:02:38.318Z",
+  "durationMs": 6137,
   "script": "scripts/verify-ticket19-ui.mjs",
-  "command": "node scripts/verify-ticket19-ui.mjs --json",
+  "command": "node scripts/verify-ticket19-ui.mjs --skip-build --json",
   "viewport": {
     "width": 1512,
     "height": 982,
@@ -83,7 +83,7 @@
     "hasImageContentPart": true,
     "bodyContainsImageUrlOrBase64": true,
     "persistedAttachment": {
-      "id": "ff395c0b-674c-43fb-ba36-17388316f713",
+      "id": "e318f420-0bc1-490f-875f-9b4227725c33",
       "name": "screenshot.png",
       "mimeType": "image/png",
       "size": 68,
@@ -132,7 +132,7 @@
   },
   "network": {
     "requests": [
-      "blob:file:///73f28e72-0b2b-474d-94d9-90a14812bcf5",
+      "blob:file:///cfbac4ed-a028-41ad-bffc-83ffaebe4dfc",
       "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/19-attachments-mentions-and-dossier/dist/renderer/assets/index-CLI-RbEq.css",
       "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/19-attachments-mentions-and-dossier/dist/renderer/assets/index-cN8qWZ-c.js",
       "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/19-attachments-mentions-and-dossier/dist/renderer/index.html"

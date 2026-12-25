@@ -6,9 +6,10 @@ import {
 } from '../../shared/chat';
 import type { LibraryEntry } from '../../shared/library';
 import { normalizeLocatorKey } from '../../shared/reference-segments';
-import { ReferenceRetrievalError } from './reference-errors';
+import { WORKSPACE_DOSSIER_FILE } from '../../shared/workspace-files';
+import { findExplicitReferenceMentions } from './explicit-reference-mentions';
+import { attachmentReferenceNotFoundError, ReferenceRetrievalError } from './reference-errors';
 import type { ReferenceFocus } from './reference-trigger';
-import { hasNegatedMentionSuffix, isNegatedMentionPrefix } from './reference-trigger-model';
 
 export interface FocusedMaterial {
   entry: LibraryEntry;
@@ -18,51 +19,6 @@ export interface FocusedMaterial {
 export interface ExtraReferenceFocus {
   attachmentFocus: ReferenceFocus[];
   dossierFocus: ReferenceFocus | null;
-}
-
-export function attachmentReferenceNotFoundError(): ReferenceRetrievalError {
-  return new ReferenceRetrievalError('attachment-not-found', '引用的附件不存在');
-}
-
-function explicitMentions(content: string, name: string): boolean {
-  const lower = content.toLowerCase();
-  const target = name.trim().toLowerCase();
-  if (!target) return false;
-  for (const token of [`@${target}`, `《${target}》`]) {
-    let from = 0;
-    for (;;) {
-      const index = lower.indexOf(token, from);
-      if (index < 0) break;
-      const end = index + token.length;
-      const prefix = content.slice(0, index);
-      const suffix = content.slice(end);
-      const clauseStart = Math.max(
-        prefix.lastIndexOf('，'),
-        prefix.lastIndexOf(','),
-        prefix.lastIndexOf('。'),
-        prefix.lastIndexOf(';'),
-        prefix.lastIndexOf('；'),
-        prefix.lastIndexOf('！'),
-        prefix.lastIndexOf('!'),
-        prefix.lastIndexOf('？'),
-        prefix.lastIndexOf('?')
-      );
-      const scopedPrefix = prefix.slice(clauseStart + 1);
-      const clauseEnd = suffix.search(/[，,。；;！!？?]/u);
-      const scopedSuffix = clauseEnd < 0 ? suffix : suffix.slice(0, clauseEnd);
-      const next = content[end];
-      const bounded = token.startsWith('@')
-        ? next === undefined || /[\s，。；！？,!?;:：、)）】\]}]/u.test(next)
-        : true;
-      if (
-        bounded &&
-        !isNegatedMentionPrefix(scopedPrefix) &&
-        !hasNegatedMentionSuffix(scopedSuffix)
-      ) return true;
-      from = end;
-    }
-  }
-  return false;
 }
 
 function pushLocator(locators: string[], locator: string | undefined): void {
@@ -108,15 +64,31 @@ export function detectExtraReferenceFocus(
     }
   }
 
-  for (const attachment of attachments) {
-    if (explicitMentions(content, attachment.name)) touchAttachment(attachment.id);
+  const mentions = findExplicitReferenceMentions(content, [
+    ...attachments.map((attachment) => attachment.name),
+    DOSSIER_REFERENCE_TITLE,
+    WORKSPACE_DOSSIER_FILE
+  ]);
+  for (const mention of mentions) {
+    if (
+      mention.kind === 'quoted' &&
+      mention.name.toLowerCase() === DOSSIER_REFERENCE_TITLE.toLowerCase()
+    ) {
+      touchDossier();
+      continue;
+    }
+    const matchingAttachments = attachments.filter(
+      (attachment) => attachment.name.toLowerCase() === mention.name.toLowerCase()
+    );
+    if (matchingAttachments.length > 0) {
+      for (const attachment of matchingAttachments) touchAttachment(attachment.id);
+      continue;
+    }
+    if (
+      mention.name.toLowerCase() === DOSSIER_REFERENCE_TITLE.toLowerCase() ||
+      mention.name.toLowerCase() === WORKSPACE_DOSSIER_FILE.toLowerCase()
+    ) touchDossier();
   }
-  const mentionsDossier = explicitMentions(content, DOSSIER_REFERENCE_TITLE);
-  const mentionsSameNamedAttachment = attachments.some(
-    (attachment) => attachment.name.toLowerCase() === '学习档案.md' &&
-      (content.includes('@学习档案.md') || content.includes('《学习档案.md》'))
-  );
-  if (mentionsDossier && !mentionsSameNamedAttachment) touchDossier();
 
   return {
     attachmentFocus: attachmentOrder.map((entryId) => ({
