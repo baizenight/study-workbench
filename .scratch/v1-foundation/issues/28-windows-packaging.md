@@ -1,0 +1,29 @@
+# 28: Windows 安装包与便携版打包
+
+**What to build:** 为 v1 桌面应用增加可复现的 Windows x64 分发能力：使用 electron-builder 精确锁定版本，配置应用元数据/品牌图标/打包文件清单，新增 `pnpm package:win`，产出 **NSIS 安装包**与**免安装目录（zip）**。打包后的应用必须能正常启动并保核心功能（含本地消化 worker、`@napi-rs/keyring` 原生模块与现有用户数据目录语义）。补充 README 的打包、安装、卸载与限制说明（未签名/SmartScreen 提醒、无自动更新、仅 Windows x64）。`release/` 产物不提交 git。业务功能、数据 schema、IPC 契约与安全边界不变。
+
+**Blocked by:** none
+
+**Status:** ready-for-agent
+
+## Testing Decisions
+
+- `pnpm verify` 保持通过；新增打包脚本/配置不改变现有启动、测试与真机验收。
+- `pnpm package:win` 可重复执行并 exit 0，在 `release/` 生成 NSIS 安装包、`win-unpacked/` 及免安装 zip；产物带正确应用图标、产品名/版本与可执行文件。
+- 以隔离临时 `STUDY_WORKBENCH_DATA_DIR` + 临时 Chromium profile 启动打包后的 exe，验证 electron 窗口加载主页、`window.workbench.getSnapshot()` 正常、应用可创建/读取隔离数据；验证本地 TXT/MD 消化（digest worker）在打包环境成功；验证原生 keyring 可加载（如创建带 API Key 的模型配置并 `hasApiKey:true`）。
+- 实际运行 NSIS 安装器到临时目录/临时测试副本并验证安装后的 exe 可启动；卸载器可清理；不写正式用户数据、不残留探针凭据。若无法无交互验证安装/卸载，须记录实际执行范围与原因。
+- 检查打包内容不含源码、测试、文档或 devDependencies 的无关冗余；不包含真实 API Key/构建临时文件。
+
+## Out of Scope
+
+- 不做代码签名、不配置自动更新、不发布公开下载页、不产出 macOS/Linux 包。
+- 不改业务 UI/功能/数据 schema/依赖版本（除新增精确锁定的打包 devDependency 与必要图标生成资产）。
+- 不改变正式数据目录位置与现有 `STUDY_WORKBENCH_DATA_DIR` 语义；不把安装包或 `release/` 产物提交 git。
+
+## 验收标准
+
+- [ ] electron-builder 精确锁定；`pnpm package:win` 能从干净构建产出 Windows x64 NSIS 安装包与免安装 zip，脚本可重复运行
+- [ ] 应用图标、产品名、版本与安装/卸载元数据正确；安装包可按用户选择目录安装并可卸载
+- [ ] 打包后的免安装 exe 与安装后的 exe 均可启动，主页与核心 IPC 正常；本地 digest worker 与原生 keyring 在打包环境可用
+- [ ] 打包体积/内容做清理（不打包源码、测试、docs、映射等无关文件；仅保留运行时必要文件），README 补充使用、安装/卸载、未签名与无自动更新限制
+- [ ] `pnpm verify` 通过；release/ 加入忽略；施工分支提交带 `(ticket 28)`；票文件未改
