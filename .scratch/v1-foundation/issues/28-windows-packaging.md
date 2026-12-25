@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** in-progress
+**Status:** in-review
 
 ## Testing Decisions
 
@@ -27,3 +27,14 @@
 - [ ] 打包后的免安装 exe 与安装后的 exe 均可启动，主页与核心 IPC 正常；本地 digest worker 与原生 keyring 在打包环境可用
 - [ ] 打包体积/内容做清理（不打包源码、测试、docs、映射等无关文件；仅保留运行时必要文件），README 补充使用、安装/卸载、未签名与无自动更新限制
 - [ ] `pnpm verify` 通过；release/ 加入忽略；施工分支提交带 `(ticket 28)`；票文件未改
+
+## Comments
+
+### 2026-12-25 送审（round 1）
+
+- 分支 `ticket/28-windows-packaging`；施工提交 `deca128`（实现 `5d3ff09` + 输出证据改名 `deca128`）。
+- 最终打包（`pnpm package:win`，不手动设环境变量）exit 0，约 161s：`release/study-workbench-setup-0.1.0-x64.exe`（158,310,423 B，SHA-256 `5c017ef5…`）、`release/study-workbench-0.1.0-x64.zip`（200,461,585 B，SHA-256 `b069f703…`）、`release/win-unpacked/` 与 `SHA256SUMS.txt`。
+- 验证：`pnpm verify` exit 0（172 文件 / 2564 用例 + build）；`scripts/verify-packaged.mjs` 对 win-unpacked 与**安装后的 exe** 均 4/4 通过（主页/标题/Electron 44.10.2、getSnapshot、本地 digest worker、原生 keyring 创建/删除配置且 models.json 无明文 Key）；NSIS 静默安装 exit 0、桌面/开始菜单快捷方式创建、静默卸载 exit 0 且安装目录与快捷方式清零；`resources/app` 只含 dist、dist-electron、node_modules、package.json，无 tests/src/README/maps。
+- 关键修复：`pnpm-workspace.yaml` override `app-builder-lib>@electron/get: 3.1.0`（26.18 需要新枚举；3.0.0 崩溃）；`scripts/package-win.mjs` 默认 npmmirror 镜像（GitHub 下载超时）；`allowBuilds.electron-winstaller: false`（未用 Squirrel）；`asar:false` + `npmRebuild:false` 让 digest worker/原生 keyring 可靠加载；`build/` 品牌图标与 README「Windows 打包与安装」章节。
+- 验收记录：`docs/evidence/ticket-28/README.md`、`packaged-verification.json`、`packaged-home.png`、`installed-verify.txt`、`SHA256SUMS.txt`。
+- 已知限制：未代码签名（SmartScreen）、无自动更新、仅 Windows x64、安装器只实测静默安装/卸载（未逐屏点图形向导、未测覆盖升级）；详见验收记录。
