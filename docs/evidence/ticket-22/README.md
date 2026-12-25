@@ -183,7 +183,7 @@ node scripts/smoke-keyring.mjs
 已记录但不阻断验收的次要观察（未在本票扩大范围修改，纳入后续 backlog）：
 
 - 部分局部加载态与空态同时出现（如侧栏线程/预设列表）；“引用资料”弹窗的焦点陷阱/Escape 与分段读取失败重试不完整；无模型引导只按配置数为 0 判定（有配置但 Key 失效时由后端给可读错误）。
-- 独立评审 P2：`smoke.mjs` 的临时模型删除与 mock 关闭结果未显式断言（失败时会被吞；本次实跑干净）；`AppErrorBoundary` 兜底页没有自定义标题栏窗口控制（无边框窗口只能 Alt+F4 或重新载入）；`ArtifactPanel` 局部 boundary 缺直接抛错用例；`presets`/`skills` 真机截图中的主页灵感卡会出现通用 mock 返回非预期响应导致的红色提示（是脚本夹具噪音，不是产品缺陷；灵感专门验收 `verify-inspiration-ui` 11/11 通过）。
+- 独立评审 P2：`smoke.mjs` 的临时模型删除与 mock 关闭结果未显式断言（失败时会被吞；本次实跑干净）；`AppErrorBoundary` 兜底页没有自定义标题栏窗口控制（无边框窗口只能 Alt+F4 或重新载入）；`ArtifactPanel` 局部 boundary 缺直接抛错用例；`verify-presets-ui` 的主页截图中的灵感卡会出现通用 mock 返回非预期响应导致的红色提示（是脚本夹具噪音，不是产品缺陷；灵感专门验收 `verify-inspiration-ui` 11/11 通过）；`verify-skills-ui` 运行期间也会向通用 mock 发出额外灵感请求，但其三张截图不含主页、未留下主页红提示截图。
 
 ## 5. 已知限制与未验证项
 
