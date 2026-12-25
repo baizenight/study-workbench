@@ -4,7 +4,7 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；03b：工作界面渲染与布局骨架；03c：真实运行时与模型切换；13：本地消化（TXT/MD、PDF 文字层、PPTX）；15：显式引用检索与出处；18：Markdown 编辑与渲染
 
-**Status:** in-review
+**Status:** needs-rework
 
 - [ ] 输入框可经 `+` 入口添加附件、拖拽文件/截图、粘贴截图/文本；附件随消息发送并持久化
 - [ ] 图片附件可被支持多模态的模型理解（mock 请求验证包含图片内容）
@@ -48,3 +48,37 @@ Standards
 - 显式 `@附件名` 仅匹配本轮 `savedAttachments`，后续轮次静默无效；选择器不列附件；`reference-segments.ts:41-49,68-86` 遇到学习档案含 `> 第 N 页`/`## 第 N 页幻灯片` 时可能误判为结构化消化产物并丢弃前文。
 - 渲染层测试缺口：8MB 总上限、对象 URL 清理、仅正文为空时的真实 UI 发送、paste `items` 回退、纯文本粘贴、拖拽 `dragOver/preventDefault`、真实 AI SDK 文本附件请求体；渲染小项：`+` 由纯文本替换既有 `<Icon name="plus">`、`attachmentError` 优先级掩盖其他错误且发送/移除后不清理、每次 dragover 都 setState、`addAttachmentFiles` 串行 `arrayBuffer` 并为 Blob 再复制一份字节。
 - 测试夹具重复：`tests/helpers/ticket19-chat-harness.ts` 复制 `createChatHarness`，`ticket19-fixtures.ts` 重复 `startServer`/`openAiStream`/`libraryEntry`，建议并入共享 harness/helper 并去掉票号前缀。
+
+### 2026-12-25 第 2 轮审核（PM）
+
+- 审核快照：Base `45a86e32ca8d7de0932bfd087b45930c8c957f53` / Head `f96d86126ace360241c3447e343143f94b0432e1`（Tree `efc0e3411ddea798a837ca944ef88fd38b127991`）
+- 结论：**需要返工（needs-rework）** — Spec 不通过，Standards 不通过。本轮为第 2 轮阻塞返工（按流程为最后一轮阻塞返工）；本轮只修 P1，P2 仅记录 backlog，不混入返工。
+- 已核实：`pnpm verify` 通过（实际 170 个测试文件 / 2553 个用例，107.82s；AI SDK `AISDK_DEP_IMAGE_CONTENT_PART` 弃用警告仍在）；`node scripts/verify-ticket19-ui.mjs --skip-build --json` 退出码 0（5/5 项，3 张截图，mockModelRequests 7，诊断为空，Electron 退出码 0）；3 张截图字节数与 SHA-256 与 `docs/ui/ticket19-evidence.json` 一致，已人工查看截图确认无原生「选择文件」控件；工作树干净，分支未改票文件/锁文件/依赖，无硬编码颜色，无票外功能夹带。
+- 第 1 轮 P1 已关闭：1（`src/renderer/styles/app.css:43` 定义 `.visually-hidden`，截图已重生成）；2（文本附件不内联，显式引用首步强制 `library_search`，经 `untrusted` 工具结果并由 `finalizeAnswer` 补出处；真实 AI SDK 请求体与历史附件不重放均有测试）；3（支持 PDF/PPTX 经票 13 `runDigestWorker` 解析并带定位/出处；1MB 上限转 P2）；4（`deleteThread` 清理附件，失败记 warning，测试覆盖）；7（单一 `committed` 标记 + finally 清理，测试断言恰好清理 1 次）；9（`usePendingAttachments` 管理对象 URL 生命周期、异步 generation、切工作区/卸载回收，统一禁用门控，revoke 断言完备）；10（脚本拆为薄入口 + `scripts/lib/ticket19-verify/` 模块并复用既有 harness；真实点击 `+` 拦截选择框，证据字段来自真实请求/回答）。第 6 项脚本与证据字段证据已修，README/自审表有残留（见 P1-3）。
+
+#### P1（阻塞，本轮返工范围）
+
+1. **显式提及解析仍未按 15 规则统一，边界/作用域/同名冲突仍有错漏（第 1 轮 #5/#8 残留）**
+   - `material-references.ts:27-66` 仍是自建简化匹配，只复用了两个否定 helper，未复用 `reference-trigger-model.ts:251-287` 的 `splitClauses`/`analyzeClauses`，与 `reference-trigger.ts:87-118` 的显式匹配各一套。后果：`不要用 @notes.txt\n@notes.txt 是什么？` 第二行正向提及会被上一行否定作用域误判为否定（未按换行/转折分句）；`请参考@notes.txt回答` / `@notes.txt的薄弱点` 因 `:53-56` 要求 `@` token 后紧跟空白/标点而漏判；`a@notes.txt` 又无前边界约束会误注入。
+   - `material-references.ts:114-119` 的 `mentionsSameNamedAttachment` 用裸 `content.includes('@学习档案.md')` 全局压掉档案：正文同时出现 `@学习档案.md` 与 `《学习档案》`（或正向 `@学习档案`）时会丢掉学习档案引用；附件名恰为 `学习档案`（无 `.md`）时仍会同时命中附件与档案。
+   - 要求：抽出共享的显式 `@名称`/`《名称》` 提及解析（复用 15 的 `splitClauses`、否定/作用域与词边界；`@` 前排除邮箱/单词内 `@` 等前边界，后边界按文件名扩展名/非名称字符处理以支持中文紧跟；分句覆盖换行与转折），供 `detectReferenceTrigger` 与 `detectExtraReferenceFocus` 共用；删除 `mentionsSameNamedAttachment` 全局 includes 补丁，改为基于解析出的具体 token 区分附件名与档案名，并复用 `WORKSPACE_DOSSIER_FILE`。
+   - 必补测试（断言真实聚焦/检索/引用结果，不只测 helper）：
+     - `请参考@notes.txt回答` 或 `@notes.txt的薄弱点` 正向触发附件；
+     - `a@notes.txt`、`请比较 @notes.txt.bak 与其他内容` 不触发；
+     - `不要用 @notes.txt\n@notes.txt 是什么？` 第二行触发、第一行不触发；
+     - 正文同时含 `@学习档案.md` 与 `《学习档案》` 时两者都正确聚焦（附件 + 档案），仅 `@学习档案.md` 时只触发附件；
+     - 附件名 `学习档案` 与档案同时存在时的歧义规则（明确并测试，不能双触发或静默吞掉）。
+
+2. **附件缺失错误码仍未统一（第 1 轮 #8 残留）**
+   - `material-retrieval.ts:75` `if (!attachment) throw referenceNotFoundError()` 仍抛通用 `reference-not-found`（`reference-errors.ts:20-22`），与 `material-references.ts:23-25` 的 `attachment-not-found`（引用的附件不存在）及 README 第 9 行口径不一致。
+   - 要求：统一使用 `attachmentReferenceNotFoundError`（或删除不可达分支并证明不可达）；把工厂收拢到 `reference-errors.ts` 或保持单一来源；补/确认对应测试。
+
+3. **README 与自审表仍未与真实断言一致（第 1 轮 #6 残留）**
+   - `docs/evidence/ticket-19/README.md:31-35` 分文件用例数/行数过期：实际 `chat-attachments.test.ts` 为 12 用例/588 行；`chat-attachment-references.test.ts` 为 9 个 `it` + `it.each` 5 = 14 个执行用例/438 行；`chat-dossier-references.test.ts` 为 9 用例/465 行；renderer 为 7 个 it/it.each 声明、8 个执行结果/433 行。第 35 行仍写“请求携带字节”（实际只有图片字节，文本附件已不内联）；第 7 行仍指向 `ChatProvider.tsx` 的 `addAttachmentFiles`（现已移至 `usePendingAttachments.ts`）；第 58 行“系统剪贴板 paste 由 renderer 测试覆盖”应如实写为 jsdom 合成事件级覆盖。
+   - `README.md:67,69,71` 自审状态写成“以专项测试结果为准”，`:76` P1 写“以本轮代码与专项测试结果为准，真机覆盖限制见上文”是空话；需逐项写明“已实现/已修复 + 具体测试名或证据”，并更新已过期行号。`:83` 脚本清单需补全 `scripts/lib/ticket19-verify/` 下的 browser/cli/evidence/pipeline/screenshots/mock-openai 模块。更新后重跑必要检查，保证所有数字与描述与真实一致。
+
+#### P2（非阻塞，记录 backlog，不混入本轮返工）
+
+- PDF/PPTX 仍按 `MAX_TEXT_ATTACHMENT_BYTES = 1MB` 限制（`src/shared/attachments.ts:10,88-90`），票 13 资料库上限为 50MB（`src/shared/library-limits.ts:9`），UI chip 也显示为“文本”；需产品决定是否放宽并在 README 写明上限。
+- 后续轮次不再携带历史图片（`chat-service.ts:387,458`），多轮追问旧图不可用；历史附件仍不可在后续轮次 `@` 引用；强制 `toolChoice=library_search`（`ai-sdk-agent-runtime.ts:375-382`）对不支持强制工具选择的兼容端点有风险。
+- `chat-state-store.ts:122-123` 在 `repository.write` 成功后若 `assertAlive` 抛错会清理已落盘附件；PDF/PPTX 判断在 `material-retrieval.ts:83-100` 与 `material-references.ts:156-158` 重复且依据不一致；`ai-sdk-agent-runtime.ts:375,379` 硬编码 `library_search` 未用共享常量；`ChatService`（约 770 行）/`ChatProvider`/`ChatPanel` 仍偏大；renderer 测试存在 React `act` 警告；`attachmentError` 优先级与清理小项；`tests/helpers/ticket19-*` 夹具重复未并入共享 helper。
