@@ -4,7 +4,7 @@
 
 **Blocked by:** 08：白噪音；10：每日灵感；11：主页（控制台）；14：模型驱动的消化（扫描 PDF OCR、图片、音视频）；15：显式引用检索与出处；16：绘图与产物文件；17：右侧边栏与实时文件查看；18：Markdown 编辑与渲染；19：附件、@ 引用与学习档案；20：探索模式骨架与预留接口；21：数据管理与备份
 
-**Status:** in-review
+**Status:** ready-to-merge
 
 - [ ] 按 spec §1–§5 逐条核对并记录通过/未通过与证据
 - [ ] 关键用户路径端到端走通，结果记录在案
@@ -22,3 +22,5 @@
 - 验收记录：`docs/evidence/ticket-22/README.md`（spec §1–§5 逐条矩阵、跨票关键路径、修复记录、已知限制）与同目录 `verification-summary.json`。README 已按当前实现重写，含全量验收入口、演示数据隔离路径与已知限制；`docs/ui/` 证据与截图已在最终构建刷新。
 - 修复：`verify-digest-ui` 旧 LaTeX `textContent` 断言改为同时读取 `aria-label`；`verify-presets-ui` 旧「置顶禁用」断言改为可点击，并增加 mock 轮次编号/聊天请求过滤（不改变 chat-model 既有契约）；`smoke.mjs` 完整模式用本机 mock 模型经真实 AI SDK 对话并在重启前清理；`smoke-keyring.mjs` 用共享 `buildElectronEnv` 剔除 `ELECTRON_RUN_AS_NODE`、补 `onChatStream`/`onWorkspaceFilesChanged` API 键；UI 修复无工作区「占位页面」徽标、整窗 `AppErrorBoundary` 与产物局部渲染兜底、数据位置读取失败假加载态、白噪音加载失败空态；已补回归测试。
 - 独立双轴评审：**Spec PASS / Standards PASS**。非阻塞 P2 建议已记录在验收记录 §4 作为 backlog（smoke 清理结果断言、ArtifactPanel 局部 boundary 直接用例、兜底页标题栏窗口控制、presets/skills 夹具 mock 灵感噪音等）。请 PM 复核并 approve。
+
+<!-- workflow-approval: {"Version":1,"Round":1,"Decision":"approved","Ticket":"22","ReviewedHead":"8a3fd1fb3f957f55a60a200e7ac384286efaeecc","ReviewedBase":"30edeeeed5511990368000e50ae1a4ef9b69d8f8","Reviewer":"DeepSeek Harness lead (PM self-review and independent subagent review)","Evidence":"D:\\A资源\\AI智能开发\\review-records\\ticket22-round1-review.md","EvidenceHash":"fcd287dbb20294b30ee00703c1d86a7ec836535048c152c7cfa463ccb523e4c0","SpecDecision":"PASS","StandardsDecision":"PASS","SkipReason":null,"SkipApprovedBy":null,"SkipFollowUp":null,"SkipExpiresUtc":null,"SpecHash":"872602794c1ef4ec2a6479725a1a72a1f4dc574fa91b1b9501172c2ac6ec8e54","ApprovedAtUtc":"2026-12-25T04:22:08.5253469Z"} -->
