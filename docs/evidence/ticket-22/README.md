@@ -14,7 +14,7 @@ v1 的 spec §1–§5 已逐条核对：范围内页面与能力均已实现，*
 - **完整 `smoke.mjs`：43 / 43 检查通过**（退出码 0）。
 - **`smoke-keyring.mjs`：ok=true**（真实 Windows 凭据管理器；退出码 0）。
 
-走查发现的问题均已修复并补回归（第 4 节）；已知限制见第 5 节。机器可读结果见同目录 `verification-summary.json`，各脚本最新证据与截图在 `docs/ui/`。
+走查发现的问题均已修复并补回归（第 4 节）；已知限制见第 5 节。机器可读结果见同目录 `verification-summary.json`；多数脚本的最新证据 JSON 与截图在 `docs/ui/`，`verify-digest-ui`/`verify-model-digest-ui` 的结果在终端摘要与截图，`smoke` 无 evidence JSON。
 
 ## 1. 最终验证结果
 
@@ -77,7 +77,7 @@ node scripts/smoke.mjs --skip-build
 node scripts/smoke-keyring.mjs
 ```
 
-这些脚本会校验并（除 smoke-keyring 外）回写 `docs/ui/` 下的证据 JSON 与截图；只想复跑不产生工作树变化时请在临时副本运行（见 README）。
+这些脚本会校验并回写 `docs/ui/` 下的部分证据/截图：多数 `verify-*.mjs` 有 `*-evidence.json`，`verify-digest-ui`/`verify-model-digest-ui` 主要写截图与终端摘要，`smoke` 只写截图、`smoke-keyring` 只输出 JSON 摘要；只想复跑不产生工作树变化时请在临时副本运行（见 README）。
 
 ## 2. spec §1–§5 逐条核对
 
@@ -175,12 +175,15 @@ node scripts/smoke-keyring.mjs
 3. **完整 `smoke.mjs` 对话检查在真实运行时下缺默认模型**（旧流程预期 Mock 运行时，真实主进程为 AI SDK 7）。修复：对话阶段临时启动本机 `127.0.0.1` mock OpenAI 服务、创建默认模型、跑真实 AI SDK 流式对话，结束后删除临时模型并关闭服务；断言改为 mock 模型的真实输出。`smoke --skip-build` 重跑 **43/43，exit 0**。
 4. **`smoke-keyring.mjs` 在本环境启动即超时**：当前会话环境带 `ELECTRON_RUN_AS_NODE=1`，脚本直接继承 `process.env`，使 Electron 被当成普通 Node 运行、主进程立刻崩溃；此外 API 键集合只预期 `+ onAppCloseRequest`，落后于现在的 `onChatStream`/`onWorkspaceFilesChanged`。修复：改用共享 `buildElectronEnv(process.env, {dataDir})`（自动剔除 `ELECTRON_RUN_AS_NODE` 等），补齐三个事件订阅方法。重跑 **ok=true，exit 0**（真实 Windows 凭据管理器）。
 5. **合法的无工作区引导误显示「占位页面」徽标**（`ComingSoonPanel` 默认 badge）。修复：去掉默认占位徽标（无 badge 不渲染），资料库/备考无工作区调用处传入中性「工作区」标签；回归见 `tests/renderer/library-page.test.tsx` 与 `app-error-boundary.test.tsx`。
-6. **整窗渲染错误无兜底、产物预览可致白屏**：新增 `AppErrorBoundary` 包住 `App`（可读错误页 +「重新载入」）；给 `ArtifactPanel` 预览加局部 `MarkdownErrorBoundary`（只降级预览），不因单个产物渲染异常卸载整棵树。回归 `tests/renderer/app-error-boundary.test.tsx`。
+6. **整窗渲染错误无兜底、产物预览可致白屏**：新增 `AppErrorBoundary` 包住 `App`（可读错误页 +「重新载入」）；给 `ArtifactPanel` 预览加局部 `MarkdownErrorBoundary`（只降级预览），不因单个产物渲染异常卸载整棵树。整窗兜底由 `tests/renderer/app-error-boundary.test.tsx` 覆盖；局部 boundary 的回退能力由既有 `tests/renderer/safe-markdown-boundary.test.tsx` 覆盖，`ArtifactPanel` 注入渲染抛错的直接用例列为非阻断 backlog。
 7. **数据位置读取失败仍显示“正在读取存储位置…”**：`DataManagementCard` 增加失败分支显示「暂无法读取」，重试后恢复。`profile-data-management.test.tsx` 新增拒绝/重试用例。
 8. **白噪音列表加载失败同时显示“还没有导入白噪音”空态**：`WhiteNoisePanel` 仅在无 load error 时显示空态；`white-noise-ui.test.tsx` 更新断言。
 9. **README 严重过时**：已按当前实现重写顶部状态、主页/技巧/右栏/运行时等过时段落，补全 16 个 verify 脚本与全量验收总览、文件/证据索引、演示数据隔离路径与已知限制。详见 README 的「测试与验收基础」。
 
-已记录但不阻断验收的次要观察（未在本票扩大范围修改）：部分局部加载态与空态同时出现（如侧栏线程/预设列表）；“引用资料”弹窗的焦点陷阱/Escape 与分段读取失败重试不完整；无模型引导只按配置数为 0 判定（有配置但 Key 失效时由后端给可读错误）。纳入后续 backlog。
+已记录但不阻断验收的次要观察（未在本票扩大范围修改，纳入后续 backlog）：
+
+- 部分局部加载态与空态同时出现（如侧栏线程/预设列表）；“引用资料”弹窗的焦点陷阱/Escape 与分段读取失败重试不完整；无模型引导只按配置数为 0 判定（有配置但 Key 失效时由后端给可读错误）。
+- 独立评审 P2：`smoke.mjs` 的临时模型删除与 mock 关闭结果未显式断言（失败时会被吞；本次实跑干净）；`AppErrorBoundary` 兜底页没有自定义标题栏窗口控制（无边框窗口只能 Alt+F4 或重新载入）；`ArtifactPanel` 局部 boundary 缺直接抛错用例；`presets`/`skills` 真机截图中的主页灵感卡会出现通用 mock 返回非预期响应导致的红色提示（是脚本夹具噪音，不是产品缺陷；灵感专门验收 `verify-inspiration-ui` 11/11 通过）。
 
 ## 5. 已知限制与未验证项
 

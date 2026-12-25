@@ -687,6 +687,7 @@ docs/
 - **OS 级交互不是全真机覆盖**：真实 Electron 验收覆盖点击 `+` 后经文件输入选择附件；操作系统文件拖入、系统剪贴板粘贴由 jsdom 合成事件测试覆盖。原生保存对话框取消/失败、导出取消/失败主要由 jsdom/测试注入或主进程验收环境变量旁路覆盖，未用真实人工鼠标操作系统对话框；凭据管理器的真机覆盖是 `smoke-keyring` 的探针流程。白噪音最小化相关真机断言使用 Windows 原生窗口 API，Windows 外的行为未验收。
 - **静态/单测不启动 Electron**：`pnpm test` 中渲染层使用 jsdom + 真实文件存储/IPC harness + 可注入 mock 运行时/凭据/模型，不是生产桌面环境；它们验证业务与 UI 行为，不替代 `verify-*.mjs` 的真机 Electron 检查。`pnpm verify` 通过也不能说明 Electron 已启动或真实窗口/PDF canvas/系统凭据可用。
 - **时效性**：测试文件数、用例数、检查项数、耗时、截图哈希/字节数和一次性结果都不写进当前操作说明；每次以命令实际输出和最新证据 JSON 为准。历史日期记录不应用作当前树通过依据。
+- **验收夹具噪音与打磨 backlog**：`verify-presets-ui` / `verify-skills-ui` 主页截图中的灵感卡可能显示通用 mock 返回非预期响应导致的红色提示，这是脚本夹具噪音而非产品缺陷（灵感专门验收 `verify-inspiration-ui` 11/11 通过）。`AppErrorBoundary` 兜底页暂无自定义标题栏窗口控制；`ArtifactPanel` 局部边界复用已测的 `MarkdownErrorBoundary`，尚无直接注入渲染抛错的用例；`smoke.mjs` 的临时模型删除/mock 关闭结果未显式断言。以上与非阻断 UI 次要观察均记录在 ticket 22 验收记录第 4 节，列为后续 backlog。
 
 ### 自动化测试框架与覆盖范围
 
