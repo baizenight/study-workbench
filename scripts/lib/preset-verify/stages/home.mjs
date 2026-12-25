@@ -1,4 +1,4 @@
-// 主页阶段：默认置顶展示（仅展示禁用）、主题切换、配置本地模拟模型、修改置顶后的主页展示。
+// 主页阶段：默认置顶展示（ticket 11 起可点击进入对应预设线程）、主题切换、配置本地模拟模型、修改置顶后的主页展示。
 import { assert } from '../../electron-harness.mjs';
 import { waitForCondition } from '../../digest-verify/runtime.mjs';
 import {
@@ -30,7 +30,7 @@ import {
 export async function runHomeInitialChecks(ctx) {
   const { log, options, runner } = ctx;
 
-  await runner.check('首次启动：默认暗色主题与主页 3 个默认置顶按钮（数学/语言/计算机，仅展示禁用）', async () => {
+  await runner.check('首次启动：默认暗色主题与主页 3 个默认置顶按钮（数学/语言/计算机，可点击）', async () => {
     const opened = await openAppSession(ctx, ctx.state1);
     ctx.client1 = opened.client;
     ctx.assertAlive1 = opened.assertAlive;
@@ -74,7 +74,7 @@ export async function runHomeInitialChecks(ctx) {
       `默认主页置顶按钮应为 数学/语言/计算机，实际 ${JSON.stringify(buttonNames)}`
     );
     for (const button of home.buttons) {
-      assert(button.disabled === true, `主页置顶按钮「${button.name}」应仅展示且禁用`);
+      assert(button.disabled === false, `主页置顶按钮「${button.name}」应可点击`);
       assert(button.meta.length > 0, `主页置顶按钮「${button.name}」缺少描述`);
       assert(
         isWithinViewport(button.rect, options.width, options.height),
@@ -92,7 +92,7 @@ export async function runHomeInitialChecks(ctx) {
       buttons: home.buttons,
       heading: home.heading,
       hash: home.hash,
-      displayOnlyDisabled: true
+      interactive: home.buttons.every((button) => button.disabled === false)
     };
     ctx.evidence.home.screenshots.dark = darkShot;
     ctx.evidence.presets.initial = {
@@ -168,8 +168,8 @@ export async function runHomeInitialChecks(ctx) {
       `重载后默认置顶应保持不变：${JSON.stringify(names)}`
     );
     assert(
-      home.buttons.every((button) => button.disabled === true),
-      '重载后主页置顶按钮仍应为仅展示禁用'
+      home.buttons.every((button) => button.disabled === false),
+      '重载后主页置顶按钮仍应可点击'
     );
   });
 
@@ -182,8 +182,8 @@ export async function runHomeInitialChecks(ctx) {
       `亮色主页置顶按钮应为 数学/语言/计算机，实际 ${JSON.stringify(lightNames)}`
     );
     assert(
-      homeLight.buttons.every((button) => button.disabled === true),
-      '亮色主页置顶按钮应仅展示禁用'
+      homeLight.buttons.every((button) => button.disabled === false),
+      '亮色主页置顶按钮应可点击'
     );
     const lightShot = await captureEvidenceScreenshot(ctx, ctx.client1, {
       name: 'home-default-light',
@@ -210,7 +210,7 @@ export async function runHomeInitialChecks(ctx) {
 export async function runHomeUpdatedChecks(ctx) {
   const { options, runner } = ctx;
 
-  await runner.check('修改后的主页置顶（数学/语言/水课）仅展示禁用，留存亮/暗截图', async () => {
+  await runner.check('修改后的主页置顶（数学/语言/水课）可点击，留存亮/暗截图', async () => {
     await clickNavLink(ctx, ctx.client1, ctx.assertAlive1, '主页');
     await waitForCondition(ctx.client1, HOME_READY_EXPRESSION, {
       timeoutMs: options.timeoutMs,
@@ -226,9 +226,9 @@ export async function runHomeUpdatedChecks(ctx) {
     );
     assert(
       lightHome.buttons.every(
-        (button) => button.disabled === true && isWithinViewport(button.rect, options.width, options.height)
+        (button) => button.disabled === false && isWithinViewport(button.rect, options.width, options.height)
       ),
-      '更新后的主页置顶按钮都应仅展示禁用且在视口内'
+      '更新后的主页置顶按钮都应可点击且在视口内'
     );
     const lightShot = await captureEvidenceScreenshot(ctx, ctx.client1, {
       name: 'home-updated-light',
@@ -245,8 +245,8 @@ export async function runHomeUpdatedChecks(ctx) {
       `暗色主页置顶应为 数学/语言/水课，实际 ${JSON.stringify(darkNames)}`
     );
     assert(
-      darkHome.buttons.every((button) => button.disabled === true),
-      '暗色主页置顶按钮应仅展示禁用'
+      darkHome.buttons.every((button) => button.disabled === false),
+      '暗色主页置顶按钮应可点击'
     );
     const darkShot = await captureEvidenceScreenshot(ctx, ctx.client1, {
       name: 'home-updated-dark',
@@ -263,7 +263,8 @@ export async function runHomeUpdatedChecks(ctx) {
       pinnedPresetIds: snapshot.pinnedPresetIds,
       lightButtons: lightHome.buttons,
       darkButtons: darkHome.buttons,
-      displayOnlyDisabled: true,
+      interactive: lightHome.buttons.every((button) => button.disabled === false) &&
+        darkHome.buttons.every((button) => button.disabled === false),
       screenshots: { light: lightShot, dark: darkShot }
     };
   });

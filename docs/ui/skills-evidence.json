@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-24T04:46:14.062Z",
-  "durationMs": 7221,
+  "generatedAt": "2026-12-25T04:11:40.749Z",
+  "durationMs": 7549,
   "script": "scripts/verify-skills-ui.mjs",
   "command": "node scripts/verify-skills-ui.mjs",
   "viewport": {
@@ -48,12 +48,12 @@
     },
     "customSkill": {
       "created": {
-        "id": "skill-42e3a04c-33fe-4910-a85d-3d232c9d3c58",
+        "id": "skill-97f592b0-8ccf-4f02-88cf-ca775d678241",
         "name": "自定义手动技巧",
         "trigger": "manual"
       },
       "edited": {
-        "id": "skill-42e3a04c-33fe-4910-a85d-3d232c9d3c58",
+        "id": "skill-97f592b0-8ccf-4f02-88cf-ca775d678241",
         "name": "自定义自动技巧",
         "trigger": "auto"
       },
@@ -71,7 +71,7 @@
     },
     "import": {
       "sourceFile": "思维导图.skill.json",
-      "importedId": "skill-24a86171-99a8-4a59-bed3-5c60e3dd3467",
+      "importedId": "skill-a096ffd2-4653-4eaf-805d-880d82482c72",
       "importedName": "思维导图（导入）",
       "duplicateNameSuffixApplied": true,
       "trigger": "manual",
@@ -259,8 +259,8 @@
         "path": "docs/ui/screenshots/skills-management-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 301467,
-        "sha256": "f623e6776284ea8abb0c0c9a6d7b485ba6a39bfa41655d58a6b1420f644bb891"
+        "bytes": 301438,
+        "sha256": "5fd59f93f863bd10e505fd1f4b6195f779d7eaa1fddb424f8ba6fbb5700cdaef"
       },
       "light": {
         "name": "skills-management-light",
@@ -269,8 +269,8 @@
         "path": "docs/ui/screenshots/skills-management-light-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 315949,
-        "sha256": "36502fe44b232e913dc78b219e7c9d5a35f552e7edb4ce87e09b946555478d6e"
+        "bytes": 315998,
+        "sha256": "80b0328e0b4d55102f7cfbda7d1ee9c98794e2e534b93903e6a44b4ab06411c3"
       }
     }
   },
@@ -358,16 +358,16 @@
         "path": "docs/ui/screenshots/skills-chat-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 206150,
-        "sha256": "af2caf55e0d6f7d25b483ba5076a7cdf135bb0e10c6fe4f7e040ccb29d8db94c"
+        "bytes": 210193,
+        "sha256": "a429b0bb240444ce083fbd1557d7f2ae57be6203994fdf019796b30597c6d5ce"
       }
     }
   },
   "restart": {
     "skillsJson": {
-      "relativePath": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-skills-verify-Jv6AWA/data/skills.json",
+      "relativePath": "C:/Users/Lenovo/AppData/Local/Temp/study-workbench-skills-verify-k6DB9J/data/skills.json",
       "bytes": 9670,
-      "sha256": "6ccdef77d983489733977cedad0ef3439663a7f1c3be9cacc4b4094dde67c0b8",
+      "sha256": "28e8306aaf5e04125c78a069798f666f3045d4d4afe96214d7d6dd3865c61938",
       "version": 1,
       "skillCount": 11
     },
@@ -405,8 +405,8 @@
       "path": "docs/ui/screenshots/skills-management-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 301467,
-      "sha256": "f623e6776284ea8abb0c0c9a6d7b485ba6a39bfa41655d58a6b1420f644bb891"
+      "bytes": 301438,
+      "sha256": "5fd59f93f863bd10e505fd1f4b6195f779d7eaa1fddb424f8ba6fbb5700cdaef"
     },
     {
       "name": "skills-management-light",
@@ -415,8 +415,8 @@
       "path": "docs/ui/screenshots/skills-management-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 315949,
-      "sha256": "36502fe44b232e913dc78b219e7c9d5a35f552e7edb4ce87e09b946555478d6e"
+      "bytes": 315998,
+      "sha256": "80b0328e0b4d55102f7cfbda7d1ee9c98794e2e534b93903e6a44b4ab06411c3"
     },
     {
       "name": "skills-chat-dark",
@@ -425,22 +425,39 @@
       "path": "docs/ui/screenshots/skills-chat-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 206150,
-      "sha256": "af2caf55e0d6f7d25b483ba5076a7cdf135bb0e10c6fe4f7e040ccb29d8db94c"
+      "bytes": 210193,
+      "sha256": "a429b0bb240444ce083fbd1557d7f2ae57be6203994fdf019796b30597c6d5ce"
     }
   ],
   "network": {
     "requestCount": 3,
     "requests": [
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/index.html",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-R2F_exJg.js",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-Dc2XNG5S.css"
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/index.html",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-B3xv4TGf.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-CLI-RbEq.css"
     ],
     "externalRequests": [],
-    "mockModelRequestCount": 3,
+    "mockModelRequestCount": 5,
     "mockRequests": [
       {
         "index": 0,
+        "path": "/v1/chat/completions",
+        "model": "gpt-4o-mini",
+        "stream": false,
+        "messageCount": 2,
+        "roles": [
+          "system",
+          "user"
+        ],
+        "toolNames": [],
+        "authorizationPresent": false,
+        "systemPromptLength": 248,
+        "systemHasPresetSection": false,
+        "systemHasManualSkill": false,
+        "hasToolResult": false
+      },
+      {
+        "index": 1,
         "path": "/v1/chat/completions",
         "model": "gpt-4o-mini",
         "stream": true,
@@ -467,7 +484,7 @@
         "hasToolResult": false
       },
       {
-        "index": 1,
+        "index": 2,
         "path": "/v1/chat/completions",
         "model": "gpt-4o-mini",
         "stream": true,
@@ -496,7 +513,7 @@
         "hasToolResult": false
       },
       {
-        "index": 2,
+        "index": 3,
         "path": "/v1/chat/completions",
         "model": "gpt-4o-mini",
         "stream": true,
@@ -525,6 +542,23 @@
         "systemHasPresetSection": true,
         "systemHasManualSkill": false,
         "hasToolResult": true
+      },
+      {
+        "index": 4,
+        "path": "/v1/chat/completions",
+        "model": "gpt-4o-mini",
+        "stream": false,
+        "messageCount": 2,
+        "roles": [
+          "system",
+          "user"
+        ],
+        "toolNames": [],
+        "authorizationPresent": false,
+        "systemPromptLength": 248,
+        "systemHasPresetSection": false,
+        "systemHasManualSkill": false,
+        "hasToolResult": false
       }
     ]
   },

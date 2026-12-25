@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-23T10:43:54.807Z",
-  "durationMs": 10254,
+  "generatedAt": "2026-12-25T04:11:23.966Z",
+  "durationMs": 7445,
   "script": "scripts/verify-chat-model-ui.mjs",
   "command": "node scripts/verify-chat-model-ui.mjs",
   "viewport": {
@@ -18,18 +18,18 @@
       }
     ],
     "guidanceVisible": true,
-    "composerText": "预设（占位）未配置模型尚未配置模型，请先在「个人 → 模型设置」中配置模型。发送"
+    "composerText": "+通用数学语言计算机水课不使用技巧讲解与推导苏格拉底提问费曼复述出题机（出题+批改）错题归因对比表思维导图一页纸速记双语精读作文批改未配置模型尚未配置模型，请先在「个人 → 模型设置」中配置模型。发送"
   },
   "modelCatalog": {
-    "defaultModelConfigId": "5b007bae-25b1-49f6-90ae-6075563727fa",
+    "defaultModelConfigId": "fd2905a2-06a0-4459-a021-90311261c6a4",
     "models": [
       {
-        "id": "5b007bae-25b1-49f6-90ae-6075563727fa",
+        "id": "fd2905a2-06a0-4459-a021-90311261c6a4",
         "name": "本地模拟模型 A",
         "model": "mock-model-a"
       },
       {
-        "id": "e91167ad-c38e-4207-987b-38b05d7797de",
+        "id": "ee89e070-8cf9-442e-b31a-a28f5bf7fc68",
         "name": "本地模拟模型 B",
         "model": "mock-model-b"
       }
@@ -40,11 +40,11 @@
         "label": "默认模型"
       },
       {
-        "value": "5b007bae-25b1-49f6-90ae-6075563727fa",
+        "value": "fd2905a2-06a0-4459-a021-90311261c6a4",
         "label": "本地模拟模型 A"
       },
       {
-        "value": "e91167ad-c38e-4207-987b-38b05d7797de",
+        "value": "ee89e070-8cf9-442e-b31a-a28f5bf7fc68",
         "label": "本地模拟模型 B"
       }
     ]
@@ -65,7 +65,7 @@
     }
   },
   "restart": {
-    "persistedModelConfigId": "e91167ad-c38e-4207-987b-38b05d7797de",
+    "persistedModelConfigId": "ee89e070-8cf9-442e-b31a-a28f5bf7fc68",
     "requestModel": "mock-model-b",
     "messageCount": 6,
     "hasHistory": true
@@ -81,42 +81,42 @@
     "selector": {
       "ariaLabel": "模型选择",
       "disabled": false,
-      "value": "e91167ad-c38e-4207-987b-38b05d7797de",
+      "value": "ee89e070-8cf9-442e-b31a-a28f5bf7fc68",
       "options": [
         {
           "value": "",
           "label": "默认模型"
         },
         {
-          "value": "5b007bae-25b1-49f6-90ae-6075563727fa",
+          "value": "fd2905a2-06a0-4459-a021-90311261c6a4",
           "label": "本地模拟模型 A"
         },
         {
-          "value": "e91167ad-c38e-4207-987b-38b05d7797de",
+          "value": "ee89e070-8cf9-442e-b31a-a28f5bf7fc68",
           "label": "本地模拟模型 B"
         }
       ],
       "rect": {
-        "x": 447.33,
-        "y": 858,
-        "top": 858,
-        "left": 447.33,
+        "x": 556,
+        "y": 833.5,
+        "top": 833.5,
+        "left": 556,
         "width": 120.67,
         "height": 30,
-        "right": 568,
-        "bottom": 888
+        "right": 676.67,
+        "bottom": 863.5
       },
       "borderColor": "rgba(255, 255, 255, 0.11)",
       "backgroundColor": "rgb(47, 47, 59)"
     },
     "composerRect": {
-      "x": 300,
-      "y": 845.33,
-      "top": 845.33,
-      "left": 300,
-      "width": 860,
-      "height": 124,
-      "right": 1160,
+      "x": 280.67,
+      "y": 820.83,
+      "top": 820.83,
+      "left": 280.67,
+      "width": 858.67,
+      "height": 148.5,
+      "right": 1139.33,
       "bottom": 969.33
     },
     "composerOverflowX": false,
@@ -130,14 +130,14 @@
       "助手模型 mock-model-a 已收到第 1 轮请求：历史消息 1 条，本地模拟流式回答完成。",
       "助手模型 mock-model-b 已收到第 2 轮请求：历史消息 2 条，本地模拟流式回答完成。"
     ],
-    "composerText": "预设（占位）默认模型本地模拟模型 A本地模拟模型 B附件与预设将在后续版本接入。发送",
+    "composerText": "+通用数学语言计算机水课不使用技巧讲解与推导苏格拉底提问费曼复述出题机（出题+批改）错题归因对比表思维导图一页纸速记双语精读作文批改默认模型本地模拟模型 A本地模拟模型 B可拖入图片、TXT、MD、PDF、PPTX 或粘贴截图。点击“引用资料”选择资料、段落或学习档案。发送",
     "screenshot": {
       "theme": "dark",
       "path": "docs/ui/screenshots/chat-model-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 224280,
-      "sha256": "48cd25763179919daf9350dad5251d813752ac5c00026587e0cbf95b7a12a522"
+      "bytes": 228803,
+      "sha256": "618875a3c35ec65b41abe8ea975f9a32a688d46ca24805282caa3d77ba2edf7f"
     }
   },
   "light": {
@@ -151,42 +151,42 @@
     "selector": {
       "ariaLabel": "模型选择",
       "disabled": false,
-      "value": "e91167ad-c38e-4207-987b-38b05d7797de",
+      "value": "ee89e070-8cf9-442e-b31a-a28f5bf7fc68",
       "options": [
         {
           "value": "",
           "label": "默认模型"
         },
         {
-          "value": "5b007bae-25b1-49f6-90ae-6075563727fa",
+          "value": "fd2905a2-06a0-4459-a021-90311261c6a4",
           "label": "本地模拟模型 A"
         },
         {
-          "value": "e91167ad-c38e-4207-987b-38b05d7797de",
+          "value": "ee89e070-8cf9-442e-b31a-a28f5bf7fc68",
           "label": "本地模拟模型 B"
         }
       ],
       "rect": {
-        "x": 447.33,
-        "y": 858,
-        "top": 858,
-        "left": 447.33,
+        "x": 556,
+        "y": 833.5,
+        "top": 833.5,
+        "left": 556,
         "width": 120.67,
         "height": 30,
-        "right": 568,
-        "bottom": 888
+        "right": 676.67,
+        "bottom": 863.5
       },
       "borderColor": "rgba(60, 48, 32, 0.12)",
       "backgroundColor": "rgb(255, 255, 255)"
     },
     "composerRect": {
-      "x": 300,
-      "y": 845.33,
-      "top": 845.33,
-      "left": 300,
-      "width": 860,
-      "height": 124,
-      "right": 1160,
+      "x": 280.67,
+      "y": 820.83,
+      "top": 820.83,
+      "left": 280.67,
+      "width": 858.67,
+      "height": 148.5,
+      "right": 1139.33,
       "bottom": 969.33
     },
     "composerOverflowX": false,
@@ -200,14 +200,14 @@
       "助手模型 mock-model-a 已收到第 1 轮请求：历史消息 1 条，本地模拟流式回答完成。",
       "助手模型 mock-model-b 已收到第 2 轮请求：历史消息 2 条，本地模拟流式回答完成。"
     ],
-    "composerText": "预设（占位）默认模型本地模拟模型 A本地模拟模型 B附件与预设将在后续版本接入。发送",
+    "composerText": "+通用数学语言计算机水课不使用技巧讲解与推导苏格拉底提问费曼复述出题机（出题+批改）错题归因对比表思维导图一页纸速记双语精读作文批改默认模型本地模拟模型 A本地模拟模型 B可拖入图片、TXT、MD、PDF、PPTX 或粘贴截图。点击“引用资料”选择资料、段落或学习档案。发送",
     "screenshot": {
       "theme": "light",
       "path": "docs/ui/screenshots/chat-model-light-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 229087,
-      "sha256": "5028c32ed8bce5b5baec64971a73d399b72daa114c21c49bde8168eedadc8106"
+      "bytes": 231932,
+      "sha256": "3f8fefa56c8e047e97fc2611f207182782d5037d9a6f626e5ba8f588b3b6a300"
     }
   },
   "screenshots": [
@@ -216,35 +216,35 @@
       "path": "docs/ui/screenshots/chat-model-guidance-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 178758,
-      "sha256": "1b04498fd688f4a0079add737537d70aec94cecf4386ff39d018113d6773722c"
+      "bytes": 180812,
+      "sha256": "7e66c6bf2ca2c70ba383f47bcea8d51ed86e94555409aad232135300a419b5a8"
     },
     {
       "theme": "dark",
       "path": "docs/ui/screenshots/chat-model-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 224280,
-      "sha256": "48cd25763179919daf9350dad5251d813752ac5c00026587e0cbf95b7a12a522"
+      "bytes": 228803,
+      "sha256": "618875a3c35ec65b41abe8ea975f9a32a688d46ca24805282caa3d77ba2edf7f"
     },
     {
       "theme": "light",
       "path": "docs/ui/screenshots/chat-model-light-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 229087,
-      "sha256": "5028c32ed8bce5b5baec64971a73d399b72daa114c21c49bde8168eedadc8106"
+      "bytes": 231932,
+      "sha256": "3f8fefa56c8e047e97fc2611f207182782d5037d9a6f626e5ba8f588b3b6a300"
     }
   ],
   "network": {
     "requestCount": 12,
     "requests": [
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03c-chat-real-runtime-and-model-switching/dist/renderer/assets/index-CRIyItMA.js",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03c-chat-real-runtime-and-model-switching/dist/renderer/assets/index-epmZSgxx.css",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03c-chat-real-runtime-and-model-switching/dist/renderer/index.html"
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-B3xv4TGf.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-CLI-RbEq.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/index.html"
     ],
     "externalRequests": [],
-    "mockModelRequests": 3
+    "mockModelRequests": 4
   },
   "diagnostics": {
     "exceptions": [],
@@ -292,7 +292,7 @@
     "path": "docs/ui/screenshots/chat-model-guidance-dark-1512x982.png",
     "width": 1512,
     "height": 982,
-    "bytes": 178758,
-    "sha256": "1b04498fd688f4a0079add737537d70aec94cecf4386ff39d018113d6773722c"
+    "bytes": 180812,
+    "sha256": "7e66c6bf2ca2c70ba383f47bcea8d51ed86e94555409aad232135300a419b5a8"
   }
 }

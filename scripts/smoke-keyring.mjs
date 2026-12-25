@@ -23,7 +23,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadIpcChannels } from './lib/electron-harness.mjs';
+import { buildElectronEnv, loadIpcChannels } from './lib/electron-harness.mjs';
 
 const require = createRequire(import.meta.url);
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -324,7 +324,7 @@ async function main() {
       [appRoot, `--remote-debugging-port=${debugPort}`, `--user-data-dir=${userDataDir}`],
       {
         cwd: appRoot,
-        env: { ...process.env, STUDY_WORKBENCH_DATA_DIR: dataRoot },
+        env: buildElectronEnv(process.env, { dataDir: dataRoot }),
         stdio: ['ignore', 'pipe', 'pipe'],
         windowsHide: true
       }
@@ -344,7 +344,12 @@ async function main() {
 
     const userAgent = await cdp.evaluate('navigator.userAgent');
     const contractInfo = await loadIpcChannels(appRoot);
-    const expectedWorkbenchMethods = [...contractInfo.keys, 'onAppCloseRequest'].sort();
+    const expectedWorkbenchMethods = [
+      ...contractInfo.keys,
+      'onAppCloseRequest',
+      'onChatStream',
+      'onWorkspaceFilesChanged'
+    ].sort();
     const bridge = await cdp.evaluate(`(() => {
       const api = window.workbench;
       const keys = Object.keys(api).sort();

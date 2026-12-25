@@ -167,7 +167,11 @@ export function assertRenderedView(snapshot, expectations) {
   const exactFormulas = expectations.exactFormulas ?? [];
   if (expectations.requireFormula || exactFormulas.length > 0) {
     if (exactFormulas.length > 0) {
-      const mathTexts = (snapshot.mathEls ?? []).map((el) => normalizeSpaces(el.text));
+      // ticket 03b 起公式由真实 KaTeX 排版：role="math" 的 textContent 是排版后的字形，
+      // 原始 LaTeX 保存在 aria-label（供读屏/降级用）。两处任一提及精确公式即视为通过。
+      const mathTexts = (snapshot.mathEls ?? []).map((el) =>
+        normalizeSpaces([el.text, el.label].filter(Boolean).join(' '))
+      );
       const normalizedVisible = normalizeSpaces(visibleText);
       for (const formula of exactFormulas) {
         const expected = normalizeSpaces(formula);

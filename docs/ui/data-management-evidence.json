@@ -1,6 +1,6 @@
 {
   "script": "scripts/verify-data-management.mjs",
-  "generatedAt": "2026-12-24T08:29:13.414Z",
+  "generatedAt": "2026-12-25T04:12:43.635Z",
   "viewport": {
     "width": 1512,
     "height": 982
@@ -23,8 +23,8 @@
       "ok": true,
       "detail": {
         "path": "docs/ui/screenshots/data-management-dark-1512x982.png",
-        "bytes": 216310,
-        "sha256": "e78438296b73d4aa0e43c9de0e4563f09218d81ce881c282de9cbb1300d8438f"
+        "bytes": 216962,
+        "sha256": "01b077a28f169b913bee5941f4157d1fa346bf15e1dbc31d3b547114feb710e3"
       }
     },
     {
@@ -40,8 +40,8 @@
       "ok": true,
       "detail": {
         "path": "<temp>/ticket21-backup.zip",
-        "bytes": 11581,
-        "sha256": "a5ed0ff07ee7f303456d9fab84ecc7ea2a992803d2d805b28e78f94acbc048a4",
+        "bytes": 11569,
+        "sha256": "a264e8210e9f7bc96dbbd907393800d125a621ce129f2598b11fd99ae8dc04d1",
         "entryCount": 21,
         "manifestFormat": "study-workbench-backup",
         "manifestVersion": 1,
@@ -51,8 +51,8 @@
         "sentinelAbsentInAllMembers": true,
         "userContentPreservedByteExact": true,
         "userContent": {
-          "userSourceRelative": "workspaces/exam/b4377f41-d86a-4792-874d-e29f5f396df7/library/sources/credentials.md",
-          "userArtifactRelative": "workspaces/exam/b4377f41-d86a-4792-874d-e29f5f396df7/artifacts/function.json"
+          "userSourceRelative": "workspaces/exam/29563e3f-64b2-43f7-b797-2f2602a01569/library/sources/credentials.md",
+          "userArtifactRelative": "workspaces/exam/29563e3f-64b2-43f7-b797-2f2602a01569/artifacts/function.json"
         },
         "modelConfigNames": [
           "真机验收模型"
@@ -64,8 +64,8 @@
       "ok": true,
       "detail": {
         "path": "docs/ui/screenshots/data-management-light-1512x982.png",
-        "bytes": 223108,
-        "sha256": "ad4f894ce401d979245dbd404b42a3dc93e23401bd640300621a7284f52d34c5"
+        "bytes": 223291,
+        "sha256": "6e289bb197cda607ef55cc70f6a73c4a3904e7ac151a25fbf68df021cd4b3304"
       }
     },
     {
@@ -81,8 +81,8 @@
       "ok": true,
       "detail": {
         "presetId": "builtin-math",
-        "workspaceId": "b6a0b038-5759-4bab-ac59-3529bbc6f9f2",
-        "threadId": "166e06a8-e2df-4e43-b953-4500f366543f"
+        "workspaceId": "05dfe0cd-753d-46eb-97d1-08dd269ca00e",
+        "threadId": "a6623380-dcb5-488e-861d-bc31c11975a7"
       }
     },
     {
@@ -99,22 +99,22 @@
       "path": "docs/ui/screenshots/data-management-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 216310,
-      "sha256": "e78438296b73d4aa0e43c9de0e4563f09218d81ce881c282de9cbb1300d8438f"
+      "bytes": 216962,
+      "sha256": "01b077a28f169b913bee5941f4157d1fa346bf15e1dbc31d3b547114feb710e3"
     },
     {
       "theme": "light",
       "path": "docs/ui/screenshots/data-management-light-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 223108,
-      "sha256": "ad4f894ce401d979245dbd404b42a3dc93e23401bd640300621a7284f52d34c5"
+      "bytes": 223291,
+      "sha256": "6e289bb197cda607ef55cc70f6a73c4a3904e7ac151a25fbf68df021cd4b3304"
     }
   ],
   "archive": {
     "path": "<temp>/ticket21-backup.zip",
-    "bytes": 11581,
-    "sha256": "a5ed0ff07ee7f303456d9fab84ecc7ea2a992803d2d805b28e78f94acbc048a4",
+    "bytes": 11569,
+    "sha256": "a264e8210e9f7bc96dbbd907393800d125a621ce129f2598b11fd99ae8dc04d1",
     "entryCount": 21,
     "manifestFormat": "study-workbench-backup",
     "manifestVersion": 1,
@@ -124,8 +124,8 @@
     "sentinelAbsentInAllMembers": true,
     "userContentPreservedByteExact": true,
     "userContent": {
-      "userSourceRelative": "workspaces/exam/b4377f41-d86a-4792-874d-e29f5f396df7/library/sources/credentials.md",
-      "userArtifactRelative": "workspaces/exam/b4377f41-d86a-4792-874d-e29f5f396df7/artifacts/function.json"
+      "userSourceRelative": "workspaces/exam/29563e3f-64b2-43f7-b797-2f2602a01569/library/sources/credentials.md",
+      "userArtifactRelative": "workspaces/exam/29563e3f-64b2-43f7-b797-2f2602a01569/artifacts/function.json"
     },
     "modelConfigNames": [
       "真机验收模型"
@@ -142,11 +142,11 @@
       "settings.json",
       "skills.json",
       "todos.json",
-      "workspaces/exam/b6a0b038-5759-4bab-ac59-3529bbc6f9f2/library/INDEX.md",
-      "workspaces/exam/b6a0b038-5759-4bab-ac59-3529bbc6f9f2/library/library.json",
-      "workspaces/exam/b6a0b038-5759-4bab-ac59-3529bbc6f9f2/threads/threads.json",
-      "workspaces/exam/b6a0b038-5759-4bab-ac59-3529bbc6f9f2/workspace.json",
-      "workspaces/exam/b6a0b038-5759-4bab-ac59-3529bbc6f9f2/学习档案.md"
+      "workspaces/exam/05dfe0cd-753d-46eb-97d1-08dd269ca00e/library/INDEX.md",
+      "workspaces/exam/05dfe0cd-753d-46eb-97d1-08dd269ca00e/library/library.json",
+      "workspaces/exam/05dfe0cd-753d-46eb-97d1-08dd269ca00e/threads/threads.json",
+      "workspaces/exam/05dfe0cd-753d-46eb-97d1-08dd269ca00e/workspace.json",
+      "workspaces/exam/05dfe0cd-753d-46eb-97d1-08dd269ca00e/学习档案.md"
     ],
     "snapshotDefault": true,
     "themeRevertedToDark": true,
@@ -172,7 +172,7 @@
   "dataRoot": "<temp>/data",
   "backupPath": "<temp>/ticket21-backup.zip",
   "userContent": {
-    "userSourceRelative": "workspaces/exam/b4377f41-d86a-4792-874d-e29f5f396df7/library/sources/credentials.md",
-    "userArtifactRelative": "workspaces/exam/b4377f41-d86a-4792-874d-e29f5f396df7/artifacts/function.json"
+    "userSourceRelative": "workspaces/exam/29563e3f-64b2-43f7-b797-2f2602a01569/library/sources/credentials.md",
+    "userArtifactRelative": "workspaces/exam/29563e3f-64b2-43f7-b797-2f2602a01569/artifacts/function.json"
   }
 }

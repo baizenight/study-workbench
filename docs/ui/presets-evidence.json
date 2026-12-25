@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-24T04:46:41.764Z",
-  "durationMs": 17265,
+  "generatedAt": "2026-12-25T04:12:07.991Z",
+  "durationMs": 16651,
   "script": "scripts/verify-presets-ui.mjs",
   "command": "node scripts/verify-presets-ui.mjs",
   "viewport": {
@@ -157,7 +157,7 @@
       "presetsJson": {
         "relativePath": "presets.json",
         "bytes": 7982,
-        "sha256": "f2566563c53dfe47833113d48c1cd76d67b1924d2edb7dcdc6f8e999e62de728",
+        "sha256": "3461254c70c7b139a80ce909188db11cd9c745c447254301ec0d0728ae8bf236",
         "version": 1,
         "pinnedPresetIds": [
           "builtin-math",
@@ -246,7 +246,7 @@
         {
           "name": "数学",
           "meta": "定义与公式先行，完整推导与例题不跳步",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 301.33,
             "y": 185.77,
@@ -261,7 +261,7 @@
         {
           "name": "语言",
           "meta": "双语对照、纠错与简洁表达，覆盖词汇语法读写",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 560.67,
             "y": 185.77,
@@ -276,7 +276,7 @@
         {
           "name": "计算机",
           "meta": "先思路与手工推演，再给代码并讲清楚",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 853,
             "y": 185.77,
@@ -291,12 +291,12 @@
       ],
       "heading": "主页",
       "hash": "#/home",
-      "displayOnlyDisabled": true,
+      "interactive": true,
       "lightButtons": [
         {
           "name": "数学",
           "meta": "定义与公式先行，完整推导与例题不跳步",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 301.33,
             "y": 185.77,
@@ -311,7 +311,7 @@
         {
           "name": "语言",
           "meta": "双语对照、纠错与简洁表达，覆盖词汇语法读写",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 560.67,
             "y": 185.77,
@@ -326,7 +326,7 @@
         {
           "name": "计算机",
           "meta": "先思路与手工推演，再给代码并讲清楚",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 853,
             "y": 185.77,
@@ -350,7 +350,7 @@
         {
           "name": "数学",
           "meta": "定义与公式先行，完整推导与例题不跳步",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 301.33,
             "y": 185.77,
@@ -365,7 +365,7 @@
         {
           "name": "语言",
           "meta": "双语对照、纠错与简洁表达，覆盖词汇语法读写",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 560.67,
             "y": 185.77,
@@ -380,7 +380,7 @@
         {
           "name": "水课",
           "meta": "考前速览：只讲考点重点与记忆口诀",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 853,
             "y": 185.77,
@@ -397,7 +397,7 @@
         {
           "name": "数学",
           "meta": "定义与公式先行，完整推导与例题不跳步",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 301.33,
             "y": 185.77,
@@ -412,7 +412,7 @@
         {
           "name": "语言",
           "meta": "双语对照、纠错与简洁表达，覆盖词汇语法读写",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 560.67,
             "y": 185.77,
@@ -427,7 +427,7 @@
         {
           "name": "水课",
           "meta": "考前速览：只讲考点重点与记忆口诀",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 853,
             "y": 185.77,
@@ -440,7 +440,7 @@
           }
         }
       ],
-      "displayOnlyDisabled": true,
+      "interactive": true,
       "screenshots": {
         "light": {
           "name": "home-updated-light",
@@ -449,8 +449,8 @@
           "path": "docs/ui/screenshots/presets-home-updated-light-1440x900.png",
           "width": 1440,
           "height": 900,
-          "bytes": 470989,
-          "sha256": "ff8328f11a08362e59e4e5dec81b8f2ace994e54bba1703c3df0b456ea9d7fa2"
+          "bytes": 441229,
+          "sha256": "492f8fe7d7e6b6da9086203118fb60aeb23cf8bd2134be06a8b3df7e22a24b52"
         },
         "dark": {
           "name": "home-updated-dark",
@@ -459,8 +459,8 @@
           "path": "docs/ui/screenshots/presets-home-updated-dark-1440x900.png",
           "width": 1440,
           "height": 900,
-          "bytes": 447363,
-          "sha256": "a1cec2980356ec2753bc9677604778262f79738c9939de015d2a79c07c7697da"
+          "bytes": 422058,
+          "sha256": "77752c4e611930eb1e78991f38383cd8ee5d81be03208b509284f656f5918611"
         }
       }
     },
@@ -473,8 +473,8 @@
         "path": "docs/ui/screenshots/presets-home-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 447527,
-        "sha256": "a87f9dceda28d07b551ae030b3732bed001e55a700c98a2b413a0a59c492b979"
+        "bytes": 418388,
+        "sha256": "b7e79ec3cb31e49c3673e614073ff31155b4b5c206c0b6ccc5ae410c634d7c4e"
       },
       "light": {
         "name": "home-default-light",
@@ -483,8 +483,8 @@
         "path": "docs/ui/screenshots/presets-home-light-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 471398,
-        "sha256": "162cace3601341fe1f9dabb2928d1d07a5357853a422d6049311011451719e81"
+        "bytes": 441456,
+        "sha256": "67125aa3521a00f59f44a0380f690c5a2730c86306cb9df7374f3c7f4a3516ca"
       }
     }
   },
@@ -647,7 +647,7 @@
       }
     },
     "customPreset": {
-      "id": "preset-02e57108-b22f-49ca-84d0-5687e84dcac2",
+      "id": "preset-9d3d0fa7-82fc-40c2-ab1b-3a5c3c6277e8",
       "builtin": false,
       "fields": {
         "name": "物理专项",
@@ -745,7 +745,7 @@
             "label": "跟随全局/对话选择（留空）"
           },
           {
-            "value": "d60ac920-6082-498f-83d5-c71313e385b5",
+            "value": "f194ab0e-145f-4fe8-8870-a2a90a546700",
             "label": "本地预设验收模型"
           }
         ],
@@ -926,7 +926,7 @@
       ]
     },
     "copyDelete": {
-      "copyId": "preset-3dc7233b-c850-4fc2-a10d-48651abe30ab",
+      "copyId": "preset-c3972125-75c3-429c-b8e7-f147bb8ab71c",
       "copyName": "物理专项（副本）",
       "copyBadge": "自定义",
       "copiedFieldsMatch": true,
@@ -936,7 +936,7 @@
       "remainingPresetCount": 6
     },
     "editCustom": {
-      "presetId": "preset-02e57108-b22f-49ca-84d0-5687e84dcac2",
+      "presetId": "preset-9d3d0fa7-82fc-40c2-ab1b-3a5c3c6277e8",
       "before": {
         "name": "物理专项",
         "description": "物理专项预设：公式推导与错题复盘",
@@ -1062,7 +1062,7 @@
       "sourceFile": "物理专项.preset.json",
       "sourceBytes": 871,
       "sourceSha256": "46d119a66ce4e8978299018f04ce465e363598ccedf23256717fe82766f4b1af",
-      "importedPresetId": "preset-521875f0-9bc0-4ab3-a5ef-92930e12208c",
+      "importedPresetId": "preset-8a5c554d-e011-4fc0-8577-3833785e3a05",
       "importedPresetName": "物理专项（导入）",
       "duplicateNameSuffixApplied": true,
       "fieldsMatchExportedPreset": true,
@@ -1087,8 +1087,8 @@
         "path": "docs/ui/screenshots/presets-management-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 277238,
-        "sha256": "166c3f8a96a331269bb5796c0485d6d6013d6bc2602b6e9e672f737cf206742c"
+        "bytes": 277288,
+        "sha256": "4e53f96a7f81b81df0e176a8e74597bd857c80f40f1e00288ae8faae96e47c95"
       },
       "light": {
         "name": "management-light",
@@ -1097,8 +1097,8 @@
         "path": "docs/ui/screenshots/presets-management-light-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 282659,
-        "sha256": "88e0e749c3feeb816d7ee2a74d55e8f93a19f4766cb68ff8c00a2b64bab8897d"
+        "bytes": 282814,
+        "sha256": "5faf6ff98313c8f1d54bf88ce45677973105de5382840c8db28d0140537203b6"
       }
     },
     "lightPage": {
@@ -1120,24 +1120,24 @@
   },
   "chat": {
     "modelConfig": {
-      "id": "d60ac920-6082-498f-83d5-c71313e385b5",
+      "id": "f194ab0e-145f-4fe8-8870-a2a90a546700",
       "name": "本地预设验收模型",
       "model": "mock-preset-model",
       "providerTemplateId": "ollama",
-      "baseUrl": "http://127.0.0.1:51703/v1",
+      "baseUrl": "http://127.0.0.1:62685/v1",
       "hasApiKey": true,
-      "defaultModelConfigId": "d60ac920-6082-498f-83d5-c71313e385b5",
+      "defaultModelConfigId": "f194ab0e-145f-4fe8-8870-a2a90a546700",
       "apiKeyProvided": true,
       "apiKeyHiddenInSnapshot": true
     },
     "threads": {
-      "workspaceId": "aefcf509-a8da-4b1f-8704-7e59b5bdc72e",
+      "workspaceId": "6164b90c-40e5-4bfe-ae64-68f19d690639",
       "createdFromSidebarButton": true,
       "threadsBeforeCreate": 0,
-      "threadB": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
+      "threadB": "f08dff1f-46b9-4fe9-8e2c-a5514d0da490",
       "threadsAfterCreate": [
         {
-          "id": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
+          "id": "f08dff1f-46b9-4fe9-8e2c-a5514d0da490",
           "title": "新对话",
           "presetId": null,
           "messageCount": 0
@@ -1165,11 +1165,11 @@
           "label": "水课"
         },
         {
-          "value": "preset-02e57108-b22f-49ca-84d0-5687e84dcac2",
+          "value": "preset-9d3d0fa7-82fc-40c2-ab1b-3a5c3c6277e8",
           "label": "物理专项"
         },
         {
-          "value": "preset-521875f0-9bc0-4ab3-a5ef-92930e12208c",
+          "value": "preset-8a5c554d-e011-4fc0-8577-3833785e3a05",
           "label": "物理专项（导入）"
         }
       ],
@@ -1179,7 +1179,7 @@
           "label": "默认模型"
         },
         {
-          "value": "d60ac920-6082-498f-83d5-c71313e385b5",
+          "value": "f194ab0e-145f-4fe8-8870-a2a90a546700",
           "label": "本地预设验收模型"
         }
       ]
@@ -1199,7 +1199,7 @@
       "snapshotMessageCount": 2,
       "snapshotPresetId": null,
       "request": {
-        "index": 1,
+        "index": 4,
         "path": "/v1/chat/completions",
         "model": "mock-preset-model",
         "stream": true,
@@ -1250,9 +1250,9 @@
       ],
       "snapshotMessageCount": 4,
       "snapshotPresetId": "builtin-math",
-      "activeThreadId": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
+      "activeThreadId": "f08dff1f-46b9-4fe9-8e2c-a5514d0da490",
       "request": {
-        "index": 2,
+        "index": 5,
         "path": "/v1/chat/completions",
         "model": "mock-preset-model",
         "stream": true,
@@ -1283,13 +1283,13 @@
     },
     "persistence": {
       "threadsJson": {
-        "relativePath": "workspaces/exam/aefcf509-a8da-4b1f-8704-7e59b5bdc72e/threads/threads.json",
+        "relativePath": "workspaces/exam/6164b90c-40e5-4bfe-ae64-68f19d690639/threads/threads.json",
         "bytes": 1679,
-        "sha256": "1c3d5a7cb6874048e5f926a83352a712b9067f6758d1372e87c5e5ec3cde135f",
-        "activeThreadId": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
+        "sha256": "a368c7e4faa10fcf143e69a267007338e7b1bb0e09c2083c3e76f926718bb936",
+        "activeThreadId": "f08dff1f-46b9-4fe9-8e2c-a5514d0da490",
         "threadCount": 1,
         "threadB": {
-          "id": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
+          "id": "f08dff1f-46b9-4fe9-8e2c-a5514d0da490",
           "presetId": "builtin-math",
           "messageCount": 4,
           "messageRoles": [
@@ -1347,8 +1347,8 @@
         "path": "docs/ui/screenshots/presets-chat-dark-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 214397,
-        "sha256": "4b85070451fe8fa07ad4b687af3372ce856053b9a325518580d9d8b97ada138f"
+        "bytes": 218741,
+        "sha256": "d2f5499cb15b1ee9919f2c68113bd43401a0044b878cd0cc82f0c11c899aad74"
       },
       "light": {
         "name": "chat-preset-light",
@@ -1357,8 +1357,8 @@
         "path": "docs/ui/screenshots/presets-chat-light-1440x900.png",
         "width": 1440,
         "height": 900,
-        "bytes": 218148,
-        "sha256": "abc371d594dc9debacfac9a4519ce21433ca2b4d501d2e23e1c1b9102f024760"
+        "bytes": 222309,
+        "sha256": "f66df8bb00561346533c8af1f4f46267d0bcf12c342c591e9b8d16f353eadd0f"
       }
     }
   },
@@ -1372,7 +1372,7 @@
         {
           "name": "数学",
           "meta": "定义与公式先行，完整推导与例题不跳步",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 301.33,
             "y": 185.77,
@@ -1387,7 +1387,7 @@
         {
           "name": "语言",
           "meta": "双语对照、纠错与简洁表达，覆盖词汇语法读写",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 560.67,
             "y": 185.77,
@@ -1402,7 +1402,7 @@
         {
           "name": "水课",
           "meta": "考前速览：只讲考点重点与记忆口诀",
-          "disabled": true,
+          "disabled": false,
           "rect": {
             "x": 853,
             "y": 185.77,
@@ -1417,8 +1417,8 @@
       ]
     },
     "workspace": {
-      "activeThreadId": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
-      "threadId": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
+      "activeThreadId": "f08dff1f-46b9-4fe9-8e2c-a5514d0da490",
+      "threadId": "f08dff1f-46b9-4fe9-8e2c-a5514d0da490",
       "presetId": "builtin-math",
       "messageCount": 4,
       "domCounts": {
@@ -1435,7 +1435,7 @@
             "label": "默认模型"
           },
           {
-            "value": "d60ac920-6082-498f-83d5-c71313e385b5",
+            "value": "f194ab0e-145f-4fe8-8870-a2a90a546700",
             "label": "本地预设验收模型"
           }
         ]
@@ -1462,7 +1462,7 @@
       "snapshotMessageCount": 6,
       "snapshotPresetId": "builtin-math",
       "request": {
-        "index": 3,
+        "index": 7,
         "model": "mock-preset-model",
         "authorizationPresent": true,
         "messageCount": 6,
@@ -1487,12 +1487,12 @@
         }
       },
       "threadsJson": {
-        "relativePath": "workspaces/exam/aefcf509-a8da-4b1f-8704-7e59b5bdc72e/threads/threads.json",
-        "activeThreadId": "c4005bdd-aef4-4961-82e1-8070cb60ec7b",
+        "relativePath": "workspaces/exam/6164b90c-40e5-4bfe-ae64-68f19d690639/threads/threads.json",
+        "activeThreadId": "f08dff1f-46b9-4fe9-8e2c-a5514d0da490",
         "threadBPresetId": "builtin-math",
         "threadBMessageCount": 6,
         "bytes": 2352,
-        "sha256": "793a7a4a2cc86d64a023ac355eef561c09cf9ff602c4bb98395cc8cbd77019a6"
+        "sha256": "16fae7804078cfda638fe9d125fecdfe90b1179fff0254f708b02b53619358c5"
       }
     }
   },
@@ -1733,8 +1733,8 @@
       "path": "docs/ui/screenshots/presets-home-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 447527,
-      "sha256": "a87f9dceda28d07b551ae030b3732bed001e55a700c98a2b413a0a59c492b979"
+      "bytes": 418388,
+      "sha256": "b7e79ec3cb31e49c3673e614073ff31155b4b5c206c0b6ccc5ae410c634d7c4e"
     },
     {
       "name": "home-default-light",
@@ -1743,8 +1743,8 @@
       "path": "docs/ui/screenshots/presets-home-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 471398,
-      "sha256": "162cace3601341fe1f9dabb2928d1d07a5357853a422d6049311011451719e81"
+      "bytes": 441456,
+      "sha256": "67125aa3521a00f59f44a0380f690c5a2730c86306cb9df7374f3c7f4a3516ca"
     },
     {
       "name": "management-edit-dark",
@@ -1763,8 +1763,8 @@
       "path": "docs/ui/screenshots/presets-management-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 277238,
-      "sha256": "166c3f8a96a331269bb5796c0485d6d6013d6bc2602b6e9e672f737cf206742c"
+      "bytes": 277288,
+      "sha256": "4e53f96a7f81b81df0e176a8e74597bd857c80f40f1e00288ae8faae96e47c95"
     },
     {
       "name": "management-light",
@@ -1773,8 +1773,8 @@
       "path": "docs/ui/screenshots/presets-management-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 282659,
-      "sha256": "88e0e749c3feeb816d7ee2a74d55e8f93a19f4766cb68ff8c00a2b64bab8897d"
+      "bytes": 282814,
+      "sha256": "5faf6ff98313c8f1d54bf88ce45677973105de5382840c8db28d0140537203b6"
     },
     {
       "name": "home-updated-light",
@@ -1783,8 +1783,8 @@
       "path": "docs/ui/screenshots/presets-home-updated-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 470989,
-      "sha256": "ff8328f11a08362e59e4e5dec81b8f2ace994e54bba1703c3df0b456ea9d7fa2"
+      "bytes": 441229,
+      "sha256": "492f8fe7d7e6b6da9086203118fb60aeb23cf8bd2134be06a8b3df7e22a24b52"
     },
     {
       "name": "home-updated-dark",
@@ -1793,8 +1793,8 @@
       "path": "docs/ui/screenshots/presets-home-updated-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 447363,
-      "sha256": "a1cec2980356ec2753bc9677604778262f79738c9939de015d2a79c07c7697da"
+      "bytes": 422058,
+      "sha256": "77752c4e611930eb1e78991f38383cd8ee5d81be03208b509284f656f5918611"
     },
     {
       "name": "chat-preset-dark",
@@ -1803,8 +1803,8 @@
       "path": "docs/ui/screenshots/presets-chat-dark-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 214397,
-      "sha256": "4b85070451fe8fa07ad4b687af3372ce856053b9a325518580d9d8b97ada138f"
+      "bytes": 218741,
+      "sha256": "d2f5499cb15b1ee9919f2c68113bd43401a0044b878cd0cc82f0c11c899aad74"
     },
     {
       "name": "chat-preset-light",
@@ -1813,22 +1813,67 @@
       "path": "docs/ui/screenshots/presets-chat-light-1440x900.png",
       "width": 1440,
       "height": 900,
-      "bytes": 218148,
-      "sha256": "abc371d594dc9debacfac9a4519ce21433ca2b4d501d2e23e1c1b9102f024760"
+      "bytes": 222309,
+      "sha256": "f66df8bb00561346533c8af1f4f46267d0bcf12c342c591e9b8d16f353eadd0f"
     }
   ],
   "network": {
     "requestCount": 3,
     "requests": [
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-Dc2XNG5S.css",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/assets/index-R2F_exJg.js",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/05-skill-system-and-management/dist/renderer/index.html"
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-B3xv4TGf.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-CLI-RbEq.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/index.html"
     ],
     "externalRequests": [],
-    "mockModelRequestCount": 3,
+    "mockModelRequestCount": 7,
     "mockRequests": [
       {
         "index": 1,
+        "path": "/v1/chat/completions",
+        "model": "mock-preset-model",
+        "stream": false,
+        "messageCount": 2,
+        "roles": [
+          "system",
+          "user"
+        ],
+        "authorizationPresent": true,
+        "systemPromptLength": 248,
+        "systemHasPresetSection": false,
+        "systemHasMathPreset": false
+      },
+      {
+        "index": 2,
+        "path": "/v1/chat/completions",
+        "model": "mock-preset-model",
+        "stream": false,
+        "messageCount": 2,
+        "roles": [
+          "system",
+          "user"
+        ],
+        "authorizationPresent": true,
+        "systemPromptLength": 248,
+        "systemHasPresetSection": false,
+        "systemHasMathPreset": false
+      },
+      {
+        "index": 3,
+        "path": "/v1/chat/completions",
+        "model": "mock-preset-model",
+        "stream": false,
+        "messageCount": 2,
+        "roles": [
+          "system",
+          "user"
+        ],
+        "authorizationPresent": true,
+        "systemPromptLength": 248,
+        "systemHasPresetSection": false,
+        "systemHasMathPreset": false
+      },
+      {
+        "index": 4,
         "path": "/v1/chat/completions",
         "model": "mock-preset-model",
         "stream": true,
@@ -1843,7 +1888,7 @@
         "systemHasMathPreset": false
       },
       {
-        "index": 2,
+        "index": 5,
         "path": "/v1/chat/completions",
         "model": "mock-preset-model",
         "stream": true,
@@ -1860,7 +1905,22 @@
         "systemHasMathPreset": true
       },
       {
-        "index": 3,
+        "index": 6,
+        "path": "/v1/chat/completions",
+        "model": "mock-preset-model",
+        "stream": false,
+        "messageCount": 2,
+        "roles": [
+          "system",
+          "user"
+        ],
+        "authorizationPresent": true,
+        "systemPromptLength": 248,
+        "systemHasPresetSection": false,
+        "systemHasMathPreset": false
+      },
+      {
+        "index": 7,
         "path": "/v1/chat/completions",
         "model": "mock-preset-model",
         "stream": true,
@@ -1902,7 +1962,7 @@
       "ok": true
     },
     {
-      "name": "首次启动：默认暗色主题与主页 3 个默认置顶按钮（数学/语言/计算机，仅展示禁用）",
+      "name": "首次启动：默认暗色主题与主页 3 个默认置顶按钮（数学/语言/计算机，可点击）",
       "ok": true
     },
     {
@@ -1954,7 +2014,7 @@
       "ok": true
     },
     {
-      "name": "修改后的主页置顶（数学/语言/水课）仅展示禁用，留存亮/暗截图",
+      "name": "修改后的主页置顶（数学/语言/水课）可点击，留存亮/暗截图",
       "ok": true
     },
     {

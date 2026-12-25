@@ -9,6 +9,7 @@ import { mkdir, mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import electronPath from 'electron';
+import { startMockOpenAiServer } from './lib/chat-model-verify/mock-openai-server.mjs';
 import {
   CdpClient,
   WINDOW_CONTROLS_API_KEYS,
@@ -1154,7 +1155,47 @@ async function runCrudChecks({ client, runner, options, dataRoot }) {
   });
 }
 
-async function runChatChecks({ client, runner, options, dataRoot, width, height, outDir, screenshots, log, timeoutMs }) {
+async function runChatChecks(args) {
+  const { client, runner, timeoutMs } = args;
+  const mockServer = await startMockOpenAiServer();
+  let modelConfigId = null;
+  try {
+    const created = await callWorkbench(
+      client,
+      'createModelConfig',
+      {
+        name: '冒烟本地模拟模型',
+        providerTemplateId: 'ollama',
+        baseUrl: mockServer.baseUrl,
+        model: 'smoke-mock-model',
+        apiKey: 'sk-smoke-local'
+      },
+      timeoutMs
+    );
+    if (!created.ok) throw new Error(`创建对话用本地模拟模型失败：${created.error}`);
+    const config = created.value?.modelConfigs?.find((item) => item.name === '冒烟本地模拟模型');
+    if (!config) throw new Error('创建对话用本地模拟模型失败：快照中未找到配置');
+    modelConfigId = config.id;
+    await runner.check('对话前置：配置本机 127.0.0.1 模拟模型为默认模型（无真实 Key、无外网）', async () => {
+      if (created.value.defaultModelConfigId !== config.id) {
+        throw new Error(`默认模型应为刚创建的本地模拟模型，实际 ${created.value.defaultModelConfigId}`);
+      }
+      return { modelConfigId: config.id };
+    });
+    await runChatChecksWithModel(args);
+  } finally {
+    if (modelConfigId) {
+      try {
+        await callWorkbench(client, 'deleteModelConfig', { id: modelConfigId }, timeoutMs);
+      } catch {
+        // 临时配置清理失败不覆盖对话阶段结果；隔离数据目录会在结束时整体删除。
+      }
+    }
+    await mockServer.close().catch(() => {});
+  }
+}
+
+async function runChatChecksWithModel({ client, runner, options, dataRoot, width, height, outDir, screenshots, log, timeoutMs }) {
   await runner.check('对话线程：新建、发送消息、流式回答与 threads.json 持久化', async () => {
     const snapshotOutcome = await callWorkbench(client, 'getSnapshot', undefined, timeoutMs);
     if (!snapshotOutcome.ok) throw new Error(`读取快照失败：${snapshotOutcome.error}`);
@@ -1188,7 +1229,7 @@ async function runChatChecks({ client, runner, options, dataRoot, width, height,
           break;
         }
         if (assistant && assistant.status === 'error') {
-          throw new Error(`模拟运行时应答失败：${assistant.errorMessage ?? '未知错误'}`);
+          throw new Error(`本地模拟模型应答失败：${assistant.errorMessage ?? '未知错误'}`);
         }
       }
       await sleep(50);
@@ -1196,8 +1237,14 @@ async function runChatChecks({ client, runner, options, dataRoot, width, height,
     if (!finished) throw new Error('等待对话流式回答完成超时');
     assertEqual(finished.thread.messages.length, 2, '对话应包含 1 条用户消息与 1 条助手消息');
     assert(finished.thread.messages[0].content === prompt, '应持久化用户消息原文');
-    assert(finished.assistant.content.includes('第1次'), 'Mock 运行时首轮回答应包含尝试次数');
-    assert(finished.assistant.content.length > 10, 'Mock 运行时回答应为非空流式文本');
+    assert(
+      finished.assistant.content.includes('已收到第 1 轮请求'),
+      '本地模拟模型首轮回答应包含第 1 轮请求标记'
+    );
+    assert(
+      finished.assistant.content.includes('本地模拟流式回答完成'),
+      '本地模拟模型回答应流式输出到结束标记'
+    );
 
     const threadsPath = path.join(dataRoot, 'workspaces', 'exam', examWorkspace.id, 'threads', 'threads.json');
     const persisted = await readJsonFile(threadsPath, `对话持久化文件 ${threadsPath}`);
@@ -1216,9 +1263,9 @@ async function runChatChecks({ client, runner, options, dataRoot, width, height,
       timeoutMs,
       description: '备考对话输入框可见'
     });
-    await waitForEval(client, "document.body.innerText.includes('第1次')", {
+    await waitForEval(client, "document.body.innerText.includes('本地模拟流式回答完成')", {
       timeoutMs,
-      description: '备考对话页面展示 Mock 回答'
+      description: '备考对话页面展示本地模拟模型回答'
     });
     await waitForEval(client, 'document.documentElement.dataset.theme === "light"', {
       timeoutMs,

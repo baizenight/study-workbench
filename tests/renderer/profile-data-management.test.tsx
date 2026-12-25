@@ -320,4 +320,23 @@ describe('个人页数据管理', () => {
     expect(resetSpy).toHaveBeenCalledTimes(3);
     expect(await screen.findByText('数据已重置，已恢复到初始状态')).toBeInTheDocument();
   });
+
+  it('数据位置读取失败时显示错误与重试，不再显示“正在读取存储位置”假加载态', async () => {
+    const user = userEvent.setup();
+    const infoSpy = vi
+      .spyOn(harness.api, 'getDataManagementInfo')
+      .mockRejectedValue(new Error('存储位置不可读'));
+    await openProfile(user);
+    const section = getDataSection();
+
+    expect(await within(section).findByRole('alert')).toHaveTextContent('存储位置不可读');
+    expect(within(section).queryByText('正在读取存储位置…')).not.toBeInTheDocument();
+    expect(within(section).getAllByText('暂无法读取')).toHaveLength(2);
+
+    infoSpy.mockRestore();
+    await user.click(within(section).getByRole('button', { name: '重试' }));
+    await waitForDataInfo(harness.dataRoot);
+    expect(within(section).queryByText('暂无法读取')).not.toBeInTheDocument();
+    expect(within(section).queryByText('正在读取存储位置…')).not.toBeInTheDocument();
+  });
 });

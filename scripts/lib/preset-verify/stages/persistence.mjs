@@ -24,6 +24,7 @@ import {
   UPDATED_PINNED_IDS,
   UPDATED_PINNED_NAMES,
   assertPresetFieldsEqual,
+  chatRequests,
   getChatSnapshot,
   getPresetSnapshotOf,
   presetFieldsOf,
@@ -52,7 +53,7 @@ export async function runPersistenceChecks(ctx) {
       JSON.stringify(homeNames) === JSON.stringify(UPDATED_PINNED_NAMES),
       `重启后主页置顶应保持 数学/语言/水课，实际 ${JSON.stringify(homeNames)}`
     );
-    assert(home.buttons.every((button) => button.disabled === true), '重启后主页置顶按钮应保持仅展示禁用');
+    assert(home.buttons.every((button) => button.disabled === false), '重启后主页置顶按钮应保持可点击');
     const snapshot = await getPresetSnapshotOf(ctx, ctx.client2);
     assert(
       JSON.stringify(snapshot.pinnedPresetIds) === JSON.stringify(UPDATED_PINNED_IDS),
@@ -187,8 +188,9 @@ export async function runPersistenceChecks(ctx) {
     assert(thread, '第三轮后未找到线程 B');
     assert(thread.presetId === 'builtin-math', `第三轮后线程 presetId 应为 builtin-math，实际 ${thread.presetId}`);
     assert(thread.messages.length >= 6, `第三轮后线程消息数应 >=6，实际 ${thread.messages.length}`);
-    assert(ctx.server.requests.length === 3, `模拟模型服务应累计收到 3 次请求，实际 ${ctx.server.requests.length}`);
-    const req3 = ctx.server.requests[2];
+    const chatRequestsAfterThird = chatRequests(ctx);
+    assert(chatRequestsAfterThird.length === 3, `模拟模型服务应累计收到 3 次对话请求，实际 ${chatRequestsAfterThird.length}`);
+    const req3 = chatRequestsAfterThird[2];
     assert(req3.model === MODEL_ID, `第三轮请求模型应为 ${MODEL_ID}，实际 ${req3.model}`);
     assert(req3.authorizationPresent === true, '第三轮请求应携带 API Key 认证头');
     assert(req3.messages[0]?.role === 'system', '第三轮请求第一项应为 system');

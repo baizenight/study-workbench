@@ -1,0 +1,143 @@
+{
+  "ticket": "22",
+  "date": "2026-12-25",
+  "environment": {
+    "platform": "win32",
+    "node": "v22.24.0",
+    "pnpm": "11.22.0",
+    "electron": "44.10.2"
+  },
+  "verify": {
+    "command": "pnpm verify",
+    "exit": 0,
+    "typecheck": true,
+    "testFiles": 172,
+    "tests": 2564,
+    "build": true,
+    "durationSeconds": 110
+  },
+  "runs": [
+    {
+      "name": "verify-home-console",
+      "exit": 0,
+      "seconds": 8.6,
+      "finishedAt": "2026-12-25T12:11:10.3978234+08:00"
+    },
+    {
+      "name": "verify-chat-markdown-ui",
+      "exit": 0,
+      "seconds": 6,
+      "finishedAt": "2026-12-25T12:11:16.4442706+08:00"
+    },
+    {
+      "name": "verify-chat-model-ui",
+      "exit": 0,
+      "seconds": 7.5,
+      "finishedAt": "2026-12-25T12:11:23.9773094+08:00"
+    },
+    {
+      "name": "verify-digest-ui",
+      "exit": 0,
+      "seconds": 9.1,
+      "finishedAt": "2026-12-25T12:11:33.1160507+08:00"
+    },
+    {
+      "name": "verify-skills-ui",
+      "exit": 0,
+      "seconds": 7.6,
+      "finishedAt": "2026-12-25T12:11:40.7604757+08:00"
+    },
+    {
+      "name": "verify-drawing-ui",
+      "exit": 0,
+      "seconds": 10.5,
+      "finishedAt": "2026-12-25T12:11:51.2591270+08:00"
+    },
+    {
+      "name": "verify-presets-ui",
+      "exit": 0,
+      "seconds": 16.7,
+      "finishedAt": "2026-12-25T12:12:08.0034159+08:00"
+    },
+    {
+      "name": "verify-inspiration-ui",
+      "exit": 0,
+      "seconds": 13.9,
+      "finishedAt": "2026-12-25T12:12:21.9291960+08:00"
+    },
+    {
+      "name": "verify-explicit-retrieval-ui",
+      "exit": 0,
+      "seconds": 10.2,
+      "finishedAt": "2026-12-25T12:12:32.0916441+08:00"
+    },
+    {
+      "name": "verify-ticket19-ui",
+      "exit": 0,
+      "seconds": 5.9,
+      "finishedAt": "2026-12-25T12:12:37.9798819+08:00"
+    },
+    {
+      "name": "verify-model-digest-ui",
+      "exit": 0,
+      "seconds": 5.6,
+      "finishedAt": "2026-12-25T12:12:43.5713840+08:00"
+    },
+    {
+      "name": "verify-data-management",
+      "exit": 0,
+      "seconds": 3.8,
+      "finishedAt": "2026-12-25T12:12:47.3370895+08:00"
+    },
+    {
+      "name": "verify-markdown-editor",
+      "exit": 0,
+      "seconds": 14.9,
+      "finishedAt": "2026-12-25T12:13:02.2398633+08:00"
+    },
+    {
+      "name": "verify-right-sidebar",
+      "exit": 0,
+      "seconds": 9.3,
+      "finishedAt": "2026-12-25T12:13:11.5113939+08:00"
+    },
+    {
+      "name": "verify-exploration-ui",
+      "exit": 0,
+      "seconds": 5,
+      "finishedAt": "2026-12-25T12:13:16.5548855+08:00"
+    },
+    {
+      "name": "verify-white-noise",
+      "exit": 0,
+      "seconds": 11.5,
+      "finishedAt": "2026-12-25T12:13:28.0898683+08:00"
+    },
+    {
+      "name": "smoke",
+      "exit": 0,
+      "seconds": 8.7,
+      "finishedAt": "2026-12-25T12:13:36.7988651+08:00"
+    },
+    {
+      "name": "smoke-keyring",
+      "exit": 0,
+      "seconds": 11,
+      "finishedAt": "2026-12-25T12:13:47.7899332+08:00"
+    }
+  ],
+  "smokeKeyring": {
+    "ok": true,
+    "ipcMethodCount": 93,
+    "keyringSetVerified": true,
+    "storedKeyReadVerified": true,
+    "dataDirNoPlaintextSecret": true,
+    "tempTreeAndLogsNoPlaintextSecret": true,
+    "clearKeyRemovedKeyringEntry": true,
+    "deleteConfigRemovedKeyringEntry": true,
+    "appExit": {
+      "code": 0,
+      "signal": null
+    }
+  }
+}

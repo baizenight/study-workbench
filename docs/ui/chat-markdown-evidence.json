@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-23T08:32:50.401Z",
-  "durationMs": 5325,
+  "generatedAt": "2026-12-25T04:11:16.431Z",
+  "durationMs": 5921,
   "script": "scripts/verify-chat-markdown-ui.mjs",
   "command": "node scripts/verify-chat-markdown-ui.mjs",
   "viewport": {
@@ -11,7 +11,7 @@
   },
   "fixture": {
     "name": "牛顿第二定律 Markdown + KaTeX 真机排版夹具",
-    "workspaceId": "4f095030-cc01-42be-a01c-2f062742386b",
+    "workspaceId": "ddfaf8a5-c0ef-4470-a070-4ed41ace2bf9",
     "threadId": "thread-newton-2",
     "assistantChars": 235,
     "markdownSha256": "9c8beb32d100ee3bc74b73d7ac51fd9ff87890b731cb314329b9ea1314fe5ed9"
@@ -29,16 +29,16 @@
       "scrollTop": 0,
       "scrollHeight": 655,
       "clientHeight": 655,
-      "scrollWidth": 860,
-      "clientWidth": 860,
+      "scrollWidth": 859,
+      "clientWidth": 859,
       "maxScrollTop": 0,
       "messagesRect": {
         "top": 174,
-        "bottom": 828.54,
-        "left": 300,
-        "right": 1160,
-        "width": 860,
-        "height": 654.54
+        "bottom": 829.33,
+        "left": 280.67,
+        "right": 1139.33,
+        "width": 858.67,
+        "height": 655.33
       }
     },
     "screenshot": {
@@ -46,8 +46,8 @@
       "path": "docs/ui/screenshots/chat-markdown-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 228705,
-      "sha256": "974ad2a82daf31eef7a26926a98fba1d076dafba9da8ee544e9bdcd1e29cd3e7"
+      "bytes": 232264,
+      "sha256": "61218d4477efa502746c5ead8abec88c1dc86031db5dfd18f8308aaca6f4ae01"
     },
     "layout": {
       "rects": {
@@ -86,99 +86,99 @@
           "y": 101.33,
           "top": 101.33,
           "left": 260.67,
-          "width": 938.67,
+          "width": 898.67,
           "height": 868,
-          "right": 1199.33,
+          "right": 1159.33,
           "bottom": 969.33
         },
         "panel": {
-          "x": 300,
+          "x": 280.67,
           "y": 117.33,
           "top": 117.33,
-          "left": 300,
-          "width": 860,
+          "left": 280.67,
+          "width": 858.67,
           "height": 852,
-          "right": 1160,
+          "right": 1139.33,
           "bottom": 969.33
         },
         "threadHeader": {
-          "x": 300,
+          "x": 280.67,
           "y": 117.33,
           "top": 117.33,
-          "left": 300,
-          "width": 860,
+          "left": 280.67,
+          "width": 858.67,
           "height": 40.67,
-          "right": 1160,
+          "right": 1139.33,
           "bottom": 158
         },
         "messages": {
-          "x": 300,
+          "x": 280.67,
           "y": 174,
           "top": 174,
-          "left": 300,
-          "width": 860,
-          "height": 654.54,
-          "right": 1160,
-          "bottom": 828.54
+          "left": 280.67,
+          "width": 858.67,
+          "height": 655.33,
+          "right": 1139.33,
+          "bottom": 829.33
         },
         "assistant": {
-          "x": 300,
+          "x": 280.67,
           "y": 260.52,
           "top": 260.52,
-          "left": 300,
+          "left": 280.67,
           "width": 382.1,
           "height": 489.84,
-          "right": 682.1,
+          "right": 662.77,
           "bottom": 750.36
         },
         "user": {
-          "x": 866.98,
+          "x": 846.31,
           "y": 178,
           "top": 178,
-          "left": 866.98,
+          "left": 846.31,
           "width": 289.02,
           "height": 70.52,
-          "right": 1156,
+          "right": 1135.33,
           "bottom": 248.52
         },
         "composer": {
-          "x": 300,
-          "y": 844.54,
-          "top": 844.54,
-          "left": 300,
-          "width": 860,
-          "height": 124.79,
-          "right": 1160,
+          "x": 280.67,
+          "y": 845.33,
+          "top": 845.33,
+          "left": 280.67,
+          "width": 858.67,
+          "height": 124,
+          "right": 1139.33,
           "bottom": 969.33
         },
         "composerRow": {
-          "x": 300,
-          "y": 895.21,
-          "top": 895.21,
-          "left": 300,
-          "width": 860,
-          "height": 62.13,
-          "right": 1160,
+          "x": 280.67,
+          "y": 896,
+          "top": 896,
+          "left": 280.67,
+          "width": 858.67,
+          "height": 61.33,
+          "right": 1139.33,
           "bottom": 957.33
         },
         "input": {
-          "x": 300,
-          "y": 895.21,
-          "top": 895.21,
-          "left": 300,
-          "width": 796.67,
-          "height": 62.13,
-          "right": 1096.67,
+          "x": 280.67,
+          "y": 896,
+          "top": 896,
+          "left": 280.67,
+          "width": 795.33,
+          "height": 61.33,
+          "right": 1076,
           "bottom": 957.33
         },
         "send": {
-          "x": 1104.67,
+          "x": 1084,
           "y": 923.33,
           "top": 923.33,
-          "left": 1104.67,
+          "left": 1084,
           "width": 55.33,
           "height": 34,
-          "right": 1160,
+          "right": 1139.33,
           "bottom": 957.33
         },
         "toggle": {
@@ -192,11 +192,11 @@
           "bottom": 88.67
         },
         "rightPanel": {
-          "x": 1199.33,
+          "x": 1159.33,
           "y": 101.33,
           "top": 101.33,
-          "left": 1199.33,
-          "width": 300,
+          "left": 1159.33,
+          "width": 340,
           "height": 868,
           "right": 1499.33,
           "bottom": 969.33
@@ -222,13 +222,13 @@
           "bottom": 84.26
         },
         "threadTitle": {
-          "x": 300,
+          "x": 280.67,
           "y": 120.53,
           "top": 120.53,
-          "left": 300,
+          "left": 280.67,
           "width": 192,
           "height": 21.59,
-          "right": 492,
+          "right": 472.67,
           "bottom": 142.13
         }
       },
@@ -237,19 +237,14 @@
       "toggleAriaLabel": "收起右侧栏",
       "toolButtons": [
         {
-          "label": "添加附件（即将上线）",
-          "disabled": true,
+          "label": "添加附件",
+          "disabled": false,
+          "text": "+"
+        },
+        {
+          "label": "引用资料",
+          "disabled": false,
           "text": ""
-        },
-        {
-          "label": "预设选择（即将上线）",
-          "disabled": true,
-          "text": "预设（占位）"
-        },
-        {
-          "label": "模型选择（即将上线）",
-          "disabled": true,
-          "text": "模型（占位）"
         }
       ],
       "sidebarThreads": [
@@ -276,10 +271,10 @@
       "composerOverflowX": false,
       "rightPanelOverflowX": false,
       "messagesOverflowX": false,
-      "composerScrollWidth": 860,
-      "composerClientWidth": 860,
-      "rightPanelScrollWidth": 299,
-      "rightPanelClientWidth": 299
+      "composerScrollWidth": 859,
+      "composerClientWidth": 859,
+      "rightPanelScrollWidth": 339,
+      "rightPanelClientWidth": 339
     },
     "markdown": {
       "h1Text": "默认工作区",
@@ -321,23 +316,23 @@
           "wrapperClientWidth": 64,
           "wrapperOverflowX": false,
           "rect": {
-            "x": 544.51,
+            "x": 525.18,
             "y": 329.99,
             "top": 329.99,
-            "left": 544.51,
+            "left": 525.18,
             "width": 63.79,
             "height": 21.64,
-            "right": 608.3,
+            "right": 588.97,
             "bottom": 351.63
           },
           "katexRect": {
-            "x": 550.51,
+            "x": 531.18,
             "y": 331.66,
             "top": 331.66,
-            "left": 550.51,
+            "left": 531.18,
             "width": 51.79,
             "height": 17.33,
-            "right": 602.3,
+            "right": 582.97,
             "bottom": 348.99
           },
           "katexInsideWrapper": true,
@@ -359,23 +354,23 @@
           "wrapperClientWidth": 347,
           "wrapperOverflowX": false,
           "rect": {
-            "x": 316.67,
+            "x": 297.33,
             "y": 361.63,
             "top": 361.63,
-            "left": 316.67,
+            "left": 297.33,
             "width": 348.77,
             "height": 54.59,
-            "right": 665.44,
+            "right": 646.1,
             "bottom": 416.22
           },
           "katexRect": {
-            "x": 333.33,
+            "x": 314,
             "y": 374.29,
             "top": 374.29,
-            "left": 333.33,
+            "left": 314,
             "width": 315.44,
             "height": 29.26,
-            "right": 648.77,
+            "right": 629.44,
             "bottom": 403.55
           },
           "katexInsideWrapper": true,
@@ -535,11 +530,11 @@
     "network": {
       "requestCount": 5,
       "requests": [
-        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/KaTeX_Main-Regular-B22Nviop.woff2",
-        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/KaTeX_Math-Italic-t53AETM-.woff2",
-        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/index-COPeTT4I.css",
-        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/index-D2YC7Rt7.js",
-        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/index.html"
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/KaTeX_Main-Regular-B22Nviop.woff2",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/KaTeX_Math-Italic-t53AETM-.woff2",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-B3xv4TGf.js",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-CLI-RbEq.css",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/index.html"
       ],
       "externalRequests": [],
       "resourceCount": 0,
@@ -559,16 +554,16 @@
       "scrollTop": 0,
       "scrollHeight": 655,
       "clientHeight": 655,
-      "scrollWidth": 860,
-      "clientWidth": 860,
+      "scrollWidth": 859,
+      "clientWidth": 859,
       "maxScrollTop": 0,
       "messagesRect": {
         "top": 174,
-        "bottom": 828.54,
-        "left": 300,
-        "right": 1160,
-        "width": 860,
-        "height": 654.54
+        "bottom": 829.33,
+        "left": 280.67,
+        "right": 1139.33,
+        "width": 858.67,
+        "height": 655.33
       }
     },
     "screenshot": {
@@ -576,8 +571,8 @@
       "path": "docs/ui/screenshots/chat-markdown-light-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 232658,
-      "sha256": "2f194e6aa800f4d0d584c192fb0872908dc1b83a0fe83a5f2ae931d6923df384"
+      "bytes": 235196,
+      "sha256": "c4e54d311efc6d472e63d94bda434bfcddbe1fee88cad8e78b99c53cc1aa801c"
     },
     "layout": {
       "rects": {
@@ -616,99 +611,99 @@
           "y": 101.33,
           "top": 101.33,
           "left": 260.67,
-          "width": 938.67,
+          "width": 898.67,
           "height": 868,
-          "right": 1199.33,
+          "right": 1159.33,
           "bottom": 969.33
         },
         "panel": {
-          "x": 300,
+          "x": 280.67,
           "y": 117.33,
           "top": 117.33,
-          "left": 300,
-          "width": 860,
+          "left": 280.67,
+          "width": 858.67,
           "height": 852,
-          "right": 1160,
+          "right": 1139.33,
           "bottom": 969.33
         },
         "threadHeader": {
-          "x": 300,
+          "x": 280.67,
           "y": 117.33,
           "top": 117.33,
-          "left": 300,
-          "width": 860,
+          "left": 280.67,
+          "width": 858.67,
           "height": 40.67,
-          "right": 1160,
+          "right": 1139.33,
           "bottom": 158
         },
         "messages": {
-          "x": 300,
+          "x": 280.67,
           "y": 174,
           "top": 174,
-          "left": 300,
-          "width": 860,
-          "height": 654.54,
-          "right": 1160,
-          "bottom": 828.54
+          "left": 280.67,
+          "width": 858.67,
+          "height": 655.33,
+          "right": 1139.33,
+          "bottom": 829.33
         },
         "assistant": {
-          "x": 300,
+          "x": 280.67,
           "y": 260.52,
           "top": 260.52,
-          "left": 300,
+          "left": 280.67,
           "width": 382.1,
           "height": 489.84,
-          "right": 682.1,
+          "right": 662.77,
           "bottom": 750.36
         },
         "user": {
-          "x": 866.98,
+          "x": 846.31,
           "y": 178,
           "top": 178,
-          "left": 866.98,
+          "left": 846.31,
           "width": 289.02,
           "height": 70.52,
-          "right": 1156,
+          "right": 1135.33,
           "bottom": 248.52
         },
         "composer": {
-          "x": 300,
-          "y": 844.54,
-          "top": 844.54,
-          "left": 300,
-          "width": 860,
-          "height": 124.79,
-          "right": 1160,
+          "x": 280.67,
+          "y": 845.33,
+          "top": 845.33,
+          "left": 280.67,
+          "width": 858.67,
+          "height": 124,
+          "right": 1139.33,
           "bottom": 969.33
         },
         "composerRow": {
-          "x": 300,
-          "y": 895.21,
-          "top": 895.21,
-          "left": 300,
-          "width": 860,
-          "height": 62.13,
-          "right": 1160,
+          "x": 280.67,
+          "y": 896,
+          "top": 896,
+          "left": 280.67,
+          "width": 858.67,
+          "height": 61.33,
+          "right": 1139.33,
           "bottom": 957.33
         },
         "input": {
-          "x": 300,
-          "y": 895.21,
-          "top": 895.21,
-          "left": 300,
-          "width": 796.67,
-          "height": 62.13,
-          "right": 1096.67,
+          "x": 280.67,
+          "y": 896,
+          "top": 896,
+          "left": 280.67,
+          "width": 795.33,
+          "height": 61.33,
+          "right": 1076,
           "bottom": 957.33
         },
         "send": {
-          "x": 1104.67,
+          "x": 1084,
           "y": 923.33,
           "top": 923.33,
-          "left": 1104.67,
+          "left": 1084,
           "width": 55.33,
           "height": 34,
-          "right": 1160,
+          "right": 1139.33,
           "bottom": 957.33
         },
         "toggle": {
@@ -722,11 +717,11 @@
           "bottom": 88.67
         },
         "rightPanel": {
-          "x": 1199.33,
+          "x": 1159.33,
           "y": 101.33,
           "top": 101.33,
-          "left": 1199.33,
-          "width": 300,
+          "left": 1159.33,
+          "width": 340,
           "height": 868,
           "right": 1499.33,
           "bottom": 969.33
@@ -752,13 +747,13 @@
           "bottom": 84.26
         },
         "threadTitle": {
-          "x": 300,
+          "x": 280.67,
           "y": 120.53,
           "top": 120.53,
-          "left": 300,
+          "left": 280.67,
           "width": 192,
           "height": 21.59,
-          "right": 492,
+          "right": 472.67,
           "bottom": 142.13
         }
       },
@@ -767,19 +762,14 @@
       "toggleAriaLabel": "收起右侧栏",
       "toolButtons": [
         {
-          "label": "添加附件（即将上线）",
-          "disabled": true,
+          "label": "添加附件",
+          "disabled": false,
+          "text": "+"
+        },
+        {
+          "label": "引用资料",
+          "disabled": false,
           "text": ""
-        },
-        {
-          "label": "预设选择（即将上线）",
-          "disabled": true,
-          "text": "预设（占位）"
-        },
-        {
-          "label": "模型选择（即将上线）",
-          "disabled": true,
-          "text": "模型（占位）"
         }
       ],
       "sidebarThreads": [
@@ -806,10 +796,10 @@
       "composerOverflowX": false,
       "rightPanelOverflowX": false,
       "messagesOverflowX": false,
-      "composerScrollWidth": 860,
-      "composerClientWidth": 860,
-      "rightPanelScrollWidth": 299,
-      "rightPanelClientWidth": 299
+      "composerScrollWidth": 859,
+      "composerClientWidth": 859,
+      "rightPanelScrollWidth": 339,
+      "rightPanelClientWidth": 339
     },
     "markdown": {
       "h1Text": "默认工作区",
@@ -851,23 +841,23 @@
           "wrapperClientWidth": 64,
           "wrapperOverflowX": false,
           "rect": {
-            "x": 544.51,
+            "x": 525.18,
             "y": 329.99,
             "top": 329.99,
-            "left": 544.51,
+            "left": 525.18,
             "width": 63.79,
             "height": 21.64,
-            "right": 608.3,
+            "right": 588.97,
             "bottom": 351.63
           },
           "katexRect": {
-            "x": 550.51,
+            "x": 531.18,
             "y": 331.66,
             "top": 331.66,
-            "left": 550.51,
+            "left": 531.18,
             "width": 51.79,
             "height": 17.33,
-            "right": 602.3,
+            "right": 582.97,
             "bottom": 348.99
           },
           "katexInsideWrapper": true,
@@ -889,23 +879,23 @@
           "wrapperClientWidth": 347,
           "wrapperOverflowX": false,
           "rect": {
-            "x": 316.67,
+            "x": 297.33,
             "y": 361.63,
             "top": 361.63,
-            "left": 316.67,
+            "left": 297.33,
             "width": 348.77,
             "height": 54.59,
-            "right": 665.44,
+            "right": 646.1,
             "bottom": 416.22
           },
           "katexRect": {
-            "x": 333.33,
+            "x": 314,
             "y": 374.29,
             "top": 374.29,
-            "left": 333.33,
+            "left": 314,
             "width": 315.44,
             "height": 29.26,
-            "right": 648.77,
+            "right": 629.44,
             "bottom": 403.55
           },
           "katexInsideWrapper": true,
@@ -1065,11 +1055,11 @@
     "network": {
       "requestCount": 5,
       "requests": [
-        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/KaTeX_Main-Regular-B22Nviop.woff2",
-        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/KaTeX_Math-Italic-t53AETM-.woff2",
-        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/index-COPeTT4I.css",
-        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/index-D2YC7Rt7.js",
-        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/index.html"
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/KaTeX_Main-Regular-B22Nviop.woff2",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/KaTeX_Math-Italic-t53AETM-.woff2",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-B3xv4TGf.js",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-CLI-RbEq.css",
+        "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/index.html"
       ],
       "externalRequests": [],
       "resourceCount": 0,
@@ -1079,11 +1069,11 @@
   "network": {
     "requestCount": 12,
     "requests": [
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/KaTeX_Main-Regular-B22Nviop.woff2",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/KaTeX_Math-Italic-t53AETM-.woff2",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/index-COPeTT4I.css",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/assets/index-D2YC7Rt7.js",
-      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/03b-chat-ui-rendering-and-layout/dist/renderer/index.html"
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/KaTeX_Main-Regular-B22Nviop.woff2",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/KaTeX_Math-Italic-t53AETM-.woff2",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-B3xv4TGf.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/assets/index-CLI-RbEq.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/22-e2e-integration-and-polish/dist/renderer/index.html"
     ],
     "externalRequests": []
   },
@@ -1230,16 +1220,16 @@
       "path": "docs/ui/screenshots/chat-markdown-dark-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 228705,
-      "sha256": "974ad2a82daf31eef7a26926a98fba1d076dafba9da8ee544e9bdcd1e29cd3e7"
+      "bytes": 232264,
+      "sha256": "61218d4477efa502746c5ead8abec88c1dc86031db5dfd18f8308aaca6f4ae01"
     },
     {
       "theme": "light",
       "path": "docs/ui/screenshots/chat-markdown-light-1512x982.png",
       "width": 1512,
       "height": 982,
-      "bytes": 232658,
-      "sha256": "2f194e6aa800f4d0d584c192fb0872908dc1b83a0fe83a5f2ae931d6923df384"
+      "bytes": 235196,
+      "sha256": "c4e54d311efc6d472e63d94bda434bfcddbe1fee88cad8e78b99c53cc1aa801c"
     }
   ]
 }

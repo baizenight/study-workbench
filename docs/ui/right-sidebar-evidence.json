@@ -2,8 +2,8 @@
   "ok": true,
   "ticket": 17,
   "feature": "right-sidebar-file-viewer",
-  "generatedAt": "2026-12-23T12:16:40.112Z",
-  "durationMs": 9220,
+  "generatedAt": "2026-12-25T04:13:11.499Z",
+  "durationMs": 9201,
   "options": {
     "width": 1512,
     "height": 982,
@@ -60,31 +60,31 @@
       "path": "docs/ui/screenshots/right-sidebar-pdf-dark.png",
       "width": 1512,
       "height": 982,
-      "bytes": 187619
+      "bytes": 188447
     },
     {
       "path": "docs/ui/screenshots/right-sidebar-resized-dark.png",
       "width": 1512,
       "height": 982,
-      "bytes": 191073
+      "bytes": 193123
     },
     {
       "path": "docs/ui/screenshots/right-sidebar-workspace-b-dark.png",
       "width": 1512,
       "height": 982,
-      "bytes": 181693
+      "bytes": 183574
     },
     {
       "path": "docs/ui/screenshots/right-sidebar-dark.png",
       "width": 1512,
       "height": 982,
-      "bytes": 192540
+      "bytes": 194562
     },
     {
       "path": "docs/ui/screenshots/right-sidebar-light.png",
       "width": 1512,
       "height": 982,
-      "bytes": 196759
+      "bytes": 198632
     }
   ],
   "securityCases": {
