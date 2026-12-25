@@ -4,14 +4,14 @@
 
 **Blocked by:** 03a：对话线程与 AgentRuntime 最小闭环；03b：工作界面渲染与布局骨架；03c：真实运行时与模型切换；13：本地消化（TXT/MD、PDF 文字层、PPTX）；15：显式引用检索与出处；18：Markdown 编辑与渲染
 
-**Status:** ready-to-merge
+**Status:** done
 
-- [ ] 输入框可经 `+` 入口添加附件、拖拽文件/截图、粘贴截图/文本；附件随消息发送并持久化
-- [ ] 图片附件可被支持多模态的模型理解（mock 请求验证包含图片内容）
-- [ ] 显式引用附件资料时回答带出处（与 15 规则一致）
-- [ ] 每个工作区有 `学习档案.md`，可在应用内编辑（复用编辑器）并持久化；工作区隔离
-- [ ] 未 @/引用学习档案时其内容不进入上下文；@/显式引用时进入（mock 请求可证）
-- [ ] @ 选择器可选资料、消化产物段落与学习档案并插入引用
+- [x] 输入框可经 `+` 入口添加附件、拖拽文件/截图、粘贴截图/文本；附件随消息发送并持久化
+- [x] 图片附件可被支持多模态的模型理解（mock 请求验证包含图片内容）
+- [x] 显式引用附件资料时回答带出处（与 15 规则一致）
+- [x] 每个工作区有 `学习档案.md`，可在应用内编辑（复用编辑器）并持久化；工作区隔离
+- [x] 未 @/引用学习档案时其内容不进入上下文；@/显式引用时进入（mock 请求可证）
+- [x] @ 选择器可选资料、消化产物段落与学习档案并插入引用
 
 ## Comments
 
@@ -84,3 +84,4 @@ Standards
 - `chat-state-store.ts:122-123` 在 `repository.write` 成功后若 `assertAlive` 抛错会清理已落盘附件；PDF/PPTX 判断在 `material-retrieval.ts:83-100` 与 `material-references.ts:156-158` 重复且依据不一致；`ai-sdk-agent-runtime.ts:375,379` 硬编码 `library_search` 未用共享常量；`ChatService`（约 770 行）/`ChatProvider`/`ChatPanel` 仍偏大；renderer 测试存在 React `act` 警告；`attachmentError` 优先级与清理小项；`tests/helpers/ticket19-*` 夹具重复未并入共享 helper。
 
 <!-- workflow-approval: {"Version":1,"Round":1,"Decision":"approved","Ticket":"19","ReviewedHead":"0aff3636aa631da426dfccc79d92632d6107f65f","ReviewedBase":"cc877e6740be0abdc65ab062656500a15122bc8a","Reviewer":"Codex (self-review, user-requested)","Evidence":"C:\\Users\\Lenovo\\AppData\\Local\\Temp\\ticket19-round3-review.md","EvidenceHash":"f3aadfa46b1b4f447a4291b04093201767a02192623d5dd73756286d9d79a050","SpecDecision":"PASS","StandardsDecision":"PASS","SkipReason":null,"SkipApprovedBy":null,"SkipFollowUp":null,"SkipExpiresUtc":null,"SpecHash":"aa3cfb8e7e0d9a22e467ce37b4def9e0e8cfedf3666c20dfeffe26d32f7fda66","ApprovedAtUtc":"2026-12-25T03:23:07.0578150Z"} -->
+<!-- workflow-result: {"Version":1,"Ticket":"19","Base":"5028be6ab78db8ab4078921956f89c95d9aebfed","Head":"0aff3636aa631da426dfccc79d92632d6107f65f","Tree":"facddb739a85b5fe20ff8a782973ed51084c3f36","Extra":[],"Audit":"D:\\A资源\\AI智能开发\\超级备考学习系统\\.git\\workflow-verification\\facddb739a85b5fe20ff8a782973ed51084c3f36-7cff4f71-5f35-4230-a7b1-1bd1edf067d5.json","MergeCommit":"580bd56a012dfb2f09b03dc4a55635cda76bb26c","Closed":false,"Status":"PASS","Skip":false,"Reason":"","ApprovedBy":"","FollowUp":"","StartedUtc":"2026-12-25T03:23:43.2480794Z","ReviewedBase":"cc877e6740be0abdc65ab062656500a15122bc8a"} -->
