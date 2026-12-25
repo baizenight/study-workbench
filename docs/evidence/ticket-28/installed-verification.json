@@ -1,0 +1,36 @@
+{
+  "ok": true,
+  "exe": "C:\\Users\\Lenovo\\AppData\\Local\\Temp\\study-workbench-installed-test\\study-workbench.exe",
+  "exeBytes": 246294016,
+  "electronVersion": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) 香香软软小南梁专属可爱学习大集吧/0.1.0 Chrome/152.0.7977.169 Electron/44.10.2 Safari/537.36",
+  "dataDirKept": false,
+  "content": {
+    "files": 5489,
+    "bytes": 121737187
+  },
+  "checks": [
+    {
+      "name": "主页渲染、标题、Electron 版本与渲染层隔离",
+      "ok": true
+    },
+    {
+      "name": "window.workbench.getSnapshot 与默认备考工作区",
+      "ok": true,
+      "workspaces": 1
+    },
+    {
+      "name": "打包内容递归检查：无源码/测试/文档（保留 LICENSE/NOTICE/COPYING 的 .md）与 .map",
+      "ok": true,
+      "files": 5489
+    },
+    {
+      "name": "打包应用内本地 Markdown 消化（digest-worker + pdfjs/fflate 等运行时依赖）",
+      "ok": true
+    },
+    {
+      "name": "打包应用内原生 @napi-rs/keyring 可读写，models.json 无明文 Key，配置已删除",
+      "ok": true
+    }
+  ],
+  "durationMs": 3048
+}

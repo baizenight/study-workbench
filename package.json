@@ -16,7 +16,88 @@
     "test:watch": "vitest",
     "verify": "npm run typecheck && npm run test && npm run build",
     "smoke": "node scripts/smoke.mjs",
-    "smoke:keyring": "node scripts/smoke-keyring.mjs"
+    "smoke:keyring": "node scripts/smoke-keyring.mjs",
+    "package:win": "npm run build && node scripts/package-win.mjs",
+    "package:win:dir": "npm run build && node scripts/package-win.mjs --dir",
+    "verify:packaged": "node scripts/verify-packaged.mjs"
+  },
+  "build": {
+    "appId": "com.studyworkbench.app",
+    "productName": "香香软软小南梁专属可爱学习大集吧",
+    "copyright": "Copyright © 2026",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json",
+      "!**/*.map",
+      "!**/node_modules/**/*.{ts,tsx,mts,cts,mdx}",
+      "!**/node_modules/**/README*.md",
+      "!**/node_modules/**/CHANGELOG*.md",
+      "!**/node_modules/**/CHANGES*.md",
+      "!**/node_modules/**/HISTORY*.md",
+      "!**/node_modules/**/CONTRIBUTING*.md",
+      "!**/node_modules/**/CODE_OF_CONDUCT*.md",
+      "!**/node_modules/**/SECURITY*.md",
+      "!**/node_modules/**/GOVERNANCE*.md",
+      "!**/node_modules/**/MAINTAINERS*.md",
+      "!**/node_modules/**/AUTHORS*.md",
+      "!**/node_modules/**/ROADMAP*.md",
+      "!**/node_modules/**/SUPPORT*.md",
+      "!**/node_modules/**/UPGRADING*.md",
+      "!**/node_modules/**/MIGRATION*.md",
+      "!**/node_modules/**/TROUBLESHOOTING*.md",
+      "!**/node_modules/**/FAQ*.md",
+      "!**/node_modules/**/EDGE_CASES*.md",
+      "!**/node_modules/**/SPEC*.md",
+      "!**/node_modules/**/SKILL*.md",
+      "!**/node_modules/**/*.{test,spec}.*",
+      "!**/node_modules/**/docs/**",
+      "!**/node_modules/**/doc/**",
+      "!**/node_modules/**/tests/**",
+      "!**/node_modules/**/test/**",
+      "!**/node_modules/**/__tests__/**",
+      "!**/node_modules/**/__mocks__/**",
+      "!**/node_modules/**/examples/**",
+      "!**/node_modules/**/example/**"
+    ],
+    "asar": false,
+    "npmRebuild": false,
+    "artifactName": "study-workbench-${version}-${arch}.${ext}",
+    "win": {
+      "icon": "build/icon.ico",
+      "executableName": "study-workbench",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "study-workbench-setup-${version}-${arch}.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "香香软软小南梁专属可爱学习大集吧",
+      "uninstallDisplayName": "香香软软小南梁专属可爱学习大集吧",
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    }
   },
   "engines": {
     "node": ">=22"
@@ -52,6 +133,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "5.2.0",
     "electron": "44.10.2",
+    "electron-builder": "26.18.0",
     "esbuild": "0.28.2",
     "jsdom": "26.1.0",
     "typescript": "5.9.3",
