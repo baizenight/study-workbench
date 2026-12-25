@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** in-review
+**Status:** needs-rework
 
 ## Testing Decisions
 
@@ -38,3 +38,9 @@
 - 关键修复：`pnpm-workspace.yaml` override `app-builder-lib>@electron/get: 3.1.0`（26.18 需要新枚举；3.0.0 崩溃）；`scripts/package-win.mjs` 默认 npmmirror 镜像（GitHub 下载超时）；`allowBuilds.electron-winstaller: false`（未用 Squirrel）；`asar:false` + `npmRebuild:false` 让 digest worker/原生 keyring 可靠加载；`build/` 品牌图标与 README「Windows 打包与安装」章节。
 - 验收记录：`docs/evidence/ticket-28/README.md`、`packaged-verification.json`、`packaged-home.png`、`installed-verify.txt`、`SHA256SUMS.txt`。
 - 已知限制：未代码签名（SmartScreen）、无自动更新、仅 Windows x64、安装器只实测静默安装/卸载（未逐屏点图形向导、未测覆盖升级）；详见验收记录。
+
+### 2026-12-25 审核（round 1，双轴）
+
+- **Spec：FAIL（阻塞）**。P1-1：打包内容只排除了 `*.map`，`resources/app/node_modules` 仍含大量源码/测试/文档（约 3101 个 `.ts/.tsx`、314 个 `.mdx`，按 `docs/src/test/tests/__tests__` 目录约 3546 文件 / 22.79 MB；zip 内同类 3967 项），违反“不打包源码、测试、docs…仅保留运行时必要文件”。`docs/evidence/ticket-28/README.md` 的“无 tests/src/README”仅对顶层成立，需修正措辞。其余验收项（构建、图标/元数据、打包后 exe、安装/卸载、worker/keyring、锁/override、README 主体）均通过。
+- **Standards：PASS（无阻塞）**。非阻塞 P2 记录：安装后验证证据应含 exe 路径/哈希；`--keep-data` 未记录临时目录；keyring 清理失败无告警；默认镜像策略应可显式切回官方源；README 中 verify 入口计数需同步；主 README 补安装向导/升级实测边界；`copyright` 无权利人；打包验证可补 TXT 路径；后续评估 asar 取舍。
+- 返工范围：只修 P1-1（`build.files` 递归排除 `node_modules` 非运行时文件 + `verify-packaged.mjs` 递归断言与文档订正 + 重打包/重验）；不触碰业务代码/Nsis 配置/验证逻辑核心。非阻塞 P2 记录为 backlog，不混入返工。
