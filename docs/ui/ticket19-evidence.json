@@ -1,0 +1,150 @@
+{
+  "ok": true,
+  "generatedAt": "2026-12-25T03:02:38.318Z",
+  "durationMs": 6137,
+  "script": "scripts/verify-ticket19-ui.mjs",
+  "command": "node scripts/verify-ticket19-ui.mjs --skip-build --json",
+  "viewport": {
+    "width": 1512,
+    "height": 982,
+    "devicePixelRatio": 1
+  },
+  "screenshots": [
+    {
+      "theme": "dark",
+      "path": "docs/ui/screenshots/ticket19-dossier-editor-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 189544,
+      "sha256": "469e5857034cdb93bcf23ae6385c737251dbebafb236b1a0a23ce5de04e020e0"
+    },
+    {
+      "theme": "dark",
+      "path": "docs/ui/screenshots/ticket19-attachments-dark-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 211703,
+      "sha256": "7897144783619220aefc11d1f7ae05a2293309c90bab07fd2fd18755ad5d5c5b"
+    },
+    {
+      "theme": "light",
+      "path": "docs/ui/screenshots/ticket19-reference-light-1512x982.png",
+      "width": 1512,
+      "height": 982,
+      "bytes": 240638,
+      "sha256": "2f441958d150898faa7cd468a649404d8d22542c6005c23a6d54873708dc9f72"
+    }
+  ],
+  "checks": [
+    {
+      "name": "构建并校验产物",
+      "ok": true
+    },
+    {
+      "name": "配置视觉模型并进入工作区，学习档案模板已存在（复用编辑器）",
+      "ok": true
+    },
+    {
+      "name": "附件入口、真实 AI SDK 请求体和消息元数据（拖拽/粘贴由渲染测试覆盖）",
+      "ok": true
+    },
+    {
+      "name": "未引用正文隔离、档案引用及附件引用的真实检索与出处兜底",
+      "ok": true
+    },
+    {
+      "name": "页面无外部请求、异常、控制台错误或日志错误",
+      "ok": true
+    }
+  ],
+  "dossierEditorDark": {
+    "theme": "dark",
+    "path": "docs/ui/screenshots/ticket19-dossier-editor-dark-1512x982.png",
+    "width": 1512,
+    "height": 982,
+    "bytes": 189544,
+    "sha256": "469e5857034cdb93bcf23ae6385c737251dbebafb236b1a0a23ce5de04e020e0"
+  },
+  "dossierTemplate": {
+    "path": "学习档案.md",
+    "initialTemplate": true,
+    "editorReused": true
+  },
+  "attachmentsDark": {
+    "theme": "dark",
+    "path": "docs/ui/screenshots/ticket19-attachments-dark-1512x982.png",
+    "width": 1512,
+    "height": 982,
+    "bytes": 211703,
+    "sha256": "7897144783619220aefc11d1f7ae05a2293309c90bab07fd2fd18755ad5d5c5b"
+  },
+  "imageAttachment": {
+    "requestIndex": 2,
+    "hasImageContentPart": true,
+    "bodyContainsImageUrlOrBase64": true,
+    "persistedAttachment": {
+      "id": "e318f420-0bc1-490f-875f-9b4227725c33",
+      "name": "screenshot.png",
+      "mimeType": "image/png",
+      "size": 68,
+      "kind": "image"
+    }
+  },
+  "referenceLight": {
+    "theme": "light",
+    "path": "docs/ui/screenshots/ticket19-reference-light-1512x982.png",
+    "width": 1512,
+    "height": 982,
+    "bytes": 240638,
+    "sha256": "2f441958d150898faa7cd468a649404d8d22542c6005c23a6d54873708dc9f72"
+  },
+  "dossierInjectionBoundary": {
+    "unreferencedRequestContainsSecret": false,
+    "unreferencedRequestHasLibrarySearchTool": false,
+    "referencedRequestHasLibrarySearchTool": true,
+    "toolResultContainsUntrustedNotice": true,
+    "toolName": "library_search",
+    "firstToolChoice": {
+      "type": "function",
+      "function": {
+        "name": "library_search"
+      }
+    },
+    "mockReply": "根据检索资料整理了建议。",
+    "finalizedAnswer": "助手根据检索资料整理了建议。出处：《学习档案》· 第 2 段",
+    "sourceTitle": "学习档案",
+    "sourceLocator": "第 2 段"
+  },
+  "attachmentReference": {
+    "referencedRequestHasLibrarySearchTool": true,
+    "toolResultContainsUntrustedNotice": true,
+    "toolName": "library_search",
+    "firstToolChoice": {
+      "type": "function",
+      "function": {
+        "name": "library_search"
+      }
+    },
+    "mockReply": "根据检索资料整理了建议。",
+    "finalizedAnswer": "助手根据检索资料整理了建议。出处：《notes.txt》· 第 1 段",
+    "sourceTitle": "notes.txt",
+    "sourceLocator": "第 1 段"
+  },
+  "network": {
+    "requests": [
+      "blob:file:///cfbac4ed-a028-41ad-bffc-83ffaebe4dfc",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/19-attachments-mentions-and-dossier/dist/renderer/assets/index-CLI-RbEq.css",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/19-attachments-mentions-and-dossier/dist/renderer/assets/index-cN8qWZ-c.js",
+      "file:///D:/A%E8%B5%84%E6%BA%90/AI%E6%99%BA%E8%83%BD%E5%BC%80%E5%8F%91/%E8%B6%85%E7%BA%A7%E5%A4%87%E8%80%83%E5%AD%A6%E4%B9%A0%E7%B3%BB%E7%BB%9F-worktrees/19-attachments-mentions-and-dossier/dist/renderer/index.html"
+    ],
+    "externalRequests": [],
+    "mockModelRequests": 7
+  },
+  "diagnostics": {
+    "exceptions": [],
+    "consoleErrors": [],
+    "logErrors": [],
+    "dialogs": [],
+    "errors": []
+  }
+}

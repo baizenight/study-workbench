@@ -14,7 +14,12 @@ import type {
   AgentRuntimeToolEvent,
   ChatModelResolver
 } from './agent-runtime';
-import { AgentRuntimeError, isAbortError } from './agent-runtime';
+import {
+  AgentRuntimeError,
+  isAbortError,
+  messagesContainImageAttachment,
+  visionCapabilityMissingMessage
+} from './agent-runtime';
 import { createRuntimeTools, type ArtifactToolStore } from './builtin-tools';
 import { cloneMessage, cloneState, findThread, formatRunKey, formatScopeKey } from './chat-domain';
 import { ChatStateStore, ScopeDeletedError } from './chat-state-store';
@@ -193,6 +198,17 @@ export class ChatRunManager {
         };
       }
       if (run.controller.signal.aborted) return { status: 'stopped' };
+      if (
+        model !== undefined &&
+        messagesContainImageAttachment(messages) &&
+        !(model.capabilities ?? []).includes('vision')
+      ) {
+        return {
+          status: 'error',
+          errorCode: 'model-config',
+          errorMessage: visionCapabilityMissingMessage(model.name)
+        };
+      }
     }
 
     const toolPermissions = input.toolPermissions ?? [];

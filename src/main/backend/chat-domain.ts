@@ -1,5 +1,14 @@
 import {
+  MAX_CHAT_ATTACHMENTS,
+  validateChatAttachment,
+  validateChatAttachmentInput,
+  type ChatAttachment,
+  type ChatAttachmentInput,
+  type ChatAttachmentKind
+} from '../../shared/attachments';
+import {
   DEFAULT_THREAD_TITLE,
+  DOSSIER_REFERENCE_ID,
   MAX_CHAT_MESSAGE_LENGTH,
   MAX_CHAT_REFERENCES,
   MAX_REFERENCE_LOCATOR_LENGTH,
@@ -7,13 +16,14 @@ import {
   type ChatErrorCode,
   type ChatMessage,
   type ChatReference,
+  type ChatReferenceKind,
   type ChatScope,
   type ChatSnapshot,
   type ChatThread,
   type ChatThreadState
 } from '../../shared/chat';
 import { isMode } from '../../shared/domain';
-import type { AgentRuntimeMessage } from './agent-runtime';
+import type { AgentRuntimeAttachment, AgentRuntimeMessage } from './agent-runtime';
 
 export const SAFE_CHAT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const ERROR_CODES: readonly ChatErrorCode[] = [
@@ -102,17 +112,27 @@ export function normalizeRenameTitle(value: unknown): string {
   return title;
 }
 
-export function normalizeContent(value: unknown): string {
+export function normalizeContent(value: unknown, options?: { allowEmpty?: boolean }): string {
   if (typeof value !== 'string') {
     throw new Error('消息不能为空');
   }
-  if (value.trim().length === 0) {
+  if (value.trim().length === 0 && !options?.allowEmpty) {
     throw new Error('消息不能为空');
   }
   if (value.length > MAX_CHAT_MESSAGE_LENGTH) {
     throw new Error(`消息不能超过 ${MAX_CHAT_MESSAGE_LENGTH} 个字符`);
   }
   return value;
+}
+
+const REFERENCE_KINDS: readonly ChatReferenceKind[] = ['library', 'attachment', 'dossier'];
+
+function normalizeReferenceKind(value: unknown): ChatReferenceKind | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === 'string' && (REFERENCE_KINDS as readonly string[]).includes(value)) {
+    return value as ChatReferenceKind;
+  }
+  throw new Error('资料引用无效');
 }
 
 export function normalizeChatReferences(value: unknown): ChatReference[] {
@@ -125,8 +145,12 @@ export function normalizeChatReferences(value: unknown): ChatReference[] {
   const references: ChatReference[] = [];
   for (const raw of value) {
     if (!isChatRecord(raw)) throw new Error('资料引用无效');
+    const kind = normalizeReferenceKind(raw.kind);
     const entryId = raw.entryId;
     if (typeof entryId !== 'string' || !SAFE_CHAT_ID.test(entryId)) {
+      throw new Error('资料引用无效');
+    }
+    if (kind === 'dossier' && entryId !== DOSSIER_REFERENCE_ID) {
       throw new Error('资料引用无效');
     }
     let locator: string | undefined;
@@ -142,24 +166,70 @@ export function normalizeChatReferences(value: unknown): ChatReference[] {
       }
       locator = trimmed;
     }
-    const key = `${entryId}\u0000${locator ?? ''}`;
+    const normalizedKind = kind === undefined || kind === 'library' ? undefined : kind;
+    const key = `${normalizedKind ?? 'library'}\u0000${entryId}\u0000${locator ?? ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    references.push(locator === undefined ? { entryId } : { entryId, locator });
+    const reference: ChatReference = { entryId };
+    if (normalizedKind !== undefined) reference.kind = normalizedKind;
+    if (locator !== undefined) reference.locator = locator;
+    references.push(reference);
   }
   return references;
 }
 
+/** 校验并规范化待发送附件输入；返回主进程可落盘的规范结果（含字节）。 */
+export function normalizeAttachmentInputs(value: unknown): Array<{
+  name: string;
+  mimeType: string;
+  kind: ChatAttachmentKind;
+  bytes: Uint8Array;
+}> {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new Error('附件数据无效');
+  if (value.length > MAX_CHAT_ATTACHMENTS) {
+    throw new Error(`附件数量不能超过 ${MAX_CHAT_ATTACHMENTS} 个`);
+  }
+  return value.map((raw) => {
+    const checked = validateChatAttachmentInput(raw);
+    if (!checked.ok) throw new Error(checked.error);
+    return {
+      name: checked.name,
+      mimeType: checked.mimeType,
+      kind: checked.kind,
+      bytes: checked.bytes
+    };
+  });
+}
+
+export function normalizeAttachmentsInput(value: unknown): ChatAttachmentInput[] {
+  return normalizeAttachmentInputs(value) as ChatAttachmentInput[];
+}
+
+export function cloneAttachment(attachment: ChatAttachment): ChatAttachment {
+  return {
+    id: attachment.id,
+    name: attachment.name,
+    mimeType: attachment.mimeType,
+    size: attachment.size,
+    kind: attachment.kind
+  };
+}
+
 export function cloneReference(reference: ChatReference): ChatReference {
-  return reference.locator === undefined
-    ? { entryId: reference.entryId }
-    : { entryId: reference.entryId, locator: reference.locator };
+  const cloned: ChatReference = { entryId: reference.entryId };
+  if (reference.kind !== undefined && reference.kind !== 'library') cloned.kind = reference.kind;
+  if (reference.locator !== undefined) cloned.locator = reference.locator;
+  return cloned;
 }
 
 export function cloneMessage(message: ChatMessage): ChatMessage {
   const cloned: ChatMessage = { ...message };
   if (message.references !== undefined) {
     cloned.references = message.references.map(cloneReference);
+  }
+  if (message.attachments !== undefined) {
+    cloned.attachments = message.attachments.map(cloneAttachment);
   }
   return cloned;
 }
@@ -283,8 +353,35 @@ function parseMessage(raw: unknown, seenIds: Set<string>): ChatMessage | null {
       return null;
     }
   }
+  if (raw.attachments !== undefined) {
+    const attachments = parseStoredAttachments(raw.attachments);
+    if (attachments === null) return null;
+    if (attachments.length > 0) message.attachments = attachments;
+  }
   seenIds.add(id);
   return message;
+}
+
+function parseStoredAttachments(value: unknown): ChatAttachment[] | null {
+  if (!Array.isArray(value) || value.length > MAX_CHAT_ATTACHMENTS) return null;
+  const attachments: ChatAttachment[] = [];
+  for (const raw of value) {
+    if (!isChatRecord(raw)) return null;
+    const id = raw.id;
+    if (typeof id !== 'string' || !SAFE_CHAT_ID.test(id)) return null;
+    const checked = validateChatAttachment(raw.name, raw.mimeType, raw.size as number);
+    if (!checked.ok) return null;
+    if (raw.kind !== undefined && raw.kind !== checked.kind) return null;
+    if (typeof raw.size !== 'number' || !Number.isInteger(raw.size)) return null;
+    attachments.push({
+      id,
+      name: checked.name,
+      mimeType: checked.mimeType,
+      size: raw.size,
+      kind: checked.kind
+    });
+  }
+  return attachments;
 }
 
 function parseThread(raw: unknown, seenThreadIds: Set<string>): ChatThread | null {
@@ -343,13 +440,42 @@ export function parseThreadState(value: unknown): ChatThreadState | null {
   };
 }
 
-export function buildRuntimeMessages(messages: readonly ChatMessage[]): AgentRuntimeMessage[] {
+export function buildRuntimeMessages(
+  messages: readonly ChatMessage[],
+  attachmentBytes?: ReadonlyMap<string, Uint8Array>
+): AgentRuntimeMessage[] {
   return messages
     .filter(
       (message) =>
         message.role === 'user' || (message.role === 'assistant' && message.status === 'complete')
     )
-    .map((message) => ({ role: message.role, content: message.content }));
+    .map((message) => {
+      const runtimeMessage: AgentRuntimeMessage = { role: message.role, content: message.content };
+      if (message.role === 'user' && message.attachments !== undefined && attachmentBytes) {
+        const attachments: AgentRuntimeAttachment[] = [];
+        for (const attachment of message.attachments) {
+          const bytes = attachmentBytes.get(attachment.id);
+          if (bytes) attachments.push({ ...cloneAttachment(attachment), bytes });
+        }
+        if (attachments.length > 0) runtimeMessage.attachments = attachments;
+      }
+      return runtimeMessage;
+    });
+}
+
+/** 收集消息中所有附件元数据；用于发送/重试前批量读取当前工作区内的附件二进制。 */
+export function collectMessageAttachments(messages: readonly ChatMessage[]): ChatAttachment[] {
+  const seen = new Set<string>();
+  const result: ChatAttachment[] = [];
+  for (const message of messages) {
+    if (message.role !== 'user' || message.attachments === undefined) continue;
+    for (const attachment of message.attachments) {
+      if (seen.has(attachment.id)) continue;
+      seen.add(attachment.id);
+      result.push(cloneAttachment(attachment));
+    }
+  }
+  return result;
 }
 
 export interface RetryTarget {

@@ -5,8 +5,11 @@ import {
   useEffect,
   useMemo,
   useState,
-  type ChangeEvent
+  type ChangeEvent,
+  type ClipboardEvent,
+  type DragEvent
 } from 'react';
+import type { ChatAttachment } from '../../shared/attachments';
 import {
   ComposerPrimitive,
   MessagePrimitive,
@@ -19,7 +22,8 @@ import {
 import {
   chatErrorMessage,
   type ChatErrorCode,
-  type ChatMessageStatus
+  type ChatMessageStatus,
+  type ChatReference
 } from '../../shared/chat';
 import { DEFAULT_PRESET_ID } from '../../shared/presets';
 import { getUserFacingErrorMessage } from '../error-message';
@@ -32,6 +36,13 @@ import { usePresets } from '../presets/PresetProvider';
 import { useSkills } from '../skills/SkillProvider';
 import { useChat } from './ChatProvider';
 import { LibraryReferenceSelector, PendingReferenceChips } from './LibraryReferenceSelector';
+import {
+  AttachmentAddButton,
+  MessageAttachmentAndReferenceChips,
+  PendingAttachmentChips,
+  collectDroppedAttachmentFiles,
+  collectPastedFiles
+} from './ComposerAttachments';
 
 const FALLBACK_ACTION_ERROR = '操作失败，请重试';
 const FALLBACK_MESSAGE_ERROR = '生成回答时出现未知错误，请重试';
@@ -47,6 +58,8 @@ interface ChatMessageCustomMetadata {
   chatStatus?: ChatMessageStatus;
   errorCode?: ChatErrorCode;
   errorMessage?: string;
+  attachments?: ChatAttachment[];
+  references?: ChatReference[];
 }
 
 interface ChatMessageActions {
@@ -150,6 +163,12 @@ function ChatMessageItem(): React.JSX.Element {
         {isUser ? '你' : '助手'}
       </span>
       <MessagePrimitive.Parts components={CHAT_MESSAGE_PART_COMPONENTS} />
+      {isUser ? (
+        <MessageAttachmentAndReferenceChips
+          attachments={customMetadata.attachments}
+          references={customMetadata.references}
+        />
+      ) : null}
       {chatStatus === 'streaming' ? (
         <span role="status" className="chat-message-status">
           正在生成…
@@ -192,10 +211,13 @@ export function ChatPanel(): React.JSX.Element {
     sending,
     runtimeError,
     clearRuntimeError,
+    addAttachmentFiles,
     manualSkillId,
     setManualSkillId
   } = useChat();
   const [artifactPanelOpen, setArtifactPanelOpen] = useState(false);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
+  const [dragActive, setDragActive] = useState(false);
   const { presets } = usePresets();
   const { skills } = useSkills();
   const manualSkills = useMemo(
@@ -213,6 +235,8 @@ export function ChatPanel(): React.JSX.Element {
   const activeThreadId = activeThread?.id ?? null;
   const messages = activeThread?.messages ?? [];
   const isStreaming = messages.some((message) => message.status === 'streaming');
+  const textareaDisabled = sending || isStreaming;
+  const attachmentsDisabled = textareaDisabled || activeThread === null;
   const hasModelConfigs = modelConfigs.length > 0;
   const selectedModelValue =
     activeThread?.modelConfigId !== undefined &&
@@ -225,14 +249,53 @@ export function ChatPanel(): React.JSX.Element {
     : presets.some((preset) => preset.id === DEFAULT_PRESET_ID)
       ? DEFAULT_PRESET_ID
       : (presets[0]?.id ?? DEFAULT_PRESET_ID);
-  const displayedActionError = actionError ?? runtimeError;
+  const displayedActionError = attachmentError ?? actionError ?? runtimeError;
 
   useEffect(() => {
     setRenamingThreadId(null);
     setActionError(null);
+    setAttachmentError(null);
+    setDragActive(false);
     setManualSkillId(null);
     clearRuntimeError();
   }, [activeThreadId, clearRuntimeError, setManualSkillId]);
+
+  const handleAttachmentFiles = useCallback(
+    async (files: File[]): Promise<void> => {
+      if (attachmentsDisabled) return;
+      if (files.length === 0) return;
+      setAttachmentError(null);
+      const errors = await addAttachmentFiles(files);
+      if (errors.length > 0) {
+        setAttachmentError(errors.join('；'));
+      }
+    },
+    [addAttachmentFiles, attachmentsDisabled]
+  );
+
+  const handleComposerPaste = useCallback(
+    (event: ClipboardEvent<HTMLTextAreaElement>): void => {
+      if (attachmentsDisabled) return;
+      const files = collectPastedFiles(event.clipboardData);
+      if (files.length === 0) return;
+      event.preventDefault();
+      void handleAttachmentFiles(files);
+    },
+    [attachmentsDisabled, handleAttachmentFiles]
+  );
+
+  const handleComposerDrop = useCallback(
+    (event: DragEvent<HTMLFormElement>): void => {
+      if (attachmentsDisabled) return;
+      const files = collectDroppedAttachmentFiles(event.dataTransfer);
+      setDragActive(false);
+      if (files.length === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      void handleAttachmentFiles(files);
+    },
+    [attachmentsDisabled, handleAttachmentFiles]
+  );
 
   useEffect(() => {
     if (!isStreaming || runtimeError !== null) {
@@ -342,7 +405,6 @@ export function ChatPanel(): React.JSX.Element {
     );
   }
 
-  const textareaDisabled = sending || isStreaming;
   const modelSelectDisabled =
     !hasModelConfigs || activeThread === null || textareaDisabled || savingModel;
   const presetSelectDisabled =
@@ -440,18 +502,28 @@ export function ChatPanel(): React.JSX.Element {
           </div>
         )}
 
-        <ComposerPrimitive.Root className="chat-composer" aria-label="发送消息">
+        <ComposerPrimitive.Root
+          className={`chat-composer${dragActive ? ' is-dragging' : ''}`}
+          aria-label="发送消息"
+          onDragOver={(event) => {
+            if (attachmentsDisabled) return;
+            event.preventDefault();
+            setDragActive(true);
+          }}
+          onDragLeave={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+            setDragActive(false);
+          }}
+          onDrop={handleComposerDrop}
+        >
           <div className="chat-composer-toolbar" role="group" aria-label="输入工具">
             <div className="chat-composer-tools">
-              <button
-                type="button"
-                className="chat-tool-button chat-attach-button"
-                aria-label="添加附件（即将上线）"
-                title="添加附件（即将上线）"
-                disabled
-              >
-                <Icon name="plus" size={15} />
-              </button>
+              <AttachmentAddButton
+                disabled={attachmentsDisabled}
+                onFiles={(files) => {
+                  void handleAttachmentFiles(files);
+                }}
+              />
               <select
                 className="chat-model-select"
                 aria-label="预设选择"
@@ -515,11 +587,11 @@ export function ChatPanel(): React.JSX.Element {
                   <option value="">未配置模型</option>
                 )}
               </select>
-              <LibraryReferenceSelector disabled={textareaDisabled || activeThread === null} />
+              <LibraryReferenceSelector disabled={attachmentsDisabled} />
             </div>
             {hasModelConfigs ? (
               <span className="chat-composer-placeholder-hint">
-                附件将在后续版本接入。
+                可拖入图片、TXT、MD、PDF、PPTX 或粘贴截图。点击“引用资料”选择资料、段落或学习档案。
               </span>
             ) : (
               <p className="chat-model-guidance" role="note">
@@ -528,16 +600,22 @@ export function ChatPanel(): React.JSX.Element {
             )}
           </div>
           <PendingReferenceChips />
+          <PendingAttachmentChips />
           <div className="chat-composer-row">
             <ComposerPrimitive.Input
               className="chat-input"
               aria-label="输入消息"
-              placeholder="输入你的学习问题…"
+              placeholder={
+                hasModelConfigs
+                  ? '输入你的学习问题，或直接粘贴截图 / 拖拽文件…'
+                  : '输入你的学习问题…'
+              }
               rows={2}
               minRows={2}
               submitMode="enter"
               cancelOnEscape={false}
               disabled={textareaDisabled}
+              onPaste={handleComposerPaste}
             />
             <div className="chat-composer-actions">
               {isStreaming ? (

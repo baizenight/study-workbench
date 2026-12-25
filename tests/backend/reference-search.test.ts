@@ -176,7 +176,8 @@ describe('检索工具轮次与出处', () => {
     };
     const turn = createRetrievalTurn({
       entries: [physics],
-      trigger,
+      focused: trigger.focused,
+      allowAllEntries: trigger.allowAllEntries,
       readDigest: async () => {
         throw new Error('消化产物文件损坏');
       }
@@ -205,7 +206,8 @@ describe('检索工具轮次与出处', () => {
     };
     const turn = createRetrievalTurn({
       entries: [physics],
-      trigger,
+      focused: trigger.focused,
+      allowAllEntries: trigger.allowAllEntries,
       readDigest: async () =>
         '# 物理讲义\n\n> 第 1 页\n\n动量守恒定律。\n\n> 第 2 页\n\n动量守恒定律与反冲。'
     });

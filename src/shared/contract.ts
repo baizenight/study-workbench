@@ -1,5 +1,6 @@
 import type { ConnectionTestResult, Mode, ModelCapability, Snapshot, Theme } from './domain';
 import type { ChatReference, ChatSnapshot, ChatStreamEvent } from './chat';
+import type { ChatAttachmentInput } from './attachments';
 import type { PresetDraft, PresetExportFile, PresetSnapshot } from './presets';
 import type { SkillDraft, SkillExportFile, SkillSnapshot } from './skills';
 import type {
@@ -295,6 +296,8 @@ export interface RenameChatThreadRequest extends ChatThreadRequest {
 export interface SendChatMessageRequest extends ChatThreadRequest {
   content: string;
   references?: ChatReference[];
+  /** 随消息发送的附件内容（最多 5 个，由主进程校验后落盘到当前工作区）。有附件时允许正文为空。 */
+  attachments?: ChatAttachmentInput[];
   /** 本次发送手动调用的技巧标识；null/省略表示不调用技巧。 */
   skillId?: string | null;
 }

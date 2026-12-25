@@ -1347,7 +1347,8 @@ class FileWorkbenchStore implements WorkbenchStore {
         providerTemplateId: config.providerTemplateId,
         baseUrl: config.baseUrl,
         model: config.model,
-        apiKey
+        apiKey,
+        capabilities: config.capabilities ?? []
       };
     });
   }

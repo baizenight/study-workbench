@@ -7,7 +7,7 @@ import {
 import type { AgentRuntimeTool, AgentRuntimeToolResult } from './agent-runtime';
 import { libraryReadFailedError } from './reference-errors';
 import { searchMaterialSources, type SearchableEntry } from './reference-search';
-import type { ReferenceTriggerResult } from './reference-trigger';
+import type { ReferenceFocus } from './reference-trigger';
 
 /** 暴露给模型的应用内检索工具名。 */
 export const LIBRARY_SEARCH_TOOL_NAME = 'library_search';
@@ -63,13 +63,14 @@ function buildSystemPromptSuffix(): string {
  */
 export function createRetrievalTurn(input: {
   entries: readonly LibraryEntry[];
-  trigger: ReferenceTriggerResult;
+  focused: readonly ReferenceFocus[];
+  allowAllEntries: boolean;
   readDigest: (entryId: string) => Promise<string>;
 }): RetrievalTurn {
-  const { entries, trigger, readDigest } = input;
+  const { entries, focused, allowAllEntries, readDigest } = input;
   const entryById = new Map(entries.map((entry) => [entry.id, entry]));
   const focusLocators = new Map<string, string[]>();
-  for (const focus of trigger.focused) {
+  for (const focus of focused) {
     focusLocators.set(focus.entryId, [...focus.locators]);
   }
 
@@ -102,10 +103,10 @@ export function createRetrievalTurn(input: {
   };
 
   const allowedEntryIds = (): string[] => {
-    if (trigger.allowAllEntries) {
+    if (allowAllEntries) {
       return entries.map((entry) => entry.id);
     }
-    return trigger.focused.map((focus) => focus.entryId);
+    return focused.map((focus) => focus.entryId);
   };
 
   const search = async (rawInput: unknown): Promise<string> => {

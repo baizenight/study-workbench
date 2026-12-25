@@ -140,7 +140,7 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     await createThread(user);
     const composer = within(getMain()).getByRole('form', { name: '发送消息' });
 
-    const attach = within(composer).getByRole('button', { name: '添加附件（即将上线）' });
+    const attach = within(composer).getByRole('button', { name: '添加附件' });
     const preset = within(composer).getByRole('combobox', { name: '预设选择' });
     const model = within(composer).getByRole('combobox', { name: '模型选择' });
     const skill = within(composer).getByRole('combobox', { name: '技巧选择' });
@@ -163,9 +163,9 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
       '作文批改'
     ]);
     expect(within(skill).getByRole('option', { name: '讲解与推导' })).toBeInTheDocument();
-    expect(attach).toBeDisabled();
+    expect(attach).toBeEnabled();
     expect(model).toBeDisabled();
-    expect(attach).toHaveAttribute('title', '添加附件（即将上线）');
+    expect(attach).toHaveAttribute('title', '添加附件（图片、TXT、MD、PDF、PPTX）');
     expect(preset).toHaveAttribute('title', '选择预设');
     expect(preset).toHaveValue('builtin-general');
     expect(within(preset).getAllByRole('option').map((option) => option.textContent)).toEqual([
@@ -195,7 +195,7 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
     expect(send).toBeDisabled();
     fireEvent.change(input, { target: { value: '请解释动量定理' } });
     expect(send).toBeEnabled();
-    expect(attach).toBeDisabled();
+    expect(attach).toBeEnabled();
     expect(preset).toBeEnabled();
     expect(model).toBeDisabled();
 
@@ -208,7 +208,9 @@ describe('备考对话页布局、Composer 骨架与侧边栏线程同步', () =
       expect(assistant).toHaveTextContent('第1次');
       expect(within(assistant).queryByRole('status')).not.toBeInTheDocument();
     });
-    expect(within(composer).getByRole('button', { name: '添加附件（即将上线）' })).toBeDisabled();
+    await waitFor(() =>
+      expect(within(composer).getByRole('button', { name: '添加附件' })).toBeEnabled()
+    );
     await waitFor(() =>
       expect(within(composer).getByRole('combobox', { name: '预设选择' })).toBeEnabled()
     );

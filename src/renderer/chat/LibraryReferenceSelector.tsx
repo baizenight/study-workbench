@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
-import type { ChatReference } from '../../shared/chat';
+import {
+  DOSSIER_REFERENCE_ID,
+  DOSSIER_REFERENCE_TITLE,
+  type ChatReference
+} from '../../shared/chat';
 import { DIGEST_STATUS_LABELS, LIBRARY_FILE_TYPE_LABELS, type LibraryEntry } from '../../shared/library';
 import { parseDigestSegments, type DigestSegment } from '../../shared/reference-segments';
 import { getUserFacingErrorMessage } from '../error-message';
@@ -11,6 +15,8 @@ interface LibraryReferenceSelectorProps {
 }
 
 type LoadState = 'idle' | 'loading' | 'ready' | 'error';
+
+const DOSSIER_SELECTION = `dossier:${DOSSIER_REFERENCE_ID}`;
 
 export function LibraryReferenceSelector({
   disabled = false
@@ -56,6 +62,8 @@ export function LibraryReferenceSelector({
     void loadEntries();
   }, [open, loadEntries]);
 
+  const selectedIsDossier = selectedEntryId === DOSSIER_SELECTION;
+
   useEffect(() => {
     setSegments(null);
     setSegmentError(null);
@@ -63,30 +71,49 @@ export function LibraryReferenceSelector({
       setSegmentState('idle');
       return;
     }
-    const entry = entries.find((item) => item.id === selectedEntryId);
-    if (!entry || entry.digest.status !== 'done') {
+    const entry = selectedIsDossier
+      ? null
+      : entries.find((item) => item.id === selectedEntryId);
+    if (!selectedIsDossier && (!entry || entry.digest.status !== 'done')) {
       setSegmentState('idle');
       return;
     }
     let cancelled = false;
     setSegmentState('loading');
-    window.workbench
-      .readLibraryDigest({ ...scope, entryId: entry.id })
-      .then((content) => {
+    const readMarkdown = (): Promise<string> => {
+      if (selectedIsDossier) {
+        if (typeof window.workbench.readMarkdownFile !== 'function') {
+          return Promise.reject(new Error('当前版本暂不支持读取学习档案'));
+        }
+        return window.workbench
+          .readMarkdownFile({ ...scope, path: '学习档案.md' })
+          .then((file) => file.content);
+      }
+      return window.workbench
+        .readLibraryDigest({ ...scope, entryId: entry!.id })
+        .then((content) => content.markdown);
+    };
+    readMarkdown()
+      .then((markdown) => {
         if (cancelled) return;
-        setSegments(parseDigestSegments(content.markdown));
+        setSegments(parseDigestSegments(markdown));
         setSegmentState('ready');
       })
       .catch((readError: unknown) => {
         if (cancelled) return;
         setSegments(null);
-        setSegmentError(getUserFacingErrorMessage(readError, '无法读取消化产物'));
+        setSegmentError(
+          getUserFacingErrorMessage(
+            readError,
+            selectedIsDossier ? '无法读取学习档案' : '无法读取消化产物'
+          )
+        );
         setSegmentState('error');
       });
     return () => {
       cancelled = true;
     };
-  }, [open, scope, selectedEntryId, entries]);
+  }, [open, scope, selectedEntryId, selectedIsDossier, entries]);
 
   const close = useCallback(() => setOpen(false), []);
   const selectedEntry = useMemo(
@@ -98,6 +125,17 @@ export function LibraryReferenceSelector({
     const reference: ChatReference =
       locator === undefined ? { entryId: entry.id } : { entryId: entry.id, locator };
     addReference(reference, entry.title);
+  };
+
+  const chooseDossier = (locator?: string): void => {
+    addReference(
+      {
+        kind: 'dossier',
+        entryId: DOSSIER_REFERENCE_ID,
+        ...(locator === undefined ? {} : { locator })
+      },
+      DOSSIER_REFERENCE_TITLE
+    );
   };
 
   return (
@@ -146,11 +184,22 @@ export function LibraryReferenceSelector({
                   重新载入
                 </button>
               </div>
-            ) : entries.length === 0 ? (
-              <p className="library-preview-hint">资料库为空，请先在「资料库」导入资料。</p>
             ) : (
               <div className="chat-reference-picker">
                 <ul className="chat-reference-list">
+                  <li>
+                    <button
+                      type="button"
+                      className={`chat-reference-entry${selectedIsDossier ? ' is-selected' : ''}`}
+                      aria-label={`选择资料 ${DOSSIER_REFERENCE_TITLE}`}
+                      onClick={() => setSelectedEntryId(DOSSIER_SELECTION)}
+                    >
+                      <span className="chat-reference-entry-title">
+                        {DOSSIER_REFERENCE_TITLE}
+                      </span>
+                      <span className="chat-reference-entry-meta">当前工作区 · 学习档案</span>
+                    </button>
+                  </li>
                   {entries.map((entry) => (
                     <li key={entry.id}>
                       <button
@@ -169,45 +218,65 @@ export function LibraryReferenceSelector({
                     </li>
                   ))}
                 </ul>
-                {selectedEntry ? (
+                {entries.length === 0 && !selectedIsDossier ? (
+                  <p className="library-preview-hint">
+                    资料库为空，请先在「资料库」导入资料，或引用学习档案。
+                  </p>
+                ) : null}
+                {selectedEntry || selectedIsDossier ? (
                   <div className="chat-reference-detail">
                     <div className="chat-reference-detail-head">
-                      <strong>《{selectedEntry.title}》</strong>
+                      <strong>
+                        《{selectedIsDossier ? DOSSIER_REFERENCE_TITLE : selectedEntry!.title}》
+                      </strong>
                       <button
                         type="button"
                         className="button button-ghost"
-                        onClick={() => choose(selectedEntry)}
+                        onClick={() =>
+                          selectedIsDossier ? chooseDossier() : choose(selectedEntry!)
+                        }
                       >
-                        引用整份资料
+                        {selectedIsDossier ? '引用整份学习档案' : '引用整份资料'}
                       </button>
                     </div>
                     {segmentState === 'loading' ? (
-                      <p className="library-preview-hint">正在读取消化产物…</p>
+                      <p className="library-preview-hint">
+                        {selectedIsDossier ? '正在读取学习档案…' : '正在读取消化产物…'}
+                      </p>
                     ) : segmentState === 'error' ? (
                       <p className="library-preview-hint">{segmentError}</p>
                     ) : segments && segments.length > 0 ? (
                       <ul className="chat-reference-segments">
-                        {segments.map((segment) => (
-                          <li key={segment.locator}>
-                            <button
-                              type="button"
-                              className="chat-reference-segment"
-                              aria-label={`引用 ${selectedEntry.title} ${segment.locator}`}
-                              onClick={() => choose(selectedEntry, segment.locator)}
-                            >
-                              <span className="chat-reference-segment-locator">
-                                {segment.locator}
-                              </span>
-                              <span className="chat-reference-segment-text">
-                                {segment.text.replace(/\s+/g, ' ').slice(0, 72)}
-                                {segment.text.length > 72 ? '…' : ''}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
+                        {segments.map((segment) => {
+                          const label = selectedIsDossier
+                            ? DOSSIER_REFERENCE_TITLE
+                            : selectedEntry!.title;
+                          return (
+                            <li key={segment.locator}>
+                              <button
+                                type="button"
+                                className="chat-reference-segment"
+                                aria-label={`引用 ${label} ${segment.locator}`}
+                                onClick={() =>
+                                  selectedIsDossier
+                                    ? chooseDossier(segment.locator)
+                                    : choose(selectedEntry!, segment.locator)
+                                }
+                              >
+                                <span className="chat-reference-segment-locator">
+                                  {segment.locator}
+                                </span>
+                                <span className="chat-reference-segment-text">
+                                  {segment.text.replace(/\s+/g, ' ').slice(0, 72)}
+                                  {segment.text.length > 72 ? '…' : ''}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
                       </ul>
                     ) : segmentState === 'ready' ? (
-                      <p className="library-preview-hint">该资料暂无可定位的段落。</p>
+                      <p className="library-preview-hint">暂无可定位的段落。</p>
                     ) : null}
                   </div>
                 ) : null}
@@ -231,8 +300,11 @@ export function PendingReferenceChips(): React.JSX.Element | null {
   return (
     <div className="chat-reference-chips" aria-label="已引用资料">
       {pendingReferences.map((reference) => {
-        const label = referenceLabels[reference.entryId] ?? reference.entryId;
-        const key = `${reference.entryId}\u0000${reference.locator ?? ''}`;
+        const label =
+          reference.kind === 'dossier'
+            ? DOSSIER_REFERENCE_TITLE
+            : (referenceLabels[reference.entryId] ?? reference.entryId);
+        const key = `${reference.kind ?? ''}\u0000${reference.entryId}\u0000${reference.locator ?? ''}`;
         return (
           <span className="chat-reference-chip" key={key}>
             <span>

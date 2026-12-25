@@ -1,6 +1,7 @@
 import type { ChatReference } from '../../shared/chat';
 import type { LibraryEntry } from '../../shared/library';
 import { normalizeLocatorKey } from '../../shared/reference-segments';
+import { findExplicitReferenceMentions } from './explicit-reference-mentions';
 import { referenceNotFoundError } from './reference-errors';
 import {
   analyzeClauses,
@@ -87,19 +88,12 @@ function buildCandidates(entries: readonly LibraryEntry[]): CandidateTitle[] {
 function findTitleOccurrences(text: string, candidates: readonly CandidateTitle[]): TitleOccurrence[] {
   const lowerText = text.toLowerCase();
   const all: TitleOccurrence[] = [];
+  const explicitNames = new Map<string, CandidateTitle[]>();
   for (let order = 0; order < candidates.length; order += 1) {
     const candidate = candidates[order]!;
-    for (const [prefix, suffix] of [['@', ''], ['《', '》']] as const) {
-      const wrapped = `${prefix}${candidate.lower}${suffix}`;
-      let from = 0;
-      for (;;) {
-        const index = lowerText.indexOf(wrapped, from);
-        if (index === -1) break;
-        const rawEnd = index + prefix.length + candidate.value.length + suffix.length;
-        all.push({ entryId: candidate.entryId, rawStart: index, rawEnd, explicit: true, order });
-        from = index + wrapped.length;
-      }
-    }
+    const names = explicitNames.get(candidate.lower) ?? [];
+    names.push(candidate);
+    explicitNames.set(candidate.lower, names);
     if (candidate.value.length < 2) continue;
     let from = 0;
     for (;;) {
@@ -114,6 +108,18 @@ function findTitleOccurrences(text: string, candidates: readonly CandidateTitle[
         all.push({ entryId: candidate.entryId, rawStart: index, rawEnd, explicit: false, order });
       }
       from = rawEnd;
+    }
+  }
+
+  for (const mention of findExplicitReferenceMentions(text, [...explicitNames.keys()])) {
+    for (const candidate of explicitNames.get(mention.name.toLowerCase()) ?? []) {
+      all.push({
+        entryId: candidate.entryId,
+        rawStart: mention.start,
+        rawEnd: mention.end,
+        explicit: true,
+        order: candidates.indexOf(candidate)
+      });
     }
   }
 
